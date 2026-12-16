@@ -4,7 +4,7 @@ const hOf = p => IDX.house.get(p.hid) || {};
 const COLS = {
   no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['만 나이', p => ageOf(p.birth)],
   bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], email: ['E-mail'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], service: ['봉사기관'],
-  career: ['신앙경력'], job: ['직장'], pos: ['직위'], jobTel: ['직장 전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''], housing: ['주거환경', p => hOf(p).housing || ''],
+  career: ['수상경력'], job: ['직장'], pos: ['직위'], jobTel: ['직장 전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''], housing: ['주거환경', p => hOf(p).housing || ''],
   religion: ['종교'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
 };
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
@@ -14,9 +14,9 @@ const PRESETS = {
   all: { label: '전체 명단', cols: ['no', 'name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'cell', 'office', 'faith'], f: {}, sort: ['name', 1] },
   addr: { label: '주소록', cols: ['name', 'phone', 'head', 'address', 'tel', 'mok'], f: {}, sort: ['name', 1] },
   mok: { label: '목장별', cols: ['dept', 'mok', 'cell', 'name', 'sex', 'age', 'phone', 'office'], f: {}, sort: ['mok', 1] },
-  bap: { label: '세례교인', cols: ['name', 'sex', 'birth', 'faith', 'office', 'career'], f: { faith: '@bap' }, sort: ['name', 1] },
+  bap: { label: '세례교인', cols: ['name', 'sex', 'birth', 'faith', 'office', 'note'], f: { faith: '@bap' }, sort: ['name', 1] },
   office: { label: '직분자', cols: ['office', 'name', 'sex', 'age', 'phone', 'mok', 'service'], f: { office: '@any' }, sort: ['office', 1] },
-  newc: { label: '올해 등록', cols: ['made', 'no', 'name', 'sex', 'age', 'phone', 'guide', 'dept', 'career'], f: () => ({ madeYear: String(YEAR()) }), sort: ['made', -1] },
+  newc: { label: '올해 등록', cols: ['made', 'no', 'name', 'sex', 'age', 'phone', 'guide', 'dept', 'note'], f: () => ({ madeYear: String(YEAR()) }), sort: ['made', -1] },
   bday: { label: '이달 생일', cols: ['bday', 'name', 'age', 'dept', 'mok', 'phone'], f: () => ({ bmonth: String(new Date().getMonth() + 1) }), sort: ['bday', 1] },
   gone: { label: '이명·별세·제적', cols: ['status', 'statusDate', 'name', 'sex', 'age', 'statusNote', 'dept'], f: { status: '@gone' }, sort: ['statusDate', -1] },
   todo: { label: '번호 없는 카드', cols: ['name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'office', 'head'], f: { noNo: '1' }, sort: ['name', 1] },

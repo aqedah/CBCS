@@ -21,7 +21,8 @@ function makeDemo() {
     const office = age >= 62 ? (sex === '남' ? pick(['장로', '안수집사', '집사']) : pick(['권사', '권사', '집사'])) : age >= 36 ? pick(['집사', '집사', '성도']) : '성도';
     return add(h, Object.assign({ no: String(++no), made: past(reg), rel, name: sur + given(), sex, birth: date(by), lunar: age > 65 && chance(.3), phone: phone(), dept: '장년부', parish: h.mok, group: h.cell, office,
       service: chance(.25) ? pick(['찬양대', '주차 봉사', '교사', '새가족부', '셀 리더']) : '', faith: bap ? '세례' : pick(['학습', '없음', '']),
-      career: [own ? '' : `${pick(CHURCH)}에서 이명`, bap ? `세례 ${past(own ? int(reg, Math.min(reg + 3, Y)) : int(by + 14, Math.max(by + 15, reg - 1))).slice(0, 4)}` : ''].filter(Boolean).join(' / '),
+      note: [own ? '' : `${pick(CHURCH)}에서 이명`, bap ? `세례 ${past(own ? int(reg, Math.min(reg + 3, Y)) : int(by + 14, Math.max(by + 15, reg - 1))).slice(0, 4)}` : ''].filter(Boolean).join(' / '),
+      career: no % 11 === 4 ? '성경통독 완독상' : no % 17 === 6 ? '교사 근속 10년 표창' : '',
       guide: chance(.3) ? pick(SUR) + given() : '', job: age < 66 && chance(.6) ? pick(JOBS) : '', pos: age < 60 && chance(.2) ? pick(['대리', '과장', '팀장']) : '', edu: chance(.5) ? pick(['고졸', '대졸', '대졸', '대학원졸']) : '', hobby: chance(.3) ? pick(['등산', '독서', '탁구', '뜨개질', '사진']) : '' }, o));
   };
   const child = (h, sur, age, o = {}) => {
@@ -44,7 +45,7 @@ function makeDemo() {
   for (let i = 0; i < 14; i++) {            // 혼자 등록한 청년
     const h = house(), age = int(20, 34), sex = pick(['남', '여']), by = Y - age, bap = chance(.7);
     add(h, { no: String(++no), made: past(Y - int(0, 6)), rel: '세대주', name: pick(SUR) + given(), sex, birth: date(by), phone: phone(), dept: '청년부', group: pick(CELLS), office: '성도', faith: bap ? '세례' : '',
-      career: bap ? `세례 ${by + int(15, 22)}` : '', guide: chance(.5) ? pick(SUR) + given() : '', job: pick(['대학생', '회사원', '간호사', '취업 준비', '대학원생']), service: chance(.3) ? pick(['기드온 찬양팀', '밀알선교팀', '영유치부 교사']) : '' });
+      note: bap ? `세례 ${by + int(15, 22)}` : '', career: i % 6 === 2 ? '성경암송대회 우수상' : '', guide: chance(.5) ? pick(SUR) + given() : '', job: pick(['대학생', '회사원', '간호사', '취업 준비', '대학원생']), service: chance(.3) ? pick(['기드온 찬양팀', '밀알선교팀', '영유치부 교사']) : '' });
   }
   for (let i = 0; i < 4; i++) {             // 삼대가 함께 사는 가정
     const h = house(), sur = pick(SUR), age = int(38, 48), dad = grown(h, sur, '남', age, '세대주'); grown(h, pick(SUR), '여', age - int(0, 4), '배우자');

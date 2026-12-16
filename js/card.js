@@ -202,7 +202,7 @@ function cardHTML(vm) {
       ${L('전화(집)')}${V(3, inp('h|tel', h.tel, { n: 'phone', label: '전화(집)' }) + sub('E-mail', inp(b('email'), p.email, { label: 'E-mail' }), 'wide'))}
       ${L('봉사기관')}${V(3, sub('①', inp(b('service1'), s1, { label: '봉사기관 ①' })) + sub('②', inp(b('service2'), s2, { label: '봉사기관 ②' })))}
       ${L('주소')}${V(3, !ed && h.address ? `<a class="f addr" href="${esc(mapURL(h.address))}" target="_blank" rel="noopener noreferrer" title="구글 지도에서 보기(동 · 호수는 보내지 않습니다)">${esc(h.address)}</a>` : inp('h|address', h.address, { label: '주소' }))}
-      ${L('신앙경력')}${V(3, area(b('career'), p.career, '신앙경력'))}
+      ${L('수상경력')}${V(3, area(b('career'), p.career, '수상경력'))}
       ${L('직장')}${V(3, inp(b('job'), p.job, { label: '직장' }) + sub('직위/', inp(b('pos'), p.pos, { label: '직위' })) + sub('☎', inp(b('jobTel'), p.jobTel, { n: 'phone', label: '직장 전화' })))}
       ${L('취미')}${V(1, inp(b('hobby'), p.hobby, { label: '취미' }))}
       ${L('학력')}${V(1, inp(b('edu'), p.edu, { label: '학력' }))}
@@ -644,7 +644,7 @@ function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인
     <tr><th>이름</th><td class="l"><span class="h2"><small>한글</small><b>${e(s.name)}</b></span><span class="h2"><small>한문</small>${e(s.hanja)}</span></td><th>성별</th><td>${e(s.sex)}</td><th>생년월일</th><td colspan="3">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="2" rowspan="4" class="photo">${photo ? `<img src="${photo}" alt="">` : '사진'}</td></tr>
     <tr><th>휴대폰</th><td class="l">${e(s.phone)}</td><th>주거환경</th><td>${e(h.housing)}</td><th>신급</th><td>${e(s.faith)}</td><th>직분</th><td>${e(s.office)}</td></tr>
     <tr><th>전화(집)</th><td colspan="3" class="l"><span class="h2">${e(h.tel)}</span><span class="h2"><small>E-mail</small>${e(s.email)}</span></td><th>봉사기관</th><td colspan="3" class="l"><span class="h2"><small>①</small>${e(sv1)}</span><span class="h2"><small>②</small>${e(sv2)}</span></td></tr>
-    <tr><th>주소</th><td colspan="3" class="l">${e(h.address)}</td><th>신앙경력</th><td colspan="3" class="l">${e(s.career)}</td></tr>
+    <tr><th>주소</th><td colspan="3" class="l">${e(h.address)}</td><th>수상경력</th><td colspan="3" class="l">${e(s.career)}</td></tr>
     <tr><th>직장</th><td colspan="3" class="l"><span class="h3">${e(s.job)}</span><span class="h3"><small>직위/</small>${e(s.pos)}</span><span class="h3"><small>☎</small>${e(s.jobTel)}</span></td><th>취미</th><td>${e(s.hobby)}</td><th>학력</th><td>${e(s.edu)}</td><th>인도자</th><td>${e(s.guide)}</td></tr>
   </table>
   <table class="kc-f"><colgroup><col style="width:${KCOLS[0]}%"><col style="width:9%"><col style="width:7%"><col style="width:4.5%"><col style="width:10.5%"><col style="width:4.5%"><col style="width:7%"><col style="width:7.5%"><col style="width:10%"><col style="width:8%"><col style="width:6.5%"><col></colgroup>
