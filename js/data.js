@@ -79,7 +79,7 @@ function applyBundle(b) {
   reindex();
   const key = p => (p.birth && p.birth.length >= 10 ? String(p.name).replace(/\s/g, '') + '|' + p.birth : '');
   const have = new Map(); DB.people.forEach(p => { const k = key(p); if (k && !have.has(k)) have.set(k, p); });
-  const usedNo = new Set(DB.people.map(p => p.no).filter(Boolean));
+  const usedNo = new Set(DB.people.map(p => noKey(p.no)).filter(Boolean)); b.people.forEach(p => { p.no = normNo(p.no); });
   const res = { houses: 0, people: 0, filled: 0, joined: 0, visits: 0 }, now = nowISO(), touch = hid => { const h = DB.houses.find(x => x.id === hid); if (h) h.updated = now; };
   const byH = new Map(), visH = new Map();
   b.people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
@@ -87,7 +87,7 @@ function applyBundle(b) {
   for (const h of b.houses) {
     const inc = byH.get(h.id) || []; if (!inc.length) continue;
     const dup = inc.map(p => have.get(key(p)) || null), fresh = inc.filter((p, i) => !dup[i]);
-    inc.forEach((p, i) => { const e = dup[i]; if (!e) return; let ch = false; for (const k in p) { if (['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'no'].includes(k)) continue; if (p[k] && !e[k]) { e[k] = p[k]; ch = true; } } if (p.no && !e.no && !usedNo.has(p.no)) { e.no = p.no; usedNo.add(p.no); ch = true; } if (ch) { res.filled++; touch(e.hid); } });
+    inc.forEach((p, i) => { const e = dup[i]; if (!e) return; let ch = false; for (const k in p) { if (['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'no'].includes(k)) continue; if (p[k] && !e[k]) { e[k] = p[k]; ch = true; } } if (p.no && !e.no && !usedNo.has(noKey(p.no))) { e.no = p.no; usedNo.add(noKey(p.no)); ch = true; } if (ch) { res.filled++; touch(e.hid); } });
     if (!fresh.length) {
       const e = dup.find(Boolean), H = DB.houses.find(x => x.id === e.hid);
       if (H) ['address', 'tel', 'housing'].forEach(k => { if (!H[k] && h[k]) { H[k] = h[k]; H.updated = now; } });
@@ -95,7 +95,7 @@ function applyBundle(b) {
       continue;
     }
     h.updated = now; DB.houses.push(h); res.houses++;
-    fresh.forEach(p => { if (p.no && usedNo.has(p.no)) p.no = ''; if (p.no) usedNo.add(p.no); DB.people.push(p); const k = key(p); if (k) have.set(k, p); res.people++; });
+    fresh.forEach(p => { if (p.no && usedNo.has(noKey(p.no))) p.no = ''; if (p.no) usedNo.add(noKey(p.no)); DB.people.push(p); const k = key(p); if (k) have.set(k, p); res.people++; });
     const dupSet = new Set(dup.filter(Boolean));
     new Set([...dupSet].map(e => e.hid)).forEach(oh => {
       const mem = DB.people.filter(x => x.hid === oh); if (!mem.length || !mem.every(x => dupSet.has(x))) return;

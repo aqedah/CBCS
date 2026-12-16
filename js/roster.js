@@ -33,8 +33,8 @@ function rosterRows() {
     if (f.faith === '@bap') { if (!BAPTIZED.includes(p.faith)) return false; } else if (f.faith === '@none') { if (p.faith) return false; } else if (f.faith && p.faith !== f.faith) return false;
     if (f.sex && p.sex !== f.sex) return false;
     if (f.bmonth && +p.birth.slice(5, 7) !== +f.bmonth) return false;
-    if (f.madeYear && p.made.slice(0, 4) !== f.madeYear) return false;
-    if (f.noNo && p.no) return false;   // 번호가 빈 사람 = 종이 카드와 아직 맞춰 보지 않은 사람
+    if (f.madeYear && regYear(p) !== f.madeYear) return false;   // 작성일이 비었으면 번호의 연도(26-1 → 2026)
+    if (f.noNo && p.no) return false;   // 번호가 빈 사람(종이 카드에도 빠진 것이 많다)
     if (f.age1 !== '' || f.age2 !== '') { const a = ageOf(p.birth); if (a === '' || (f.age1 !== '' && a < +f.age1) || (f.age2 !== '' && a > +f.age2)) return false; }
     if (mt && !(mt.p(p) || mt.h(hOf(p)))) return false;
     return true;
@@ -42,7 +42,7 @@ function rosterRows() {
   const rank = (list, v) => { const i = list.indexOf(v); return i < 0 ? 999 : i; };
   const key = p => {
     if (sk === 'age') { const a = ageOf(p.birth); return a === '' ? null : a; }
-    if (sk === 'no') return p.no ? (/^\d+$/.test(p.no) ? +p.no : p.no) : null;
+    if (sk === 'no') { if (!p.no) return null; const a = noParts(p.no); return a ? a.y * 1e6 + a.n : /^\d+$/.test(p.no) ? +p.no : p.no; }   // 등록연도 → 등록번호 순
     if (sk === 'office') return p.office ? rank(DB.lists.offices, p.office) : null;
     if (sk === 'dept') return p.dept ? rank(DB.lists.depts, p.dept) : null;
     if (sk === 'mok') { const m = mokOf(p); return m ? pad(rank(DB.lists.depts, p.dept), 3) + m + ' ' + cellOf(p) : null; }
@@ -146,7 +146,7 @@ function statsData() {
   return {
     n: act.length, m: act.filter(p => p.sex === '남').length, f: act.filter(p => p.sex === '여').length, houses: new Set(act.map(p => p.hid)).size,
     bap: act.filter(p => BAPTIZED.includes(p.faith)).length,
-    reg: DB.people.filter(p => p.made.startsWith(y) && p.status !== '비교인').length, out: DB.people.filter(p => p.status === '비교인').length,
+    reg: DB.people.filter(p => regYear(p) === y && p.status !== '비교인').length, out: DB.people.filter(p => p.status === '비교인').length,
     gone: GONE.map(s => [s, DB.people.filter(p => p.status === s && p.statusDate.startsWith(y)).length]),
     dept: by(p => p.dept, DB.lists.depts), office: by(p => p.office, DB.lists.offices), faith: by(p => p.faith, DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
     age: by(p => { const a = ageOf(p.birth); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),

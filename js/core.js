@@ -93,7 +93,13 @@ function reindex() {
 const famOf = hid => IDX.fam.get(hid) || [];
 const headOf = hid => { const f = famOf(hid); return f.find(p => p.rel === '세대주') || f[0] || null; };   // 가정의 이름이 되는 사람(부서 계정에서는 요약으로만 보이는 부모일 수 있다)
 const houseName = hid => { const h = headOf(hid); return h && h.name ? h.name : '(이름 없음)'; };
-const nextNo = () => String(DB.people.reduce((m, p) => Math.max(m, /^\d+$/.test(p.no) ? +p.no : 0), 0) + 1);
+/* 카드 번호: 본래 "등록연도-등록번호"(예: 26-1)로 적는다. 종이 카드에는 빠진 것이 많으니 비워 둘 수 있고, 다른 꼴로 적혀 있으면 적힌 대로 둔다.
+   같은 번호인지 · 순서는 noKey / noParts로 본다(26-1 = 26-01 = 2026-1). 두 자리 연도는 올해보다 크면 1900년대 */
+const normNo = v => String(v == null ? '' : v).trim().replace(/\s*[-–—―‐‑−ㅡ]\s*/g, '-');
+const noParts = v => { const m = /^(\d{2}|\d{4})-(\d+)$/.exec(normNo(v)); if (!m) return null; const yy = +m[1] % 100; return { y: m[1].length === 4 ? +m[1] : (yy <= YEAR() % 100 ? 2000 : 1900) + yy, n: +m[2] }; };
+const noKey = v => { const t = normNo(v), a = noParts(t); return a ? `${a.y}-${a.n}` : /^\d+$/.test(t) ? String(+t) : t; };
+const nextNo = () => { const y = YEAR(); return `${String(y).slice(2)}-${DB.people.reduce((m, p) => { const a = noParts(p.no); return a && a.y === y ? Math.max(m, a.n) : m; }, 0) + 1}`; };   // 올해 번호의 다음 차례
+const regYear = p => (p.made ? p.made.slice(0, 4) : (a => (a ? String(a.y) : ''))(noParts(p.no)));   // 등록한 해: 작성일, 없으면 번호의 연도
 /* 목장 · 셀: 장년부는 목장(종이의 교구 칸) 아래 셀(구역 칸), 교회학교(장년부가 아닌 소속)는 부서(= 소속) 아래 목장(구역 칸) */
 const ADULT = '장년부';
 const isSchool = p => !!p.dept && p.dept !== ADULT;

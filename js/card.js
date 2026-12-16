@@ -24,14 +24,14 @@ function renderCardView() {
   renderList(); renderCard();
 }
 
-/* 찾기: 숫자는 번호(똑같이) · 전화(세 자리부터), 초성만 적으면 초성, 그 밖에는 이름 · 구역 · 주소 */
+/* 찾기: 26-1 같은 꼴은 카드 번호, 숫자는 번호 · 전화(세 자리부터), 초성만 적으면 초성, 그 밖에는 이름 · 목장 · 셀 · 주소 */
 function matcher(q) {
   q = String(q || '').trim(); if (!q) return null;
-  const digits = q.replace(/[\s-]/g, '');
-  if (/^\d+$/.test(digits)) { const tel = digits.length >= 3; return { p: p => p.no === digits || (tel && ((p.phone || '').replace(/\D/g, '').includes(digits) || (p.note || '').replace(/\D/g, '').includes(digits))), h: h => tel && (h.tel || '').replace(/\D/g, '').includes(digits) }; }
+  const digits = q.replace(/[\s-]/g, ''), nk = noKey(q), isNo = p => !!p.no && noKey(p.no) === nk;
+  if (/^\d+$/.test(digits)) { const tel = digits.length >= (/^\d{2}-\d+$/.test(normNo(q)) ? 5 : 3); return { p: p => isNo(p) || (tel && ((p.phone || '').replace(/\D/g, '').includes(digits) || (p.note || '').replace(/\D/g, '').includes(digits))), h: h => tel && (h.tel || '').replace(/\D/g, '').includes(digits) }; }
   if (/^[ㄱ-ㅎ]+$/.test(q)) return { p: p => chosung(p.name).includes(q), h: () => false };
   const l = q.toLowerCase();
-  return { p: p => (p.name || '').toLowerCase().includes(l) || (p.group || '').toLowerCase().includes(l) || (p.parish || '').toLowerCase().includes(l) || p.no === q, h: h => (h.address || '').toLowerCase().includes(l) };
+  return { p: p => (p.name || '').toLowerCase().includes(l) || (p.group || '').toLowerCase().includes(l) || (p.parish || '').toLowerCase().includes(l) || isNo(p), h: h => (h.address || '').toLowerCase().includes(l) };
 }
 function renderList() {
   const body = $('#list-body'); if (!body) return;
@@ -117,8 +117,8 @@ function emptyCardHTML() {
 function unitsHTML(p) {
   const b = k => `p|${p.id}|${k}`, school = isSchool(p), mates = DB.people.filter(x => x.id !== p.id && isSchool(x) === school && (!school || x.dept === p.dept));
   const uniq = k => [...new Set(mates.map(x => x[k]).filter(Boolean))].sort(ko), lock = !ME.all && !IDX.person.get(p.id), [n1, n2] = unitNames(p);   // 부서 계정이 새로 적는 사람은 그 부서로 고정
-  return `<div class="kl u1">${n1}</div><div class="kv u1">${school ? sel(b('dept'), p.dept, DB.lists.depts, '부서', lock) : inp(b('parish'), p.parish, { list: 'dl-parish', label: '목장' })}</div>
-    <div class="kl u2">${n2}</div><div class="kv u2">${inp(b('group'), p.group, { list: 'dl-groups', label: n2 })}</div>${school ? '' : dl('dl-parish', uniq('parish'))}${dl('dl-groups', uniq('group'))}`;
+  return `${M(n1, school ? sel(b('dept'), p.dept, DB.lists.depts, '부서', lock) : inp(b('parish'), p.parish, { list: 'dl-parish', label: '목장' }), 'u1')}
+    ${M(n2, inp(b('group'), p.group, { list: 'dl-groups', label: n2 }), 'u2')}${school ? '' : dl('dl-parish', uniq('parish'))}${dl('dl-groups', uniq('group'))}`;
 }
 /* 소속이 바뀌면 위의 두 칸 이름을 맞춘다(목장 · 셀 ↔ 부서 · 목장) */
 function deptChanged(p) {
@@ -130,6 +130,8 @@ function deptChanged(p) {
 }
 const svcOf = v => { const a = String(v || '').split(/\s*[,/]\s*/).filter(Boolean); return [a[0] || '', a.slice(1).join(', ')]; };   // 봉사기관 ① ②
 const sub = (tag, html, cls) => `<label class="sub ${cls || ''}"><i>${tag}</i>${html}</label>`;
+/* 표 위의 줄(번호 · 작성일 · 목장 · 셀): 표의 칸이 아니라 밑줄 그은 빈칸 — 표는 반듯한 네모로 두고, 자주 비어 있는 번호 · 작성일이 눈에 걸리지 않게 */
+const M = (t, html, cls) => `<label class="mf ${cls}"><span>${t}</span>${html}</label>`;
 /* 표의 칸: L = 이름표 칸(두 글자 이름은 종이처럼 벌려 쓴다), V = 적는 칸(n = 차지하는 세로줄 수). 세로줄 자리는 style.css의 .kgrid가 정한다 */
 const L = t => `<div class="kl${t.length === 2 ? ' w2' : ''}">${t}</div>`;
 const V = (n, html) => `<div class="kv" style="--s:${n}">${html}</div>`;
@@ -148,11 +150,10 @@ function cardHTML(vm) {
   </header>
   <div id="k-hint"></div>
   <section class="paper">
-    <div class="kgrid ktop">
-      ${L('번호')}${V(1, inp(b('no'), p.no, { ph: '다음 ' + nextNo(), label: '번호' }))}
+    <div class="khead">
+      <div class="kmeta">${M('번호', inp(b('no'), p.no, { ph: '다음 ' + nextNo(), label: '번호(등록연도-등록번호)' }), 'no')}${M('작성일', inp(b('made'), p.made, { n: 'date', ph: '연월일', label: '작성일' }), 'made')}</div>
       <div class="k-title">교인기록카드</div>
-      ${L('작성일')}${V(1, inp(b('made'), p.made, { n: 'date', ph: '연월일', label: '작성일' }))}
-      <div id="k-units">${unitsHTML(p)}</div>
+      <div class="kmeta r" id="k-units">${unitsHTML(p)}</div>
     </div>
     <div class="kgrid kform">
       ${L('이름')}${V(1, sub('한글', inp(b('name'), p.name, { cls: 'nm', label: '이름(한글)' })) + sub('한문', inp(b('hanja'), p.hanja, { label: '이름(한문)' })))}
@@ -278,11 +279,11 @@ async function saveCard2(d, next) {
   const real = () => d.fam.filter(p => !p.shadow);   // 그림자(부서 계정에서 요약만 보이는 가족)는 그대로 두고 저장하지 않는다
   real().forEach(p => {
     for (const k in p) if (typeof p[k] === 'string') p[k] = p[k].trim();
-    p.name = cleanName(p.name); p.sex = normSex(p.sex); ['birth', 'made', 'statusDate'].forEach(k => { p[k] = normDate(p[k]); }); p.phone = normPhone(p.phone); p.jobTel = normPhone(p.jobTel);
+    p.name = cleanName(p.name); p.no = normNo(p.no); p.sex = normSex(p.sex); ['birth', 'made', 'statusDate'].forEach(k => { p[k] = normDate(p[k]); }); p.phone = normPhone(p.phone); p.jobTel = normPhone(p.jobTel);
   });
   if (!owner.name) return fail('이름을 적어 주세요.', `[data-b="p|${owner.id}|name"]`);
   if (real().some(p => !p.name)) return fail('가족사항에 이름이 빈 줄이 있습니다. 이름을 적거나 그 줄을 지워 주세요.');
-  for (const p of real()) { if (!p.no) continue; const c = DB.people.find(x => x.no === p.no && x.id !== p.id && !adopted.has(x.id)) || real().find(x => x !== p && x.no === p.no); if (c) return fail(`번호 ${p.no}은(는) ${c.name}님의 카드가 쓰고 있습니다.`, p === owner ? `[data-b="p|${p.id}|no"]` : null); }
+  for (const p of real()) { if (!p.no) continue; const k = noKey(p.no), c = DB.people.find(x => x.no && noKey(x.no) === k && x.id !== p.id && !adopted.has(x.id)) || real().find(x => x !== p && x.no && noKey(x.no) === k); if (c) return fail(`번호 ${p.no}은(는) ${c.name}님의 카드가 쓰고 있습니다.`, p === owner ? `[data-b="p|${p.id}|no"]` : null); }
   /* 이미 다른 가정에 있는 사람(이름 + 생년월일이 같음)을 또 만들지 않게 묻는다 */
   const isNewP = p => !IDX.person.get(p.id), twin = p => (p.birth.length >= 10 ? DB.people.find(x => x.name === p.name && x.birth === p.birth && x.id !== p.id && x.hid !== d.h.id && !adopted.has(x.id)) : null);
   if (!d.dupOk) {
@@ -524,6 +525,8 @@ function bindCardEvents() {
 }
 
 /* ---------- 인쇄: 종이 교인기록카드 · 심방카드와 같은 자리에 같은 칸 ---------- */
+/* 인쇄한 카드의 세로줄 자리: 화면(style.css의 .kgrid)과 같은 비율 — 종이 카드를 재서 옮긴 것 */
+const KCOLS = [6.9, 29, 8.4, 7.7, 8.2, 9.8, 6, 8.5, 6.2, 9.3];
 function cardPrintHTML(hid, mid, photo) {
   const { h, fam, visits } = vmOf(hid), e = esc, s = fam.find(p => p.id === mid && !p.shadow) || ownerIn(fam) || P0(), others = fam.filter(p => p !== s);
   const [u1, u2] = unitNames(s), v1 = isSchool(s) ? s.dept : s.parish, v2 = s.group, [sv1, sv2] = svcOf(s.service);
@@ -532,21 +535,21 @@ function cardPrintHTML(hid, mid, photo) {
   const etc = p => [GONE.includes(p.status) ? `${p.status} ${p.statusDate}` : '', p.note, p.phone].filter(Boolean).join(' · ');
   const memo = [s.note && `기타: ${s.note}`, s.dept && !isSchool(s) && `소속: ${s.dept}`, ...fam.filter(p => GONE.includes(p.status)).map(p => `${p.name} ${p.status} ${p.statusDate} ${p.statusNote}`.trim())].filter(Boolean).join('\n');
   const front = `<section class="pg kc">
-  <div class="kc-head"><table class="kc-s"><tr><th>번호</th><td>${e(s.no)}</td></tr><tr><th>작성일</th><td>${e(s.made)}</td></tr></table><div class="pt">교인기록카드</div><table class="kc-s"><tr><th>${u1}</th><td>${e(v1)}</td><th>${u2}</th><td>${e(v2)}</td></tr></table></div>
-  <table class="kc-t"><colgroup>${'<col>'.repeat(24)}</colgroup>
-    <tr><th colspan="2">이름</th><td colspan="4"><small>한글</small><b>${e(s.name)}</b></td><td colspan="4"><small>한문</small>${e(s.hanja)}</td><th colspan="2">성별</th><td colspan="2">${e(s.sex)}</td><th colspan="2">생년월일</th><td colspan="5">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="3" rowspan="3" class="photo">${photo ? `<img src="${photo}" alt="">` : '사진'}</td></tr>
-    <tr><th colspan="2">휴대폰</th><td colspan="5">${e(s.phone)}</td><th colspan="2">주거환경</th><td colspan="3">${e(h.housing)}</td><th colspan="2">신급</th><td colspan="3">${e(s.faith)}</td><th colspan="2">직분</th><td colspan="2">${e(s.office)}</td></tr>
-    <tr><th colspan="2">전화(집)</th><td colspan="4">${e(h.tel)}</td><th colspan="2">E-mail</th><td colspan="5">${e(s.email)}</td><th colspan="2">봉사기관</th><td colspan="6" class="l"><small>①</small>${e(sv1)}${sv2 ? ` <small>②</small>${e(sv2)}` : ''}</td></tr>
-    <tr><th colspan="2">주소</th><td colspan="11" class="l">${e(h.address)}</td><th colspan="2">신앙경력</th><td colspan="9" class="l">${e(s.career)}</td></tr>
-    <tr><th colspan="2">직장</th><td colspan="5" class="l">${e(s.job)}${s.pos ? ` <small>직위/</small>${e(s.pos)}` : ''}</td><th>☎</th><td colspan="3">${e(s.jobTel)}</td><th colspan="2">취미</th><td colspan="3">${e(s.hobby)}</td><th colspan="2">학력</th><td colspan="2">${e(s.edu)}</td><th colspan="2">인도자</th><td colspan="2">${e(s.guide)}</td></tr>
+  <div class="kc-head"><div class="kc-m"><span><i>번호</i><b>${e(s.no)}</b></span><span><i>작성일</i><b>${e(s.made)}</b></span></div><div class="pt">교인기록카드</div><div class="kc-m r"><span><i>${u1}</i><b>${e(v1)}</b></span><span><i>${u2}</i><b>${e(v2)}</b></span></div></div>
+  <table class="kc-t"><colgroup>${KCOLS.map(w => `<col style="width:${w}%">`).join('')}</colgroup>
+    <tr><th>이름</th><td class="l"><span class="h2"><small>한글</small><b>${e(s.name)}</b></span><span class="h2"><small>한문</small>${e(s.hanja)}</span></td><th>성별</th><td>${e(s.sex)}</td><th>생년월일</th><td colspan="3">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="2" rowspan="4" class="photo">${photo ? `<img src="${photo}" alt="">` : '사진'}</td></tr>
+    <tr><th>휴대폰</th><td class="l">${e(s.phone)}</td><th>주거환경</th><td>${e(h.housing)}</td><th>신급</th><td>${e(s.faith)}</td><th>직분</th><td>${e(s.office)}</td></tr>
+    <tr><th>전화(집)</th><td colspan="3" class="l"><span class="h2">${e(h.tel)}</span><span class="h2"><small>E-mail</small>${e(s.email)}</span></td><th>봉사기관</th><td colspan="3" class="l"><span class="h2"><small>①</small>${e(sv1)}</span><span class="h2"><small>②</small>${e(sv2)}</span></td></tr>
+    <tr><th>주소</th><td colspan="3" class="l">${e(h.address)}</td><th>신앙경력</th><td colspan="3" class="l">${e(s.career)}</td></tr>
+    <tr><th>직장</th><td colspan="3" class="l"><span class="h3">${e(s.job)}</span><span class="h3"><small>직위/</small>${e(s.pos)}</span><span class="h3"><small>☎</small>${e(s.jobTel)}</span></td><th>취미</th><td>${e(s.hobby)}</td><th>학력</th><td>${e(s.edu)}</td><th>인도자</th><td>${e(s.guide)}</td></tr>
   </table>
-  <table class="kc-f"><colgroup><col style="width:3.2%"><col style="width:9%"><col style="width:7%"><col style="width:4.5%"><col style="width:10.5%"><col style="width:4.5%"><col style="width:7%"><col style="width:7.5%"><col style="width:10%"><col style="width:8%"><col style="width:6.5%"><col></colgroup>
+  <table class="kc-f"><colgroup><col style="width:${KCOLS[0]}%"><col style="width:9%"><col style="width:7%"><col style="width:4.5%"><col style="width:10.5%"><col style="width:4.5%"><col style="width:7%"><col style="width:7.5%"><col style="width:10%"><col style="width:8%"><col style="width:6.5%"><col></colgroup>
     <tr><th rowspan="${Math.max(others.length, 8) + 1}" class="vert">가<br>족<br>사<br>항</th><th>이름</th><th>관계</th><th>성별</th><th>생년월일</th><th>음양</th><th>신급</th><th>직분</th><th>직업</th><th>학력</th><th>종교</th><th>기타</th></tr>
     ${others.map(p => `<tr><td class="b">${e(p.name)}</td><td>${e(p.rel)}</td><td>${e(p.sex)}</td><td class="nw">${e(p.birth)}</td><td>${p.birth ? (p.lunar ? '음' : '양') : ''}</td><td>${e(p.faith)}</td><td>${e(p.office)}</td><td>${e(p.job)}</td><td>${e(p.edu)}</td><td>${e(p.religion || (p.status === '비교인' ? '' : '기독교'))}</td><td class="l">${e(etc(p))}</td></tr>`).join('')}${blank(8 - others.length, 11)}
   </table><div class="pfoot">${e(DB.church)} · 출력 ${today()}</div></section>`;
   if (!visits.length && !memo) return front;
   return front + `<section class="pg kc">
-  <div class="kc-head"><span class="kc-who">번호 ${e(s.no)} · ${e(s.name)}</span><div class="pt">심방카드</div><span class="kc-who"></span></div>
+  <div class="kc-head"><span class="kc-who">${s.no ? `번호 ${e(s.no)} · ` : ''}${e(s.name)}</span><div class="pt">심방카드</div><span class="kc-who"></span></div>
   <table class="kc-v"><colgroup><col style="width:12%"><col style="width:10%"><col style="width:11%"><col style="width:6%"><col style="width:35%"><col></colgroup>
     <thead><tr><th>심방년월일</th><th>심방자</th><th colspan="2">성경 · 찬송</th><th>심방소견</th><th>기도요청제목</th></tr></thead>
     <tbody>${visits.map(v => `<tr><td class="nw">${e(v.date)}</td><td>${e(v.by)}</td><td>${e(v.bible)}</td><td>${e(v.hymn)}</td><td class="l">${e(v.text)}</td><td class="l">${e(v.pray)}</td></tr>`).join('')}${blank(10 - visits.length, 6)}</tbody></table>

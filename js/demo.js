@@ -63,6 +63,11 @@ function makeDemo() {
   db.houses.filter((_, i) => i % 3 === 0).forEach((h, i) => {
     for (let k = 0; k <= i % 2; k++) db.visits.push({ id: uid(), hid: h.id, date: past(Y - k, int(1, 11)), by: pick(['담임목사', '교구 목사', '청년부 전도사']), bible: pick(['시 23:1-6', '요 15:1-8', '빌 4:6-7', '롬 8:28', '수 1:9']), hymn: String(int(20, 580)), text: pick(TXT), pray: pick(['자녀의 진학과 믿음', '가족 구원', '건강 회복', '직장과 사업', '새 집에서의 신앙생활', '']) });
   });
+  /* 번호는 "등록연도-등록번호"(26-1). 실제 종이 카드처럼 번호 · 작성일이 빠진 카드를 많이 섞어 둔다(올해 등록한 사람은 다 적혀 있다) */
+  const seq = {};
+  db.people.filter(p => p.no).sort((a, b) => (a.made < b.made ? -1 : a.made > b.made ? 1 : 0)).forEach((p, i) => {
+    const y = p.made.slice(0, 4), old = +y !== Y; seq[y] = (seq[y] || 0) + 1; p.no = old && i % 5 < 3 ? '' : `${y.slice(2)}-${seq[y]}`; if (old && i % 4 === 1) p.made = '';
+  });
   db.houses.forEach(h => { delete h.mok; delete h.cell; });
   return db;
 }
