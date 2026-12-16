@@ -226,6 +226,11 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .filters label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px}
 .cols{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}
 .cols label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.pv-res{margin:6px 0 2px;padding:6px 10px;background:var(--tint);border-radius:6px;font-size:13px}
+.pv-near{margin:8px 0;padding:8px 10px;border:1px solid #d9c07a;background:#fffaf0;border-radius:6px;font-size:13px}
+.pv-near label{display:block;padding:3px 0;cursor:pointer}
+.pv-near input{margin-right:6px;vertical-align:-2px}
+.pv-all tr.near td{background:#fffaf0}
 .pv-all{max-height:340px;overflow:auto}
 .pv-all td{padding:0 7px;height:28px;vertical-align:middle;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .pv-all tr.hd td{border-top:2px solid var(--line)}

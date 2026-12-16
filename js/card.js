@@ -210,7 +210,7 @@ function famRow(p) {
     <td>${inp(b('birth'), p.birth, o({ n: 'date', label: '생년월일' }))}</td><td class="c">${ro ? '' : lunBtn(p)}</td>
     <td>${inp(b('faith'), p.faith, o({ list: 'dl-faiths', label: '신급' }))}</td><td>${inp(b('office'), p.office, o({ list: 'dl-offices', label: '직분' }))}</td>
     <td>${inp(b('job'), p.job, o({ label: '직업' }))}</td><td>${inp(b('edu'), p.edu, o({ label: '학력' }))}</td><td>${inp(b('religion'), p.religion, o({ list: 'dl-religion', label: '종교' }))}</td>
-    <td>${inp(b('note'), p.note, o({ label: '기타' }))}</td><td>${inp(b('phone'), p.phone, o({ n: 'phone', label: '휴대폰' }))}</td>
+    <td>${inp(b('note'), ro ? (p.dept || '') : p.note, o({ label: ro ? '소속' : '기타' }))}</td><td>${inp(b('phone'), p.phone, o({ n: 'phone', label: '휴대폰' }))}</td>
     <td class="x">${canDel ? `<button type="button" class="xbtn" data-act="del-person" title="이 줄 지우기" aria-label="${esc(p.name)} 줄 지우기">×</button>` : (!S.editing && p.status !== '재적' ? `<span class="tag warn">${esc(p.status)}</span>` : '')}</td></tr>`;
 }
 function visitsHTML(vm) {
@@ -349,7 +349,7 @@ async function saveCard2(d, next) {
   const done = commit();
   if ($('#list-body')) renderList();
   if (next) await ACT['new-card'](); else keepScroll(renderCard);
-  const tell = [youth.length && `${youth.join(', ')}님은 미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다. 혼인하셨으면 소속을 장년부로 바꿔 주세요.`, deacon.length && `${deacon.join(', ')}님은 집사 임명을 받은 분이라 장년부로 옮겼습니다.`].filter(Boolean);
+  const tell = [youth.length && `${youth.join(', ')}님은 미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다. 혼인 · 사별 · 이혼하신 분이면 소속을 장년부로 바꿔 주세요.`, deacon.length && `${deacon.join(', ')}님은 집사 임명을 받은 분이라 장년부로 옮겼습니다.`].filter(Boolean);
   markList(); done.then(ok => { if (ok) toast(['저장했습니다.', ...tell].join(' '), '', tell.length ? 9000 : 0); });
   return true;
 }
@@ -364,7 +364,7 @@ function setBound(b, val) {
   else if (t === 'v') { const v = d.visits.find(x => x.id === id); if (v) v[k] = val; }
   S.dirty = true;
 }
-function afterField(el) {   // 고친 칸에 따라 옆에 보이는 것만 살짝 맞춘다(화면을 다시 그리지 않음)
+function afterField(el, typing) {   // 고친 칸에 따라 옆에 보이는 것만 살짝 맞춘다(화면을 다시 그리지 않음). typing = 아직 치는 중(칸을 떠나기 전)
   const [t, id, k] = el.dataset.b.split('|'); if (t !== 'p' || id !== S.mid) return;
   const p = S.draft.fam.find(x => x.id === id); if (!p) return;
   if (k === 'name') { $('#card-title').textContent = p.name || '새 카드'; drawHint(); }
@@ -373,7 +373,7 @@ function afterField(el) {   // 고친 칸에 따라 옆에 보이는 것만 살�
     if (!p.dept && p.status !== '비교인' && ME.all && !youthAge(p)) { p.dept = guessDept(p, S.draft.fam); deptChanged(p); }   // 만 19~39세는 가족사항까지 적은 뒤(저장할 때) 정한다
   }
   if (k === 'dept') deptChanged(p);
-  if (k === 'parish' && !p.dept && DB.lists.depts.includes(p.parish) && (ME.all || p.parish === ME.dept)) {   // 교구 자리에 부서 이름(청년부, 초등부 …)을 적으면 그 소속이 된다
+  if (k === 'parish' && !typing && !p.dept && DB.lists.depts.includes(p.parish) && (ME.all || p.parish === ME.dept)) {   // 교구 자리에 부서 이름(청년부, 초등부 …)을 적고 칸을 떠나면 그 소속이 된다(치는 도중에는 바꾸지 않는다 — 한글을 조합하는 중일 수 있다)
     p.dept = p.parish; p.parish = ''; deptChanged(p); setTimeout(() => focusSel(`[data-b="p|${p.id}|group"]`), 0);
   }
   if (k === 'status') { const sd = $(`[data-b="p|${id}|statusDate"]`); if (GONE.includes(p.status) && !p.statusDate) { p.statusDate = today(); if (sd) sd.value = p.statusDate; } if (!GONE.includes(p.status)) { p.statusDate = ''; if (sd) sd.value = ''; } }
@@ -518,7 +518,7 @@ function bindCardEvents() {
     const el = e.target; if (!S.editing || !el.dataset || !el.dataset.b) return;
     setBound(el.dataset.b, el.value);
     if (el.tagName === 'TEXTAREA') grow(el);
-    if (!el.dataset.n) afterField(el);
+    if (!el.dataset.n) afterField(el, true);
   });
   main.addEventListener('change', e => {
     const el = e.target; if (!S.editing || !el.dataset || !el.dataset.b) return;

@@ -433,6 +433,8 @@ def run(pw):
     ok('혼자 등록한 미혼 청년은 청년부로 들어가고, 그렇게 넣었다고 알려 준다', toast('미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다'))
     r = ev("(p => [p.dept, p.parish, p.group])(DB.people.find(p => p.name === '미혼청년'))")
     ok('적혀 있던 장년 목장 · 셀은 청년부로 가져가지 않는다', r == ['청년부', '', ''], r)
+    ok('기타에 사별 · 이혼이라고 적혀 있으면 혼자 등록한 분도 장년부("부모 이혼" · "결혼: 미혼"은 아니다)', ev("""['사별', '이혼', '기혼 / 메모', '메모 / 사별(2020)', '결혼: 2015-05-05', '부모 이혼', '결혼: 미혼', ''].map(n => guessDept({ id: 'x', name: '가', rel: '세대주', note: n, birth: (YEAR() - 30) + '-01-01' }, []))""")
+       == ['장년부', '장년부', '장년부', '장년부', '장년부', '청년부', '청년부', '청년부'])
     ok('집사 임명을 받은 분은 마흔이 안 되어도 장년부(안수집사 · 권사 포함, 성도 · 전도사는 그대로)', ev("""['집사', '안수집사', '권사', '성도', '전도사', ''].map(o => guessDept({ id: 'x', name: '가', rel: '세대주', office: o, birth: (YEAR() - 30) + '-01-01' }, []))""")
        == ['장년부', '장년부', '장년부', '청년부', '청년부', '청년부'])
     page.click('[data-act="edit"]')
@@ -845,6 +847,62 @@ def run(pw):
         n2 = ev("({h: DB.houses.length, p: DB.people.length, v: DB.visits.length, ref: famOf(DB.people.find(p => p.name === '깨참조').hid).map(p => p.name), yr: DB.people.filter(p => p.name === '깨연도').length})")
         ok('같은 엑셀을 또 가져와도 가정 · 사람 · 심방이 늘지 않는다(생년만 있는 사람, 배우자 · 부 칸에서 만든 사람 포함)', [n2['h'], n2['p'], n2['v']] == [g['n']['h'], g['n']['p'], g['n']['v']] and n2['ref'] == ['깨참조', '깨배필', '깨부친'] and n2['yr'] == 1, (g['n'], n2))
 
+    section('예전 교적 엑셀 — 다른 사람을 합치지 않는다(이름이 같은 부자 · 같은 전화 · 가릴 수 없는 가족 · 이미 있는 가정)')
+    HEAD3 = ['그룹', '이름', '성별', '생년', '월', '일', '교회직분', '신앙세대주', '세대주와의관계', '핸드폰', '지번 주소', '결혼', '특이사항']
+    V = lambda n: f'가상시 검증구 검증로 {n}'
+    def Q(name, n, by='', rel='본인', head=None, tel='', wed='', memo='', addr=None):
+        return ['', name, '남', by, '1' if by else '', '1' if by else '', '', name if head is None else head, rel, ('010-0000-' + tel) if tel else '', V(n) if addr is None else addr, wed, memo]
+    def paste(rows, go=True):
+        page.click('.tab[data-view="data"]')
+        page.fill('#d-paste', '\n'.join('\t'.join(r) for r in [HEAD3] + rows))
+        page.wait_for_selector('#pv-xls [data-go]')
+        pv = page.inner_text('#pv-xls')
+        if go:
+            page.click('#pv-xls [data-go]')
+            toast('가져왔습니다')
+        return pv
+    fam3 = lambda n: ev("(n => DB.people.filter(p => p.name === n).map(p => [p.birth, p.rel, p.phone.slice(-4), famOf(p.hid).map(x => x.name + ':' + x.rel).join(' ')]).sort())('%s')" % n)
+    pv = paste([
+        Q('검반쪽', 101, '1960', tel='0101'), Q('검반쪽', 101, rel='아들', head='검반쪽', tel='0102'),          # 이름이 같은 부자, 아버지만 생일
+        Q('검무일', 103, tel='0105'), Q('검무일', 103, rel='아들', head='검무일', tel='0106'),                   # 둘 다 생일 없음
+        Q('검역순', 141, tel='0141', memo='부표식'), Q('검역순', 141, '1992', rel='아들', head='검역순', tel='0142', memo='자표식'),   # 아들만 생일
+        Q('검공유', 104, '1970', tel='0111'), Q('검공유', 105, tel='0111'),                                     # 다른 주소, 같은 전화, 한쪽만 생일
+        Q('검공폰', 143, tel='0143'), Q('검공폰', 144, tel='0143'),                                             # 다른 주소, 같은 전화, 생일 없음
+        Q('검세집', 111, '1950'), Q('검세집', 112, '1960'), Q('검세집', 113, '1970'),
+        Q('검세딸', 0, '2000', rel='딸', head='검세집', addr=''), Q('검확딸', 113, '2001', rel='딸', head='검세집'),   # 주소 없는 딸은 어느 집인지 가릴 수 없다
+        Q('검혼인', 120, str(Yn - 30), wed='혼인'), Q('검사별', 121, str(Yn - 30), wed='사별'), Q('검미혼', 122, str(Yn - 30), wed='미혼'),
+        Q('검하나', 161, '1971'), Q('검같자', 161, '2003', rel='아들', head='검하나', tel='0161'),               # 세대주가 다른 두 가정, 같은 주소, 아들 이름이 같음
+        Q('검두집', 161, '1972'), Q('검같자', 161, rel='아들', head='검두집', tel='0162'),
+        Q('검단독', 171, '1975'), Q('검오타', 181, '1975'),
+    ], go=False)
+    plan = ev("(() => { const m = /가져오면 새 가정 (\\d+) · 새로 넣는 사람 (\\d+)명/.exec(document.querySelector('#pv-xls .pv-res').textContent); return [+m[1], +m[2]]; })()")
+    before = ev("({h: DB.houses.length, p: DB.people.length})")
+    page.click('#pv-xls [data-go]')
+    toast('가져왔습니다')
+    after = ev("({h: DB.houses.length, p: DB.people.length})")
+    ok('미리 보기의 "가져오면" 숫자가 실제로 저장된 것과 같다', [after['h'] - before['h'], after['p'] - before['p']] == plan and plan == [18, 24], (plan, before, after))
+    ok('이름이 같은 부자는 생일이 한쪽에만 있어도(없어도) 두 사람으로 둔다', fam3('검반쪽') == [['', '아들', '0102', '검반쪽:세대주 검반쪽:아들'], ['1960-01-01', '세대주', '0101', '검반쪽:세대주 검반쪽:아들']]
+       and [x[:3] for x in fam3('검무일')] == [['', '세대주', '0105'], ['', '아들', '0106']], [fam3('검반쪽'), fam3('검무일')])
+    r = ev("DB.people.filter(p => p.name === '검역순').map(p => [p.rel, p.birth, p.phone.slice(-4), p.note, p.dept]).sort()")
+    ok('아들의 생일 · 전화가 아버지 카드에 섞이지 않는다', r == [['세대주', '', '0141', '부표식', ''], ['아들', '1992-01-01', '0142', '자표식', '청년부']], r)
+    ok('주소가 다른 동명이인은 전화가 같아도 한 파일 안에서는 합치지 않는다', [len(fam3('검공유')), len(fam3('검공폰')), ev("new Set(DB.people.filter(p => p.name === '검공유' || p.name === '검공폰').map(p => p.hid)).size")] == [2, 2, 4])
+    r = ev("(() => { const P = n => DB.people.find(p => p.name === n), f = p => famOf(p.hid).map(x => x.name).join(' '); return [DB.people.filter(p => p.name === '검세집').map(p => p.birth.slice(0, 4) + ':' + f(p)).sort(), f(P('검세딸')), P('검세딸').note]; })()")
+    ok('어느 세대주의 가족인지 가릴 수 없으면 아무 가정에도 넣지 않고 따로 두며 알려 준다', r[0] == ['1950:검세집', '1960:검세집', '1970:검세집 검확딸'] and r[1] == '검세딸' and '확인 필요' in r[2] and '따로 둔 사람 1명: 검세딸' in pv, (r, pv[:300]))
+    r = ev("['검혼인', '검사별', '검미혼'].map(n => DB.people.find(p => p.name === n).dept)")
+    ok('결혼 칸: 혼인 · 사별은 장년부, "미혼"은 청년부', r == ['장년부', '장년부', '청년부'], r)
+    ok('세대주가 다른 두 가정은 주소와 자녀 이름이 같아도 합쳐지지 않는다', fam3('검같자') == [['', '아들', '0162', '검두집:세대주 검같자:아들'], ['2003-01-01', '아들', '0161', '검하나:세대주 검같자:아들']], fam3('검같자'))
+    pv = paste([Q('검단딸', 171, '2008', rel='딸', head='검단독')])
+    r = ev("(p => [famOf(p.hid).map(x => x.name + ':' + x.rel).join(' '), p.note])(DB.people.find(p => p.name === '검단딸'))")
+    ok('세대주가 이번 명단에 없어도 교적부에 이미 있으면 그 가정에 넣는다', r == ['검단독:세대주 검단딸:딸', ''] and '교적부에 이미 있어' in pv and '있던 검단독 가정에 더함' in pv, (r, pv[-300:]))
+    pv = paste([Q('검오타', 181, tel='0124', memo='타가정표식'), Q('검오아', 181, '2007', rel='아들', head='검오타')], go=False)
+    ok('이름 · 주소만으로 이미 있는 사람으로 본 경우는 미리 보기에서 묻는다', '같은 사람인지 확인해 주세요 (1명)' in pv and '이미 있는 검오타 1975-01-01' in pv and page.locator('#pv-xls [data-near]').count() == 1 and '새 가정 0' in page.inner_text('#pv-xls .pv-res'), pv[:400])
+    page.uncheck('#pv-xls [data-near]')
+    page.wait_for_function("() => /새 가정 1 · 새로 넣는 사람 2명/.test(document.querySelector('#pv-xls .pv-res').textContent)")
+    page.click('#pv-xls [data-go]')
+    toast('가져왔습니다')
+    r = ev("DB.people.filter(p => p.name === '검오타').map(p => [p.birth, p.phone.slice(-4), p.note, famOf(p.hid).map(x => x.name).join(' ')]).sort()")
+    ok('"다른 사람"으로 표시를 끄면 이미 있던 사람은 그대로 두고 새 가정으로 넣는다', r == [['', '0124', '타가정표식', '검오타 검오아'], ['1975-01-01', '', '', '검오타']], r)
+
     section('예전 교적 엑셀 — 파일(.xlsx, "전체" 시트, 날짜 칸)')
     try:
         b64 = ev("""async rows => { const X = await loadXLSX(), wb = X.utils.book_new();
@@ -1148,7 +1206,7 @@ def run(pw):
     page.wait_for_selector('.card.ro')
     rows = ev("[...document.querySelectorAll('.fam tbody tr')].map(tr => [...tr.querySelectorAll('input')].map(i => i.value))")
     ok('카드의 주인은 내 부서 학생', page.inner_text('#card-title') == '부서초등' and units() == '부서,목장')
-    ok('부모 · 다른 부서 형제는 이름 · 관계 · 휴대폰만 보인다', [r[0] for r in rows] == ['부서아빠', '부서엄마', '부서중등'] and rows[0] == ['부서아빠', '세대주', '', '', '', '', '', '', '', '', '010-0000-1100'] and rows[2][3] == '' and rows[2][-1] == '010-0000-4400', rows)
+    ok('부모 · 다른 부서 형제자매도 모두 보인다 — 이름 · 관계 · 소속 · 휴대폰만(생년월일 같은 카드의 칸은 안 보인다)', [r[0] for r in rows] == ['부서아빠', '부서엄마', '부서중등'] and rows[0] == ['부서아빠', '세대주', '', '', '', '', '', '', '', '장년부', '010-0000-1100'] and rows[2] == ['부서중등', '딸', '', '', '', '', '', '', '', '중고등부', '010-0000-4400'], rows)
     ok('심방카드와 "정리" 메뉴가 없다', '심방카드' not in page.inner_text('#pane-card') and page.locator('[data-act="card-menu"]').count() == 0 and page.locator('[data-act="add-visit"]').count() == 0)
     page.click('.fam tbody tr:nth-child(1)')
     ok('부모 줄을 눌러도 카드가 열리지 않는다', toast('전체 계정에서만') and page.inner_text('#card-title') == '부서초등')

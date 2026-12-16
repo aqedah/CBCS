@@ -133,7 +133,10 @@ const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(k
    - 집사 임명을 받으면(그 위 직분 포함) 마흔이 안 되었어도 장년부(isDeacon).
    - 미혼인지는 교적부에 칸이 없어서 가족사항으로 짐작한다(seemsMarried). married = 가져오는 자료에 배우자 · 결혼 칸이 적혀 있을 때 */
 const REL_SPOUSE = ['배우자', '처', '남편', '부인', '아내'], REL_ELDER = ['부', '모', '아버지', '어머니', '조부', '조모', '할아버지', '할머니', '장인', '장모', '시부', '시모'], REL_CHILD = ['아들', '딸', '자녀', '며느리', '사위', '손자', '손녀'];
-const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며느리 · 사위로 적혀 있거나, 세대주인데 가족사항에 배우자 · 자녀가 있으면 혼인한(했던) 분으로 본다
+/* 기타 칸에 혼인한(했던) 것이 적혀 있는가: "사별", "이혼", "기혼" …으로 시작하는 토막이나 "결혼: …"(미혼이 아닌 것). "부모 이혼"처럼 다른 말 뒤에 붙은 것은 보지 않는다 */
+const marriedNote = p => String(p.note || '').split(/\s*[/,;\n]\s*/).some(t => /^(사별|이혼|기혼|재혼|혼인)/.test(t) || (/^결혼\s*[:：]/.test(t) && !/미혼|비혼|독신|없음/.test(t)));
+const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며느리 · 사위로 적혀 있거나, 세대주인데 가족사항에 배우자 · 자녀가 있거나, 기타에 사별 · 이혼이 적혀 있으면 혼인한(했던) 분으로 본다
+  if (marriedNote(p)) return true;
   const r = p.rel || '', others = (fam || []).filter(x => x !== p && x.id !== p.id && x.name).map(x => x.rel || '');
   if (REL_SPOUSE.includes(r) || REL_ELDER.includes(r) || r === '며느리' || r === '사위') return true;
   if (r === '세대주' || !r) return others.some(o => REL_SPOUSE.includes(o) || REL_CHILD.includes(o));
