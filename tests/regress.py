@@ -10,9 +10,8 @@
 
 환경 변수(없어도 됨)
     CBCS_CHROME  쓸 크롬 실행 파일.  없으면 playwright가 깐 chromium
-    CBCS_XLSX    xlsx.full.min.js 의 로컬 사본.  없으면 인터넷(cdnjs)에서 받는다
 """
-import base64, json, os, pathlib, struct, sys, tempfile
+import base64, json, os, pathlib, struct, sys, tempfile, zlib
 from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765').rstrip('/')
@@ -30,6 +29,13 @@ def ok(name, cond, detail=''):
 
 def section(t):
     print(f'— {t}')
+
+
+def png(w, h, g=140):
+    """시험용 그림 파일(색이 서서히 바뀌는 사각형)."""
+    raw = b''.join(b'\x00' + b''.join(bytes((x * 255 // w, g, y * 255 // h)) for x in range(w)) for y in range(h))
+    chunk = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
 
 
 # ───────────── 청지기(dBase III) 파일을 지어내기 ─────────────
@@ -51,7 +57,7 @@ def dbf(path, fields, rows):
 
 def make_cc4():
     sed = dbf(TMP / 'sed._DB', [('DNUM', 6), ('SNAME', 10), ('ADD', 60), ('HTEL', 14), ('SM', 40)], [
-        {'DNUM': '1', 'SNAME': '청지하나', 'ADD': '가상시 청지구 청지로 1', 'HTEL': '02-555-0001', 'SM': '세대 메모'},
+        {'DNUM': '1', 'SNAME': '청지하나', 'ADD': '가상시 청지구 청지로 1', 'HTEL': '02-000-0001', 'SM': '세대 메모'},
         {'DNUM': '2', 'SNAME': '청지넷', 'ADD': '가상시 청지구 청지로 2'}])
     F = [('DNUM', 6), ('NAME', 10), ('GOAN', 8), ('SEX', 2), ('BIRTH', 8), ('SUN', 2), ('D_DAY', 8), ('SDAY', 8), ('JIGB1', 10), ('JIGB2', 12), ('SIN01', 14),
          ('GV', 8), ('GU', 10), ('SIN', 4), ('QINDO', 10), ('JIG', 12), ('GIGOAN', 14), ('S_CH', 14), ('JCH', 14), ('M1', 30), ('BAI', 10)]
@@ -75,16 +81,16 @@ def old_rows(a):
     R = lambda **k: [k.get(h, '') for h in OLD_HEAD]
     return [
         R(**{'그룹': '3구역', '그룹직책': '구역장', '이름': a + '하나', '성별': '남', '생년': '1960', '월': '3', '일': '5', '양/음': '양', '나이': '66', '교회직분': '장로', '신앙세대주': a + '하나', '세대주와의관계': '본인',
-             '전화번호': '233334444', '이메일': 'a@example.com', '핸드폰': '1012345678', '지번 주소': '가상시 엑셀구 엑셀로 10', '우편번호': '12345', '신급': '세례', '집례일': '1980-04-06', '인도자': '김인도',
-             '최근심방일': '2021-05-06', '가족관계(나이,전체)': '처(64) 자(30)', '배우자': a + '두리', '배우자연락처': '01022223333', '배우자직분': '권사', '배우자 교인구분': '교인', '최근연간메모': '메모A', '특이사항': '특이A',
+             '전화번호': '200001111', '이메일': 'a@example.com', '핸드폰': '1000001234', '지번 주소': '가상시 엑셀구 엑셀로 10', '우편번호': '12345', '신급': '세례', '집례일': '1980-04-06', '인도자': '김인도',
+             '최근심방일': '2021-05-06', '가족관계(나이,전체)': '처(64) 자(30)', '배우자': a + '두리', '배우자연락처': '01000002222', '배우자직분': '권사', '배우자 교인구분': '교인', '최근연간메모': '메모A', '특이사항': '특이A',
              '최초입력일': '2015-01-02', '최종수정일': '2021-06-07'}),
-        R(**{'그룹': '3구역', '이름': a + '두리', '성별': '여', '생년': '1962', '월': '7', '일': '8', '양/음': '음', '교회직분': '권사', '신앙세대주': a + '하나', '세대주와의관계': '처', '핸드폰': '01022223333',
+        R(**{'그룹': '3구역', '이름': a + '두리', '성별': '여', '생년': '1962', '월': '7', '일': '8', '양/음': '음', '교회직분': '권사', '신앙세대주': a + '하나', '세대주와의관계': '처', '핸드폰': '01000002222',
              '지번 주소': '가상시 엑셀구 엑셀로 10', '신급': '세례'}),
-        R(**{'그룹': '청년1부', '그룹직책': '회장', '이름': a + '세나', '성별': '여', '생년': '1996', '월': '1', '일': '2', '양/음': '양', '교회직분': '성도', '신앙세대주': a + '하나', '세대주와의관계': '자', '핸드폰': '01033334444',
-             '부(연락처)': a + '하나 010-1111-2222', '모(연락처)': a + '두리'}),
-        R(**{'그룹': '5구역', '이름': a + '네모', '성별': '남', '생년': '1975', '교회직분': '집사', '신앙세대주': a + '네모', '세대주와의관계': '본인', '핸드폰': '01044445555', '지번 주소': '가상시 엑셀구 다른로 3', '신급': '학습',
-             '배우자': a + '배우', '배우자연락처': '01055556666', '배우자 교인구분': '비교인'}),
-        R(**{'그룹': '중고등부', '이름': a + '다섯', '성별': '남', '생년': '2010', '월': '4', '일': '4', '지번 주소': '가상시 엑셀구 학생로 9', '부(연락처)': a + '아빠 01066667777', '모(연락처)': '010-7777-8888'}),
+        R(**{'그룹': '청년1부', '그룹직책': '회장', '이름': a + '세나', '성별': '여', '생년': '1996', '월': '1', '일': '2', '양/음': '양', '교회직분': '성도', '신앙세대주': a + '하나', '세대주와의관계': '자', '핸드폰': '01000003333',
+             '부(연락처)': a + '하나 010-0000-1122', '모(연락처)': a + '두리'}),
+        R(**{'그룹': '5구역', '이름': a + '네모', '성별': '남', '생년': '1975', '교회직분': '집사', '신앙세대주': a + '네모', '세대주와의관계': '본인', '핸드폰': '01000004444', '지번 주소': '가상시 엑셀구 다른로 3', '신급': '학습',
+             '배우자': a + '배우', '배우자연락처': '01000005555', '배우자 교인구분': '비교인'}),
+        R(**{'그룹': '중고등부', '이름': a + '다섯', '성별': '남', '생년': '2010', '월': '4', '일': '4', '지번 주소': '가상시 엑셀구 학생로 9', '부(연락처)': a + '아빠 01000006666', '모(연락처)': '010-0000-7777'}),
     ]
 
 
@@ -99,8 +105,6 @@ def run(pw):
         ctx.add_init_script('window.print = () => { window.__printed = (window.__printed || 0) + 1; };')
         ctx.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         ctx.route('**/fonts.gstatic.com/**', lambda r: r.abort())
-        if os.environ.get('CBCS_XLSX'):
-            ctx.route('**/xlsx.full.min.js', lambda r: r.fulfill(path=os.environ['CBCS_XLSX'], content_type='text/javascript'))
         return ctx
 
     def watch(page):
@@ -177,17 +181,23 @@ def run(pw):
     page.click('#list-body .li')
     page.wait_for_selector('.card.ro')
     ok('누르면 카드가 열린다(읽기만)', page.inner_text('#card-title') == someone['name'] and ev("document.querySelector('.card [data-b$=\"|name\"]').readOnly"))
-    ok('종이 카드의 칸이 순서대로 있다', ev("[...document.querySelectorAll('.paper .kc > span')].map(s => s.firstChild.textContent).join(',')")
-       == '번호,작성일,교구,구역(속),이름,한문,성별,생년월일,휴대폰,주거환경,신급,직분,전화(집),E-mail,봉사기관,주소,신앙경력,직장,☎,취미,학력,인도자')
-    ok('가족사항 칸이 종이와 같다', ev("[...document.querySelectorAll('.fam thead th')].map(s => s.textContent).filter(Boolean).join(',')") == '이름,관계,성별,생년월일,음양,신급,직분,직업,학력,종교,휴대폰,기타')
+    ok('종이 카드의 칸이 순서대로 있다', ev("[...document.querySelectorAll('.paper .kc > span')].map(s => s.textContent).join(',')")
+       == '번호,작성일,목장,셀,이름,성별,생년월일,휴대폰,주거환경,신급,직분,전화(집),E-mail,봉사기관,주소,신앙경력,직장,취미,학력,인도자')
+    ok('칸 안의 작은 이름표(한글 · 한문, ① ②, 직위/, ☎)', ev("[...document.querySelectorAll('.paper .sub > i')].map(s => s.textContent).join(',')") == '한글,한문,①,②,직위/,☎')
+    geo = ev("""(() => { const r = s => document.querySelector(s).getBoundingClientRect(), f = r('.kform'), ph = r('#k-photo'), row = r('.kform .kc'), nos = [...document.querySelectorAll('.k-nos .kc')].map(e => e.getBoundingClientRect()), un = r('.k-units'), ti = r('.k-title');
+        return {photoRight: Math.abs(ph.right - f.right) < 3, photoTop: Math.abs(ph.top - f.top) < 3, photoThreeRows: ph.height > row.height * 2.6 && ph.height < row.height * 3.4, nosLeft: nos[0].right < ti.left + 40, nosStacked: nos[1].top >= nos[0].bottom - 1, unitsRight: un.left > ti.left}; })()""")
+    ok('자리도 종이와 같다: 번호 · 작성일은 왼쪽 위 두 줄, 목장 · 셀은 오른쪽 위, 사진은 오른쪽 세 줄', all(geo.values()), geo)
+    ok('가족사항 칸이 종이와 같다(종이에 없는 휴대폰은 맨 뒤)', ev("[...document.querySelectorAll('.fam thead th')].map(s => s.textContent).filter(Boolean).join(',')") == '이름,관계,성별,생년월일,음양,신급,직분,직업,학력,종교,기타,휴대폰')
+    adr = ev("(() => { const a = document.querySelector('.kc a.addr'), h = IDX.house.get(S.hid); return a ? {href: a.href, want: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.address), target: a.target, text: a.textContent === h.address} : null; })()")
+    ok('주소를 누르면 구글 지도가 새 창으로 열린다', bool(adr) and adr['href'] == adr['want'] and adr['target'] == '_blank' and adr['text'], adr)
     page.fill('#q', '')
 
     section('새 카드: 종이 카드를 보고 자판으로만 옮겨 적기')
     new_card()
     ok('새 카드를 열면 번호 칸에 깜빡이가 있다', fkey() == 'no', fkey())
-    seq = [('no', '9001'), ('made', '100307'), ('parish', '2교구'), ('group', '7구역'), ('name', '가나다'), ('hanja', ''), ('sex', 'ㄴ'), ('birth', '650312'), ('phone', '01012345678'), ('housing', '자가'),
-           ('faith', '세례'), ('office', '집사'), ('tel', '023334444'), ('email', 'test@example.com'), ('service', '찬양대'), ('address', '가상시 시험구 시험로 1'), ('career', '세례 1990'),
-           ('job', '회사원'), ('jobTel', ''), ('hobby', '등산'), ('edu', '대졸'), ('guide', '나인도')]
+    seq = [('no', '9001'), ('made', '100307'), ('parish', '2교구'), ('group', '7구역'), ('name', '가나다'), ('hanja', ''), ('sex', 'ㄴ'), ('birth', '650312'), ('phone', '01000001234'), ('housing', '자가'),
+           ('faith', '세례'), ('office', '집사'), ('tel', '020001111'), ('email', 'test@example.com'), ('service1', '찬양대'), ('service2', '교사'), ('address', '가상시 시험구 시험로 1'), ('career', '세례 1990'),
+           ('job', '회사원'), ('pos', '과장'), ('jobTel', ''), ('hobby', '등산'), ('edu', '대졸'), ('guide', '나인도')]
     order_ok = True
     for k, v in seq:
         if fkey() != k:
@@ -201,12 +211,12 @@ def run(pw):
     ok('적는 대로 제목이 바뀐다', page.inner_text('#card-title') == '가나다')
     ok('ㄴ만 쳐도 남', page.input_value(own('sex')) == '남', page.input_value(own('sex')))
     ok('650312 → 1965-03-12, 나이가 보인다', page.input_value(own('birth')) == '1965-03-12' and page.inner_text('#own-age').endswith('세'))
-    ok('전화번호에 줄표가 들어간다', page.input_value(own('phone')) == '010-1234-5678' and page.input_value('#pane-card [data-b="h|tel"]') == '02-333-4444')
+    ok('전화번호에 줄표가 들어간다', page.input_value(own('phone')) == '010-0000-1234' and page.input_value('#pane-card [data-b="h|tel"]') == '02-000-1111')
     ok('생년월일을 적으면 소속이 짐작된다', page.input_value(own('dept')) == '장년부', page.input_value(own('dept')))
     ok('인도자 다음은 가족사항 첫 줄', fkey() == 'name' and ev("!!document.activeElement.closest('.fam')"))
     row = '.fam tbody tr:nth-child(%d) [data-b$="|%s"]'
     page.keyboard.type('라마바')
-    for k, v in [('rel', '배우자'), ('sex', 'ㅇ'), ('birth', '680505'), ('religion', '불교'), ('phone', '01087654321')]:
+    for k, v in [('rel', '배우자'), ('sex', 'ㅇ'), ('birth', '680505'), ('religion', '불교'), ('phone', '01000008765')]:
         setv(row % (1, k), v)
     ok('가족 줄도 ㅇ → 여, 날짜 맞춤', page.input_value(row % (1, 'sex')) == '여' and page.input_value(row % (1, 'birth')) == '1968-05-05')
     page.focus(row % (1, 'name'))
@@ -225,10 +235,10 @@ def run(pw):
     ok('저장된 카드가 있다', bool(r))
     if r:
         p = r['p']
-        ok('카드 주인의 칸이 그대로 저장된다', [p['made'], p['parish'], p['group'], p['name'], p['sex'], p['birth'], p['phone'], p['faith'], p['office'], p['email'], p['service'], p['career'], p['job'], p['hobby'], p['edu'], p['guide'], p['rel'], p['dept'], p['status']]
-           == ['2010-03-07', '2교구', '7구역', '가나다', '남', '1965-03-12', '010-1234-5678', '세례', '집사', 'test@example.com', '찬양대', '세례 1990', '회사원', '등산', '대졸', '나인도', '세대주', '장년부', '재적'], p)
-        ok('주소 · 집 전화 · 주거환경은 가정에 저장된다', [r['h']['address'], r['h']['tel'], r['h']['housing']] == ['가상시 시험구 시험로 1', '02-333-4444', '자가'], r['h'])
-        ok('종교가 다른 가족은 비교인으로 들어간다', r['fam'][1] == ['라마바', '배우자', '여', '1968-05-05', '비교인', '', '불교', '010-8765-4321'], r['fam'])
+        ok('카드 주인의 칸이 그대로 저장된다', [p['made'], p['parish'], p['group'], p['name'], p['sex'], p['birth'], p['phone'], p['faith'], p['office'], p['email'], p['service'], p['career'], p['job'], p['pos'], p['hobby'], p['edu'], p['guide'], p['rel'], p['dept'], p['status']]
+           == ['2010-03-07', '2교구', '7구역', '가나다', '남', '1965-03-12', '010-0000-1234', '세례', '집사', 'test@example.com', '찬양대, 교사', '세례 1990', '회사원', '과장', '등산', '대졸', '나인도', '세대주', '장년부', '재적'], p)
+        ok('주소 · 집 전화 · 주거환경은 가정에 저장된다', [r['h']['address'], r['h']['tel'], r['h']['housing']] == ['가상시 시험구 시험로 1', '02-000-1111', '자가'], r['h'])
+        ok('종교가 다른 가족은 비교인으로 들어간다', r['fam'][1] == ['라마바', '배우자', '여', '1968-05-05', '비교인', '', '불교', '010-0000-8765'], r['fam'])
         ok('자녀는 나이로 소속이 정해진다', r['fam'][2][:2] == ['가아들', '아들'] and r['fam'][2][5] == '초등부', r['fam'])
         ok('심방카드 줄이 저장된다', len(r['vis']) == 1 and [r['vis'][0][k] for k in ('date', 'by', 'bible', 'hymn', 'text', 'pray')] == ['2024-03-10', '김목사', '시 23', '301', '가정 예배를 드림', '자녀의 믿음'], r['vis'])
         ok('저장하면 읽기 화면으로 돌아온다', not r['editing'] and page.locator('.card.ro').count() == 1)
@@ -341,6 +351,116 @@ def run(pw):
     page.click('.fam tbody tr:nth-child(2)')
     ok('가족 줄을 누르면 그 사람의 카드가 된다', page.inner_text('#card-title') == '가아들' and ev("[...document.querySelectorAll('.fam tbody [data-b$=\"|name\"]')].map(e => e.value).join()") == '가나다,라마바')
 
+    section('목장 · 셀 (교회학교는 부서 · 목장)')
+    units = lambda: ev("[...document.querySelectorAll('#k-units .kc > span')].map(s => s.textContent).join()")
+    kid = ev("(() => { const p = DB.people.find(p => p.dept === '초등부' && p.status === '재적' && p.group); return {id: p.id, group: p.group}; })()")
+    open_person(kid['id'])
+    ok('교회학교 카드: 교구 자리는 부서, 구역 자리는 목장', units() == '부서,목장' and page.input_value('#k-units select') == '초등부' and page.input_value('#k-units input') == kid['group'], units())
+    page.click('[data-act="edit"]')
+    page.select_option('#k-units select', '장년부')
+    ok('소속을 장년부로 바꾸면 목장 · 셀로 바뀐다', units() == '목장,셀' and page.input_value('.blk select[data-b$="|dept"]') == '장년부', units())
+    page.select_option('.blk select[data-b$="|dept"]', '청년부')
+    ok('아래 "소속"을 바꿔도 위 칸이 따라 바뀐다', units() == '부서,목장' and page.input_value('#k-units select') == '청년부', units())
+    page.click('[data-act="cancel"]')
+    modal('버리기')
+    open_person(ev("DB.people.find(p => p.no === '9001').id"))
+    ok('장년 카드: 교구 자리는 목장, 구역 자리는 셀', units() == '목장,셀' and [page.input_value(own('parish')), page.input_value(own('group'))] == ['2교구', '7구역'])
+
+    section('사진: 넣기 · 자르기 · 바꾸기 · 지우기')
+    pid = ev('S.mid')
+    pick = lambda act, w=400, h=300, g=140, name='face.png', data=None: (lambda fc: fc.value.set_files({'name': name, 'mimeType': 'image/png', 'buffer': data or png(w, h, g)}))(chooser(act))
+
+    def chooser(act):
+        with page.expect_file_chooser() as fc:
+            act()
+        return fc
+
+    def photo_state(sel='#k-photo img'):
+        return ev("""async sel => { const im = document.querySelector(sel); if (!im) return null; if (!(im.complete && im.naturalWidth)) await new Promise(r => { im.onload = r; setTimeout(r, 3000); });
+            return {src: im.src.slice(0, 23), w: im.naturalWidth, h: im.naturalHeight}; }""", sel)
+
+    ok('사진 칸은 처음에 비어 있다', page.inner_text('#k-photo').replace(' ', '') == '사진' and not ev("IDX.person.get('%s').photo" % pid))
+    pick(lambda: page.click('#k-photo'))
+    page.wait_for_selector('#ped-cv')
+    ok('사진을 고르면 자르기 창이 뜬다', page.inner_text('#modal h2') == '사진 자르기' and page.locator('#ped-save').inner_text() == '저장')
+    before = ev("document.querySelector('#ped-cv').toDataURL().length")
+    ev("(() => { const z = document.querySelector('#ped-zoom'); z.value = 2.2; z.dispatchEvent(new Event('input')); })()")
+    box = page.locator('#ped-cv').bounding_box()
+    page.mouse.move(box['x'] + 120, box['y'] + 150)
+    page.mouse.down()
+    page.mouse.move(box['x'] + 190, box['y'] + 210, steps=5)
+    page.mouse.up()
+    page.click('#ped-rot')
+    ok('막대로 키우고, 끌어 옮기고, 돌릴 수 있다', ev("document.querySelector('#ped-cv').toDataURL().length") != before and ev("+document.querySelector('#ped-zoom').value") == 2.2)
+    page.mouse.click(8, 8)
+    ok('자르는 중에는 바깥을 눌러도 닫히지 않는다', page.is_visible('#ped-cv'))
+    page.click('#ped-save')
+    ok('저장을 누르면 바로 저장된다', toast('사진을 저장했습니다'))
+    st = photo_state()
+    v1 = ev("IDX.person.get('%s').photo" % pid)
+    ok('3:4로 잘려 사진 칸에 보인다', st and st['src'] == 'data:image/jpeg;base64,' and (st['w'], st['h']) == (360, 480) and bool(v1) and ev("!!LocalStore.photos()['%s']" % pid), st)
+    ok('사진은 사람 기록에 넣지 않고 따로 둔다', ev("JSON.stringify(IDX.person.get('%s')).length < 1500" % pid))
+    page.click('#k-photo')
+    page.wait_for_selector('.ph-view img')
+    ok('사진을 누르면 크게 보이고 바꾸기 · 지우기가 있다', page.locator('#modal .modal-btns button').all_inner_texts() == ['새 사진 고르기', '사진 지우기', '닫기'])
+    pick(lambda: modal('새 사진 고르기'), 300, 500, 30)
+    page.wait_for_selector('#ped-cv')
+    page.click('#ped-save')
+    ok('바꾸기', toast('사진을 바꿨습니다') and ev("IDX.person.get('%s').photo" % pid) not in ('', v1))
+    page.click('[data-act="edit"]')
+    ok('고치는 중에도 사진이 보인다', (photo_state() or {}).get('w') == 360)
+    page.click('[data-act="cancel"]')
+    page.reload()
+    page.wait_for_selector('#app:not([hidden])')
+    open_person(pid)
+    ok('새로고침해도 사진이 남아 있다', (photo_state() or {}).get('w') == 360)
+    page.click('[data-act="print-card"]')
+    page.wait_for_function('() => window.__printed >= 1')
+    ok('인쇄할 때 사진 칸에 사진이 들어간다', 'class="photo"><img src="data:image/jpeg' in page.inner_html('#print'))
+    ev("window.dispatchEvent(new Event('afterprint'))")
+    pick(lambda: (page.click('#k-photo'), page.wait_for_selector('.ph-view img'), modal('새 사진 고르기')))
+    page.wait_for_selector('#ped-cv')
+    v2 = ev("IDX.person.get('%s').photo" % pid)
+    page.click('#ped-x')
+    ok('자르기에서 취소하면 그대로', ev("IDX.person.get('%s').photo" % pid) == v2 and not page.is_visible('#modal'))
+    pick(lambda: (page.click('#k-photo'), page.wait_for_selector('.ph-view img'), modal('새 사진 고르기')), name='notes.txt', data=b'not a picture')
+    page.wait_for_selector('#modal h2')
+    ok('사진이 아닌 파일은 알려 준다', page.inner_text('#modal h2') == '사진을 열 수 없습니다')
+    modal('확인')
+    page.click('#k-photo')
+    page.wait_for_selector('.ph-view img')
+    modal('사진 지우기')
+    ok('지우기', toast('사진을 지웠습니다') and page.inner_text('#k-photo').replace(' ', '') == '사진' and ev("!IDX.person.get('%s').photo && !LocalStore.photos()['%s']" % (pid, pid)))
+    new_card()
+    setv(own('name'), '사진새사람')
+    npid = ev('S.mid')
+    pick(lambda: page.click('#k-photo'))
+    page.wait_for_selector('#ped-cv')
+    page.click('#ped-save')
+    ok('새 카드: 사진은 카드를 저장할 때 함께 저장된다고 알려 준다', toast('카드를 저장하면 함께 저장됩니다') and (photo_state() or {}).get('w') == 360 and ev("!LocalStore.photos()['%s']" % npid))
+    ok('새 카드 저장', save())
+    ok('새 카드의 사진이 함께 저장된다', ev("!!IDX.person.get('%s').photo && !!LocalStore.photos()['%s']" % (npid, npid)) and (photo_state() or {}).get('w') == 360)
+    new_card()
+    setv(own('name'), '사진버림')
+    xpid = ev('S.mid')
+    pick(lambda: page.click('#k-photo'))
+    page.wait_for_selector('#ped-cv')
+    page.click('#ped-save')
+    toast('카드를 저장하면')
+    page.click('[data-act="cancel"]')
+    modal('버리기')
+    ok('새 카드를 버리면 사진도 남지 않는다', ev("!LocalStore.photos()['%s'] && !DB.people.some(p => p.name === '사진버림')" % xpid))
+    open_person(npid)
+    menu('이 가정 모두 지우기')
+    modal('가정 지우기')
+    ok('사람을 지우면 사진도 지워진다', toast('지웠습니다') and ev("!LocalStore.photos()['%s']" % npid))
+    open_person(pid)
+    pick(lambda: page.click('#k-photo'))
+    page.wait_for_selector('#ped-cv')
+    page.click('#ped-save')
+    toast('사진을 저장했습니다')
+    page.click('.fam tbody tr:nth-child(2)')   # 다음 시험을 위해 가족(가아들)의 카드로
+
     section('인쇄')
     page.click('[data-act="print-card"]')
     page.wait_for_function('() => window.__printed >= 1')
@@ -398,7 +518,7 @@ def run(pw):
     page.locator('#r-table [data-pick]').nth(0).check()
     page.locator('#r-table [data-pick]').nth(1).check()
     ok('고르면 "한꺼번에 바꾸기"가 나온다', page.is_visible('#r-bulk') and '2명 고름' in page.inner_text('#r-bulk'))
-    page.select_option('#bk-key', 'group')
+    page.select_option('#bk-key', 'mok')
     page.fill('#bk-val', '시험 목장')
     page.click('[data-act="r-bulk"]')
     modal('바꾸기')
@@ -444,14 +564,16 @@ def run(pw):
     d.value.save_as(str(bpath))
     b = json.loads(bpath.read_text(encoding='utf-8'))
     c = counts()
-    ok('백업 파일에 모두 들어 있다', b.get('kind') == 'cbcs-gyojeok-backup' and b.get('v') == 2 and [len(b['db'][k]) for k in ('houses', 'people', 'visits')] == [c['h'], c['p'], c['v']] and '새가족부' in b['db']['lists']['depts'])
+    ok('백업 파일에 모두 들어 있다', b.get('kind') == 'cbcs-gyojeok-backup' and b.get('v') == 2 and isinstance(b.get('photos'), dict) and [len(b['db'][k]) for k in ('houses', 'people', 'visits')] == [c['h'], c['p'], c['v']] and '새가족부' in b['db']['lists']['depts'])
     ok('백업 파일 이름', d.value.suggested_filename == f"중앙성서교회 교적부 백업 {ev('today()')}.json", d.value.suggested_filename)
+    ok('백업에 사진도 들어 있다', len(b['photos']) == 1 and list(b['photos'].values())[0].startswith('data:image/jpeg'))
     ok('마지막 백업 날짜가 보인다', ev('today()') in page.inner_text('.panels .panel:first-child'))
     page.click('[data-act="d-wipe"]')
     ok('모두 지우기는 글자를 적어야 눌린다', page.is_disabled('#wipe-go'))
     page.fill('#wipe-in', '모두 지우기')
     page.click('#wipe-go')
     ok('모두 지우기', toast('모두 지웠습니다') and counts() == {'h': 0, 'p': 0, 'a': 0, 'v': 0})
+    ok('모두 지우면 사진도 지워진다', ev('Object.keys(LocalStore.photos()).length') == 0)
     page.click('.tab[data-view="card"]')
     ok('빈 교적부는 무엇을 할지 알려 준다', '아직 카드가 없습니다' in page.inner_text('#pane-card'))
     v1 = {'kind': 'cbcs-gyojeok-backup', 'v': 1, 'saved': '2026-12-16T00:00:00.000Z', 'db': {
@@ -467,11 +589,12 @@ def run(pw):
     ok('첫 시제품의 백업도 지금 짜임으로 바꿔 넣는다', toast('백업 내용으로 바꿨습니다') and ev("(p => p.no === '12' && p.made === '2001-02-03' && p.career.includes('세례 1970-04-05 옛교회') && p.note.includes('가정 메모') && DB.visits[0].text === '[대심방] 내용')(DB.people[0])"), ev('DB.people[0]'))
     page.set_input_files('#d-restore', str(bpath))
     page.wait_for_selector('#rs-go')
-    ok('불러오기 전에 몇 가정 · 몇 명인지 보여 준다', f"{c['h']}가정 · {c['p']}명" in page.inner_text('#pv-restore'))
+    ok('불러오기 전에 몇 가정 · 몇 명 · 사진 몇 장인지 보여 준다', f"{c['h']}가정 · {c['p']}명" in page.inner_text('#pv-restore') and '사진 1장' in page.inner_text('#pv-restore'), page.inner_text('#pv-restore')[:120])
     page.click('#rs-go')
     ok('지금 자료가 있으면 먼저 백업 받을지 묻는다', page.locator('#modal').get_by_role('button', name='지금 것을 백업 받고 바꾸기', exact=True).count() == 1)
     modal('그냥 바꾸기')
     ok('백업으로 되돌리기', toast('백업 내용으로 바꿨습니다') and counts() == c and ev("DB.people.some(p => p.no === '9001') && DB.lists.depts.includes('새가족부')"), counts())
+    ok('미리 보기에 사진 수가 나오고, 되돌리면 사진도 돌아온다', ev("(p => !!p.photo && !!LocalStore.photos()[p.id])(DB.people.find(p => p.no === '9001'))"))
     page.set_input_files('#d-restore', str(TMP / 'x.txt') if (TMP / 'x.txt').write_text('{"a":1}') else '')
     ok('다른 파일은 받지 않는다', toast('교적부 백업 파일이 아닙니다'))
 
@@ -494,16 +617,16 @@ def run(pw):
     a = o['엑셀하나']
     ok('본인 → 세대주, 생년/월/일 → 생년월일, 교회직분 · 그룹 · 그룹직책', [a['rel'], a['birth'], a['office'], a['group'], a['service'], a['dept'], a['faith'], a['guide'], a['made'], a['email']]
        == ['세대주', '1960-03-05', '장로', '3구역', '구역장', '장년부', '세례', '김인도', '2015-01-02', 'a@example.com'], a)
-    ok('엑셀이 앞의 0을 떼어 버린 전화번호를 되살린다(핸드폰 · 집 전화)', a['phone'] == '010-1234-5678' and g['h1']['tel'] == '02-3333-4444' and g['h1']['address'] == '가상시 엑셀구 엑셀로 10', (a['phone'], g['h1']))
+    ok('엑셀이 앞의 0을 떼어 버린 전화번호를 되살린다(핸드폰 · 집 전화)', a['phone'] == '010-0000-1234' and g['h1']['tel'] == '02-0000-1111' and g['h1']['address'] == '가상시 엑셀구 엑셀로 10', (a['phone'], g['h1']))
     ok('집례일 → 신앙경력, 메모 · 특이사항 · 가족관계 → 기타', a['career'] == '세례 1980-04-06' and all(t in a['note'] for t in ('메모A', '특이A', '가족관계: 처(64) 자(30)')), (a['career'], a['note']))
     ok('최근심방일 → 심방카드 한 줄', g['vis'] == ['2021-05-06'], g['vis'])
     ok('양/음', o['엑셀두리']['lunar'] is True and a['lunar'] is False)
     ok('청년 그룹은 청년부, 부 · 모가 이미 가족이면 따로 만들지 않는다', o['엑셀세나']['dept'] == '청년부' and o['엑셀세나']['service'] == '회장' and '부:' not in o['엑셀세나']['note'], o['엑셀세나'])
     b2 = o['엑셀배우']
-    ok('배우자 칸에만 있는 사람은 가족사항 줄(비교인)로', g['fam4'] == ['엑셀네모', '엑셀배우'] and [b2['rel'], b2['sex'], b2['status'], b2['phone'], b2['dept']] == ['배우자', '여', '비교인', '010-5555-6666', ''], b2)
+    ok('배우자 칸에만 있는 사람은 가족사항 줄(비교인)로', g['fam4'] == ['엑셀네모', '엑셀배우'] and [b2['rel'], b2['sex'], b2['status'], b2['phone'], b2['dept']] == ['배우자', '여', '비교인', '010-0000-5555', ''], b2)
     ok('태어난 해만 있어도 받는다', o['엑셀네모']['birth'] == '1975' and o['엑셀네모']['dept'] == '장년부', o['엑셀네모'])
     d5, pa = o['엑셀다섯'], o['엑셀아빠']
-    ok('부(연락처) → 가족사항 줄, 이름 없는 모 연락처 → 기타', g['fam5'] == ['엑셀다섯', '엑셀아빠'] and [pa['rel'], pa['sex'], pa['status'], pa['phone']] == ['부', '남', '비교인', '010-6666-7777'] and '모: 010-7777-8888' in d5['note'] and d5['dept'] == '중고등부', (d5, pa))
+    ok('부(연락처) → 가족사항 줄, 이름 없는 모 연락처 → 기타', g['fam5'] == ['엑셀다섯', '엑셀아빠'] and [pa['rel'], pa['sex'], pa['status'], pa['phone']] == ['부', '남', '비교인', '010-0000-6666'] and '모: 010-0000-7777' in d5['note'] and d5['dept'] == '중고등부', (d5, pa))
     page.click('.tab[data-view="data"]')
     page.fill('#d-paste', tsv)
     page.wait_for_selector('#pv-xls [data-go]')
@@ -535,7 +658,7 @@ def run(pw):
         page.click('#pv-xls [data-go]')
         toast('가져왔습니다')
         a = ev("(() => { const p = DB.people.find(p => p.name === '파일하나'); return {p, tel: IDX.house.get(p.hid).tel, vis: (IDX.vis.get(p.hid) || []).map(v => v.date)}; })()")
-        ok('숫자 · 날짜로 들어 있는 칸도 맞게 읽는다', [a['p']['birth'], a['p']['phone'], a['tel'], a['p']['career'], a['p']['made'], a['vis']] == ['1960-03-05', '010-1234-5678', '02-3333-4444', '세례 1980-04-06', '2015-01-02', ['2021-05-06']], a)
+        ok('숫자 · 날짜로 들어 있는 칸도 맞게 읽는다', [a['p']['birth'], a['p']['phone'], a['tel'], a['p']['career'], a['p']['made'], a['vis']] == ['1960-03-05', '010-0000-1234', '02-0000-1111', '세례 1980-04-06', '2015-01-02', ['2021-05-06']], a)
         with page.expect_download() as d:
             page.click('.tab[data-view="data"]')
             page.click('[data-act="d-template"]')
@@ -552,7 +675,7 @@ def run(pw):
     toast('가져왔습니다')
     g = ev("""(() => { const P = n => DB.people.find(p => p.name === n), a = P('청지하나'); return {a, b: P('청지두리'), k: P('청지세나'), d: P('청지넷'), h: IDX.house.get(a.hid), vis: IDX.vis.get(a.hid) || [], fam: famOf(a.hid).map(p => p.name)}; })()""")
     a = g['a']
-    ok('한글이 깨지지 않고 가족이 묶인다', g['fam'] == ['청지하나', '청지두리', '청지세나'] and g['h']['address'] == '가상시 청지구 청지로 1' and g['h']['tel'] == '02-555-0001', (g['fam'], g['h']))
+    ok('한글이 깨지지 않고 가족이 묶인다', g['fam'] == ['청지하나', '청지두리', '청지세나'] and g['h']['address'] == '가상시 청지구 청지로 1' and g['h']['tel'] == '02-000-0001', (g['fam'], g['h']))
     ok('두 자리 날짜 · 음력 · 직분 · 교구 · 구역', [a['birth'], a['lunar'], a['made'], a['office'], a['parish'], a['group'], a['faith'], a['guide'], a['phone'], a['dept']] == ['1958-03-12', True, '1999-05-02', '장로', '1교구', '3구역', '세례', '김인도', '010-0000-1111', '장년부'], a)
     ok('세례일 · 전 교회는 신앙경력, 봉사기관', '세례 1980-04-06 옛교회' in a['career'] and '전 교회 먼교회' in a['career'] and '남전도회' in a['service'] and '재정부' in a['service'], (a['career'], a['service']))
     ok('가족인 배우자 이름은 기타에서 뺀다, 세대 메모는 붙인다', '배우자' not in a['note'] and '메모' in a['note'] and '세대 메모' in a['note'], a['note'])
@@ -601,106 +724,114 @@ def run(pw):
     section('로그인 · 서버 저장 (가짜 Firebase)')
     ctx = new_ctx()
     ctx.route('https://www.gstatic.com/firebasejs/**', lambda r: r.fulfill(path=str(HERE / 'fake' / r.request.url.rsplit('/', 1)[1].split('?')[0]), content_type='text/javascript', headers={'access-control-allow-origin': '*'}))
-    seed = {'depts/kinder/students/s1': {'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'},
+    seed = {'gyojeok/main/houses/oldh': {'address': '가상시 옛구 첫판로 3', 'tel': '', 'housing': '', 'updated': '2026-12-16T08:00:00.000Z', 'people': [{'id': 'oldp', 'name': '첫판사람', 'rel': '세대주', 'dept': '장년부', 'status': '재적', 'phone': '010-0000-3333'}], 'visits': [{'id': 'oldv', 'date': '2026-12-01', 'text': '첫판 심방'}]},
+            'depts/kinder/students/s1': {'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'},
             'depts/elem/students/s2': {'name': '서버첫째', 'sex': '남', 'birth': '2015-06-07', 'classId': '4학년', 'siblings': ['서버막내']}}
     ctx.add_init_script("if (!localStorage.getItem('fake-fs')) localStorage.setItem('fake-fs', %s);" % json.dumps(json.dumps(seed, ensure_ascii=False)))
     page = ctx.new_page()
     watch(page)
     ev = page.evaluate
-    page.goto(BASE + '/')
-    page.wait_for_selector('#login-pw:not([disabled])')
-    ok('로그인 전에는 화면이 비어 있다', page.is_visible('#login') and not page.is_visible('#app') and page.inner_html('#main') == '')
-    page.click('#login-go')
-    ok('비밀번호를 비우면 알려 준다', '비밀번호를 적어 주세요' in page.inner_text('#login-msg'))
-    page.fill('#login-pw', 'wrong-password')
-    page.click('#login-go')
-    page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('맞지 않습니다')")
-    ok('틀린 비밀번호', page.inner_text('#login-msg') == '비밀번호가 맞지 않습니다.' and not page.is_visible('#app'))
-    ev('__fake.deny = true')
-    page.fill('#login-pw', 'correct-horse')
-    page.click('#login-go')
-    page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('권한')")
-    ok('규칙을 아직 올리지 않았으면 그렇다고 알려 준다', '자료를 읽을 권한이 없습니다' in page.inner_text('#login-msg') and not page.is_visible('#app') and ev('!__fakeAuthState.user'))
-    ev('__fake.deny = false')
-    page.fill('#login-pw', 'correct-horse')
-    page.keyboard.press('Enter')
-    page.wait_for_selector('#app:not([hidden])')
-    ok('맞는 비밀번호로 들어간다(공용 계정)', ev("__fakeAuthState.user.email") == 'gyojeok@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar'))
-    ok('로그인 유지를 고르지 않으면 이 창에서만', ev("!!sessionStorage.getItem('fake-auth') && !localStorage.getItem('fake-auth')"))
-    ok('처음에는 비어 있다', '아직 카드가 없습니다' in page.inner_text('#pane-card') and page.inner_text('#top-info') == '재적 0명 · 0가정')
+    P, H, V, PH = 'gyojeok/main/people/', 'gyojeok/main/houses/', 'gyojeok/main/visits/', 'gyojeok/main/photos/'
+    paths = lambda pre: ev("p => __fake.paths(p)", pre)
+    get = lambda path: ev("p => __fake.get(p)", path)
+    pid_of = lambda name: ev("n => (DB.people.find(p => p.name === n) || {}).id", name)
 
-    def toast(text):
-        try:
-            page.wait_for_function("t => { const e = document.querySelector('#toast'); return e.className.includes('show') && e.textContent.includes(t); }", arg=text, timeout=5000)
-            ev("document.querySelector('#toast').className = ''")   # 본 알림은 지워서 다음 확인을 통과시키지 못하게
-            return True
-        except Exception:
-            return False
+    def login(uid, pw='correct-horse', keep=False):
+        page.wait_for_selector('#login-pw:not([disabled])')
+        page.fill('#login-id', uid)
+        page.fill('#login-pw', pw)
+        if keep:
+            page.check('#login-keep')
+        page.click('#login-go')
 
-    def modal(label):
-        page.locator('#modal').get_by_role('button', name=label, exact=True).click()
-
-    def own(k):
-        return f'#pane-card [data-b="p|{ev("S.mid")}|{k}"]'
-
-    def setv(sel, v):
-        page.fill(sel, v)
-        page.dispatch_event(sel, 'change')
-
-    def card(no, name, birth='', addr=''):
-        page.click('#main [data-act="new-card"]')
-        page.wait_for_selector('.card.edit')
-        setv(own('no'), no)
+    def card(no, name, birth='', addr='', extra=None):
+        new_card()
+        if no:
+            setv(own('no'), no)
         setv(own('name'), name)
         if birth:
             setv(own('birth'), birth)
         if addr:
             setv('#pane-card [data-b="h|address"]', addr)
+        if extra:
+            extra()
         page.keyboard.press('Control+s')
         return toast('저장했습니다.')
 
-    houses = lambda: ev("__fake.paths('gyojeok/main/houses/')")
-    ok('카드를 저장하면 서버에 올라간다', card('1', '서버하나', '700101', '가상시 서버구 서버로 1') and len(houses()) == 1)
-    doc = ev("__fake.get(__fake.paths('gyojeok/main/houses/')[0])")
-    ok('가정 한 집이 문서 하나(가족 · 심방이 그 안에)', doc['address'] == '가상시 서버구 서버로 1' and doc['people'][0]['name'] == '서버하나' and doc['people'][0]['birth'] == '1970-01-01' and doc['visits'] == [] and 'hid' not in doc['people'][0], doc)
+    page.goto(BASE + '/')
+    page.wait_for_selector('#login-pw:not([disabled])')
+    ok('로그인 전에는 화면이 비어 있다', page.is_visible('#login') and not page.is_visible('#app') and page.inner_html('#main') == '')
+    page.click('#login-go')
+    ok('ID를 비우면 알려 준다', 'ID를 적어 주세요' in page.inner_text('#login-msg'))
+    login('nobody', 'x')
+    page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('없는 ID')")
+    ok('없는 ID', page.inner_text('#login-msg') == '없는 ID입니다.')
+    login('gyojeok', 'wrong-password')
+    page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('맞지 않습니다')")
+    ok('틀린 비밀번호', page.inner_text('#login-msg') == 'ID나 비밀번호가 맞지 않습니다.' and not page.is_visible('#app'))
+    ev('__fake.deny = true')
+    login('gyojeok')
+    page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('권한')")
+    ok('규칙을 아직 올리지 않았으면 그렇다고 알려 준다', '자료를 읽을 권한이 없습니다' in page.inner_text('#login-msg') and not page.is_visible('#app') and ev('!__fakeAuthState.user'))
+    ev('__fake.deny = false')
+    login('gyojeok')
+    page.wait_for_selector('#app:not([hidden])')
+    ok('ID와 비밀번호로 들어간다(전체 계정)', ev("__fakeAuthState.user.email") == 'gyojeok@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar') and page.inner_text('#who') == '전체')
+    ok('로그인 유지를 고르지 않으면 이 창에서만', ev("!!sessionStorage.getItem('fake-auth') && !localStorage.getItem('fake-auth')"))
+    page.wait_for_function("() => !!__fake.get('gyojeok/main/people/oldp')")
+    oh = get(H + 'oldh')
+    ok('첫 판의 짜임으로 저장돼 있던 가정은 들어올 때 새 짜임으로 옮겨진다', page.inner_text('#top-info') == '재적 1명 · 1가정' and get(P + 'oldp')['name'] == '첫판사람' and get(P + 'oldp')['hid'] == 'oldh' and 'people' not in oh and 'visits' not in oh and oh['depts'] == ['장년부'] and get(V + 'oldh')['items'][0]['text'] == '첫판 심방', oh)
+    ev("id => openHouse(id)", 'oldh')
+    page.wait_for_selector('.card.ro')
+    menu('이 가정 모두 지우기')
+    modal('가정 지우기')
+    ok('처음에는 비어 있다', toast('지웠습니다') and '아직 카드가 없습니다' in page.inner_text('#pane-card') and page.inner_text('#top-info') == '재적 0명 · 0가정' and not paths(P) and not paths(H) and not paths(V))
+
+    ok('카드를 저장하면 서버에 올라간다', card('1', '서버하나', '700101', '가상시 서버구 서버로 1') and len(paths(P)) == 1 and len(paths(H)) == 1)
+    pid1 = pid_of('서버하나')
+    hid1 = ev("DB.people.find(p => p.name === '서버하나').hid")
+    pd, hd = get(P + pid1), get(H + hid1)
+    ok('사람 한 명이 문서 하나', [pd['name'], pd['birth'], pd['hid'], pd['dept'], pd['rel']] == ['서버하나', '1970-01-01', hid1, '장년부', '세대주'] and 'id' not in pd and 'shadow' not in pd, pd)
+    ok('가정 문서: 주소 + 가족 요약(이름 · 관계 · 휴대폰 · 소속) + 그 집의 소속', hd['address'] == '가상시 서버구 서버로 1' and hd['depts'] == ['장년부'] and [(f['id'], f['name'], f['rel'], f['dept']) for f in hd['fam']] == [(pid1, '서버하나', '세대주', '장년부')] and 'birth' not in hd['fam'][0], hd)
     ok('고르는 목록은 gyojeok/main에', ev("__fake.get('gyojeok/main').lists.depts.length") == 5)
     ok('둘째 카드', card('2', '서버두리', '750202'))
     w0 = ev('__fake.writes')
-    hid1 = ev("DB.people.find(p => p.name === '서버하나').hid")
     ev("id => openHouse(id)", hid1)
     page.wait_for_selector('.card.ro')
     page.click('[data-act="edit"]')
     setv(own('hobby'), '바둑')
     page.keyboard.press('Control+s')
-    ok('한 가정을 고치면 그 문서 하나만 다시 올린다', toast('저장했습니다.') and ev('__fake.writes') == w0 + 1 and ev("id => __fake.get('gyojeok/main/houses/' + id).people[0].hobby", hid1) == '바둑', ev('__fake.writes') - w0)
+    ok('한 사람을 고치면 그 사람 문서와 그 집 문서만 다시 올린다', toast('저장했습니다.') and ev('__fake.writes') == w0 + 2 and get(P + pid1)['hobby'] == '바둑', ev('__fake.writes') - w0)
 
-    path1 = 'gyojeok/main/houses/' + hid1
-    remote = "([path, k, v]) => { const d = __fake.get(path); d.people[0][k] = v; d.updated = new Date(Date.now() + 1000).toISOString(); __fake.remoteSet(path, d); }"
-    ev(remote, [path1, 'phone', '010-9999-0000'])
-    page.wait_for_function("() => document.querySelector('#pane-card .tel') && document.querySelector('#pane-card .tel').textContent === '010-9999-0000'")
-    ok('다른 사람이 고치면 내 화면도 바로 바뀐다', ev("DB.people.find(p => p.name === '서버하나').phone") == '010-9999-0000')
-    ev("([p, d]) => __fake.remoteSet(p, d)", ['gyojeok/main/houses/remote1', {'address': '가상시 먼구 먼길 9', 'tel': '', 'housing': '', 'updated': '2026-12-16T00:00:00.000Z', 'people': [{'id': 'rp1', 'name': '먼데서온', 'rel': '세대주', 'status': '재적', 'sex': '여', 'birth': '1988-08-08'}], 'visits': [{'id': 'rv1', 'date': '2026-01-02', 'text': '원격 심방'}]}])
-    page.wait_for_function("() => document.querySelector('#list-body').textContent.includes('먼데서온')")
-    ok('다른 사람이 만든 카드가 목록에 나타난다(빠진 칸은 기본값으로)', page.inner_text('#top-info') == '재적 3명 · 3가정' and ev("(p => p.dept === '' && p.lunar === false && p.hid === 'remote1')(IDX.person.get('rp1')) && IDX.vis.get('remote1')[0].by === ''"))
+    remote = """([pid, k, v]) => { const pp = 'gyojeok/main/people/' + pid, d = __fake.get(pp); d[k] = v; __fake.remoteSet(pp, d);
+        const hp = 'gyojeok/main/houses/' + d.hid, h = __fake.get(hp); h.updated = new Date(Date.now() + 1000).toISOString(); h.fam.forEach(f => { if (f.id === pid && k in f) f[k] = v; }); __fake.remoteSet(hp, h); }"""
+    ev(remote, [pid1, 'phone', '010-0000-9999'])
+    page.wait_for_function("() => document.querySelector('#pane-card .tel') && document.querySelector('#pane-card .tel').textContent === '010-0000-9999'")
+    ok('다른 사람이 고치면 내 화면도 바로 바뀐다', ev("DB.people.find(p => p.name === '서버하나').phone") == '010-0000-9999')
+    ev("""() => { __fake.remoteSet('gyojeok/main/houses/remote1', {address: '가상시 먼구 먼길 9', tel: '', housing: '', updated: '2026-12-16T00:00:00.000Z', depts: ['장년부'], fam: [{id: 'rp1', ord: 0, name: '먼데서온', rel: '세대주', phone: '', dept: '장년부', status: '재적'}]});
+        __fake.remoteSet('gyojeok/main/people/rp1', {hid: 'remote1', ord: 0, name: '먼데서온', rel: '세대주', status: '재적', sex: '여', birth: '1988-08-08', dept: '장년부'});
+        __fake.remoteSet('gyojeok/main/visits/remote1', {items: [{id: 'rv1', date: '2026-01-02', text: '원격 심방'}]}); }""")
+    page.wait_for_function("() => document.querySelector('#list-body').textContent.includes('먼데서온') && (IDX.vis.get('remote1') || []).length === 1")
+    ok('다른 사람이 만든 카드가 목록에 나타난다(빠진 칸은 기본값으로)', page.inner_text('#top-info') == '재적 3명 · 3가정' and ev("(p => p.pos === '' && p.lunar === false && p.hid === 'remote1' && p.photo === '')(IDX.person.get('rp1')) && IDX.vis.get('remote1')[0].by === ''"))
 
     page.click('[data-act="edit"]')
     setv(own('hobby'), '로컬')
-    ev(remote, [path1, 'edu', '원격'])
+    ev(remote, [pid1, 'edu', '원격'])
     page.wait_for_function("() => DB.people.find(p => p.name === '서버하나').edu === '원격'")
     ok('고치는 중에는 화면이 바뀌지 않는다', ev('S.editing') and page.input_value(own('hobby')) == '로컬' and page.input_value(own('edu')) == '')
     page.keyboard.press('Control+s')
     page.wait_for_selector('#modal:not([hidden])')
     ok('그 사이 다른 사람이 고쳤으면 저장할 때 묻는다', page.locator('#modal h2').inner_text() == '다른 분이 방금 이 카드를 고쳤습니다')
     modal('내 수정 버리고 새로 보기')
-    ok('"내 수정 버리고 새로 보기"', ev("(p => !S.editing && p.edu === '원격' && p.hobby === '바둑')(DB.people.find(p => p.name === '서버하나'))") and ev("p => __fake.get(p).people[0].hobby", path1) == '바둑')
+    ok('"내 수정 버리고 새로 보기"', ev("(p => !S.editing && p.edu === '원격' && p.hobby === '바둑')(DB.people.find(p => p.name === '서버하나'))") and get(P + pid1)['hobby'] == '바둑')
     page.click('[data-act="edit"]')
     setv(own('hobby'), '로컬')
-    ev(remote, [path1, 'edu', '원격2'])
+    ev(remote, [pid1, 'edu', '원격2'])
     page.wait_for_function("() => DB.people.find(p => p.name === '서버하나').edu === '원격2'")
     page.keyboard.press('Control+s')
     page.wait_for_selector('#modal:not([hidden])')
     modal('내 것으로 덮어쓰기')
-    ok('"내 것으로 덮어쓰기"', toast('저장했습니다.') and ev("p => (d => d.people[0].hobby === '로컬' && d.people[0].edu === '원격')(__fake.get(p))", path1))
+    ok('"내 것으로 덮어쓰기"', toast('저장했습니다.') and (lambda d: d['hobby'] == '로컬' and d['edu'] == '원격')(get(P + pid1)))
 
     ev('__fake.deny = true')
     page.click('[data-act="edit"]')
@@ -708,7 +839,7 @@ def run(pw):
     page.keyboard.press('Control+s')
     ok('서버가 거절하면 저장했다고 하지 않고 알려 준다', toast('권한 없음'))
     page.wait_for_function("() => DB.people.find(p => p.name === '서버하나').hobby === '로컬'")
-    ok('거절된 내용은 화면에서도 되돌아간다', page.input_value(own('hobby')) == '로컬' and ev("p => __fake.get(p).people[0].hobby", path1) == '로컬')
+    ok('거절된 내용은 화면에서도 되돌아간다', page.input_value(own('hobby')) == '로컬' and get(P + pid1)['hobby'] == '로컬')
     ev('__fake.deny = false')
 
     page.click('.tab[data-view="data"]')
@@ -717,22 +848,66 @@ def run(pw):
     page.wait_for_selector('#pv-cbcs [data-go]')
     ok('예전 교육부 명단을 서버에서 바로 읽는다(읽기만)', '1가정 · 2명' in page.inner_text('#pv-cbcs'), page.inner_text('#pv-cbcs')[:120])
     page.click('#pv-cbcs [data-go]')
-    ok('가져오면 서버에 올라간다', toast('가져왔습니다') and len(houses()) == 4 and ev("__fake.paths('depts/').length") == 2 and ev("(p => p.dept === '영유치부' && p.note.includes('부: 서버아빠'))(DB.people.find(p => p.name === '서버막내'))"))
+    ok('가져오면 서버에 올라간다', toast('가져왔습니다') and len(paths(H)) == 4 and len(paths(P)) == 5 and len(paths('depts/')) == 2 and ev("(p => p.dept === '영유치부' && p.note.includes('부: 서버아빠'))(DB.people.find(p => p.name === '서버막내'))"))
+    ok('가정 문서에 그 집 사람들의 소속이 모인다', sorted(get(H + ev("DB.people.find(p => p.name === '서버막내').hid"))['depts']) == ['영유치부', '초등부'])
     page.click('.tab[data-view="data"]')
     b0 = ev('__fake.batches')
     big = '이름\t주소\t생년월일\n' + '\n'.join(f'많은{i:03d}\t가상시 많은구 많은로 {i}번길 {i}\t19{60 + i % 30}0101' for i in range(650))
     ev("t => { const e = document.querySelector('#d-paste'); e.value = t; e.dispatchEvent(new Event('input', {bubbles: true})); }", big)
     page.wait_for_selector('#pv-xls [data-go]')
     page.click('#pv-xls [data-go]')
-    ok('한꺼번에 650가정을 가져와도 나눠서 모두 올라간다', toast('가져왔습니다') and len(houses()) == 654 and ev('__fake.batches') - b0 == 3 and page.inner_text('#top-info') == '재적 655명 · 654가정', (len(houses()), ev('__fake.batches') - b0, page.inner_text('#top-info')))
+    ok('한꺼번에 650가정을 가져와도 나눠서 모두 올라간다', toast('가져왔습니다') and len(paths(H)) == 654 and len(paths(P)) == 655 and ev('__fake.batches') - b0 >= 7 and page.inner_text('#top-info') == '재적 655명 · 654가정', (len(paths(H)), len(paths(P)), ev('__fake.batches') - b0, page.inner_text('#top-info')))
+
+    section('부서 계정 시험에 쓸 가정 만들기 (전체 계정)')
+    page.click('.tab[data-view="card"]')
+    row = '.fam tbody tr:nth-child(%d) [data-b$="|%s"]'
+
+    def family():
+        setv(own('phone'), '01000001100')
+        for i, (nm, rel, birth, ph) in enumerate([('부서엄마', '배우자', '820202', '01000002200'), ('부서초등', '아들', '20160303', ''), ('부서중등', '딸', '20120505', '01000004400')], 1):
+            page.fill(row % (i, 'name'), nm)
+            setv(row % (i, 'rel'), rel)
+            setv(row % (i, 'birth'), birth)
+            if ph:
+                setv(row % (i, 'phone'), ph)
+            page.focus(row % (i, 'name'))
+            page.keyboard.press('Enter')
+        setv('.vis tbody tr:nth-child(1) [data-b$="|date"]', '20260301')
+        page.locator('.vis tbody tr').nth(0).locator('[data-b$="|text"]').fill('부서 가정 심방')
+
+    ok('부모와 자녀가 있는 가정', card('10', '부서아빠', '800101', '가상시 부서구 부서로 1', family))
+    fam_hid = ev('S.hid')
+    ids = {n: pid_of(n) for n in ('부서아빠', '부서엄마', '부서초등', '부서중등', '서버첫째', '서버막내', '서버하나')}
+    ok('자녀는 나이로 소속이 갈린다', [get(P + ids[n])['dept'] for n in ('부서아빠', '부서엄마', '부서초등', '부서중등')] == ['장년부', '장년부', '초등부', '중고등부'])
+    ok('심방카드는 따로 저장된다', get(V + fam_hid)['items'][0]['text'] == '부서 가정 심방' and 'visits' not in get(H + fam_hid))
+
+    def add_photo(name, g):
+        ev("id => { const p = IDX.person.get(id); return openHouse(p.hid, p.id); }", pid_of(name))
+        page.wait_for_selector('.card.ro')
+        with page.expect_file_chooser() as fc:
+            page.click('#k-photo')
+        fc.value.set_files({'name': 'p.png', 'mimeType': 'image/png', 'buffer': png(300, 400, g)})
+        page.wait_for_selector('#ped-cv')
+        page.click('#ped-save')
+        return toast('사진을 저장했습니다')
+
+    w0 = ev('__fake.writes')
+    ok('사진 저장(전체 계정)', add_photo('부서아빠', 20) and add_photo('부서초등', 200))
+    ph = get(PH + ids['부서초등'])
+    ok('사진은 photos/{사람}에 따로, 소속과 함께 저장된다', ph['dept'] == '초등부' and ph['data'].startswith('data:image/jpeg') and get(PH + ids['부서아빠'])['dept'] == '장년부' and ev('__fake.writes') - w0 == 4, ev('__fake.writes') - w0)
+    ok('사람 문서에는 사진이 들어 있지 않다(판 번호만)', len(json.dumps(get(P + ids['부서초등']))) < 1500 and bool(get(P + ids['부서초등'])['photo']))
+    ok('혼자 등록된 초등부 학생', card('', '초등혼자', '20170909', '가상시 부서구 혼자로 2'))
+    ok('청년부 한 명', card('', '청년하나', '20000101'))
+    ids['초등혼자'], ids['청년하나'] = pid_of('초등혼자'), pid_of('청년하나')
     with page.expect_download() as d:
         page.click('.tab[data-view="data"]')
         page.click('[data-act="d-backup"]')
-    ok('백업 날짜가 서버에도 적힌다', toast('백업 파일을 받았습니다') and ev("__fake.get('gyojeok/main').backupAt.slice(0, 10)") == ev('today()'))
-
+    d.value.save_as(str(TMP / 'server-backup.json'))
+    sb = json.loads((TMP / 'server-backup.json').read_text(encoding='utf-8'))
+    ok('백업: 날짜가 서버에 적히고, 사진까지 들어 있다', toast('백업 파일을 받았습니다') and get('gyojeok/main')['backupAt'][:10] == ev('today()') and set(sb['photos']) == {ids['부서아빠'], ids['부서초등']} and len(sb['db']['people']) == len(paths(P)))
     page.reload()
     page.wait_for_selector('#app:not([hidden])')
-    ok('새로고침하면 서버에서 다시 받아 그대로', page.inner_text('#top-info') == '재적 655명 · 654가정' and ev("DB.people.find(p => p.name === '서버하나').hobby") == '로컬')
+    ok('새로고침하면 서버에서 다시 받아 그대로', page.inner_text('#top-info') == '재적 661명 · 657가정' and ev("DB.people.find(p => p.name === '서버하나').hobby") == '로컬', page.inner_text('#top-info'))
     page.click('.tab[data-view="roster"]')
     page.wait_for_selector('#r-table tbody tr')
     page.locator('#r-table [data-pick]').nth(0).check()
@@ -741,18 +916,117 @@ def run(pw):
     w0 = ev('__fake.writes')
     page.click('[data-act="r-bulk"]')
     modal('바꾸기')
-    ok('명단에서 바꾼 것도 그 가정만 올라간다', toast('1명을 바꿨습니다') and ev('__fake.writes') == w0 + 1)
+    ok('명단에서 바꾼 것도 그 사람과 그 집만 올라간다', toast('1명을 바꿨습니다') and ev('__fake.writes') == w0 + 2)
+    snap = {k: json.dumps(get(k), sort_keys=True) for k in (P + ids['부서아빠'], P + ids['부서엄마'], P + ids['부서중등'], V + fam_hid, PH + ids['부서아빠'])}
     page.click('#logout')
     page.wait_for_selector('#login:not([hidden])')
     ok('로그아웃하면 화면에서 자료가 사라진다', page.inner_html('#main') == '' and ev('DB.people.length === 0 && !__fakeAuthState.user') and not page.is_visible('#app'))
     page.reload()
     page.wait_for_selector('#login-pw:not([disabled])')
     ok('로그아웃 뒤에는 새로고침해도 로그인 화면', page.is_visible('#login') and not page.is_visible('#app'))
-    page.check('#login-keep')
-    page.fill('#login-pw', 'correct-horse')
-    page.click('#login-go')
+
+    section('부서 계정(초등부): 자기 부서 사람만 — 서버가 내주는 것부터 다르다')
+    ev('__fake.served.clear()')
+    login('youth')
+    page.wait_for_selector('#app:not([hidden])')
+    served = ev("[...__fake.served]")
+    sp = [x for x in served if x.startswith(P)]
+    ok('서버가 내준 사람은 초등부 3명뿐', sorted(sp) == sorted(P + ids[n] for n in ('부서초등', '초등혼자', '서버첫째')), sp)
+    ok('서버가 내준 가정은 초등부 학생이 있는 3집뿐', len([x for x in served if x.startswith(H)]) == 3 and all('초등부' in get(x)['depts'] for x in served if x.startswith(H)))
+    ok('심방카드 · 사진 · 예전 명단은 하나도 내려오지 않는다', not [x for x in served if x.startswith(V) or x.startswith(PH) or x.startswith('depts/')], [x for x in served if not x.startswith(P) and not x.startswith(H)])
+    ok('위쪽에 어느 계정인지 보이고, 자료 메뉴는 없다', page.inner_text('#who') == '초등부' and not page.is_visible('.tab[data-view="data"]') and page.inner_text('#top-info') == '재적 3명 · 3가정', page.inner_text('#top-info'))
+    ok('화면의 사람도 초등부뿐', ev("DB.people.map(p => p.name).sort().join()") == '부서초등,서버첫째,초등혼자' and ev('DB.visits.length') == 0)
+    page.fill('#q', '부서')
+    ok('가정은 세대주(부모) 이름으로 보인다', '부서아빠' in page.inner_text('#list-body'))
+    page.click('#list-body .li')
+    page.wait_for_selector('.card.ro')
+    rows = ev("[...document.querySelectorAll('.fam tbody tr')].map(tr => [...tr.querySelectorAll('input')].map(i => i.value))")
+    ok('카드의 주인은 내 부서 학생', page.inner_text('#card-title') == '부서초등' and units() == '부서,목장')
+    ok('부모 · 다른 부서 형제는 이름 · 관계 · 휴대폰만 보인다', [r[0] for r in rows] == ['부서아빠', '부서엄마', '부서중등'] and rows[0] == ['부서아빠', '세대주', '', '', '', '', '', '', '', '', '010-0000-1100'] and rows[2][3] == '' and rows[2][-1] == '010-0000-4400', rows)
+    ok('심방카드와 "정리" 메뉴가 없다', '심방카드' not in page.inner_text('#pane-card') and page.locator('[data-act="card-menu"]').count() == 0 and page.locator('[data-act="add-visit"]').count() == 0)
+    page.click('.fam tbody tr:nth-child(1)')
+    ok('부모 줄을 눌러도 카드가 열리지 않는다', toast('전체 계정에서만') and page.inner_text('#card-title') == '부서초등')
+    ok('내 부서 학생의 사진은 보인다', (photo_state() or {}).get('w') == 360 and [x for x in ev("[...__fake.served]") if x.startswith(PH)] == [PH + ids['부서초등']])
+    tries = ev("""async ids => { const f = FireStore.f, out = {}, t = async (k, fn) => { try { await fn(); out[k] = 'ok'; } catch (e) { out[k] = e.code; } };
+        await t('장년 사람', () => f.getDoc(FireStore.ref('people', ids.dad)));
+        await t('다른 부서 사람', () => f.getDoc(FireStore.ref('people', ids.teen)));
+        await t('사람 전체', () => f.getDocs(FireStore.col('people')));
+        await t('장년부로 물어보기', () => f.getDocs(f.query(FireStore.col('people'), f.where('dept', '==', '장년부'))));
+        await t('가정 전체', () => f.getDocs(FireStore.col('houses')));
+        await t('심방카드', () => f.getDoc(FireStore.ref('visits', ids.hid)));
+        await t('장년 사진', () => f.getDoc(FireStore.ref('photos', ids.dad)));
+        await t('예전 명단', () => f.getDocs(f.collection(FireStore.db, 'depts', 'elem', 'students')));
+        await t('장년 사람 고치기', () => { const b = f.writeBatch(FireStore.db); b.set(FireStore.ref('people', ids.dad), {name: 'x', dept: '초등부'}); return b.commit(); });
+        await t('사람 지우기', () => { const b = f.writeBatch(FireStore.db); b.delete(FireStore.ref('people', ids.kid)); return b.commit(); });
+        await t('목록 고치기', () => { const b = f.writeBatch(FireStore.db); b.set(f.doc(FireStore.db, 'gyojeok', 'main'), {lists: {}}); return b.commit(); });
+        return out; }""", {'dad': ids['부서아빠'], 'teen': ids['부서중등'], 'kid': ids['부서초등'], 'hid': fam_hid})
+    ok('화면을 거치지 않고 직접 달라고 해도 서버가 거절한다', set(tries.values()) == {'permission-denied'}, tries)
+    page.wait_for_timeout(120)
+    ok('거절된 시도 뒤에도 장년 · 심방 · 사진 자료는 그대로', all(json.dumps(get(k), sort_keys=True) == v for k, v in snap.items()))
+
+    page.click('[data-act="edit"]')
+    ok('고칠 때 부모 줄은 잠겨 있다', ev("[...document.querySelectorAll('.fam tr.shadow input')].every(i => i.readOnly) && document.querySelectorAll('.fam tr.shadow').length === 3 && !document.querySelector('.fam tr.shadow .xbtn')"))
+    setv(own('phone'), '01000001212')
+    setv('#pane-card [data-b="h|address"]', '가상시 부서구 새집로 7')
+    page.keyboard.press('Control+s')
+    ok('내 부서 학생은 고칠 수 있다', toast('저장했습니다.') and get(P + ids['부서초등'])['phone'] == '010-0000-1212')
+    hd = get(H + fam_hid)
+    ok('가정 문서: 주소가 바뀌고 부모 요약 · 소속은 그대로 남는다', hd['address'] == '가상시 부서구 새집로 7' and [(f['name'], f['phone']) for f in hd['fam']] == [('부서아빠', '010-0000-1100'), ('부서엄마', '010-0000-2200'), ('부서초등', '010-0000-1212'), ('부서중등', '010-0000-4400')] and hd['depts'] == ['장년부', '중고등부', '초등부'], hd)
+    ok('부모 · 형제 · 심방 · 사진 문서는 건드리지 않는다', all(json.dumps(get(k), sort_keys=True) == v for k, v in snap.items()))
+
+    page.fill('#q', '')
+    new_card()
+    ok('새 카드는 내 부서로 고정된다', units() == '부서,목장' and page.input_value('#k-units select') == '초등부' and page.is_disabled('#k-units select') and page.is_disabled('.blk select[data-b$="|dept"]'))
+    setv(own('name'), '초등새친구')
+    setv(own('birth'), '19900101')
+    page.fill(row % (1, 'name'), '초등동생')
+    setv(row % (1, 'religion'), '불교')
+    page.keyboard.press('Control+s')
+    ok('부서 계정이 새 카드를 저장', toast('저장했습니다.'))
+    nid, sid = pid_of('초등새친구'), pid_of('초등동생')
+    ok('새로 적은 사람은 모두 그 부서 사람으로 저장된다', [get(P + nid)['dept'], get(P + sid)['dept'], get(P + sid)['status'], get(H + get(P + nid)['hid'])['depts']] == ['초등부', '초등부', '재적', ['초등부']])
+    ok('사진도 넣을 수 있다(자기 부서 사람)', add_photo('초등혼자', 90) and get(PH + ids['초등혼자'])['dept'] == '초등부')
+    page.click('[data-act="edit"]')
+    page.select_option('#k-units select', '중고등부')
+    page.keyboard.press('Control+s')
+    ok('다른 부서로 보내기(진급)', toast('저장했습니다.') and get(P + ids['초등혼자'])['dept'] == '중고등부')
+    page.wait_for_function("() => !DB.people.some(p => p.name === '초등혼자')")
+    ok('보낸 사람은 내 화면에서 사라지고, 사진의 소속도 따라간다', get(PH + ids['초등혼자'])['dept'] == '중고등부' and '초등혼자' not in page.inner_text('#list-body') and page.inner_text('#top-info') == '재적 4명 · 3가정', page.inner_text('#top-info'))
+    page.click('.tab[data-view="roster"]')
+    page.wait_for_selector('#r-table tbody tr')
+    ok('명단 · 현황도 내 부서뿐', page.inner_text('#r-foot').startswith('4명') and ev("[...document.querySelectorAll('#r-table .lk')].map(b => b.textContent).sort().join()") == '부서초등,서버첫째,초등동생,초등새친구')
+    page.click('.tab[data-view="stats"]')
+    ok('현황', page.locator('.tile b').first.inner_text() == '4')
+    page.click('#logout')
+    page.wait_for_selector('#login:not([hidden])')
+
+    section('다른 부서 계정 · 다시 전체 계정')
+    ev('__fake.served.clear()')
+    login('teen')
+    page.wait_for_selector('#app:not([hidden])')
+    ok('중고등부 계정에는 중고등부만', ev("DB.people.map(p => p.name).sort().join()") == '부서중등,초등혼자' and page.inner_text('#who') == '중고등부' and all(get(x)['dept'] == '중고등부' for x in ev("[...__fake.served]") if x.startswith(P)))
+    ev("id => { const p = IDX.person.get(id); return openHouse(p.hid, p.id); }", ids['초등혼자'])
+    page.wait_for_selector('.card.ro')
+    ok('진급해 온 학생의 사진이 보인다', (photo_state() or {}).get('w') == 360)
+    page.click('#logout')
+    page.wait_for_selector('#login:not([hidden])')
+    login('gyojeok', keep=True)
     page.wait_for_selector('#app:not([hidden])')
     ok('"이 컴퓨터에서 로그인 유지"를 고르면 창을 닫아도 남는다', ev("!!localStorage.getItem('fake-auth')"))
+    ok('전체 계정은 부서 계정이 고친 것까지 모두 본다', page.inner_text('#top-info') == '재적 663명 · 658가정' and ev("DB.people.find(p => p.name === '부서초등').phone") == '010-0000-1212' and ev("(IDX.vis.get('%s') || []).length" % fam_hid) == 1 and ev('DB.shadows.length') == 0, page.inner_text('#top-info'))
+    ev("id => openHouse(id)", fam_hid)
+    page.wait_for_selector('.card.ro')
+    ok('전체 계정의 카드에는 가족의 모든 칸과 심방카드가 있다', ev("[...document.querySelectorAll('.fam tbody tr')].map(tr => tr.querySelectorAll('input')[3].value).join()") == '1982-02-02,2016-03-03,2012-05-05' and '부서 가정 심방' in ev("[...document.querySelectorAll('.vis textarea')].map(t => t.value).join()") and (photo_state() or {}).get('w') == 360)
+    menu('이 가정 모두 지우기')
+    modal('가정 지우기')
+    ok('가정을 지우면 사람 · 심방 · 사진 문서가 함께 지워진다', toast('지웠습니다') and not get(H + fam_hid) and not get(V + fam_hid) and not get(P + ids['부서아빠']) and not get(PH + ids['부서아빠']) and not get(PH + ids['부서초등']))
+    page.click('.tab[data-view="data"]')
+    page.set_input_files('#d-restore', str(TMP / 'server-backup.json'))
+    page.wait_for_selector('#rs-go')
+    ok('백업 미리 보기에 사진 수', '사진 2장' in page.inner_text('#pv-restore'), page.inner_text('#pv-restore')[:120])
+    page.click('#rs-go')
+    modal('그냥 바꾸기')
+    ok('백업으로 되돌리면 서버의 사람 · 심방 · 사진이 백업 때로 돌아간다', toast('백업 내용으로 바꿨습니다') and len(paths(P)) == len(sb['db']['people']) and get(P + ids['부서초등'])['phone'] == '' and get(V + fam_hid)['items'][0]['text'] == '부서 가정 심방' and sorted(paths(PH)) == sorted(PH + ids[n] for n in ('부서아빠', '부서초등')) and not get(P + nid), (len(paths(P)), paths(PH)))
     ctx.close()
     browser.close()
 

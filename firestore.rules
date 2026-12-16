@@ -17,13 +17,43 @@ service cloud.firestore {
     function isDept(d) { return signedIn() && email() == deptEmail(d); }
 
     // ── 교적부(맨 위 화면) ──
-    // 공용 계정 하나(비밀번호 로그인)만 읽고 쓴다. 이 주소는 config.js의 CBCS_LOGIN_EMAIL과 같아야 한다.
-    // 순서: Authentication에 이 주소로 사용자를 먼저 만든 다음에 이 규칙을 올린다(주소 하나에는 계정이 하나만 생긴다).
-    function isGyojeok() { return email() == 'gyojeok@centralbible.net'; }
-    // gyojeok/main(고르는 목록 · 마지막 백업 날짜), gyojeok/main/houses/{가정}(주소 · 가족 · 심방)
-    match /gyojeok/{document=**} { allow read, write: if isGyojeok(); }
-    // 예전 교육부 학생 명단을 교적부로 옮겨 올 때: 읽기만 (심방 카드 care는 읽지 못한다)
-    match /depts/{d}/students/{docId} { allow read: if isGyojeok(); }
+    // 계정: 이 주소들은 config.js의 CBCS_LOGINS와 같아야 하고, 부서 이름은 교적부의 "소속" 이름과 글자까지 같아야 한다.
+    //   전체 계정 = 장년부까지 전부.   부서 계정 = 자기 부서 사람만(다른 부서 · 장년 · 심방카드는 서버가 내주지 않는다).
+    // 순서: Authentication에 이 주소들로 사용자를 먼저 만든 다음에 이 규칙을 올린다(주소 하나에는 계정이 하나만 생긴다).
+    function gAll() { return email() == 'gyojeok@centralbible.net'; }
+    function gDept() {
+      return email() == 'kid@centralbible.net'   ? '영유치부'
+           : email() == 'youth@centralbible.net' ? '초등부'
+           : email() == 'teen@centralbible.net'  ? '중고등부'
+           : email() == 'flame@centralbible.net' ? '청년부'
+           : '';
+    }
+    // 고르는 목록 · 마지막 백업 날짜: 교적부 계정이면 읽고, 전체 계정만 고친다
+    match /gyojeok/main { allow read: if gAll() || gDept() != ''; allow write: if gAll(); }
+    // 사람(교인기록카드): 부서 계정은 자기 부서 사람만 읽고 · 자기 부서 사람으로만 새로 만들고 · 자기 부서 사람만 고친다. 지우기는 전체 계정만
+    match /gyojeok/main/people/{id} {
+      allow read:   if gAll() || (gDept() != '' && resource.data.dept == gDept());
+      allow create: if gAll() || (gDept() != '' && request.resource.data.dept == gDept());
+      allow update: if gAll() || (gDept() != '' && resource.data.dept == gDept());
+      allow delete: if gAll();
+    }
+    // 가정(주소 · 전화 · 가족 요약): 부서 계정은 자기 부서 사람이 있는 집만. 지우기는 전체 계정만
+    match /gyojeok/main/houses/{id} {
+      allow read:   if gAll() || (gDept() != '' && gDept() in resource.data.depts);
+      allow create: if gAll() || (gDept() != '' && gDept() in request.resource.data.depts);
+      allow update: if gAll() || (gDept() != '' && gDept() in resource.data.depts);
+      allow delete: if gAll();
+    }
+    // 심방카드: 전체 계정만
+    match /gyojeok/main/visits/{id} { allow read, write: if gAll(); }
+    // 사진: 사람과 같다(자기 부서 사람의 사진은 지울 수 있다)
+    match /gyojeok/main/photos/{id} {
+      allow read, delete: if gAll() || (gDept() != '' && resource.data.dept == gDept());
+      allow create: if gAll() || (gDept() != '' && request.resource.data.dept == gDept());
+      allow update: if gAll() || (gDept() != '' && resource.data.dept == gDept());
+    }
+    // 예전 교육부 학생 명단을 교적부로 옮겨 올 때: 전체 계정이 읽기만 (심방 카드 care는 읽지 못한다)
+    match /depts/{d}/students/{docId} { allow read: if gAll(); }
 
     // ── 아래는 예전 교육부 화면 · 교육부 수첩(planner/)의 규칙. 수첩을 정리할 때 함께 정리한다 ──
 

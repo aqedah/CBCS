@@ -63,15 +63,17 @@ const HOUSING = ['자가', '전세', '월세', '사택'], RELIGIONS = ['기독�
 let DB = null;
 let IDX = { fam: new Map(), house: new Map(), person: new Map(), vis: new Map() };
 
-/* 사람: 종이 카드 칸(번호 · 작성일 · 교구 · 구역 · 이름 … 인도자, 가족사항의 종교 · 기타) + 교적 관리 칸(소속 · 세대주와의 관계 · 상태 · 변동일 · 사유) */
-const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', jobTel: '', hobby: '', edu: '', guide: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '' });
+/* 사람: 종이 카드 칸(번호 · 작성일 · 교구 · 구역 · 이름 … 인도자, 가족사항의 종교 · 기타) + 교적 관리 칸(소속 · 세대주와의 관계 · 상태 · 변동일 · 사유)
+   종이의 교구 칸 = parish, 구역(속) 칸 = group. 화면에서는 장년은 "목장 · 셀", 교회학교는 "부서(= 소속 dept) · 목장(= group)"이라고 부른다.
+   photo = 사진이 있으면 그 사진의 판 번호(사진 자체는 따로 저장하고 카드를 열 때만 읽는다). pos = 직위 */
+const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', photo: '' });
 const H0 = () => ({ id: uid(), address: '', tel: '', housing: '', updated: nowISO() });
 const V0 = hid => ({ id: uid(), hid, date: '', by: '', bible: '', hymn: '', text: '', pray: '' });
-function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], backupAt: '', changed: '' }; }
+function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], backupAt: '', changed: '' }; }
 function fixDB(d) {
   d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회';
   d.lists = Object.assign(clone(LISTS0), d.lists || {}); for (const k in d.lists) if (!LISTS0[k]) delete d.lists[k];
-  ['houses', 'people', 'visits'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+  ['houses', 'people', 'visits'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];
   const p0 = P0(), v0 = V0('');
   d.people.forEach(p => { for (const k in p0) if (k !== 'id' && p[k] == null) p[k] = p0[k]; p.no = String(p.no == null ? '' : p.no); });
   d.houses.forEach(h => { ['address', 'tel', 'housing', 'updated'].forEach(k => { if (h[k] == null) h[k] = ''; }); });
@@ -82,16 +84,25 @@ function reindex() {
   const fam = new Map(), house = new Map(), person = new Map(), vis = new Map();
   DB.houses.forEach(h => { house.set(h.id, h); fam.set(h.id, []); });
   DB.people.forEach(p => { person.set(p.id, p); if (!fam.has(p.hid)) fam.set(p.hid, []); fam.get(p.hid).push(p); });
+  (DB.shadows || []).forEach(p => { if (fam.has(p.hid)) fam.get(p.hid).push(p); });   // 부서 계정: 볼 수 없는 가족의 요약(가족사항 줄로만 보인다). DB.people에는 없다
   fam.forEach(a => a.sort((x, y) => (x.ord || 0) - (y.ord || 0)));
   DB.visits.forEach(v => { if (!vis.has(v.hid)) vis.set(v.hid, []); vis.get(v.hid).push(v); });
   vis.forEach(a => a.sort((x, y) => ((x.date || '9') < (y.date || '9') ? -1 : (x.date || '9') > (y.date || '9') ? 1 : 0)));   // 종이 심방카드처럼 오래된 것부터
   IDX = { fam, house, person, vis };
 }
 const famOf = hid => IDX.fam.get(hid) || [];
-const headOf = hid => { const f = famOf(hid); return f.find(p => p.rel === '세대주') || f[0] || null; };
+const headOf = hid => { const f = famOf(hid); return f.find(p => p.rel === '세대주') || f[0] || null; };   // 가정의 이름이 되는 사람(부서 계정에서는 요약으로만 보이는 부모일 수 있다)
 const houseName = hid => { const h = headOf(hid); return h && h.name ? h.name : '(이름 없음)'; };
 const nextNo = () => String(DB.people.reduce((m, p) => Math.max(m, /^\d+$/.test(p.no) ? +p.no : 0), 0) + 1);
-const allGroups = () => [...new Set(DB.people.map(p => p.group).filter(Boolean))].sort(ko);
+/* 목장 · 셀: 장년부는 목장(종이의 교구 칸) 아래 셀(구역 칸), 교회학교(장년부가 아닌 소속)는 부서(= 소속) 아래 목장(구역 칸) */
+const ADULT = '장년부';
+const isSchool = p => !!p.dept && p.dept !== ADULT;
+const mokOf = p => (isSchool(p) ? p.group : p.parish) || '';
+const cellOf = p => (isSchool(p) ? '' : p.group) || '';
+const unitText = p => (isSchool(p) ? p.group : [p.parish, p.group].filter(Boolean).join(' ')) || '';
+const unitNames = p => (isSchool(p) ? ['부서', '목장'] : ['목장', '셀']);
+const allMoks = () => [...new Set(DB.people.map(mokOf).filter(Boolean))].sort(ko);
+const mapURL = addr => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr);   // 구글 지도에서 주소 찾기
 const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(ko);
 /* 소속 짐작: 학년은 태어난 해로 가른다(초1 = 일곱 살 되는 해, 고3까지 중고등부, 그다음 해 1월부터 청년부) */
 const guessDept = p => { const y = +String(p.birth).slice(0, 4); if (!y) return ''; const a = YEAR() - y; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a < 40 && !/세대주|배우자|처|남편|부인|아내/.test(p.rel) && (!p.office || p.office === '성도') ? '청년부' : '장년부'; };
@@ -115,6 +126,7 @@ function render() {
 function topInfo() {
   const el = $('#top-info'); if (!el || !DB) return;
   el.textContent = `재적 ${DB.people.filter(p => p.status === '재적').length}명 · ${DB.houses.length}가정`;
+  if ($('#who')) $('#who').textContent = DEMO ? '' : ME.label;
 }
 async function go(view) { if (!(await guard())) return; S.view = view; render(); }
 /* 서버에서 다른 사람이 고친 것이 들어왔을 때: 고치는 중이 아니면 지금 화면만 조용히 다시 그린다 */
@@ -165,7 +177,7 @@ function printDoc(html, landscape) {
 }
 window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 보는 것이 종이 꼴로 나오게
   if ($('#print').innerHTML || !DB || $('#app').hidden) return;
-  if (S.view === 'card' && S.hid && IDX.house.get(S.hid)) { $('#print').innerHTML = cardPrintHTML(S.hid, S.mid); $('#page-style').textContent = pageCSS(true); }
+  if (S.view === 'card' && S.hid && IDX.house.get(S.hid)) { $('#print').innerHTML = cardPrintHTML(S.hid, S.mid, PHOTO.peek(IDX.person.get(S.mid))); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'roster') { const d = rosterPrint(); $('#print').innerHTML = d.html; $('#page-style').textContent = pageCSS(d.land); }
   else if (S.view === 'stats') { $('#print').innerHTML = statsPrintHTML(); $('#page-style').textContent = pageCSS(false); }
   else $('#print').innerHTML = '<p style="font-size:12pt">이 화면은 인쇄용이 아닙니다. 교적 카드 · 명단 · 현황 화면에서 인쇄해 주세요.</p>';

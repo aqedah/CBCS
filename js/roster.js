@@ -3,22 +3,22 @@
 const hOf = p => IDX.house.get(p.hid) || {};
 const COLS = {
   no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['나이', p => ageOf(p.birth)],
-  bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], email: ['E-mail'], dept: ['소속'], parish: ['교구'], group: ['구역(속)'], faith: ['신급'], office: ['직분'], service: ['봉사기관'],
-  career: ['신앙경력'], job: ['직장'], jobTel: ['직장 전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''], housing: ['주거환경', p => hOf(p).housing || ''],
+  bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], email: ['E-mail'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], service: ['봉사기관'],
+  career: ['신앙경력'], job: ['직장'], pos: ['직위'], jobTel: ['직장 전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''], housing: ['주거환경', p => hOf(p).housing || ''],
   religion: ['종교'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
 };
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
-const F0 = () => ({ status: '재적', dept: '', group: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', age1: '', age2: '', q: '' });
+const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', age1: '', age2: '', q: '' });
 const PRESETS = {
-  all: { label: '전체 명단', cols: ['no', 'name', 'sex', 'birth', 'age', 'phone', 'dept', 'group', 'office', 'faith'], f: {}, sort: ['name', 1] },
-  addr: { label: '주소록', cols: ['name', 'phone', 'head', 'address', 'tel', 'group'], f: {}, sort: ['name', 1] },
-  group: { label: '구역별', cols: ['dept', 'parish', 'group', 'name', 'sex', 'age', 'phone', 'office'], f: {}, sort: ['group', 1] },
+  all: { label: '전체 명단', cols: ['no', 'name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'cell', 'office', 'faith'], f: {}, sort: ['name', 1] },
+  addr: { label: '주소록', cols: ['name', 'phone', 'head', 'address', 'tel', 'mok'], f: {}, sort: ['name', 1] },
+  mok: { label: '목장별', cols: ['dept', 'mok', 'cell', 'name', 'sex', 'age', 'phone', 'office'], f: {}, sort: ['mok', 1] },
   bap: { label: '세례교인', cols: ['name', 'sex', 'birth', 'faith', 'office', 'career'], f: { faith: '@bap' }, sort: ['name', 1] },
-  office: { label: '직분자', cols: ['office', 'name', 'sex', 'age', 'phone', 'group', 'service'], f: { office: '@any' }, sort: ['office', 1] },
+  office: { label: '직분자', cols: ['office', 'name', 'sex', 'age', 'phone', 'mok', 'service'], f: { office: '@any' }, sort: ['office', 1] },
   newc: { label: '올해 등록', cols: ['made', 'no', 'name', 'sex', 'age', 'phone', 'guide', 'dept', 'career'], f: () => ({ madeYear: String(YEAR()) }), sort: ['made', -1] },
-  bday: { label: '이달 생일', cols: ['bday', 'name', 'age', 'dept', 'group', 'phone'], f: () => ({ bmonth: String(new Date().getMonth() + 1) }), sort: ['bday', 1] },
+  bday: { label: '이달 생일', cols: ['bday', 'name', 'age', 'dept', 'mok', 'phone'], f: () => ({ bmonth: String(new Date().getMonth() + 1) }), sort: ['bday', 1] },
   gone: { label: '이명·별세·제적', cols: ['status', 'statusDate', 'name', 'sex', 'age', 'statusNote', 'dept'], f: { status: '@gone' }, sort: ['statusDate', -1] },
-  todo: { label: '번호 없는 카드', cols: ['name', 'sex', 'birth', 'age', 'phone', 'dept', 'group', 'office', 'head'], f: { noNo: '1' }, sort: ['name', 1] },
+  todo: { label: '번호 없는 카드', cols: ['name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'office', 'head'], f: { noNo: '1' }, sort: ['name', 1] },
   out: { label: '비교인 가족', cols: ['name', 'head', 'rel', 'sex', 'age', 'religion', 'phone', 'note'], f: { status: '비교인' }, sort: ['name', 1] },
 };
 function setPreset(k) { const p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false }; }
@@ -28,7 +28,7 @@ function rosterRows() {
   const rows = DB.people.filter(p => {
     if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status && p.status !== f.status) return false;
     if (f.dept && (f.dept === '@none' ? !!p.dept : p.dept !== f.dept)) return false;
-    if (f.group && p.group !== f.group) return false;
+    if (f.mok && mokOf(p) !== f.mok) return false;
     if (f.office === '@any') { if (!p.office || p.office === '성도') return false; } else if (f.office && p.office !== f.office) return false;
     if (f.faith === '@bap') { if (!BAPTIZED.includes(p.faith)) return false; } else if (f.faith === '@none') { if (p.faith) return false; } else if (f.faith && p.faith !== f.faith) return false;
     if (f.sex && p.sex !== f.sex) return false;
@@ -45,7 +45,7 @@ function rosterRows() {
     if (sk === 'no') return p.no ? (/^\d+$/.test(p.no) ? +p.no : p.no) : null;
     if (sk === 'office') return p.office ? rank(DB.lists.offices, p.office) : null;
     if (sk === 'dept') return p.dept ? rank(DB.lists.depts, p.dept) : null;
-    if (sk === 'group') return p.group ? pad(rank(DB.lists.depts, p.dept), 3) + p.group : null;
+    if (sk === 'mok') { const m = mokOf(p); return m ? pad(rank(DB.lists.depts, p.dept), 3) + m + ' ' + cellOf(p) : null; }
     const v = colVal(p, sk); return v === '' ? null : v;
   };
   rows.sort((a, b) => { const x = key(a), y = key(b); if (x == null || y == null) return x == null && y == null ? ko(a.name, b.name) : x == null ? 1 : -1; const c = typeof x === 'number' && typeof y === 'number' ? x - y : ko(x, y); return c ? c * dir : ko(a.name, b.name); });
@@ -60,7 +60,7 @@ function renderRoster() {
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@gone', '떠난 분 모두']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, '소속 전체', [['@none', '소속 빈 칸']])}</select>
-      <select data-f="group" aria-label="구역">${opt(allGroups(), f.group, '구역 전체')}</select>
+      <select data-f="mok" aria-label="목장">${opt(allMoks(), f.mok, '목장 전체')}</select>
       <select data-f="office" aria-label="직분">${opt(DB.lists.offices, f.office, '직분 전체', [['@any', '직분 있는 분']])}</select>
       <select data-f="faith" aria-label="신급">${opt(DB.lists.faiths, f.faith, '신급 전체', [['@bap', '세례·입교'], ['@none', '신급 빈 칸']])}</select>
       <select data-f="sex" aria-label="성별">${opt(['남', '여'], f.sex, '남녀')}</select>
@@ -89,12 +89,12 @@ function drawRoster() {
   $('#r-foot').innerHTML = rows.length ? `<b>${rows.length}명</b> (남 ${m} · 여 ${w}${rows.length - m - w ? ` · 성별 빈 칸 ${rows.length - m - w}` : ''}) · ${new Set(rows.map(p => p.hid)).size}가정${rows.length > CAP ? ` · 화면에는 ${CAP}명까지만 보입니다(인쇄·엑셀에는 모두 들어갑니다)` : ''}` : '조건에 맞는 사람이 없습니다.';
   drawBulk();
 }
-const BULK = { dept: '소속', parish: '교구', group: '구역(속)', office: '직분', faith: '신급', status: '상태' };
+const BULK = { dept: '소속', mok: '목장', cell: '셀', office: '직분', faith: '신급', status: '상태' };
 function drawBulk() {
   const el = $('#r-bulk'), n = S.r.picked.size; el.hidden = !n; if (!n) return;
-  const k = S.r.bulkKey || 'group', lists = { dept: DB.lists.depts, office: DB.lists.offices, faith: DB.lists.faiths, status: STATUSES };
+  const k = S.r.bulkKey || 'mok', lists = { dept: DB.lists.depts, office: DB.lists.offices, faith: DB.lists.faiths, status: STATUSES };
   el.innerHTML = `<b>${n}명 고름</b><span>한꺼번에 바꾸기:</span><select id="bk-key" aria-label="바꿀 칸">${Object.entries(BULK).map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-    ${lists[k] ? `<select id="bk-val" aria-label="바꿀 값">${k === 'status' ? '' : '<option value="">(비움)</option>'}${lists[k].map(v => `<option>${esc(v)}</option>`).join('')}</select>` : `<input id="bk-val" list="bk-dl" placeholder="새 값" aria-label="바꿀 값" autocomplete="off"><datalist id="bk-dl">${[...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(ko).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`}
+    ${lists[k] ? `<select id="bk-val" aria-label="바꿀 값">${k === 'status' ? '' : '<option value="">(비움)</option>'}${lists[k].map(v => `<option>${esc(v)}</option>`).join('')}</select>` : `<input id="bk-val" list="bk-dl" placeholder="새 값" aria-label="바꿀 값" autocomplete="off"><datalist id="bk-dl">${[...new Set(DB.people.map(p => (k === 'mok' ? mokOf(p) : cellOf(p))).filter(Boolean))].sort(ko).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`}
     <button class="btn sm primary" data-act="r-bulk">바꾸기</button><button class="btn sm ghost" data-act="r-unpick">고르기 풀기</button>`;
   $('#bk-key').onchange = e => { S.r.bulkKey = e.target.value; drawBulk(); };
 }
@@ -103,7 +103,7 @@ function rosterTable() {
   return { keys, head: keys.map(k => COLS[k][0]), rows: rows.map(p => keys.map(k => colVal(p, k))), people: rows };
 }
 function rosterTitle() {
-  const f = S.r.f, bits = [f.dept && f.dept !== '@none' ? f.dept : '', f.group, f.sex, f.bmonth ? f.bmonth + '월 생일' : '', f.age1 !== '' || f.age2 !== '' ? `${f.age1}~${f.age2}세` : ''].filter(Boolean);
+  const f = S.r.f, bits = [f.dept && f.dept !== '@none' ? f.dept : '', f.mok, f.sex, f.bmonth ? f.bmonth + '월 생일' : '', f.age1 !== '' || f.age2 !== '' ? `${f.age1}~${f.age2}세` : ''].filter(Boolean);
   return PRESETS[S.r.preset].label + (bits.length ? ` (${bits.join(' · ')})` : '');
 }
 function rosterPrint() {
@@ -122,13 +122,14 @@ Object.assign(ACT, {
   'r-cards': async () => {
     const ids = [...new Set(rosterRows().map(p => p.hid))]; if (!ids.length) return toast('인쇄할 가정이 없습니다.', 'bad');
     if (ids.length > 20 && !(await confirmBox(`교적 카드 ${ids.length}장을 인쇄할까요?`, '<p>지금 명단에 나온 사람들의 가정마다 세대주 기준으로 한 장씩(심방 기록이 있으면 뒷면까지) 나옵니다.</p>', '인쇄'))) return;
-    printDoc(ids.map(id => cardPrintHTML(id)).join(''), true);
+    const out = []; for (const id of ids) { const o = ownerOf(id); out.push(cardPrintHTML(id, o && o.id, o && o.photo ? await photoData(o).catch(() => null) : null)); }   // 사진이 있는 카드는 사진도 함께
+    printDoc(out.join(''), true);
   },
   'r-bulk': async () => {
     const k = $('#bk-key').value, v = $('#bk-val').value.trim(), ids = [...S.r.picked]; if (!ids.length) return;
     if (!(await confirmBox(`${ids.length}명의 ${BULK[k]}을(를) 바꿀까요?`, `<p>고른 ${ids.length}명의 <b>${BULK[k]}</b> 칸을 <b>${v ? esc(v) : '빈 칸'}</b>(으)로 바꿉니다.</p>`, '바꾸기'))) return;
     const now = nowISO();
-    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; p[k] = v; if (k === 'status') { if (!GONE.includes(v)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today(); } const h = IDX.house.get(p.hid); if (h) h.updated = now; });
+    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else p[k] = v; if (k === 'status') { if (!GONE.includes(v)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today(); } const h = IDX.house.get(p.hid); if (h) h.updated = now; });
     const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast(`${ids.length}명을 바꿨습니다.`);
   },
 });
@@ -147,7 +148,7 @@ function statsData() {
     bap: act.filter(p => BAPTIZED.includes(p.faith)).length,
     reg: DB.people.filter(p => p.made.startsWith(y) && p.status !== '비교인').length, out: DB.people.filter(p => p.status === '비교인').length,
     gone: GONE.map(s => [s, DB.people.filter(p => p.status === s && p.statusDate.startsWith(y)).length]),
-    dept: by(p => p.dept, DB.lists.depts), office: by(p => p.office, DB.lists.offices), faith: by(p => p.faith, DB.lists.faiths), group: by(p => (p.group ? (p.dept ? p.dept + ' · ' : '') + [p.parish, p.group].filter(Boolean).join(' ') : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
+    dept: by(p => p.dept, DB.lists.depts), office: by(p => p.office, DB.lists.offices), faith: by(p => p.faith, DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
     age: by(p => { const a = ageOf(p.birth); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),
   };
 }
@@ -169,7 +170,7 @@ function renderStats() {
       <div class="panel"><h2>나이대별</h2>${legend}${bars(d.age)}</div>
       <div class="panel"><h2>직분별</h2>${legend}${bars(d.office)}</div>
       <div class="panel"><h2>신급별</h2>${legend}${bars(d.faith)}</div>
-      <div class="panel" style="grid-column:1/-1"><h2>구역 · 목장 · 반별</h2>${legend}${bars(d.group)}</div>
+      <div class="panel" style="grid-column:1/-1"><h2>목장별</h2>${legend}${bars(d.group)}</div>
     </div></div>`;
 }
 function statsPrintHTML() {
@@ -177,6 +178,6 @@ function statsPrintHTML() {
   const tbl = (title, rows) => `<div><h3>${title}</h3><table class="plist"><thead><tr><th>구분</th><th>남</th><th>여</th><th>계</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.k)}</td><td>${r.m}</td><td>${r.f}</td><td class="b">${r.n}</td></tr>`).join('')}</tbody></table></div>`;
   return `<section class="pg"><div class="pt n">${esc(DB.church)} 교세 현황</div><div class="pmeta"><span>재적 교인 기준</span><span>${today()}</span></div>
     <div class="ptiles"><div>재적 교인<b>${d.n}</b>남 ${d.m} · 여 ${d.f}</div><div>가정<b>${d.houses}</b></div><div>세례교인<b>${d.bap}</b></div><div>${y}년 등록<b>${d.reg}</b></div><div>${y}년 떠난 분<b>${goneN}</b></div></div>
-    <div class="pcols">${tbl('소속별', d.dept)}${tbl('나이대별', d.age)}${tbl('직분별', d.office)}${tbl('신급별', d.faith)}</div>${tbl('구역 · 목장 · 반별', d.group)}</section>`;
+    <div class="pcols">${tbl('소속별', d.dept)}${tbl('나이대별', d.age)}${tbl('직분별', d.office)}${tbl('신급별', d.faith)}</div>${tbl('목장별', d.group)}</section>`;
 }
 ACT['s-print'] = () => printDoc(statsPrintHTML());
