@@ -517,7 +517,7 @@ def run(pw):
     r_e = [page.eval_on_selector('#r-filters [data-f="dept"]', 'e => e.value'), ev("rosterRows().every(isSchool)"), page.eval_on_selector('#r-filters [data-f="dept"]', 'e => e.options[0].textContent')]
     page.select_option('#r-filters [data-f="dept"]', '장년부')
     page.wait_for_function("() => S.side === 'a'")
-    r_a = [ev(SIDE)[0], ev("rosterRows().length > 0 && rosterRows().every(p => p.dept === '장년부')")]
+    r_a = [ev(SIDE)[0], ev("rosterRows().length > 0 && rosterRows().every(p => !isSchool(p)) && rosterRows().some(p => p.dept === '장년부')")]
     page.select_option('#r-filters [data-f="dept"]', '')
     r_all = [ev(SIDE)[0], ev("rosterRows().some(isSchool) && rosterRows().some(p => p.dept === '장년부')")]
     ok('명단은 지금 쪽에서 시작한다. 반대쪽 소속을 고르면 색이 따라가고, "교회 전체"를 고르면 두 쪽을 함께 본다', r_e == ['@edu', True, '교회 전체'] and r_a == ['a', True] and r_all == ['a', True], (r_e, r_a, r_all))
@@ -1136,9 +1136,155 @@ def run(pw):
     page.click('#pv-xls [data-go]')
     toast('가져왔습니다')
     ok('이사 전후로 두 번 적힌 사람: 밀린 줄을 묻고, 같은 사람이라고 표시하면 한 사람으로 들어가며 두 줄의 메모가 다 남는다', len(lab) == 1 and '다른 줄이 먼저' in lab[0] and '새로 넣는 사람 0명 · 이미 있어 빈 칸만 채우는 사람 1명' in pr and [x[1:4] for x in nm_of('검전출')] == [['1986-01-01', '0561', '옛주소 / 새주소']], (lab, pr, nm_of('검전출')))
+    paste([Q('검전출', 561, tel='0561', memo='옛주소'), Q('검전출', 562, tel='0561', memo='새주소')], go=False)
+    pr, lab = page.inner_text('#pv-xls .pv-res'), near_txt()
+    page.click('#pv-xls [data-x]')
+    ok('… 한 번 같은 사람으로 넣은 줄은 다시 가져올 때 알아본다(메모가 이미 그분의 기타에 있음) — 손대지 않아도 늘지 않고, 주소가 다른 것은 알려 준다', '새 가정 0 · 새로 넣는 사람 0명' in pr and '주소가 교적부와 다른 가정 1' in pr and any('이 줄의 메모가 이미 이분의 기타 칸에 있습니다' in x and ' = ' in x for x in lab), (pr, lab))
     pv = paste([Q('검되풀', 595, '1990', memo='찬양팀 / 찬양팀 / 찬양팀')], go=False)
     ok('미리 보기의 기타 칸도 실제로 들어갈 모습이다(되풀이된 토막을 뺀 것)', '찬양팀 / 찬양팀' not in pv and '찬양팀' in pv, pv[-200:])
     page.click('#pv-xls [data-x]')
+
+    section('예전 교적 엑셀 — 6차 검토: 가장 좋은 짝짓기 · 굳힌 표시 · 성별 · 채우는 차례 · 메모')
+    st = lambda: ev("Object.fromEntries([...document.querySelectorAll('#pv-xls .pv-near label')].map(l => [(/010-0000-(\\d{4})/.exec(l.textContent) || [])[1], l.querySelector('input').checked]))")   # 가져오는 줄의 전화 끝자리 → 표시
+    def tick(tel):   # 그 줄의 표시를 누른다(누르면 미리 보기가 다시 그려진다)
+        was = st()[tel]
+        ev("t => [...document.querySelectorAll('#pv-xls .pv-near label')].find(l => (/010-0000-(\\d{4})/.exec(l.textContent) || [])[1] === t).querySelector('input').click()", tel)   # 가져오는 줄의 전화로 고른다(견준 분의 전화도 글에 들어 있다)
+        page.wait_for_function("([t, w]) => [...document.querySelectorAll('#pv-xls .pv-near label')].some(l => (/010-0000-(\\d{4})/.exec(l.textContent) || [])[1] === t && l.querySelector('input').checked !== w)", arg=[tel, was])
+    def QO(office, *a, **k):
+        r = Q(*a, **k); r[6] = office; return r
+    paste([Q('검교차', 721, '1981', tel='0721'), Q('검교차', 722, '1982', tel='0722'), Q('검동률', 711, '1980', tel='0711'), Q('검메모', 731, '1983', tel='0731', memo='기존기록'), Q('검정확', 701, '1979', tel='0701'), Q('검정순', 701, '1979', tel='0701')])
+    X = [Q('검교차', 722, tel='0721', memo='양쪽'), Q('검교차', 723, tel='0721', memo='전화쪽')]
+    res = []
+    for rows in (X, X[::-1]):
+        paste(rows, go=False)
+        res.append([row_of('양쪽'), row_of('전화쪽'), page.inner_text('#pv-xls .pv-res')])
+        page.click('#pv-xls [data-x]')
+    ok('발견 59: 줄의 순서와 상관없이 가장 잘 맞는 짝짓기 — 전화만 맞는 줄은 그 전화의 분에게, 주소도 맞는 줄은 그 주소의 분에게(새 사람이 생기지 않는다)', res[0] == res[1] and '검교차 1982-01-01' in res[0][0] and '검교차 1981-01-01' in res[0][1] and '새로 넣는 사람 0명' in res[0][2], res)
+    R3 = [Q('검동률', 711, tel='0712', memo='빨강'), Q('검동률', 711, tel='0713', memo='노랑'), Q('검동률', 711, tel='0714', memo='파랑')]
+    res = []
+    for rows in (R3, R3[::-1]):
+        paste(rows, go=False)
+        res.append([st(), page.inner_text('#pv-xls .pv-res'), sum('같은 조건의 줄이 여럿이라 가릴 수 없음' in x for x in near_txt())])
+        page.click('#pv-xls [data-x]')
+    ok('발견 60: 한 사람을 똑같은 조건의 세 줄이 다투면 먼저 적힌 줄이 이기지 않는다 — 셋 다 꺼 둔 채로 묻는다', res[0] == res[1] and res[0][0] == {'0712': False, '0713': False, '0714': False} and '새로 넣는 사람 3명' in res[0][1] and res[0][2] == 3, res)
+    paste(R3, go=False)
+    tick('0714'); s1 = st()
+    tick('0712'); tick('0714'); s2 = st()
+    tick('0712'); s3 = st()
+    ok('발견 61: 한 줄의 표시를 바꿔도 손대지 않은 줄은 그대로다', s1 == {'0712': False, '0713': False, '0714': True} and s2 == {'0712': True, '0713': False, '0714': False} and s3 == {'0712': False, '0713': False, '0714': False}, (s1, s2, s3))
+    tick('0714')
+    page.click('#pv-xls [data-go]')
+    toast('가져왔습니다')
+    pv = paste(R3, go=False)
+    ok('… 파랑만 같은 사람으로 넣은 뒤 같은 명단을 다시 가져와도 늘지 않는다(전에 넣은 줄을 알아본다)', sorted(x[2:4] for x in nm_of('검동률')) == [['0711', '파랑'], ['0712', '빨강'], ['0713', '노랑']] and '새 가정 0 · 새로 넣는 사람 0명' in page.inner_text('#pv-xls .pv-res'), (nm_of('검동률'), page.inner_text('#pv-xls .pv-res')))
+    page.click('#pv-xls [data-x]')
+    S2 = [Q('검동생', 751, '1984', tel='0751'), QF('검동생', 752, '1984', tel='0752'), Q('검무생', 741, tel='0741'), QF('검무생', 741, tel='0741')]
+    paste(S2)
+    n1 = [len(nm_of('검동생')), len(nm_of('검무생'))]
+    paste(S2, go=False)
+    pr = page.inner_text('#pv-xls .pv-res')
+    page.click('#pv-xls [data-go]')
+    toast('가져왔습니다')
+    ok('발견 62 · 63: 성별이 다른 동명(생년월일이 같든 없든)을 다시 가져와도 늘지 않는다 — 성별이 맞는 분과 짝짓는다', n1 == [2, 2] and [len(nm_of('검동생')), len(nm_of('검무생'))] == [2, 2] and '새 가정 0 · 새로 넣는 사람 0명' in pr, (n1, pr, nm_of('검동생'), nm_of('검무생')))
+    out = []
+    for nm6, rev in (('검정확', False), ('검정순', True)):
+        rows = [QO('권사', nm6, 701, tel='0702', memo='주소표식'), QO('장로', nm6, 702, tel='0701', memo='전화표식'), QO('집사', nm6, 703, '1979', tel='0703', memo='생일표식')]
+        paste(rows[::-1] if rev else rows, go=False)
+        s0 = st(); tick('0702'); tick('0701')
+        page.click('#pv-xls [data-go]')
+        toast('가져왔습니다')
+        out.append([s0, ev("(n => DB.people.filter(p => p.name === n).map(p => [p.office, p.note]))('%s')" % nm6)])
+    ok('발견 64: 여러 줄을 한 사람으로 넣을 때 빈 칸은 더 잘 맞는 줄(생년월일이 같은 줄)의 것으로 채운다 — 순서와 상관없이', out[0] == out[1] and out[0][0] == {'0702': False, '0701': False} and out[0][1] == [['집사', '생일표식 / 전화표식 / 주소표식']], out)
+    paste([Q('검메모', 731, tel='0732', memo='첫기록'), Q('검메모', 732, tel='0731', memo='둘기록')], go=False)
+    s0 = st(); tick('0732')
+    page.click('#pv-xls [data-go]')
+    toast('가져왔습니다')
+    ok('발견 65: 기타 칸에 이미 글이 있는 분에게 두 줄을 넣어도 두 줄의 메모가 다 남는다', s0 == {'0732': False, '0731': True} and [x[3] for x in nm_of('검메모')] == ['기존기록 / 둘기록 / 첫기록'], (s0, nm_of('검메모')))
+
+    paste(X + R3 + S2 + [QO('권사', '검정확', 701, tel='0702', memo='주소표식'), QO('장로', '검정확', 702, tel='0701', memo='전화표식'), QO('집사', '검정확', 703, '1979', tel='0703', memo='생일표식'), Q('검메모', 731, tel='0732', memo='첫기록'), Q('검메모', 732, tel='0731', memo='둘기록')], go=False)
+    pr = page.inner_text('#pv-xls .pv-res'); page.click('#pv-xls [data-x]')
+    ok('… 위의 줄을 모두 한 명단으로 다시 가져와도 사람 · 가정이 늘지 않는다', '새 가정 0 · 새로 넣는 사람 0명' in pr, pr)
+
+    section('예전 교적 엑셀 — 6차 검토: 분가 · 혼인 · 가족 자리')
+    H4 = HEAD3 + ['최근심방일']
+    def paste4(rows, go=True):
+        page.click('.tab[data-view="data"]')
+        page.fill('#d-paste', '\n'.join('\t'.join(r) for r in [H4] + rows))
+        page.wait_for_selector('#pv-xls [data-go]')
+        pv = page.inner_text('#pv-xls .pv-res')
+        if go:
+            page.click('#pv-xls [data-go]')
+            toast('가져왔습니다')
+        else:
+            page.click('#pv-xls [data-x]')
+        return pv
+    S66 = "(n => { const s = DB.people.filter(p => p.name === n + '아'), f = DB.people.find(p => p.name === n + '부'); return [s.length, s[0].rel, famOf(s[0].hid).length, famOf(f.hid).length, DB.visits.filter(v => v.hid === s[0].hid).length, DB.visits.filter(v => v.hid === f.hid).length]; })('%s')"
+    out = []
+    for pre, n, rev in (('검숲', 708, False), ('검솔', 709, True)):
+        paste([Q(pre + '부', n, '1965', tel='%d0' % n), Q(pre + '아', n, '1996', rel='아들', head=pre + '부', tel='%d1' % n)])
+        L = [Q(pre + '부', n, '1965', tel='%d0' % n) + [''], Q(pre + '아', n, '1996', rel='아들', head=pre + '부', tel='%d1' % n) + [''], Q(pre + '아', n + 100, '1996', tel='%d1' % n) + ['2026-10-08']]
+        L = L[::-1] if rev else L
+        pv1 = paste4(L, go=False)
+        paste4(L); a1 = ev(S66 % pre)
+        pv2 = paste4(L); a2 = ev(S66 % pre)
+        out.append([a1, a2, '분가해 따로 서는 가정 1' in pv1, pv2])
+    ok('발견 66: 부모 집의 아들 줄과 분가한 세대주 줄이 한 명단에 함께 있어도 — 순서와 상관없이 분가한 가정 하나, 다시 가져와도 심방이 늘지 않는다', all(o[0] == [1, '세대주', 1, 1, 1, 0] and o[1] == o[0] and o[2] and '심방' not in o[3] and '새 가정 0 · 새로 넣는 사람 0명' in o[3] for o in out), out)
+    fam6 = lambda n: ev("(n => famOf(DB.people.find(p => p.name === n).hid).map(p => [p.name, p.rel, p.dept]))('%s')" % n)
+    for pre, n, by in (('검잔', 712, '1996'), ('검햇', 714, '')):   # 남편의 생년월일까지 맞는 경우 / 생년월일 없이 전화만 맞는 경우
+        paste([Q(pre + '부', n, '1960', tel='%d0' % n), Q(pre + '아', n, '1996', rel='아들', head=pre + '부', tel='%d1' % n), Q(pre + '장', n + 1, '1961', tel='%d0' % (n + 1)), QF(pre + '짝', n + 1, '1997', rel='딸', head=pre + '장', tel='%d1' % (n + 1))])
+    W = lambda pre, n, by: [Q(pre + '아', n + 100, by, tel='%d1' % n), QF(pre + '짝', n + 100, '1997', rel='배우자', head=pre + '아', tel='%d1' % (n + 1)), QF(pre + '손', n + 100, '2023', rel='딸', head=pre + '아')]
+    pvA = paste(W('검잔', 712, '1996'), go=False); whA = row_of('7131')
+    page.click('#pv-xls [data-go]'); toast('가져왔습니다')
+    paste(W('검햇', 714, ''))
+    okf = lambda pre: fam6(pre + '아') == [[pre + '아', '세대주', '장년부'], [pre + '짝', '배우자', '장년부'], [pre + '손', '딸', '영유치부']] and fam6(pre + '부') == [[pre + '부', '세대주', '장년부']] and fam6(pre + '장') == [[pre + '장', '세대주', '장년부']]
+    ok('발견 67: 부부가 각각 부모 집에 적혀 있어도 새 가정에 부부와 자녀가 함께 들어간다(남편의 생년월일이 없고 전화만 맞아도)', okf('검잔') and okf('검햇') and '검잔장 가정에서 검잔아 가정으로 옮김' in whA and '청년부 → 장년부(혼인)' in whA and '혼인으로 장년부로 옮기는 사람 2명' in pvA and '청년부에서 옴(혼인)' in nm_of('검잔짝')[0][3], (fam6('검잔아'), fam6('검잔장'), fam6('검햇아'), fam6('검햇장'), whA, pvA[:200]))
+    paste(W('검잔', 712, '1996') + W('검햇', 714, ''), go=False)
+    pr = page.inner_text('#pv-xls .pv-res'); page.click('#pv-xls [data-x]')
+    ok('… 다시 가져와도 그대로다', '새 가정 0 · 새로 넣는 사람 0명' in pr and '옮기는' not in pr and '분가' not in pr, pr)
+    paste([Q('검산부', 704, '1965', tel='7040'), Q('검산아', 704, '1996', rel='아들', head='검산부', tel='7041')])
+    paste([Q('검산아', 704, '1996', tel='7041'), QF('검산짝', 704, '1997', rel='배우자', head='검산아', tel='7042')])
+    ok('발견 68: 분가하지 않는 경우(주소가 같음) 아들의 배우자는 그 집의 "며느리"로 들어가고(아버지의 배우자가 아니다), 아들은 장년부로', fam6('검산부') == [['검산부', '세대주', '장년부'], ['검산아', '아들', '장년부'], ['검산짝', '며느리', '장년부']], fam6('검산부'))
+    paste([Q('검홀부', 718, '1965', tel='7180'), Q('검홀아', 718, '1996', rel='아들', head='검홀부', tel='7181')])
+    paste([Q('검홀아', 818, '1996', tel='7181')], go=False)
+    pr = page.inner_text('#pv-xls .pv-res'); page.click('#pv-xls [data-x]')
+    ok('발견 69: 가정만 옮기는 분가는 "빈 칸만 채우는 사람"으로 세지 않는다', '새 가정 1 · 새로 넣는 사람 0명 · 분가해 따로 서는 가정 1' in pr and '빈 칸만 채우는' not in pr, pr)
+
+    section('6차 검토: 다듬기 · 명단의 장년부 · 다른 부서에서 찾기')
+    r = ev("""(() => { const h = H0(), h2 = H0(); DB.houses.push(h, h2); [['다듬혼남', '세대주', h, ''], ['다듬혼녀', '배우자', h, ''], ['다듬혼글', '세대주', h2, '기혼'], ['다듬홀로', '세대주', H0(), '']].forEach(([name, rel, hh, note], i) => { if (!DB.houses.includes(hh)) DB.houses.push(hh); DB.people.push(Object.assign(P0(), { name, rel, hid: hh.id, ord: i, note, dept: '청년부', status: '재적', birth: '199' + i + '-01-01' })); });
+      DB.people.push(Object.assign(P0(), { name: '소속빈칸', rel: '세대주', hid: (() => { const x = H0(); DB.houses.push(x); return x.id; })(), status: '재적', dept: '' })); reindex();
+      return tidyFixes().filter(x => /^다듬(혼|홀)/.test(x.p.name)).map(x => x.p.name + ':' + x.was).sort(); })()""")
+    ok('발견 72: 기타에 "기혼"이 없어도 가족사항에 배우자가 있는 청년부 부부는 다듬기에 나온다(혼자인 청년은 아니다)', r == ['다듬혼글:청년부 · 재적(기혼)', '다듬혼남:청년부 · 재적(가족사항에 배우자 · 자녀)', '다듬혼녀:청년부 · 재적(가족사항에 배우자 · 자녀)'], r)
+    page.click('.tab[data-view="card"]')   # 쪽 단추는 교적 카드 화면에서 누른다(to_side가 목록을 기다린다)
+    to_side('a')
+    page.click('.tab[data-view="roster"]')
+    page.wait_for_selector('#r-table')
+    r = ev("[rosterRows().some(p => p.name === '소속빈칸'), rosterRows().filter(p => p.status === '재적').length === DB.people.filter(p => p.status === '재적' && !isSchool(p)).length, S.r.f.dept]")
+    ok('발견 73: 소속이 빈 재적 교인도 장년부 명단에 나온다 — 위쪽 숫자 · 카드 · 현황과 같은 기준', r == [True, True, '장년부'], r)
+    yn = ev("DB.people.find(p => p.dept === '청년부' && p.status === '재적' && DB.people.filter(q => q.name === p.name).length === 1).name")
+    page.click('.tab[data-view="card"]')
+    to_side('e')
+    page.click('#f-sub [data-d="초등부"]')
+    page.click('#seg-mode [data-mode="person"]')
+    page.fill('#q', yn)
+    page.wait_for_function("() => /찾음/.test(document.querySelector('#list-body').textContent)")
+    lt = page.inner_text('#list-body')
+    new_card()
+    setv(own('name'), yn)
+    page.keyboard.press('Control+s')
+    page.wait_for_selector('#modal [data-mv]')
+    mt = page.inner_text('#modal')
+    modal('취소')
+    page.click('[data-act="cancel"]')
+    modal('버리기')
+    ok('발견 74: 초등부만 보는 중에 청년부 사람을 찾으면 "교육부의 다른 부서에서 찾음"으로 보여 준다. 생년월일 없이 같은 이름의 새 카드를 저장하려 하면 한 번 묻는다', '초등부에는 없습니다' in lt and '교육부의 다른 부서에서 찾음 · 1명' in lt and yn in lt and '같은 이름의 카드가 이미 있습니다' in mt and '그 카드에 이어 적기' in mt and ev("DB.people.filter(p => p.name === '%s').length" % yn) == 1, (lt, mt))
+    page.fill('#q', '')
+    page.click('#seg-mode [data-mode="house"]')
+    page.click('#f-sub [data-d=""]')
+    to_side('a')
+    ev("(async () => { DB.people = DB.people.filter(p => !/^(다듬(혼남|혼녀|혼글|홀로)|소속빈칸)$/.test(p.name)); reindex(); await commit(); render(); })()")
+    page.click('.tab[data-view="set"]')
+    ok('발견 78: 설정의 월간 계획은 연결하는 일(주소 칸 · 코드 · 순서)을 접어 둔다 — 열기 전에는 어려운 말이 보이지 않는다', not page.is_visible('#cal-url') and not page.is_visible('#p-cal .steps') and 'script.google.com' not in page.inner_text('#p-cal') and '연결하기' in page.inner_text('#p-cal'), page.inner_text('#p-cal'))
+    page.click('.tab[data-view="data"]')
 
     section('카드 합치기 — 5차 검토: 음력 · 목장과 셀 · 가족 · 사진 안내')
     r = ev("""(async () => {
@@ -1158,9 +1304,33 @@ def run(pw):
     page.click('[data-act="r-merge"]')
     page.wait_for_selector('#modal [data-mv]')
     mt = page.inner_text('#modal')
+    page.locator('#modal [data-mv]', has_text='1990-01-01').click()   # 남길 카드를 고르면, 무엇이 일어나는지 그대로 보여 주고 한 번 더 묻는다
+    page.wait_for_function("() => /이렇게 합칩니다/.test(document.querySelector('#modal').textContent)")
+    mt2 = page.inner_text('#modal')
     page.locator('#modal [data-mv]', has_text='취소').click()
-    ok('사진이 있는 카드끼리 합칠 때는 한 장만 남는다는 것을 미리 알린다', '사진은 한 장만 남습니다' in mt and '다른 카드의 사진 1장은 지워집니다' in mt and mt.count('사진 있음') == 2 and ev("DB.people.filter(p => p.name === '합침사진').length") == 2, mt[:200])
+    ok('사진이 있는 카드끼리 합칠 때는 한 장만 남는다는 것을 미리 알리고, 남길 카드를 고르면 어느 사진이 남는지 알려 준다', '사진은 한 장만 남습니다' in mt and mt.count('사진 있음') == 2 and '남기는 카드의 사진이 남고, 다른 카드의 사진 1장은 지워집니다' in mt2 and ev("DB.people.filter(p => p.name === '합침사진').length") == 2, (mt[:120], mt2))
+    r = ev("""(async () => {
+      const mk = (o, h) => { const p = Object.assign(P0(), { name: '합침양집', dept: '장년부', status: '재적' }, o, { hid: h.id }); DB.people.push(p); return p; }, ha = H0(), hb = H0(), hc = H0(); DB.houses.push(ha, hb, hc);
+      const A = mk({ rel: '세대주' }, ha); mk({ name: '합침솔', rel: '배우자', ord: 1 }, ha);
+      const B = mk({ rel: '세대주', photo: 'p2', job: '가상상사', email: 'a@example.com', birth: '1980-05-05' }, hb); mk({ name: '합침별', rel: '아들', ord: 1 }, hb); mk({ name: '합침달', rel: '딸', ord: 2 }, hb);
+      const C = mk({ rel: '세대주', photo: 'p1' }, hc);
+      DB.visits.push(Object.assign(V0(hb.id), { date: '2026-01-01', text: '색인650' }), Object.assign(V0(ha.id), { date: '2026-01-01', text: '색인650' })); reindex();
+      const p1 = mergePlan(A.id, [B.id, C.id]), p2 = mergePlan(A.id, [C.id, B.id]), r = [p1.give === B, p2.give === B, p1.lost, p1.moves.map(m => m.how + ':' + m.names.join(','))];
+      await mergePeople(A.id, [C.id, B.id]);
+      return r.concat([famOf(A.hid).map(p => p.name + ':' + p.rel).join(' '), !!IDX.house.get(hb.id), DB.visits.filter(v => v.text === '색인650').length, DB.people.filter(p => p.name === '합침양집').length]);
+    })()""")
+    ok('6차: 남기는 카드에 사진이 없으면 어느 카드의 사진이 올지는 고른 순서와 상관없다(더 많이 적힌 카드의 것)', r[:3] == [True, True, 1], r)
+    ok('6차: 양쪽 다 가족이 있는 세대주 카드를 합치면 지운 카드의 가족이 남긴 카드의 가정으로 온다(세대주 없이 남지 않게). 같은 심방은 한 번만', r[3:] == [['in:합침별,합침달'], '합침양집:세대주 합침솔:배우자 합침별:아들 합침달:딸', False, 1, 1], r)
+    r = ev("""(async () => {
+      const mk = (o, h) => { const p = Object.assign(P0(), { name: '합침자녀', dept: '장년부', status: '재적' }, o, { hid: h.id }); DB.people.push(p); return p; }, ha = H0(), hb = H0(); DB.houses.push(ha, hb);
+      mk({ name: '합침어른', rel: '세대주' }, ha); const A = mk({ rel: '아들', ord: 1 }, ha), B = mk({ rel: '세대주' }, hb); mk({ name: '합침아내', rel: '배우자', ord: 1 }, hb); reindex();
+      const how = mergePlan(A.id, [B.id]).moves.map(m => m.how).join(); await mergePeople(A.id, [B.id]);
+      return [how, A.hid === hb.id, A.rel, famOf(hb.id).map(p => p.name).join(' '), famOf(ha.id).map(p => p.name).join(' ')];
+    })()""")
+    ok('6차: 부모 집의 자녀 카드를 남기고 자기 가정의 세대주 카드를 지우면, 남긴 카드가 자기 가정의 세대주로 들어간다', r == ['out', True, '세대주', '합침자녀 합침아내', '합침어른'], r)
+    ev("(async () => { DB.people = DB.people.filter(p => !/^합침(양집|솔|별|달|자녀|어른|아내)$/.test(p.name)); reindex(); await commit(); })()")
     ev("(async () => { DB.people = DB.people.filter(p => !['합침사진', '합침목장', '합침짝'].includes(p.name)); reindex(); await commit(); })()")
+    page.click('.tab[data-view="data"]')
 
     section('휴대폰 너비: 보다가 고쳐도 카드가 오르내리지 않는다')
     page.set_viewport_size({'width': 390, 'height': 844})
@@ -1398,8 +1568,23 @@ def run(pw):
     ok('… 사진도 함께 들어간다(세로 3:4로 맞춰서)', ph == [True, 'data:image/jpeg;base64,', 360, 480, 1], ph)
     page.set_input_files('#d-hwp', str(TMP / 'students.hwpx'))
     page.wait_for_selector('#pv-hwp [data-go]')
-    ok('같은 파일을 다시 가져와도 늘지 않는다', '새 가정 0 · 새로 넣는 사람 0명' in page.inner_text('#pv-hwp .pv-res'), page.inner_text('#pv-hwp .pv-res'))
+    ok('같은 파일을 다시 가져와도 늘지 않는다. 사진 수도 실제로 넣을 장수다(이미 사진이 있는 카드는 그대로)', '새 가정 0 · 새로 넣는 사람 0명' in page.inner_text('#pv-hwp .pv-res') and '사진 0장(이미 사진이 있는 1명은 그대로 둠)' in page.inner_text('#pv-hwp .pv-res'), page.inner_text('#pv-hwp .pv-res'))
     page.click('#pv-hwp [data-x]')
+    fa = mkform('한글봄', '여', '2015.03.03', '', '', '', '', '가상시 배움로 731', '', [['한글한부', '부', '1980.01.01', '', ''], ['한글한모', '모', '1982.02.02', '', '']])
+    fb = mkform('한글별', '남', '2017.03.03', '', '', '', '', '', '', [['한글한부', '부', '1980.01.01', '', ''], ['한글한모', '모', '1982.02.02', '', '']])
+    fc = mkform('한글솔', '남', '2016.03.03', '', '', '', '', '가상시 배움로 732', '', [['한글한부', '부', '1970.01.01', '', ''], ['한글딴모', '모', '1972.02.02', '', '']])
+    res = []
+    for forms in ([fa, fb, fc], [fa, fc, fb], [fb, fc, fa]):
+        page.set_input_files('#d-hwp', mkhwpx('가상교회 초등부 학생 명단', forms, mkpng(4, 4, (9, 9, 9))))
+        page.wait_for_selector('#pv-hwp [data-go]')
+        res.append([page.inner_text('#pv-hwp').split('\n')[0][:20], ev("[...document.querySelectorAll('#pv-hwp .pv-all tbody tr')].map(r => r.children[0].textContent + r.children[1].textContent).join(' ')")])
+        page.click('#pv-hwp [data-x]')
+    ok('발견 75: 주소가 빈 학생이 아버지 이름만 같은 다른 집을 이어 붙이지 않는다 — 표의 순서와 상관없이 두 가정 · 일곱 명(부모 넷이 다 들어간다)', all(r[0].startswith('2가정 · 7명') for r in res) and all(sorted(r[1].replace('1', '').replace('2', '').split()) == sorted(['한글한부', '한글한모', '한글봄', '한글별', '한글한부', '한글딴모', '한글솔']) for r in res), res)
+    page.set_input_files('#d-hwp', mkhwpx('가상교회 청소년부 학생 명단', [mkform('한글청소', '남', '2011.06.05', '', '', '', '', '가상시 배움로 733', '', [])], mkpng(4, 4, (9, 9, 9))))
+    page.wait_for_selector('#pv-hwp [data-go]')
+    pv = ev("[...document.querySelectorAll('#pv-hwp .pv-all tbody tr')].map(r => r.children[5].textContent).join()")
+    page.click('#pv-hwp [data-x]')
+    ok('발견 76: 제목이 "청소년부"이면 중고등부다("소년부"에 먼저 걸려 초등부가 되지 않는다)', pv == '중고등부', pv)
     # .hwp(묶음 파일 안의 눌러 담은 레코드): 같은 양식을 이 형식으로 지어서 읽힌다 — 누나의 표(사진 포함)
     f3 = mkform('한글맏이', '여', '2010.05.05', '', '', '가상중 1학년', '', AD, '', [['한글아빠', '부', '', '', ''], ['한글엄마', '모', '', '', ''], ['한글하나', '제', '', '', '']], pic=True)
     hwp_bytes = ev("""async ([title, cells, png]) => {
@@ -1780,18 +1965,24 @@ def run(pw):
     page.wait_for_selector('.empty-card')
     ok('연결하기 전에는 달력이 없고, 전체 계정에게 어디서 연결하는지 알려 준다', not page.query_selector('#mcal') and '설정 → 월간 계획' in page.inner_text('.home-calhint'))
     page.click('.tab[data-view="set"]')
+    page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.fill('#cal-url', 'https://example.com/macros/s/abc/exec')
+    page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.click('[data-act="d-cal-save"]')
     ok('웹 앱 주소가 아닌 것은 받지 않는다(어디에도 물어보지 않는다)', '웹 앱 주소가 아닙니다' in page.inner_text('#pv-cal') and not cal_calls and not (get(META) or {}).get('cal'))
+    page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.fill('#cal-url', CAL)
     cal_mode[0] = 'html'
+    page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.click('[data-act="d-cal-save"]')
     page.wait_for_function("() => /읽지 못했습니다/.test(document.querySelector('#pv-cal').textContent)")
     cal_mode[0] = 'missing'
+    page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.click('[data-act="d-cal-save"]')
     page.wait_for_function("() => /찾지 못했습니다/.test(document.querySelector('#pv-cal').textContent)")
     ok('일정이 읽히지 않거나 캘린더 이름이 틀리면 까닭을 알려 주고 저장하지 않는다', '없는 캘린더' in page.inner_text('#pv-cal') and not (get(META) or {}).get('cal') and page.inner_text('#cal-state') == '연결 안 됨')
     cal_mode[0] = 'ok'
+    page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.click('[data-act="d-cal-save"]')
     ok('일정이 읽히면 주소를 서버의 설정에 저장한다', toast('월간 계획을 연결했습니다') and get(META)['cal'] == CAL and page.inner_text('#cal-state') == '연결됨' and '일정 11건' in page.inner_text('#pv-cal'), page.inner_text('#pv-cal'))
     ok('구글에는 날짜 두 개만 보낸다(교인 자료는 보내지 않는다)', all(sorted(q) == ['from', 'to'] and all(re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) for v in q.values()) for q in cal_calls) and len(cal_calls) >= 3, cal_calls[-1:])
@@ -1830,6 +2021,7 @@ def run(pw):
     page.wait_for_selector('.empty-card')
     ok('끊으면 처음 화면의 달력이 사라진다', not page.query_selector('#mcal'))
     page.click('.tab[data-view="set"]')
+    page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.click('[data-act="d-cal-code"]')
     page.wait_for_selector('#cal-code')
     ok('붙여넣을 코드를 화면에서 바로 볼 수 있다', 'function doGet' in page.input_value('#cal-code') and 'CALENDARS' in page.input_value('#cal-code'))

@@ -33,7 +33,7 @@ function rosterRows() {
   const rows = DB.people.filter(p => {
     if (f.dup && !(cnt.get(nameKey(p)) > 1)) return false;   // 같은 이름이 둘 이상인 사람만
     if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status && p.status !== f.status) return false;
-    if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept))) return false;
+    if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept === ADULT ? ADU : f.dept))) return false;   // "장년부" = 장년부 쪽 모두(소속이 빈 사람 포함 — 위쪽 숫자 · 카드 · 현황과 같은 기준)
     if (f.mok && mokOf(p) !== f.mok) return false;
     if (f.office === '@any') { if (!p.office || p.office === '성도') return false; } else if (f.office && p.office !== f.office) return false;
     if (f.faith === '@bap') { if (!BAPTIZED.includes(p.faith)) return false; } else if (f.faith === '@none') { if (p.faith) return false; } else if (f.faith && p.faith !== f.faith) return false;
@@ -136,8 +136,13 @@ Object.assign(ACT, {
   'r-merge': async () => {
     if (!canMerge()) return; const ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean);
     const line = p => [p.birth || '생년월일 없음', [p.dept, mokOf(p)].filter(Boolean).join(' '), p.status + (p.statusDate ? ' ' + p.statusDate : ''), p.phone, p.photo && '사진 있음', famOf(p.hid).length > 1 && `가족 ${famOf(p.hid).length - 1}명`].filter(Boolean).join(' · '), nph = ps.filter(p => p.photo).length;
-    const keep = await ask(`${ps[0].name} — 어느 카드를 남길까요?`, `<p>고른 ${ps.length}장을 한 장으로 합칩니다. <b>남기는 카드에 적힌 것이 우선</b>이고, 그 카드의 빈 칸만 다른 카드에서 채웁니다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둡니다. 나머지 카드는 지워집니다(가족과 심방 기록은 남습니다).</p>${nph > 1 ? `<p><b>사진은 한 장만 남습니다.</b> 남기는 카드의 사진이 남고, 다른 카드의 사진 ${nph - 1}장은 지워집니다.</p>` : ''}`, [...ps.map(p => ({ label: line(p), val: p.id })), { label: '취소', cls: 'ghost', val: null }]);
+    const keep = await ask(`${ps[0].name} — 어느 카드를 남길까요?`, `<p>고른 ${ps.length}장을 한 장으로 합칩니다. <b>남기는 카드에 적힌 것이 우선</b>이고, 그 카드의 빈 칸만 다른 카드에서 채웁니다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둡니다. 나머지 카드는 지워집니다(가족과 심방 기록은 남습니다).</p>${nph > 1 ? '<p><b>사진은 한 장만 남습니다.</b> 어느 사진이 남는지는 남길 카드를 고르면 알려 드립니다.</p>' : ''}`, [...ps.map(p => ({ label: line(p), val: p.id })), { label: '취소', cls: 'ghost', val: null }]);
     if (!keep) return;
+    /* 사진이 지워지거나 가족이 옮겨 가면, 무엇이 일어나는지 그대로 보여 주고 한 번 더 묻는다(mergePlan — 실제로 합칠 때와 같은 계산) */
+    const plan = mergePlan(keep, ps.filter(p => p.id !== keep).map(p => p.id)), say = [];
+    if (plan.lost || plan.give) say.push(plan.give ? `남기는 카드에 사진이 없어 <b>${esc(line(plan.give).split(' · ')[0])}</b> 카드의 사진을 가져옵니다.${plan.lost ? ` 다른 카드의 사진 ${plan.lost}장은 지워집니다.` : ''}` : `남기는 카드의 사진이 남고, 다른 카드의 사진 ${plan.lost}장은 지워집니다.`);
+    plan.moves.forEach(m => say.push(m.how === 'in' ? `지우는 카드의 가족 <b>${esc(m.names.join(' · '))}</b>은(는) 남기는 카드의 가정으로 옮깁니다.` : `남기는 카드가 지우는 카드의 가족(<b>${esc(m.names.join(' · '))}</b>)의 가정으로 들어갑니다.`));
+    if (say.length && !(await ask('이렇게 합칩니다', say.map(t => `<p>${t}</p>`).join(''), [{ label: '합치기', cls: 'primary', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return;
     const done = await mergePeople(keep, ps.filter(p => p.id !== keep).map(p => p.id)); S.r.picked.clear(); renderRoster(); if (done) toast(`${ps.length}장을 한 장으로 합쳤습니다.`);
   },
   'r-print': () => { const d = rosterPrint(); printDoc(d.html, d.land); },

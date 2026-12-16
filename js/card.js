@@ -41,8 +41,10 @@ function matcher(q) {
 function renderList() {
   const body = $('#list-body'); if (!body) return;
   const mt = matcher(S.q), act = p => S.gone || p.status === '재적', CAP = 300, scope = scopeNow();
-  const oth = ME.all && mt ? (S.side === 'e' ? 'a' : 'e') : '', oScope = oth === 'e' ? EDU : ADU;   // 찾을 때는 반대쪽에서도 찾아 아래에 따로 보여 준다("없는 사람"으로 알고 새 카드를 또 만들지 않게)
-  const xhead = (n, unit) => `<div class="xside ${oth}">${sideName(oth)}에서 찾음 · ${n}${unit}</div>`;
+  /* 찾을 때는 지금 보는 범위 밖에서도 찾아 아래에 따로 보여 준다("없는 사람"으로 알고 새 카드를 또 만들지 않게):
+     교육부에서 부서를 골라 보는 중이면 교육부의 다른 부서, 그리고 반대쪽 */
+  const outs = !ME.all || !mt ? [] : [...(S.side === 'e' && S.fDept ? [{ sc: p => isSchool(p) && p.dept !== S.fDept, cls: 'e', label: '교육부의 다른 부서' }] : []), S.side === 'e' ? { sc: ADU, cls: 'a', label: ADULT } : { sc: EDU, cls: 'e', label: '교육부' }];
+  const xhead = (o, n, unit) => `<div class="xside ${o.cls}">${o.label}에서 찾음 · ${n}${unit}</div>`;
   let html = '', label = '', xhtml = '';
   if (S.mode === 'house') {
     /* sc: 보는 범위. only: 그 범위의 사람 이름이 찾는 말에 맞는 가정만(반대쪽용). skip: 이미 나온 가정 */
@@ -64,7 +66,7 @@ function renderList() {
     };
     const draw = (rows, sc) => rows.slice(0, CAP).map(({ h, fam, hit, head, mine, front }) => {
       const nm = p => (hit.includes(p) ? `<mark>${esc(p.name)}</mark>` : esc(p.name));
-      const tag = p => (sc === EDU && isSchool(p) ? [p.dept, p.group].filter(Boolean).join(' ') : unitText(p) || p.dept);   // 교육부 전체를 볼 때는 어느 부서인지도 함께
+      const tag = p => ((sc === EDU || typeof sc === 'function') && isSchool(p) ? [p.dept, p.group].filter(Boolean).join(' ') : unitText(p) || p.dept);   // 교육부 전체를 볼 때는 어느 부서인지도 함께
       if (front !== head) {   // 그 범위의 사람이 이름인 줄: 누르면 그 사람의 카드가 열린다
         const mh = hit.filter(p => !p.shadow && inDept(p, sc)), go = mh.length ? mh[0] : hit.length && !hit[0].shadow ? hit[0] : front, rest = mine.filter(p => p !== front).map(nm).join(' · ');
         return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}" data-mid="${go.id}"><span><b>${nm(front)}</b><i>${esc(tag(front))}</i></span><span class="sub">${head && head.name ? nm(head) + ' 가정' : ''}${rest ? ' · ' + rest : ''}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
@@ -72,17 +74,16 @@ function renderList() {
       const others = fam.filter(p => p !== head && (act(p) || hit.includes(p))).map(p => (p.rel ? esc(p.rel) + ' ' : '') + nm(p)).join(' · ');
       return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}"${hit.length && hit[0] !== head && !hit[0].shadow ? ` data-mid="${hit[0].id}"` : ''}><span><b>${head ? nm(head) : '(이름 없음)'}</b><i>${esc(head ? tag(head) : '')}</i></span><span class="sub">${others || esc(h.address || '')}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
     }).join('');
-    const rows = build(scope), xr = oth ? build(oScope, true, new Set(rows.map(r => r.h.id))) : [];
-    html = draw(rows, scope); if (xr.length) xhtml = xhead(xr.length, '가정') + draw(xr, oScope);
+    const rows = build(scope), got = new Set(rows.map(r => r.h.id));
+    html = draw(rows, scope); outs.forEach(o => { const xr = build(o.sc, true, got); xr.forEach(r => got.add(r.h.id)); if (xr.length) xhtml += xhead(o, xr.length, '가정') + draw(xr, o.sc); });
     label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   } else {
     const draw = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${esc(p.name)}</b><i>${esc([p.sex, ageText(p.birth), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
     const rows = DB.people.filter(p => act(p) && (!ME.all || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
-    const xr = oth ? DB.people.filter(p => act(p) && inDept(p, oScope) && mt.p(p)).sort((a, b) => ko(a.name, b.name)) : [];
-    html = draw(rows); if (xr.length) xhtml = xhead(xr.length, '명') + draw(xr);
+    html = draw(rows); outs.forEach(o => { const xr = DB.people.filter(p => act(p) && inDept(p, o.sc) && mt.p(p)).sort((a, b) => ko(a.name, b.name)); if (xr.length) xhtml += xhead(o, xr.length, '명') + draw(xr); });
     label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   }
-  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length ? '아직 카드가 없습니다.' : xhtml ? `${sideName(S.side)}에는 없습니다.` : '찾는 사람이 없습니다.'}</div>`) + xhtml;
+  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length ? '아직 카드가 없습니다.' : xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : '찾는 사람이 없습니다.'}</div>`) + xhtml;
   $('#list-count').textContent = label;
 }
 function markList() { $$('#list-body .li').forEach(b => b.classList.toggle('on', b.dataset.hid === S.hid && (S.mode === 'house' || b.dataset.mid === S.mid))); }
@@ -325,6 +326,12 @@ async function saveCard2(d, next) {
     if (ot) {
       const a = await ask('이미 있는 분입니다', `<p><b>${esc(owner.name)}</b>(${esc(owner.birth)})님은 이미 <b>${esc(houseName(ot.hid))} 가정</b>에 들어 있습니다.</p>`, [{ label: '그 카드에 이어 적기', cls: 'primary', val: 'open' }, { label: '따로 새로 저장', val: 'new' }, { label: '취소', cls: 'ghost', val: null }]);
       if (a === 'open') { ACT['dup-open'](null, null, ot.id); return false; } if (!a) return false;
+    } else if (isNewP(owner) && owner.name && owner.birth.length < 10) {   // 생년월일을 다 적지 않은 새 카드: 이름이 같고 생년월일이 어긋나지 않는 카드가 이미 있으면 한 번 묻는다
+      const nb = DB.people.filter(x => x.name === owner.name && x.id !== owner.id && x.hid !== d.h.id && !adopted.has(x.id) && (!owner.birth || !x.birth || x.birth.startsWith(owner.birth)));
+      if (nb.length) {
+        const a = await ask('같은 이름의 카드가 이미 있습니다', `<p>${nb.slice(0, 5).map(x => `<b>${esc(x.name)}</b> ${esc([x.birth || '생년월일 없음', x.dept, x.status !== '재적' && x.status].filter(Boolean).join(' · '))}`).join('<br>')}${nb.length > 5 ? `<br>… 그 밖에 ${nb.length - 5}명` : ''}</p><p>같은 분이면 새로 만들지 말고 그 카드에 이어 적으세요.</p>`, [...(nb.length === 1 ? [{ label: '그 카드에 이어 적기', cls: 'primary', val: 'open' }] : []), { label: '따로 새로 저장', val: 'new' }, { label: '취소', cls: 'ghost', val: null }]);
+        if (a === 'open') { ACT['dup-open'](null, null, nb[0].id); return false; } if (!a) return false;
+      }
     }
     const tw = ME.all ? real().filter(p => p !== owner && isNewP(p)).map(p => [p, twin(p)]).filter(x => x[1]) : [];   // 가정 사이에 사람을 옮기는 것은 전체 계정만
     if (tw.length) {
@@ -437,13 +444,28 @@ function mergeHouses(keep, other) {
    남기는 카드(keep)에 적힌 것이 우선이고, 빈 칸만 다른 카드에서 채운다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둔다.
    · 생년월일을 채우면 음 · 양도 함께 가져온다.
    · 목장 · 셀은 한 묶음이다: 남기는 카드에 둘 다 없을 때만 통째로 가져오고, 목장이 같을 때만 빈 셀을 채운다("1목장" + 남의 "2셀"이 되지 않게).
-   · 사진은 한 장만 둘 수 있다: 남기는 카드의 사진이 남고, 없으면 다른 카드의 사진을 가져온다(나머지는 카드와 함께 지워진다 — 합치기 전에 알린다).
-   · 합쳐진 카드는 지운다. 그 사람 혼자 있던 가정이면 심방 기록은 남기는 쪽 가정으로 옮긴다.
-     남기는 카드가 혼자 있는 가정이고 지우는 카드에 가족이 있었으면, 남기는 카드가 그 가족의 가정으로 들어간다(가족이 세대주 없이 남지 않게). */
+   · 사진 · 가족이 어떻게 되는지는 mergePlan이 정한다(합치기 전에 그대로 알린다).
+   · 합쳐진 카드는 지운다. 그 사람 혼자 있던 가정이면 심방 기록은 남기는 쪽 가정으로 옮긴다(같은 날 같은 내용은 한 번만). */
+/* 합치면 무엇이 일어나는지 미리 정한다 — 알리는 말(명단의 확인창)과 실제 결과가 같게, 고른 순서와 상관없게.
+   · 채우는 차례: 더 많이 적힌 카드부터.
+   · 사진: 남기는 카드의 사진. 없으면 그 차례에서 처음 나오는 사진 한 장(give). 나머지는 카드와 함께 지워진다(lost).
+   · 가족(moves): 지우는 카드가 그 집의 세대주였고 가족이 남으면 — 남기는 카드도 자기 집의 세대주(배우자)이면 그 가족을 남기는 카드의 가정으로 옮기고('in'),
+     남기는 카드가 혼자이거나 다른 집의 자녀이면 남기는 카드가 그 가족의 가정으로 들어간다('out'). 가족이 세대주 없이 남지 않게. */
+function mergePlan(keep, others) {
+  const A = IDX.person.get(keep), cnt = p => Object.keys(p).filter(k => p[k] && !['id', 'hid', 'ord'].includes(k)).length;
+  const Bs = others.map(id => IDX.person.get(id)).filter(p => p && p !== A).sort((x, y) => cnt(y) - cnt(x) || (x.id < y.id ? -1 : 1)), gone = new Set(Bs);
+  const give = A.photo ? null : Bs.find(p => p.photo) || null, lost = Bs.filter(p => p.photo && p !== give).length, moves = [];
+  let home = A.hid, alone = famOf(A.hid).filter(p => p !== A && !gone.has(p)).length === 0, lead = A.rel === '세대주' || REL_SPOUSE.includes(A.rel);
+  Bs.forEach(B => {
+    const rest = famOf(B.hid).filter(p => p !== B && p !== A && !gone.has(p)); if (B.hid === home || !rest.length) return;
+    if (alone || (B.rel === '세대주' && !lead)) { moves.push({ B, how: 'out', names: rest.map(p => p.name) }); home = B.hid; alone = false; lead = B.rel === '세대주' || REL_SPOUSE.includes(B.rel); }
+    else if (B.rel === '세대주') moves.push({ B, how: 'in', names: rest.map(p => p.name) });
+  });
+  return { A, Bs, give, lost, moves };
+}
 async function mergePeople(keep, others) {
-  const A = IDX.person.get(keep); if (!A) return false;
-  for (const id of others) {
-    const B = IDX.person.get(id); if (!B || B === A) continue;
+  const A = IDX.person.get(keep); if (!A) return false; const plan = mergePlan(keep, others);
+  for (const B of plan.Bs) {
     const diff = [B.birth && A.birth && B.birth !== A.birth && `생년월일 ${B.birth}`, B.phone && A.phone && B.phone !== A.phone && `휴대폰 ${B.phone}`].filter(Boolean);
     const hadBirth = !!A.birth;
     for (const k in B) { if (['id', 'hid', 'ord', 'status', 'statusDate', 'statusNote', 'lunar', 'rel', 'photo', 'note', 'dept', 'parish', 'group'].includes(k)) continue; if (B[k] && !A[k]) A[k] = B[k]; }
@@ -451,11 +473,14 @@ async function mergePeople(keep, others) {
     if (A.status === B.status) { if (!A.statusDate) A.statusDate = B.statusDate; if (!A.statusNote) A.statusNote = B.statusNote; }
     if (!hadBirth && A.birth) A.lunar = !!B.lunar;
     A.note = tidyNote([A.note, B.note, diff.length && `합친 카드: ${diff.join(', ')}`].filter(Boolean).join(' / '));
-    if (!A.photo && B.photo) { let data = null; try { data = await Store.photoGet(B.id); } catch (e) { data = null; } if (data) { A.photo = B.photo; Store.photoQueue(A.id, data); PHOTO.put(A.id, A.photo, data); } }
-    const oh = B.hid, ha = IDX.house.get(A.hid), hb = IDX.house.get(oh);
+    if (B === plan.give) { let data = null; try { data = await Store.photoGet(B.id); } catch (e) { data = null; } if (data) { A.photo = B.photo; Store.photoQueue(A.id, data); PHOTO.put(A.id, A.photo, data); } }
+    const oh = B.hid, mv = plan.moves.find(m => m.B === B), ha = IDX.house.get(A.hid), hb = IDX.house.get(oh);
+    const visits = (from, to) => { DB.visits = DB.visits.filter(v => { if (v.hid !== from) return true; if (DB.visits.some(o => o !== v && o.hid === to && o.date === v.date && o.text === v.text)) return false; v.hid = to; return true; }); };
+    const fillH = (to, from) => { if (to && from) ['address', 'tel', 'housing'].forEach(f => { if (!to[f]) to[f] = from[f]; }); };
     DB.people = DB.people.filter(x => x !== B); reindex();
-    if (oh !== A.hid && !famOf(oh).length) { DB.visits.forEach(v => { if (v.hid === oh) v.hid = A.hid; }); if (ha && hb) ['address', 'tel', 'housing'].forEach(f => { if (!ha[f]) ha[f] = hb[f]; }); }
-    else if (oh !== A.hid && famOf(A.hid).length === 1) { const ah = A.hid; A.hid = oh; A.ord = B.ord; if (B.rel) A.rel = B.rel; DB.visits.forEach(v => { if (v.hid === ah) v.hid = oh; }); if (ha && hb) ['address', 'tel', 'housing'].forEach(f => { if (!hb[f]) hb[f] = ha[f]; }); reindex(); }   // 지운 카드의 가족에게로
+    if (oh !== A.hid && !famOf(oh).length) { visits(oh, A.hid); fillH(ha, hb); }   // 혼자 있던 가정: 심방 기록은 남기는 쪽으로
+    else if (mv && mv.how === 'out') { const ah = A.hid; A.hid = oh; A.ord = B.ord; if (B.rel) A.rel = B.rel; reindex(); if (!famOf(ah).length) { visits(ah, oh); fillH(hb, ha); } }   // 남기는 카드가 지운 카드의 가족에게로
+    else if (mv && mv.how === 'in') { let ord = famOf(A.hid).length; famOf(oh).forEach(p => { p.hid = A.hid; p.ord = ord++; }); visits(oh, A.hid); fillH(ha, hb); reindex(); }   // 지운 카드의 가족이 남기는 카드의 가정으로
     if (ha) ha.updated = nowISO(); if (hb) hb.updated = nowISO();
   }
   return commit();

@@ -149,7 +149,7 @@ function hwpStudents(doc) {
 /* 표 밖의 글(제목 "○○부 학생 명단")에서 부서를 알아낸다 */
 function hwpDept(doc) {
   const s = (doc.loose.join(' ') + ' ' + doc.name).replace(/\s/g, ''), have = d => (DB.lists.depts.includes(d) ? d : '');
-  return /영아|유아|영유|유치/.test(s) ? have('영유치부') : /유년|초등|아동|소년부/.test(s) ? have('초등부') : /중등|고등|중고|청소년/.test(s) ? have('중고등부') : /청년/.test(s) ? have('청년부') : '';
+  return /영아|유아|영유|유치/.test(s) ? have('영유치부') : /중등|고등|중고|청소년/.test(s) ? have('중고등부') : /유년|초등|아동|소년부/.test(s) ? have('초등부') : /청년/.test(s) ? have('청년부') : '';   // "청소년부" 안에 "소년부"가 들어 있으므로 청소년을 먼저 본다
 }
 
 /* 가족의 관계(학생에게서 본 것) → 무엇인지 */
@@ -173,11 +173,20 @@ function buildHwp(docs, pick) {
     if (r.students.length && !d) notes.push(`${doc.name || '파일'}: 제목에서 부서를 알 수 없어 나이로 소속을 정했습니다. 위에서 부서를 고르면 그 부서로 넣습니다.`);
   });
   /* 한 집 묶기 */
-  const par = (s, role) => s.fam.filter(f => hwpRole(f.rel) === role).map(f => f.name), sibs = s => s.fam.filter(f => 'BSC'.includes(hwpRole(f.rel))).map(f => f.name);
+  /* 한 집인가: 부모(이름이 같고 생년월일이 어긋나지 않는 아버지나 어머니)가 같거나 서로를 형제자매로 적었고, 어긋나는 것(다른 주소 · 다른 아버지 · 다른 어머니)이 없다.
+     묶음에 넣을 때는 그 묶음의 "모든" 학생과 어긋나지 않아야 한다 — 주소가 빈 학생 하나가 아버지 이름만 같은 다른 두 집을 이어 붙이지 않게.
+     주소가 적힌 학생부터 묶고, 주소가 빈 학생은 맞는 묶음이 하나일 때만 넣는다(표의 순서와 상관없이 같은 결과) */
+  const kinOf = (s, role) => s.fam.filter(f => hwpRole(f.rel) === role), sibs = s => s.fam.filter(f => 'BSC'.includes(hwpRole(f.rel))).map(f => f.name), bOK = (x, y) => !x || !y || x.startsWith(y) || y.startsWith(x);
+  const pSame = (a, b, role) => kinOf(a, role).some(f => kinOf(b, role).some(g => N(f.name) === N(g.name) && bOK(f.birth, g.birth)));
+  const pClash = (a, b, role) => kinOf(a, role).length > 0 && kinOf(b, role).length > 0 && !pSame(a, b, role);
   const okAddr = (a, b) => !aK(a.address) || !aK(b.address) || aK(a.address) === aK(b.address);
-  const same = (a, b) => okAddr(a, b) && (par(a, 'F').some(n => par(b, 'F').includes(n)) || par(a, 'M').some(n => par(b, 'M').includes(n)) || (sibs(a).includes(b.name) && sibs(b).includes(a.name)));
+  const clash = (a, b) => !okAddr(a, b) || pClash(a, b, 'F') || pClash(a, b, 'M');
+  const same = (a, b) => !clash(a, b) && (pSame(a, b, 'F') || pSame(a, b, 'M') || (sibs(a).includes(b.name) && sibs(b).includes(a.name)));
   const groups = [];
-  studs.forEach(s => { const g = groups.find(x => x.some(o => same(o, s))); if (g) g.push(s); else groups.push([s]); });
+  [...studs.filter(s => aK(s.address)), ...studs.filter(s => !aK(s.address))].forEach(s => {
+    const fit = groups.filter(g => !g.some(o => clash(o, s)) && g.some(o => same(o, s)));
+    if (fit.length === 1) fit[0].push(s); else { groups.push([s]); if (fit.length > 1) notes.push(`${s.name}: 주소가 없고 맞는 가정이 둘 이상이라 따로 두었습니다. 가져온 뒤 카드의 "정리"로 가정에 옮겨 주세요.`); }
+  });
   const b = { houses: [], people: [], visits: [], notes, photos, addNote: true };
   let nPar = 0;
   groups.forEach(g => {

@@ -131,7 +131,7 @@ function fitUnits(p, from) {
   if (p.parish && (isSchool(p) || !has('parish', p.parish))) p.parish = '';
 }
 /* 소속으로 추리기: '' = 전체, EDU = 교육부 전체(장년부가 아닌 소속 모두), 그 밖에는 그 소속 */
-const EDU = '@edu', ADU = '@adu', inDept = (p, d) => !d || (d === EDU ? isSchool(p) : d === ADU ? !isSchool(p) : p.dept === d);
+const EDU = '@edu', ADU = '@adu', inDept = (p, d) => !d || (typeof d === 'function' ? d(p) : d === EDU ? isSchool(p) : d === ADU ? !isSchool(p) : p.dept === d);   // d가 함수이면 그 조건(찾을 때의 "다른 부서")
 /* 교적부는 두 쪽으로 나눠 본다: 장년부(초록) / 교육부(주황 — 장년부가 아닌 소속 모두). 어느 쪽인지는 "소속" 칸 하나로 정한다(소속이 비어 있으면 장년부 쪽).
    전체 계정은 위쪽 단추로 쪽을 고르고(S.side), 부서 계정은 자기 쪽으로 고정된다 — 화면에 다른 쪽이 있다는 표시가 없다.
    색은 "지금 보고 있는 쪽"이다: 반대쪽 사람의 카드를 열면 단추와 색이 따라간다(card.js의 followSide). */
