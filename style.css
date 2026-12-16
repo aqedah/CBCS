@@ -326,6 +326,10 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .acc span{border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:#fff}
 .acc b{color:var(--label);margin-right:3px}
 .pstack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.pv ul.fixes{list-style:none;padding-left:0}
+.pv ul.fixes li{padding:2px 0}
+.pv ul.fixes label{cursor:pointer}
+.pv ul.fixes input{margin-right:4px;vertical-align:-1px}
 .panel .row select{padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:0}
 .how{margin-top:10px;font-size:13px}
 .how summary{cursor:pointer;color:var(--muted)}
@@ -414,8 +418,12 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
   .back{display:inline-block}
   .pane-card{padding:0 0 40px}
   .card{border-radius:0;border-left:0;border-right:0}
-  .card-head{top:0;border-radius:0;padding:10px 12px;flex-wrap:wrap}
-  .card-actions{flex-wrap:wrap}
+  /* 좁은 화면: 위쪽 띠를 두 줄로 고정(이름 줄 / 단추 줄) — 보기와 고치기에서 높이가 같아야 아래가 오르내리지 않는다 */
+  .card-head{top:0;border-radius:0;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:8px;align-items:center}
+  .card-head .who{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;min-height:28px;align-items:center}
+  .card-head .who h1,.card-head .who .tel{flex:none}
+  .card-head .who .chips{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .card-actions{grid-column:1 / -1;justify-content:flex-end;min-height:36px}
   .paper,.blk{padding-left:12px;padding-right:12px}
   .hintbar{margin:10px 12px 0}
   /* 좁은 화면: 표를 한 줄에 이름표 하나 + 값 하나로 편다 */

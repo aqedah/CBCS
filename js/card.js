@@ -435,21 +435,27 @@ function mergeHouses(keep, other) {
 }
 /* 같은 사람의 카드가 두 장 이상일 때(생년월일을 잘못 적어 따로 들어온 경우 등) 한 장으로 합친다.
    남기는 카드(keep)에 적힌 것이 우선이고, 빈 칸만 다른 카드에서 채운다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둔다.
-   합쳐진 카드는 지운다. 그 사람 혼자 있던 가정이면 심방 기록은 남기는 쪽 가정으로 옮긴다. */
+   · 생년월일을 채우면 음 · 양도 함께 가져온다.
+   · 목장 · 셀은 한 묶음이다: 남기는 카드에 둘 다 없을 때만 통째로 가져오고, 목장이 같을 때만 빈 셀을 채운다("1목장" + 남의 "2셀"이 되지 않게).
+   · 사진은 한 장만 둘 수 있다: 남기는 카드의 사진이 남고, 없으면 다른 카드의 사진을 가져온다(나머지는 카드와 함께 지워진다 — 합치기 전에 알린다).
+   · 합쳐진 카드는 지운다. 그 사람 혼자 있던 가정이면 심방 기록은 남기는 쪽 가정으로 옮긴다.
+     남기는 카드가 혼자 있는 가정이고 지우는 카드에 가족이 있었으면, 남기는 카드가 그 가족의 가정으로 들어간다(가족이 세대주 없이 남지 않게). */
 async function mergePeople(keep, others) {
   const A = IDX.person.get(keep); if (!A) return false;
   for (const id of others) {
     const B = IDX.person.get(id); if (!B || B === A) continue;
     const diff = [B.birth && A.birth && B.birth !== A.birth && `생년월일 ${B.birth}`, B.phone && A.phone && B.phone !== A.phone && `휴대폰 ${B.phone}`].filter(Boolean);
+    const hadBirth = !!A.birth;
     for (const k in B) { if (['id', 'hid', 'ord', 'status', 'statusDate', 'statusNote', 'lunar', 'rel', 'photo', 'note', 'dept', 'parish', 'group'].includes(k)) continue; if (B[k] && !A[k]) A[k] = B[k]; }
-    if (!A.dept && B.dept) { A.dept = B.dept; A.parish = B.parish; A.group = B.group; } else if (A.dept === B.dept) { if (!A.parish) A.parish = B.parish; if (!A.group) A.group = B.group; }
+    if (!A.dept && B.dept) { A.dept = B.dept; A.parish = B.parish; A.group = B.group; } else if (A.dept === B.dept) { if (!A.parish && !A.group) { A.parish = B.parish; A.group = B.group; } else if (!A.group && A.parish === B.parish) A.group = B.group; }
     if (A.status === B.status) { if (!A.statusDate) A.statusDate = B.statusDate; if (!A.statusNote) A.statusNote = B.statusNote; }
-    if (!A.birth && B.birth) A.lunar = B.lunar;
+    if (!hadBirth && A.birth) A.lunar = !!B.lunar;
     A.note = tidyNote([A.note, B.note, diff.length && `합친 카드: ${diff.join(', ')}`].filter(Boolean).join(' / '));
     if (!A.photo && B.photo) { let data = null; try { data = await Store.photoGet(B.id); } catch (e) { data = null; } if (data) { A.photo = B.photo; Store.photoQueue(A.id, data); PHOTO.put(A.id, A.photo, data); } }
     const oh = B.hid, ha = IDX.house.get(A.hid), hb = IDX.house.get(oh);
     DB.people = DB.people.filter(x => x !== B); reindex();
     if (oh !== A.hid && !famOf(oh).length) { DB.visits.forEach(v => { if (v.hid === oh) v.hid = A.hid; }); if (ha && hb) ['address', 'tel', 'housing'].forEach(f => { if (!ha[f]) ha[f] = hb[f]; }); }
+    else if (oh !== A.hid && famOf(A.hid).length === 1) { const ah = A.hid; A.hid = oh; A.ord = B.ord; if (B.rel) A.rel = B.rel; DB.visits.forEach(v => { if (v.hid === ah) v.hid = oh; }); if (ha && hb) ['address', 'tel', 'housing'].forEach(f => { if (!hb[f]) hb[f] = ha[f]; }); reindex(); }   // 지운 카드의 가족에게로
     if (ha) ha.updated = nowISO(); if (hb) hb.updated = nowISO();
   }
   return commit();

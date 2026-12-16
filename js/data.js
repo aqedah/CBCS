@@ -18,7 +18,7 @@ function renderData() {
       <div class="row"><label class="btn">청지기 파일 고르기<input type="file" id="d-cc4" multiple hidden></label></div><div id="pv-cc4"></div></div>
     <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
-    <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>결혼 · 직분 · 진급으로 부서를 떠난 분</b>을 제적이 아니라 지금 소속(장년부 · 윗부서)의 재적으로 바로잡기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
+    <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사). 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
       <div class="row"><button class="btn" data-act="d-tidy">손볼 것 찾기</button></div><div id="pv-tidy"></div></div>
     <div class="panel"><h2>모두 지우기</h2><p>교적부를 통째로 비웁니다. 되돌릴 수 없으니 먼저 백업을 받으세요.</p>
       <div class="row"><button class="btn danger" data-act="d-wipe">모두 지우기</button></div></div>
@@ -116,7 +116,7 @@ function applyBundle(b, trace) {
   const byName = new Map(), added = new Map(), key = p => nm(p.name) + '|' + p.birth; DB.people.forEach(p => { const k = nm(p.name); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(p); });
   const houseOf = hid => DB.houses.find(x => x.id === hid), addrOf = e => aK((houseOf(e.hid) || {}).address), fill = (H, h) => { if (H) ['address', 'tel', 'housing'].forEach(k => { if (!H[k] && h[k]) { H[k] = h[k]; H.updated = now; } }); };
   const usedNo = new Set(DB.people.map(p => noKey(p.no)).filter(Boolean)); b.people.forEach(p => { p.no = normNo(p.no); p.note = tidyNote(p.note); });
-  const res = { houses: 0, people: 0, filled: 0, joined: 0, visits: 0, merged: 0 }, now = nowISO(), touch = hid => { const h = houseOf(hid); if (h) h.updated = now; }, apart = b.apart || new Set(), join = b.join || new Set();
+  const res = { houses: 0, people: 0, filled: 0, joined: 0, visits: 0, merged: 0, split: 0 }, now = nowISO(), touch = hid => { const h = houseOf(hid); if (h) h.updated = now; }, apart = b.apart || new Set(), join = b.join || new Set();
   const mark = (p, o) => { if (trace) trace.set(p.id, o); }, headName = hid => { const f = DB.people.filter(x => x.hid === hid).sort((x, y) => x.ord - y.ord), hd = f.find(x => x.rel === '세대주') || f[0]; return hd ? hd.name : ''; };
   const addVisit = (v, hid) => { if (DB.visits.some(x => x.hid === hid && x.date === v.date && x.text === v.text)) return; v.hid = hid; DB.visits.push(v); res.visits++; touch(hid); };   // 같은 날 같은 내용은 다시 넣지 않는다
   /* 견줄 때 보여 줄 "이미 있는 사람"의 모습 — 빈 칸을 채우기 전에 적어 둔다(채운 뒤에 적으면 없던 생년월일이 원래 있던 것처럼 보인다) */
@@ -125,52 +125,78 @@ function applyBundle(b, trace) {
   const gen = r => { r = String(r || ''); return !r ? null : r === '세대주' || REL_SPOUSE.includes(r) ? 0 : /손자|손녀|손주/.test(r) ? 2 : /조부|조모|할아버지|할머니/.test(r) ? -2 : /아들|딸|자녀|며느리|사위|장남|차남|장녀|차녀|조카/.test(r) ? 1 : /^(부|모|아버지|어머니|장인|장모|시부|시모|시아버지|시어머니)$/.test(r) ? -1 : null; };
   const doubt = (p, e, home) => (p.sex && e.sex && p.sex !== e.sex ? '성별이 다름' : home && gen(p.rel) != null && gen(e.rel) != null && gen(p.rel) !== gen(e.rel) ? `관계가 다름(${e.rel} ↔ ${p.rel})` : '');
   const ids = new Map(); res.ids = ids;   // 가져온 사람의 id → 교적부에 들어간 사람의 id(사진을 넣을 때 쓴다)
-  const taken = new Set(), asks = new Map();   // taken: 이번에 이미 짝지은 분 / asks: 합치지 않고 물어볼 것(사람 id → 견준 분 · 까닭)
+  const taken = new Set(), asks = new Map(), filled = new Set(), noted = new Set();   // taken: 이번에 이미 짝지은 분 / asks: 합치지 않고 물어볼 것(사람 id → 견준 분 · 까닭) / filled: 빈 칸이 채워진 사람
   const byH = new Map(), visH = new Map();
   b.people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
   b.visits.forEach(v => { if (!visH.has(v.hid)) visH.set(v.hid, []); visH.get(v.hid).push(v); });
-  for (const h of b.houses) {
-    const inc = byH.get(h.id) || [], hint = h._to; delete h._to; if (!inc.length) continue;
-    const used = new Set(), held = new Set(), ak = aK(h.address), cand = p => (byName.get(nm(p.name)) || []).filter(e => !used.has(e)), dup = inc.map(() => null), how = inc.map(() => ''), was = inc.map(() => null);
-    const take = (i, e, w) => { if (e && !used.has(e)) { dup[i] = e; how[i] = w; was[i] = shape(e); used.add(e); taken.add(e); } };
-    inc.forEach((p, i) => { if (p.birth && p.birth.length === 10) take(i, cand(p).find(e => e.birth === p.birth) || added.get(key(p)), 'same'); });
-    const T0 = (dup[how.indexOf('same')] || {}).hid || (hint && houseOf(hint) ? hint : null);   // ①로(또는 세대주 이름으로) 닿은 가정
-    const weak = Tx => {
-      const pairs = [];
-      inc.forEach((p, i) => {
-        if (dup[i] || held.has(i)) return;
-        cand(p).forEach(e => {
-          if (taken.has(e) || !bOK(e.birth, p.birth)) return;
-          const inT = !!Tx && e.hid === Tx, ph = !!p.phone && e.phone === p.phone, ad = !!ak && addrOf(e) === ak;
-          if (inT || ph || ad) pairs.push({ i, e, inT, ph, ad, s: (inT ? 8 : 0) + (ph ? 4 : 0) + (ad ? 2 : 0) + (p.rel && e.rel === p.rel ? 1 : 0) });
-        });
-      });
-      pairs.sort((x, y) => y.s - x.s);
-      for (const c of pairs) {
-        if (dup[c.i] || held.has(c.i) || used.has(c.e)) continue;
-        const p = inc[c.i], tie = pairs.some(o => o !== c && o.i === c.i && o.s === c.s && !used.has(o.e));
-        const why = tie ? '이름이 같은 분이 여럿이라 가릴 수 없음' : doubt(p, c.e, c.inT || c.ad);
-        if (apart.has(p.id) || (why && !join.has(p.id))) { held.add(c.i); asks.set(p.id, Object.assign(shape(c.e), { why })); continue; }   // 합치지 않는다 → 새 사람으로
-        take(c.i, c.e, c.ph || c.ad ? 'near' : 'fam'); was[c.i].why = why;
-      }
-    };
-    weak(T0);
-    let T = T0 || (dup.find(Boolean) || {}).hid || null;   // 이 가족이 이미 들어 있는 가정
-    if (!T0 && T) weak(T);                                  // 가정이 방금 정해졌으면 그 가정 안의 같은 이름도 본다
+  /* 짝짓기는 "명단 전체"를 놓고 먼저 끝낸 다음에 넣는다 — 줄의 순서에 따라 결과가 달라지지 않게, 견주는 모습이 채우기 전의 것이게.
+     가정마다의 상태: dup(짝지은 기존 사람) · how(어떻게) · was(그때의 모습) · held(합치지 않기로 한 줄) · used(이 가족이 이미 쓴 사람) · lost(다른 줄에게 빼앗긴 가장 좋은 후보) */
+  const HS = b.houses.map(h => { const inc = byH.get(h.id) || [], hint = h._to; delete h._to; return { h, inc, hint, ak: aK(h.address), used: new Set(), held: new Set(), dup: inc.map(() => null), how: inc.map(() => ''), was: inc.map(() => null), lost: inc.map(() => null) }; }).filter(x => x.inc.length);
+  const cand = (x, p) => (byName.get(nm(p.name)) || []).filter(e => !x.used.has(e));
+  const take = (x, i, e, w, why) => { x.dup[i] = e; x.how[i] = w; x.was[i] = Object.assign(shape(e), { why: why || '' }); x.used.add(e); taken.add(e); };
+  const hold = (x, i, e, why) => { x.held.add(i); asks.set(x.inc[i].id, Object.assign(shape(e), { why })); };   // 합치지 않는다 → 새 사람으로(미리 보기에서 묻는다)
+  const yes = p => join.has(p.id) && !apart.has(p.id), SEX = '성별이 다름', TAKEN = '이 명단의 다른 줄이 먼저 이분과 짝지어졌습니다';
+  /* ① 이름 + 생년월일(일까지). 성별이 서로 다르게 적혀 있으면 확정하지 않고 묻는다 */
+  HS.forEach(x => x.inc.forEach((p, i) => {
+    if (!p.birth || p.birth.length !== 10) return; const e = cand(x, p).find(o => o.birth === p.birth); if (!e) return;
+    if (p.sex && e.sex && p.sex !== e.sex) { if (yes(p)) take(x, i, e, 'near', SEX); else hold(x, i, e, SEX); return; }
+    take(x, i, e, 'same');
+  }));
+  /* 이 가족이 이미 들어 있는 가정: ①로 닿은 가정 → 세대주 이름으로 찾아 둔 가정 → ②로 닿은 가정 */
+  const Tof = x => (x.dup[x.how.indexOf('same')] || {}).hid || (x.hint && houseOf(x.hint) ? x.hint : null) || (x.dup.find(Boolean) || {}).hid || null;
+  /* ② 점수가 높은 짝부터, 명단 전체에서 한꺼번에. 가정이 새로 정해지면 그 가정 안의 같은 이름도 다시 본다 */
+  for (let pass = 0; pass < 3; pass++) {
+    const pairs = [];
+    HS.forEach(x => { const Tx = Tof(x); x.inc.forEach((p, i) => {
+      if (x.dup[i] || x.held.has(i)) return;
+      cand(x, p).forEach(e => { if (!bOK(e.birth, p.birth)) return; const inT = !!Tx && e.hid === Tx, ph = !!p.phone && e.phone === p.phone, ad = !!x.ak && addrOf(e) === x.ak; if (inT || ph || ad) pairs.push({ x, i, e, inT, ph, ad, sc: (inT ? 8 : 0) + (ph ? 4 : 0) + (ad ? 2 : 0) + (p.rel && e.rel === p.rel ? 1 : 0) }); });
+    }); });
+    pairs.sort((m, n) => n.sc - m.sc); let got = 0;
+    for (const c of pairs) {
+      const { x, i, e } = c; if (x.dup[i] || x.held.has(i) || x.used.has(e)) continue; const p = x.inc[i];
+      if (taken.has(e)) { if (!x.lost[i]) x.lost[i] = c; continue; }   // 더 잘 맞는 다른 줄이 먼저 차지했다
+      const tie = pairs.some(o => o !== c && o.x === x && o.i === i && o.sc === c.sc && !taken.has(o.e));
+      const why = tie ? '이름이 같은 분이 여럿이라 가릴 수 없음' : doubt(p, e, c.inT || c.ad);
+      if (apart.has(p.id) || (why && !join.has(p.id))) { hold(x, i, e, why); continue; }
+      take(x, i, e, c.ph || c.ad ? 'near' : 'fam', why); got++;
+    }
+    if (!got) break;
+  }
+  /* 맞는 분이 한 명뿐인데 그분을 이 명단의 다른 줄이 먼저 차지했으면: 같은 사람이 두 줄로 적힌 것일 수도, 다른 사람일 수도 있다 → 합치지 않고 묻는다 */
+  HS.forEach(x => x.inc.forEach((p, i) => { const c = x.lost[i]; if (!c || x.dup[i] || x.held.has(i)) return; if (yes(p)) { x.dup[i] = c.e; x.how[i] = 'near'; x.was[i] = Object.assign(shape(c.e), { why: TAKEN }); x.used.add(c.e); } else hold(x, i, c.e, TAKEN); }));
+
+  for (const x of HS) {
+    const { h, inc, dup, how, was } = x;
+    /* 이번에 먼저 넣은 사람과 이름 + 생년월일이 같으면 같은 사람(한 사람이 두 가정에 적힌 경우) */
+    inc.forEach((p, i) => { if (dup[i] || x.held.has(i) || !p.birth || p.birth.length !== 10) return; const o = added.get(key(p)); if (o && !x.used.has(o) && !(p.sex && o.sex && p.sex !== o.sex)) { dup[i] = o; how[i] = 'same'; was[i] = shape(o); x.used.add(o); } });
+    let T = Tof(x);   // 이 가족이 이미 들어 있는 가정
     /* 세대주가 서로 다른 사람이면 다른 가정이다: 이름 · 주소만으로 맞춘 것은 물린다 */
-    const clash = !!T && inc.some((p, i) => !dup[i] && p.rel === '세대주') && DB.people.some(x => x.hid === T && x.rel === '세대주' && !dup.includes(x));
-    if (clash) { inc.forEach((p, i) => { if (dup[i] && how[i] !== 'same') { used.delete(dup[i]); taken.delete(dup[i]); dup[i] = null; how[i] = ''; was[i] = null; } }); T = null; }
+    const clash = !!T && inc.some((p, i) => !dup[i] && p.rel === '세대주') && DB.people.some(o => o.hid === T && o.rel === '세대주' && !dup.includes(o));
+    if (clash) { inc.forEach((p, i) => { if (dup[i] && how[i] !== 'same') { x.used.delete(dup[i]); taken.delete(dup[i]); dup[i] = null; how[i] = ''; was[i] = null; } }); T = null; }
+    /* 분가: 가져온 가족의 세대주가 교적부에서는 다른 세대주 밑의 자녀로 적혀 있고 주소도 다르면, 그 집에 식구를 더하는 것이 아니라
+       새 가정을 만들어 그 사람(과 함께 온, 그 집에 있던 가족)을 옮긴다. 배우자와 함께 왔는데 청년부이면 장년부로(혼인하면 장년부) */
+    const hi = inc.findIndex(p => p.rel === '세대주'), he = hi >= 0 ? dup[hi] : null; let split = null;
+    if (T && he && he.hid === T && REL_CHILD.includes(he.rel) && x.ak && addrOf(he) && x.ak !== addrOf(he) && DB.people.some(o => o.hid === T && o.rel === '세대주' && o.status === '재적' && !dup.includes(o))) {
+      split = { from: headName(T), old: T, dept: '' }; h.updated = now; DB.houses.push(h); res.houses++; res.split++;
+      inc.forEach((p, i) => { const e = dup[i]; if (e && e.hid === split.old) { e.hid = h.id; e.ord = p.ord; if (p.rel) e.rel = p.rel; filled.add(e.id); } });
+      if (he.dept === '청년부' && inc.some(p => REL_SPOUSE.includes(p.rel))) { split.dept = he.dept; he.dept = ADULT; he.group = ''; he.parish = ''; split.wed = true; }   // 기타 칸의 표시는 빈 칸을 채운 뒤에 덧붙인다(가져온 메모가 밀려나지 않게)
+      touch(split.old); T = h.id;
+    }
     const fresh = inc.filter((p, i) => !dup[i]);
     inc.forEach((p, i) => {
-      const e = dup[i]; if (!e) return; let ch = false;
+      const e = dup[i]; if (!e) return; let ch = false; const hadBirth = !!e.birth, hadNote = !!e.note;
       for (const k in p) { if (['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'no'].includes(k)) continue; if (p[k] && !e[k]) { e[k] = p[k]; ch = true; } }
+      if (!hadBirth && e.birth) e.lunar = !!p.lunar;   // 생년월일을 채웠으면 음 · 양도 함께
       if (p.no && !e.no && !usedNo.has(noKey(p.no))) { e.no = p.no; usedNo.add(noKey(p.no)); ch = true; }
       if (p.birth && e.birth && p.birth.length > e.birth.length && p.birth.startsWith(e.birth)) { e.birth = p.birth; ch = true; }
       if (e.status === '비교인' && p.status === '재적') { e.status = '재적'; ch = true; }   // 가족 줄로만 적혀 있던 사람(비교인)이 명단에 교인으로 들어오면 재적으로
       if (b.addNote && p.note && e.note) { const t = tidyNote(e.note + ' / ' + p.note); if (t !== e.note) { e.note = t; ch = true; } }   // 기타는 없는 내용만 덧붙인다(상담내용이 사라지지 않게)
+      if (!hadNote && e.note) noted.add(e.id);
+      else if (!b.addNote && p.note && noted.has(e.id)) { const t = tidyNote(e.note + ' / ' + p.note); if (t !== e.note) { e.note = t; ch = true; } }   // 이 명단의 두 줄이 한 사람에게 들어갈 때(확인을 받아) 둘째 줄의 메모도 남긴다
+      if (split && split.wed && e === he) e.note = tidyNote([e.note, '기혼', '청년부에서 옴(혼인 · 분가)'].filter(Boolean).join(' / '));
       ids.set(p.id, e.id);
-      if (ch) { res.filled++; touch(e.hid); }
-      mark(p, Object.assign({ how: how[i], filled: ch }, was[i]));
+      if (ch) { filled.add(e.id); touch(e.hid); }
+      mark(p, Object.assign({ how: how[i], filled: ch }, was[i], split && e === he ? { split } : null));
     });
     const addNew = (p, hid) => { if (p.no && usedNo.has(noKey(p.no))) p.no = ''; if (p.no) usedNo.add(noKey(p.no)); p.hid = hid; DB.people.push(p); if (p.birth && p.birth.length === 10) added.set(key(p), p); res.people++; ids.set(p.id, p.id); };
     if (!T) {   // 처음 보는 가족(또는 세대주가 다른 가정): 새 가정
@@ -183,19 +209,20 @@ function applyBundle(b, trace) {
     if (fresh.length) {
       const hadHead = fresh.some(p => p.rel === '세대주');
       inc.forEach((p, i) => { const e = dup[i]; if (e && p.rel && (!e.rel || (hadHead && e.rel === '세대주' && p.rel !== '세대주'))) e.rel = p.rel; });
-      const tn = headName(T); fresh.forEach(p => { p.ord = 1000 + p.ord; addNew(p, T); res.joined++; mark(p, { how: 'new', house: tn }); }); touch(T);
+      const tn = split ? '' : headName(T); fresh.forEach(p => { p.ord = split ? p.ord : 1000 + p.ord; addNew(p, T); if (!split) res.joined++; mark(p, { how: 'new', house: tn }); }); touch(T);
     }
     const dupSet = new Set(dup.filter(Boolean)), moved = [];
     new Set([...dupSet].map(e => e.hid)).forEach(oh => {
-      if (oh === T) return; const mem = DB.people.filter(x => x.hid === oh); if (!mem.length || !mem.every(x => dupSet.has(x))) return;
+      if (oh === T) return; const mem = DB.people.filter(o => o.hid === oh); if (!mem.length || !mem.every(o => dupSet.has(o))) return;
       const from = headName(oh);
-      mem.forEach(x => { const i = dup.indexOf(x); x.hid = T; x.ord = 1000 + inc[i].ord; if (inc[i].rel) x.rel = inc[i].rel; res.joined++; moved.push([inc[i], from]); });
-      fill(houseOf(T), houseOf(oh) || {}); DB.visits.forEach(v => { if (v.hid === oh) v.hid = T; }); DB.houses = DB.houses.filter(x => x.id !== oh); res.merged++; touch(T);
+      mem.forEach(o => { const i = dup.indexOf(o); o.hid = T; o.ord = 1000 + inc[i].ord; if (inc[i].rel) o.rel = inc[i].rel; res.joined++; moved.push([inc[i], from]); });
+      fill(houseOf(T), houseOf(oh) || {}); DB.visits.forEach(v => { if (v.hid === oh) v.hid = T; }); DB.houses = DB.houses.filter(o => o.id !== oh); res.merged++; touch(T);
     });
-    headFirst(DB.people.filter(x => x.hid === T));
+    headFirst(DB.people.filter(o => o.hid === T));
     if (trace && moved.length) { const tn = headName(T); moved.forEach(([p, from]) => { const t = trace.get(p.id); if (t) t.moved = { from, to: tn }; }); }   // 가정이 합쳐져 옮겨 가는 사람
     (visH.get(h.id) || []).forEach(v => addVisit(v, T));
   }
+  res.filled = filled.size;   // 빈 칸을 채운 "사람" 수(채운 횟수가 아니라)
   if (trace) asks.forEach((a, id) => { const t = trace.get(id) || {}; t.ask = a; trace.set(id, t); });
   [['depts', 'dept'], ['offices', 'office'], ['faiths', 'faith']].forEach(([lk, pk]) => { new Set(DB.people.map(p => p[pk]).filter(Boolean)).forEach(v => { if (!DB.lists[lk].includes(v)) DB.lists[lk].push(v); }); });
   return res;
@@ -209,6 +236,7 @@ function dryRun(b) {
 function previewBundle(sel, b) {
   const box = $(sel), act = b.people.filter(p => p.status === '재적').length, hs = new Set(b.people.map(p => p.hid)).size;
   if (!b.people.length) { box.innerHTML = `<div class="pv w">가져올 사람이 없습니다.${b.notes.length ? '<ul>' + b.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' : ''}</div>`; return; }
+  b.people.forEach(p => { p.note = tidyNote(p.note); });   // 미리 보기의 기타 칸도 실제로 들어갈 모습으로(되풀이된 토막을 뺀 것)
   b.apart = b.apart || new Set(); b.join = b.join || new Set();   // apart: 사람이 "다른 사람"이라고 끈 것 / join: 프로그램이 꺼 둔 것을 사람이 "같은 사람"이라고 켠 것
   const CAPV = 600, order = new Map(b.houses.map((h, i) => [h.id, i])), rows = []; let last = null;
   [...b.people].sort((x, y) => (order.get(x.hid) || 0) - (order.get(y.hid) || 0) || x.ord - y.ord).forEach(p => { rows.push([p.hid !== last ? rows.filter(r => r[0]).length + 1 : '', p]); last = p.hid; });   // 가정 번호는 그 가정의 첫 줄에만
@@ -216,11 +244,11 @@ function previewBundle(sel, b) {
     const { res: r, trace } = dryRun(b), keep = (box.querySelector('.pv-all') || {}).scrollTop || 0;
     const met = t => t.how === 'near' || t.how === 'fam';   // 생년월일까지 같지는 않지만 같은 사람으로 본 것
     const near = b.people.filter(p => { const t = trace.get(p.id) || {}; return met(t) || t.ask; });   // 사람이 확인할 것: 같은 사람으로 본 것 + 합치지 않고 둔 것
-    const mv = t => (t.moved ? ` · ${t.moved.from} 가정에서 ${t.moved.to} 가정으로 옮김` : '');
+    const mv = t => (t.split ? ` · ${t.split.from} 가정에서 나와 새 가정의 세대주로(분가)${t.split.dept ? ` · ${t.split.dept} → 장년부(혼인)` : ''}` : t.moved ? ` · ${t.moved.from} 가정에서 ${t.moved.to} 가정으로 옮김` : '');
     const where = p => { const t = trace.get(p.id) || {}; return t.how === 'new' ? (t.house ? `있던 ${t.house} 가정에 더함` : '새 가정') + (t.ask ? ' (같은 이름이 이미 있음 — 확인)' : '') : t.how === 'same' ? '이미 있음 — 빈 칸만 채움' + mv(t) : met(t) ? `이미 있는 ${t.to}(으)로 봄 — 확인` + mv(t) : ''; };
     const who = o => `<b>${esc(o.name)}</b>${esc(o.full.slice(o.name.length))}${o.house ? ` (${esc(o.house)} 가정)` : ''}`;
     box.innerHTML = `<div class="pv"><b>${hs}가정 · ${b.people.length}명</b>${act !== b.people.length ? ` (재적 ${act}명, 그 밖 ${b.people.length - act}명)` : ''}${b.visits.length ? ` · 심방 기록 ${b.visits.length}건` : ''}
-      <div class="pv-res"><b>가져오면</b> 새 가정 ${r.houses} · 새로 넣는 사람 ${r.people}명${r.filled ? ` · 이미 있어 빈 칸만 채우는 사람 ${r.filled}명` : ''}${r.joined ? ` · 있던 가정에 더하는 사람 ${r.joined}명` : ''}${r.merged ? ` · 다른 가정에 합쳐져 없어지는 가정 ${r.merged}` : ''}${r.visits ? ` · 심방 기록 ${r.visits}건` : ''}${b.photos && b.photos.size ? ` · 사진 ${b.photos.size}장` : ''}</div>
+      <div class="pv-res"><b>가져오면</b> 새 가정 ${r.houses} · 새로 넣는 사람 ${r.people}명${r.filled ? ` · 이미 있어 빈 칸만 채우는 사람 ${r.filled}명` : ''}${r.joined ? ` · 있던 가정에 더하는 사람 ${r.joined}명` : ''}${r.merged ? ` · 다른 가정에 합쳐져 없어지는 가정 ${r.merged}` : ''}${r.split ? ` · 분가해 따로 서는 가정 ${r.split}` : ''}${r.visits ? ` · 심방 기록 ${r.visits}건` : ''}${b.photos && b.photos.size ? ` · 사진 ${b.photos.size}장` : ''}</div>
       ${b.notes.length ? `<ul>${b.notes.map(n => `<li class="w">${esc(n)}</li>`).join('')}</ul>` : ''}
       ${near.length ? `<div class="pv-near"><b>같은 사람인지 확인해 주세요 (${near.length}명)</b><div class="hint">생년월일까지 같지는 않지만 이름이 같고, 주소나 휴대폰이 같거나 같은 가정이라서 교적부에 이미 있는 사람과 견주었습니다. <b>표시가 켜진 줄</b>은 같은 사람으로 보고 빈 칸만 채우고, <b>꺼진 줄</b>은 새 사람으로 넣습니다. 성별 · 관계가 다르거나 가릴 수 없는 줄은 꺼 두었습니다 — 같은 사람이면 켜세요.</div>
         ${near.map(p => { const t = trace.get(p.id) || {}, on = met(t), o = on ? t : t.ask; return `<label class="${on ? '' : 'off'}"><input type="checkbox" data-near="${p.id}" ${on ? 'checked' : ''}> 가져오는 <b>${esc(p.name)}</b> ${esc(p.birth || '(생년월일 없음)')}${p.rel ? ' · ' + esc(p.rel) : ''}${p.phone ? ' · ' + esc(p.phone) : ''} ${on ? '=' : '≠'} 이미 있는 ${who(o)}${o.why ? ` — <span class="w">${esc(o.why)}</span>` : ''}${on ? '' : ' → 새 사람으로 넣음'}</label>`; }).join('')}</div>` : ''}
@@ -243,8 +271,24 @@ function previewBundle(sel, b) {
   };
   draw();
 }
-/* 예전 교육부 명단에서 "결혼 · 직분 · 졸업 · 진급"으로 부서를 떠난 것이 제적으로 들어와 있는 사람 */
-const leftFixable = () => DB.people.filter(p => p.status === '제적' && p.dept && p.dept !== ADULT && /^(결혼|직분|졸업|상급 부서 진급)( · |$)/.test(p.statusNote || ''));
+/* 이미 들어와 있는 카드 가운데, 지금 새로 가져오면 다르게 들어갈 사람(가져올 때와 같은 기준):
+   left = 결혼 · 직분 · 졸업 · 진급으로 부서를 떠났는데 제적 → 지금 소속의 재적 / out = "타 교회"로 떠났는데 제적 → 이명 / adult = 청년부 재적인데 기혼이거나 집사 임명을 받음 → 장년부 */
+const leftKind = p => /^(결혼|직분|졸업|상급 부서 진급)(?: · (.*))?$/.exec(p.statusNote || '');
+function tidyFixes() {
+  return DB.people.map(p => {
+    if (p.status === '제적' && isSchool(p) && leftKind(p)) { const c = Object.assign({}, p), m = leftKind(p); leftToChurch(c, m[1], m[2] || '', p.statusDate); return { p, kind: 'left', was: `${p.dept} · 제적(${p.statusNote})`, to: `${c.dept} · 재적` }; }
+    if (p.status === '제적' && /^타 교회( · |$)/.test(p.statusNote || '')) return { p, kind: 'out', was: `${p.dept || '소속 없음'} · 제적(${p.statusNote})`, to: `${p.dept || '소속 없음'} · 이명` };
+    if (p.status === '재적' && p.dept === '청년부' && (marriedNote(p) || isDeacon(p.office))) return { p, kind: 'adult', was: `청년부 · 재적(${marriedNote(p) ? '기혼' : p.office})`, to: '장년부 · 재적' };
+    return null;
+  }).filter(Boolean);
+}
+function tidyFix(x) {
+  const p = x.p, m = leftKind(p);
+  if (x.kind === 'left') leftToChurch(p, m[1], m[2] || '', p.statusDate);
+  else if (x.kind === 'out') p.status = '이명';
+  else { const why = marriedNote(p) ? '기혼' : p.office; p.dept = ADULT; p.note = tidyNote([p.note, `청년부에서 옴(${[why, p.group && '팸 ' + p.group].filter(Boolean).join(', ')})`].filter(Boolean).join(' / ')); p.group = ''; p.parish = ''; }
+  const h = IDX.house.get(p.hid); if (h) h.updated = nowISO();
+}
 const newHouse = (o = {}) => Object.assign({ id: uid(), address: '', tel: '', housing: '', updated: nowISO() }, o);
 const headFirst = people => { const byH = new Map(); people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); }); byH.forEach(f => f.sort((a, b) => (b.rel === '세대주') - (a.rel === '세대주') || a.ord - b.ord).forEach((p, i) => { p.ord = i; })); return byH; };
 
@@ -394,8 +438,9 @@ function buildSheet(aoa) {
   const okv = (x, y) => !x || !y || x === y;   // 서로 어긋나지 않는다(한쪽이 비었거나 같다)
   /* 같은 세대주가 두 줄로 적힌 것인가: 이름 + 생년월일(일까지)이 같으면 같은 사람. 그렇지 않으면 생년월일 · 주소 · 전화가 하나도 어긋나지 않고, 주소나 전화가 실제로 같아야 한다.
      (한 파일 안에서 주소나 전화가 다르면 다른 사람으로 둔다 — 잘못 합치면 한 사람이 조용히 사라지고, 따로 두면 눈에 보여서 고칠 수 있다) */
-  const samePerson = (a, b) => a.p.name === b.p.name && ((a.p.birth.length === 10 && a.p.birth === b.p.birth) || (bOK(a.p.birth, b.p.birth) && okv(a.addrK, b.addrK) && okv(a.p.phone, b.p.phone) && ((!!a.addrK && a.addrK === b.addrK) || (!!a.p.phone && a.p.phone === b.p.phone))));
-  const absorb = (t, o) => {   // 같은 사람의 두 번째 줄: 빈 칸만 채운다
+  const samePerson = (a, b) => a.p.name === b.p.name && okv(a.p.sex, b.p.sex) && ((a.p.birth.length === 10 && a.p.birth === b.p.birth) || (bOK(a.p.birth, b.p.birth) && okv(a.addrK, b.addrK) && okv(a.p.phone, b.p.phone) && ((!!a.addrK && a.addrK === b.addrK) || (!!a.p.phone && a.p.phone === b.p.phone))));
+  const absorb = (t, o) => {   // 같은 사람의 두 번째 줄: 빈 칸만 채운다(휴대폰이 서로 다르면 둘째 번호는 기타에 적어 둔다)
+    if (o.p.phone && t.p.phone && o.p.phone !== t.p.phone && !t.p.note.includes(o.p.phone)) t.p.note = join([t.p.note, `다른 번호 ${o.p.phone}`]);
     for (const k in o.p) { if (['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'note'].includes(k)) continue; if (o.p[k] && !t.p[k]) t.p[k] = o.p[k]; }
     if (o.p.birth.length > t.p.birth.length && bOK(o.p.birth, t.p.birth)) t.p.birth = o.p.birth;
     t.p.lunar = t.p.lunar || o.p.lunar; if (!t.p.rel) t.p.rel = o.p.rel;
@@ -405,7 +450,7 @@ function buildSheet(aoa) {
   };
   const groups = [], heads = new Map(), unsure = [], lost = [];
   const mk = rec => { const g = { m: [rec], head: null, missing: '' }; groups.push(g); return g; };
-  const into = (g, rec) => { const d = g.m.find(x => x !== g.head && x !== rec && x.p.name === rec.p.name && bOK(x.p.birth, rec.p.birth) && okv(x.p.rel, rec.p.rel)); if (d) absorb(d, rec); else g.m.push(rec); };   // 세대주와 이름이 같은 가족 줄(아들 · 딸 …)은 다른 사람이다
+  const into = (g, rec) => { const d = g.m.find(x => x !== g.head && x !== rec && x.p.name === rec.p.name && bOK(x.p.birth, rec.p.birth) && okv(x.p.rel, rec.p.rel) && okv(x.p.sex, rec.p.sex)); if (d) absorb(d, rec); else g.m.push(rec); };   // 세대주와 이름이 같은 가족 줄(아들 · 딸 …)은 다른 사람이다
   recs.filter(x => x.self).forEach(rec => {
     const list = heads.get(rec.p.name) || [], d = list.find(g => samePerson(g.head, rec));
     if (d) return absorb(d.head, rec);
@@ -615,14 +660,13 @@ Object.assign(ACT, {
   'd-cands': () => drawCands(),
   /* 가져온 자료 다듬기: 찾아서 보여 주고(d-tidy), 누르면 고친다(d-tidy-note · d-tidy-left) */
   'd-tidy': () => {
-    const notes = DB.people.filter(p => p.note && tidyNote(p.note) !== p.note), left = leftFixable();
+    const notes = DB.people.filter(p => p.note && tidyNote(p.note) !== p.note), fix = tidyFixes();
     const eg = notes.slice(0, 5).map(p => `<li><b>${esc(p.name)}</b> — ${esc(p.note)} → <b>${esc(tidyNote(p.note)) || '(비움)'}</b></li>`).join('');
-    const to = p => { const c = Object.assign({}, p), m = /^(결혼|직분|졸업|상급 부서 진급)(?: · (.*))?$/.exec(p.statusNote); leftToChurch(c, m[1], m[2] || '', p.statusDate); return c.dept; };
     $('#pv-tidy').innerHTML = `<div class="pv">${notes.length ? `<b>기타 칸에 되풀이된 내용이 있는 카드 ${notes.length}장</b><ul>${eg}${notes.length > 5 ? `<li>… 그 밖에 ${notes.length - 5}장</li>` : ''}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-note">기타 칸 정리하기 (${notes.length}장)</button></div>` : '기타 칸에 되풀이된 내용은 없습니다.'}</div>
-      <div class="pv">${left.length ? `<b>제적으로 적혀 있지만 교회를 떠난 것이 아닌 분 ${left.length}명</b> — 결혼 · 직분은 장년부로, 졸업 · 진급은 나이에 맞는 윗부서로 옮기고 재적으로 바꿉니다. 떠난 날과 까닭은 기타 칸에 "○○부에서 옴 …"으로 남깁니다.<ul>${left.slice(0, 40).map(p => `<li><b>${esc(p.name)}</b> ${esc(p.dept)} · 제적(${esc(p.statusNote)}) → <b>${esc(to(p))} · 재적</b></li>`).join('')}${left.length > 40 ? `<li>… 그 밖에 ${left.length - 40}명</li>` : ''}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-left">소속 · 상태 바로잡기 (${left.length}명)</button></div>` : '결혼 · 직분 · 진급으로 부서를 떠났는데 제적으로 적힌 분은 없습니다.'}</div>`;
+      <div class="pv">${fix.length ? `<b>소속 · 상태를 바로잡을 분 ${fix.length}명</b> — 지금 새로 가져오면 이렇게 들어갑니다: 결혼 · 직분으로 떠난 분은 장년부 재적, 졸업 · 진급은 윗부서 재적, 타 교회는 이명, 청년부에 있는 기혼 · 집사는 장년부. 떠난 날과 까닭은 기타 칸에 남깁니다. 그대로 둘 분은 표시를 끄세요.<ul class="fixes">${fix.map(x => `<li><label><input type="checkbox" data-fix="${x.p.id}" checked> <b>${esc(x.p.name)}</b> ${esc(x.was)} → <b>${esc(x.to)}</b></label></li>`).join('')}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-left">소속 · 상태 바로잡기</button></div>` : '소속 · 상태를 바로잡을 분은 없습니다.'}</div>`;
   },
   'd-tidy-note': async () => { let n = 0; DB.people.forEach(p => { const t = tidyNote(p.note); if (p.note && t !== p.note) { p.note = t; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`기타 칸 ${n}장을 정리했습니다.`); },
-  'd-tidy-left': async () => { const L = leftFixable(); L.forEach(p => { const m = /^(결혼|직분|졸업|상급 부서 진급)(?: · (.*))?$/.exec(p.statusNote); leftToChurch(p, m[1], m[2] || '', p.statusDate); const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); }); const ok = await commit(); renderData(); if (ok) toast(`${L.length}명의 소속 · 상태를 바로잡았습니다.`); },
+  'd-tidy-left': async () => { const on = new Set($$('#pv-tidy [data-fix]').filter(c => c.checked).map(c => c.dataset.fix)), L = tidyFixes().filter(x => on.has(x.p.id)); if (!L.length) return toast('바로잡을 분을 고르세요.', 'bad'); L.forEach(tidyFix); const ok = await commit(); renderData(); if (ok) toast(`${L.length}명의 소속 · 상태를 바로잡았습니다.`); },
   'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); mergeHouses(x.to, x.from); drawCands(); toast('합쳤습니다.'); },
   'd-lists': async () => { Object.keys(LIST_LABEL).forEach(k => { const v = $('#ls-' + k).value.split(',').map(s => s.trim()).filter(Boolean); if (v.length) DB.lists[k] = [...new Set(v)]; }); const ok = await commit(); render(); if (ok) toast('목록을 저장했습니다.'); },
   /* 월간 계획: 주소를 적으면 먼저 이번 달 일정을 읽어 보고, 읽히면 저장한다 */

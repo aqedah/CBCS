@@ -135,8 +135,8 @@ Object.assign(ACT, {
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },
   'r-merge': async () => {
     if (!canMerge()) return; const ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean);
-    const line = p => [p.birth || '생년월일 없음', [p.dept, mokOf(p)].filter(Boolean).join(' '), p.status + (p.statusDate ? ' ' + p.statusDate : ''), p.phone].filter(Boolean).join(' · ');
-    const keep = await ask(`${ps[0].name} — 어느 카드를 남길까요?`, `<p>고른 ${ps.length}장을 한 장으로 합칩니다. <b>남기는 카드에 적힌 것이 우선</b>이고, 그 카드의 빈 칸만 다른 카드에서 채웁니다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둡니다. 나머지 카드는 지워집니다(가족과 심방 기록은 남습니다).</p>`, [...ps.map(p => ({ label: line(p), val: p.id })), { label: '취소', cls: 'ghost', val: null }]);
+    const line = p => [p.birth || '생년월일 없음', [p.dept, mokOf(p)].filter(Boolean).join(' '), p.status + (p.statusDate ? ' ' + p.statusDate : ''), p.phone, p.photo && '사진 있음', famOf(p.hid).length > 1 && `가족 ${famOf(p.hid).length - 1}명`].filter(Boolean).join(' · '), nph = ps.filter(p => p.photo).length;
+    const keep = await ask(`${ps[0].name} — 어느 카드를 남길까요?`, `<p>고른 ${ps.length}장을 한 장으로 합칩니다. <b>남기는 카드에 적힌 것이 우선</b>이고, 그 카드의 빈 칸만 다른 카드에서 채웁니다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둡니다. 나머지 카드는 지워집니다(가족과 심방 기록은 남습니다).</p>${nph > 1 ? `<p><b>사진은 한 장만 남습니다.</b> 남기는 카드의 사진이 남고, 다른 카드의 사진 ${nph - 1}장은 지워집니다.</p>` : ''}`, [...ps.map(p => ({ label: line(p), val: p.id })), { label: '취소', cls: 'ghost', val: null }]);
     if (!keep) return;
     const done = await mergePeople(keep, ps.filter(p => p.id !== keep).map(p => p.id)); S.r.picked.clear(); renderRoster(); if (done) toast(`${ps.length}장을 한 장으로 합쳤습니다.`);
   },
