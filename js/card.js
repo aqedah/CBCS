@@ -107,10 +107,10 @@ function renderCard() {
 function keepScroll(fn) { const pane = $('#pane-card'), t = pane ? pane.scrollTop : 0; fn(); const p2 = $('#pane-card'); if (p2) p2.scrollTop = t; }
 function focusSel(s) { const el = $(s); if (el) { el.focus(); if (el.select && el.tagName === 'INPUT') el.select(); } }
 function emptyCardHTML() {
-  const act = DB.people.filter(p => p.status === '재적').length;
+  const act = DB.people.filter(p => p.status === '재적'), nh = new Set(act.map(p => p.hid)).size;   // 위쪽 · 현황과 같은 기준: 재적 교인이 있는 가정
   if (!DB.houses.length) return `<div class="empty-card"><h1>아직 카드가 없습니다</h1><p>종이 교인기록카드를 옆에 두고 "새 카드"로 옮겨 적기 시작하세요.${ME.all ? '<br>교육부 명단이나 엑셀이 있으면 "자료"에서 먼저 가져올 수 있습니다.' : ''}</p><div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">자료 가져오기</button>' : ''}</div></div>`;
   return `<div class="empty-card"><h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p>
-    <div class="nums"><span><b>${act}</b>재적 교인</span><span><b>${DB.houses.length}</b>가정</span></div>
+    <div class="nums"><span><b>${act.length}</b>재적 교인</span><span><b>${nh}</b>가정</span></div>
     <ul><li>찾기 칸에 <b>이름</b>, <b>초성</b>(ㄱㅎㄷ), <b>카드 번호</b>, <b>전화 뒷자리</b>, <b>주소</b>를 적으면 바로 좁혀집니다.</li><li><b>새 카드</b>는 종이 카드와 같은 순서로 칸이 놓여 있습니다. Tab으로 옆 칸, Enter로 다음 칸, <b>Ctrl+Enter</b>로 저장하고 다음 카드.</li><li>카드는 보기만 되고, <b>수정</b>을 눌러야 고칠 수 있습니다. 고친 뒤에는 <b>저장</b>을 누르세요.</li></ul></div>`;
 }
 /* 종이의 "교구 · 구역(속)" 두 칸: 장년은 목장 · 셀, 교회학교(장년부가 아닌 소속)는 부서 · 목장 */
@@ -314,7 +314,7 @@ async function saveCard2(d, next) {
   }
   const pend = d.photos || {};
   d.fam.forEach((p, i) => { p.ord = i; p.hid = d.h.id; });
-  const youth = [];   // 미혼으로 보아 청년부에 넣은 사람(저장한 뒤에 알려 준다)
+  const youth = [], deacon = [];   // 미혼으로 보아 청년부에 넣은 사람 · 집사 임명으로 장년부로 옮긴 사람(저장한 뒤에 알려 준다)
   real().forEach(p => {
     if (!STATUSES.includes(p.status)) p.status = '재적';
     if (!ME.all && isNewP(p)) { p.dept = ME.dept; if (p.status === '비교인') p.status = '재적'; }   // 부서 계정이 새로 적는 사람은 그 부서 사람이다
@@ -328,8 +328,10 @@ async function saveCard2(d, next) {
         youth.push(p.name + (had ? `(적혀 있던 목장 · 셀 "${had}"은 넣지 않음)` : ''));
       }
     }
+    const was = IDX.person.get(p.id);
+    if (p.dept === '청년부' && isDeacon(p.office) && (ME.all || was) && !(was && was.dept === '청년부' && isDeacon(was.office))) { p.dept = ADULT; fitUnits(p, '청년부'); deacon.push(p.name); }   // 집사 임명을 받으면 마흔이 안 되어도 장년부
     if (isSchool(p) && p.parish) { if (!p.group && !DB.lists.depts.includes(p.parish)) p.group = p.parish; p.parish = ''; }   // 교회학교는 "목장" 한 칸(구역 칸)만 쓴다
-    const was = IDX.person.get(p.id); p.photo = was ? was.photo : (pend[p.id] ? p.photo : '');   // 사진은 카드 저장과 따로 저장되므로 지금 서버에 있는 것을 따른다(새 사람만 함께 올린다)
+    p.photo = was ? was.photo : (pend[p.id] ? p.photo : '');   // 사진은 카드 저장과 따로 저장되므로 지금 서버에 있는 것을 따른다(새 사람만 함께 올린다)
   });
   if (ME.all && d.isNew && !owner.rel && !real().some(p => p.rel === '세대주')) owner.rel = '세대주';
   d.visits = d.visits.filter(keepVisit);
@@ -347,7 +349,8 @@ async function saveCard2(d, next) {
   const done = commit();
   if ($('#list-body')) renderList();
   if (next) await ACT['new-card'](); else keepScroll(renderCard);
-  markList(); done.then(ok => { if (!ok) return; if (youth.length) toast(`저장했습니다. ${youth.join(', ')}님은 미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다. 혼인하셨으면 소속을 장년부로 바꿔 주세요.`, '', 9000); else toast('저장했습니다.'); });
+  const tell = [youth.length && `${youth.join(', ')}님은 미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다. 혼인하셨으면 소속을 장년부로 바꿔 주세요.`, deacon.length && `${deacon.join(', ')}님은 집사 임명을 받은 분이라 장년부로 옮겼습니다.`].filter(Boolean);
+  markList(); done.then(ok => { if (ok) toast(['저장했습니다.', ...tell].join(' '), '', tell.length ? 9000 : 0); });
   return true;
 }
 function setBound(b, val) {
@@ -545,7 +548,7 @@ function bindCardEvents() {
 /* ---------- 인쇄: 종이 교인기록카드 · 심방카드와 같은 자리에 같은 칸 ---------- */
 /* 인쇄한 카드의 세로줄 자리: 화면(style.css의 .kgrid)과 같은 비율 — 종이 카드를 재서 옮긴 것 */
 const KCOLS = [6.9, 29, 8.4, 7.7, 8.2, 9.8, 6, 8.5, 6.2, 9.3];
-function cardPrintHTML(hid, mid, photo) {
+function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인기록카드)만, true = 뒷면도 늘, 안 주면 뒷면에 적을 것이 있을 때만
   const { h, fam, visits } = vmOf(hid), e = esc, s = fam.find(p => p.id === mid && !p.shadow) || ownerIn(fam) || P0(), others = fam.filter(p => p !== s);
   const [u1, u2] = unitNames(s), v1 = isSchool(s) ? s.dept : s.parish, v2 = s.group, [sv1, sv2] = svcOf(s.service);
   const blank = (n, cols) => Array.from({ length: Math.max(0, n) }, () => `<tr>${'<td></td>'.repeat(cols)}</tr>`).join('');
@@ -565,7 +568,7 @@ function cardPrintHTML(hid, mid, photo) {
     <tr><th rowspan="${Math.max(others.length, 8) + 1}" class="vert">가<br>족<br>사<br>항</th><th>이름</th><th>관계</th><th>성별</th><th>생년월일</th><th>음양</th><th>신급</th><th>직분</th><th>직업</th><th>학력</th><th>종교</th><th>기타</th></tr>
     ${others.map(p => `<tr><td class="b">${e(p.name)}</td><td>${e(p.rel)}</td><td>${e(p.sex)}</td><td class="nw">${e(p.birth)}</td><td>${p.birth ? (p.lunar ? '음' : '양') : ''}</td><td>${e(p.faith)}</td><td>${e(p.office)}</td><td>${e(p.job)}</td><td>${e(p.edu)}</td><td>${e(p.religion || (p.status === '비교인' ? '' : '기독교'))}</td><td class="l">${e(etc(p))}</td></tr>`).join('')}${blank(8 - others.length, 11)}
   </table><div class="pfoot">${e(DB.church)} · 출력 ${today()}</div></section>`;
-  if (!visits.length && !memo) return front;
+  if (back === false || (back !== true && !visits.length && !memo)) return front;
   return front + `<section class="pg kc">
   <div class="kc-head"><span class="kc-who">${s.no ? `번호 ${e(s.no)} · ` : ''}${e(s.name)}</span><div class="pt">심방카드</div><span class="kc-who"></span></div>
   <table class="kc-v"><colgroup><col style="width:12%"><col style="width:10%"><col style="width:11%"><col style="width:6%"><col style="width:35%"><col></colgroup>

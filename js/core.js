@@ -110,7 +110,13 @@ const unitText = p => (isSchool(p) ? p.group : [p.parish, p.group].filter(Boolea
 const unitNames = p => (isSchool(p) ? ['부서', '목장'] : ['목장', '셀']);
 const allMoks = () => [...new Set(DB.people.map(mokOf).filter(Boolean))].sort(ko);
 /* 구글 지도에서 주소 찾기. 지도에는 건물까지만 보낸다 — 동 · 호수 같은 상세 주소는 빼고(쉼표 뒤, "101동 902호", "3층") */
-const mapAddr = addr => String(addr || '').split(',')[0].replace(/\s*\(.*$/, '').replace(/\s+\d+동\s+\d+호.*$/, '').replace(/\s+(지하\s*)?\d+(호|층)(\s.*)?$/, '').trim();
+const mapAddr = addr => {
+  let t = String(addr || '').split(',')[0].replace(/\s*\(.*$/, '').trim();
+  t = t.replace(/\s+(\d+|[A-Za-z])동\s*\d+호.*$/, '').replace(/\s+(지하\s*)?[A-Za-z]?\d+(호|층)(\s.*)?$/, '');   // 101동 1502호 · 101동1502호 · B동 302호 · 1502호 · 3층
+  const w = t.split(/\s+/);   // 끝의 "101-1502": 앞에 건물 번호(41, 123-4)가 따로 있으면 동-호수다. 번지(가상동 123-4)는 남긴다
+  if (w.length > 2 && /^\d+-\d+$/.test(w[w.length - 1]) && w.slice(0, -1).some(x => /^\d+(-\d+)?(번지)?$/.test(x))) w.pop();
+  return w.join(' ');
+};
 const mapURL = addr => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapAddr(addr));
 /* 소속을 옮길 때: 예전 소속의 목장 · 셀 · 반 이름(고3, 6학년, 2셀 …)은 새 소속에 같은 이름을 쓰는 사람이 있을 때만 남긴다 */
 function fitUnits(p, from) {
@@ -124,6 +130,7 @@ const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(k
 /* 소속 짐작 — 소속 칸이 비어 있을 때만 쓴다. 적혀 있는 소속은 건드리지 않는다(검정고시 · 조기 졸업처럼 나이와 다른 경우는 교육총괄이 확인해 소속을 직접 정한다).
    - 학년은 태어난 해로 가른다: 초1 = 일곱 살 되는 해, 고3까지 중고등부.
    - 청년부: 만 19세가 되는 해부터 만 39세가 되는 해까지의 미혼. 혼인한 분, 사별 · 이혼한 분은 장년부. 마흔이 되는 해부터는 장년부.
+   - 집사 임명을 받으면(그 위 직분 포함) 마흔이 안 되었어도 장년부(isDeacon).
    - 미혼인지는 교적부에 칸이 없어서 가족사항으로 짐작한다(seemsMarried). married = 가져오는 자료에 배우자 · 결혼 칸이 적혀 있을 때 */
 const REL_SPOUSE = ['배우자', '처', '남편', '부인', '아내'], REL_ELDER = ['부', '모', '아버지', '어머니', '조부', '조모', '할아버지', '할머니', '장인', '장모', '시부', '시모'], REL_CHILD = ['아들', '딸', '자녀', '며느리', '사위', '손자', '손녀'];
 const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며느리 · 사위로 적혀 있거나, 세대주인데 가족사항에 배우자 · 자녀가 있으면 혼인한(했던) 분으로 본다
@@ -134,7 +141,8 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
 };
 const ageYear = p => { const y = +String(p.birth).slice(0, 4); return y ? YEAR() - y : null; };   // 올해 되는 나이
 const youthAge = p => { const a = ageYear(p); return a != null && a >= 19 && a <= 39; };            // 미혼이면 청년부인 나이
-const guessDept = (p, fam, married) => { const a = ageYear(p); if (a == null) return ''; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a <= 39 && !married && !seemsMarried(p, fam) ? '청년부' : ADULT; };
+const isDeacon = o => /집사|권사|장로|목사/.test(o || '');   // 집사 임명을 받은 분(안수집사 · 권사 · 장로 · 목사 포함)
+const guessDept = (p, fam, married) => { const a = ageYear(p); if (a == null) return ''; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a <= 39 && !married && !isDeacon(p.office) && !seemsMarried(p, fam) ? '청년부' : ADULT; };
 
 /* 고친 것을 저장소(체험: 이 브라우저 / 실제: 서버)에 보낸다. 성공하면 true */
 async function commit() {

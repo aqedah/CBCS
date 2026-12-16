@@ -97,7 +97,7 @@ const BULK = { dept: '소속', mok: '목장', cell: '셀', office: '직분', fai
 function drawBulk() {
   const el = $('#r-bulk'), n = S.r.picked.size; el.hidden = !n; if (!n) return;
   const k = S.r.bulkKey || 'mok', lists = { dept: DB.lists.depts, office: DB.lists.offices, faith: DB.lists.faiths, status: STATUSES };
-  el.innerHTML = `<b>${n}명 고름</b><span class="only">인쇄 · 엑셀 · 교적 카드도 고른 ${n}명만 나갑니다.</span><span>한꺼번에 바꾸기:</span><select id="bk-key" aria-label="바꿀 칸">${Object.entries(BULK).map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+  el.innerHTML = `<b>${n}명 고름</b><span class="only">명단 인쇄 · 엑셀은 고른 ${n}명만, 교적 카드는 고른 사람의 카드(가족사항 포함)만 나갑니다.</span><span>한꺼번에 바꾸기:</span><select id="bk-key" aria-label="바꿀 칸">${Object.entries(BULK).map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${lists[k] ? `<select id="bk-val" aria-label="바꿀 값">${k === 'status' ? '' : '<option value="">(비움)</option>'}${lists[k].map(v => `<option>${esc(v)}</option>`).join('')}</select>` : `<input id="bk-val" list="bk-dl" placeholder="새 값" aria-label="바꿀 값" autocomplete="off"><datalist id="bk-dl">${[...new Set(DB.people.map(p => (k === 'mok' ? mokOf(p) : cellOf(p))).filter(Boolean))].sort(ko).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`}
     <button class="btn sm primary" data-act="r-bulk">바꾸기</button><button class="btn sm ghost" data-act="r-unpick">고르기 풀기</button>`;
   $('#bk-key').onchange = e => { S.r.bulkKey = e.target.value; drawBulk(); };
@@ -125,19 +125,25 @@ Object.assign(ACT, {
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },
   'r-print': () => { const d = rosterPrint(); printDoc(d.html, d.land); },
   'r-xlsx': () => { const t = rosterTable(); if (!t.rows.length) return toast('받을 명단이 없습니다.', 'bad'); saveSheet(`교적부 ${rosterTitle()} ${today()}`, [t.head, ...t.rows]); },
-  'r-cards': async () => {   // 나가는 것이 많으니 늘 몇 명 · 몇 가정 · 무엇이 나오는지 보여 주고 묻는다
-    const rows = outRows(), ids = [...new Set(rows.map(p => p.hid))]; if (!ids.length) return toast('인쇄할 가정이 없습니다.', 'bad');
-    const back = ME.all ? ids.filter(id => (IDX.vis.get(id) || []).length).length : 0;
-    if (!(await confirmBox(`교적 카드 ${ids.length}장을 인쇄할까요?`, `<p>${S.r.picked.size ? '고른' : '지금 명단의'} <b>${rows.length}명</b>이 속한 <b>${ids.length}가정</b>이 가정마다 한 장씩(세대주 기준, 가족사항 포함) 나옵니다.</p><p>${back ? `심방 기록이 있는 <b>${back}가정</b>은 뒷면에 <b>심방카드(심방소견 · 기도제목)</b>도 나옵니다.` : '심방카드는 나오지 않습니다.'}</p>`, '인쇄'))) return;
-    const out = []; for (const id of ids) { const o = ownerOf(id); out.push(cardPrintHTML(id, o && o.id, o && o.photo ? await photoData(o).catch(() => null) : null)); }   // 사진이 있는 카드는 사진도 함께
+  'r-cards': async () => {   // 나가는 것이 많으니 늘 무엇이 몇 장 나오는지 보여 주고, 뒷면(심방카드)을 넣을지 고르게 한다
+    const rows = outRows(), pick = S.r.picked.size > 0; if (!rows.length) return toast('인쇄할 카드가 없습니다.', 'bad');
+    const hs = [...new Set(rows.map(p => p.hid))], cards = pick ? rows.map(p => [p.hid, p]) : hs.map(hid => [hid, ownerOf(hid)]);   // 고른 사람이 있으면 그 사람의 카드, 없으면 가정마다 세대주 카드
+    const vis = ME.all ? hs.filter(hid => (IDX.vis.get(hid) || []).length).length : 0;
+    const how = await ask(`교적 카드 ${cards.length}장을 인쇄할까요?`, `<p>${pick ? `고른 <b>${rows.length}명</b>의 카드가 한 사람에 한 장씩` : `지금 명단의 <b>${rows.length}명</b>이 속한 <b>${hs.length}가정</b>이 가정마다 한 장씩(세대주 기준)`} 나옵니다. 교인기록카드에는 그 사람의 <b>가족사항</b>이 함께 들어 있습니다.</p>
+      <p><b>뒷면까지 인쇄</b>하면 교적 관리 칸과 심방표가 나옵니다. ${vis ? `심방 기록이 있는 <b>${vis}가정</b>은 <b>심방소견 · 기도제목</b>도 나옵니다.` : '적혀 있는 심방 기록은 없습니다.'}</p>`,
+    [{ label: '앞면만 인쇄', cls: 'primary', val: 'front' }, { label: '뒷면까지 인쇄', val: 'both' }, { label: '취소', cls: 'ghost', val: null }]);
+    if (!how) return;
+    const out = []; for (const [hid, o] of cards) out.push(cardPrintHTML(hid, o && o.id, o && o.photo ? await photoData(o).catch(() => null) : null, how === 'both'));   // 사진이 있는 카드는 사진도 함께
     printDoc(out.join(''), true);
   },
   'r-bulk': async () => {
     const k = $('#bk-key').value, v = $('#bk-val').value.trim(), ids = [...S.r.picked]; if (!ids.length) return;
     if (!(await confirmBox(`${ids.length}명의 ${BULK[k]}을(를) 바꿀까요?`, `<p>고른 ${ids.length}명의 <b>${BULK[k]}</b> 칸을 <b>${v ? esc(v) : '빈 칸'}</b>(으)로 바꿉니다.</p>`, '바꾸기'))) return;
-    const now = nowISO();
-    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); } else p[k] = v; if (k === 'status') { if (!GONE.includes(v)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today(); } const h = IDX.house.get(p.hid); if (h) h.updated = now; });
-    const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast(`${ids.length}명을 바꿨습니다.`);
+    const now = nowISO(); let toAdult = 0;
+    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); } else p[k] = v;
+      if (k === 'office' && isDeacon(v) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); toAdult++; }   // 집사 임명을 받으면 장년부
+      if (k === 'status') { if (!GONE.includes(v)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today(); } const h = IDX.house.get(p.hid); if (h) h.updated = now; });
+    const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast(`${ids.length}명을 바꿨습니다.` + (toAdult ? ` 청년부였던 ${toAdult}명은 집사 임명을 받은 분이라 장년부로 옮겼습니다.` : ''), '', toAdult ? 8000 : 0);
   },
 });
 

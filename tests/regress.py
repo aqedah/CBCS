@@ -172,6 +172,7 @@ def run(pw):
     ok('체험판 띠가 보이고 로그아웃 단추는 숨는다', page.is_visible('#demo-bar') and not page.is_visible('#logout'))
     live = lambda: ev("new Set(DB.people.filter(p => p.status === '재적').map(p => p.hid)).size")   # 재적 교인이 있는 가정
     ok('위쪽에 재적 · 가정 수가 보인다(재적 교인이 있는 가정)', page.inner_text('#top-info') == f"재적 {c0['a']}명 · {live()}가정", page.inner_text('#top-info'))
+    ok('교적 카드 첫 화면의 큰 숫자도 같은 기준', page.locator('.empty-card .nums b').all_inner_texts() == [str(c0['a']), str(live())], page.locator('.empty-card .nums b').all_inner_texts())
     someone = ev("(() => { const p = DB.people.find(p => p.status === '재적' && p.rel === '세대주' && p.phone); return {id: p.id, name: p.name, tail: p.phone.slice(-4), cho: chosung(p.name), no: p.no}; })()")
     page.fill('#q', someone['name'])
     ok('이름으로 찾는다', someone['name'] in page.inner_text('#list-body'))
@@ -215,8 +216,8 @@ def run(pw):
     ok('가족사항 칸이 종이와 같다(종이에 없는 휴대폰은 맨 뒤)', ev("[...document.querySelectorAll('.fam thead th')].map(s => s.textContent).filter(Boolean).join(',')") == '이름,관계,성별,생년월일,음양,신급,직분,직업,학력,종교,기타,휴대폰')
     adr = ev("(() => { const a = document.querySelector('.kv a.addr'), h = IDX.house.get(S.hid); return a ? {href: a.href, want: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.address.split(',')[0]), target: a.target, text: a.textContent === h.address} : null; })()")
     ok('주소를 누르면 구글 지도가 새 창으로 열린다', bool(adr) and adr['href'] == adr['want'] and adr['target'] == '_blank' and adr['text'], adr)
-    ok('지도에는 건물까지만 보낸다(동 · 호수는 빼고)', ev("['가상시 가상구 가상로 12, 101동 1502호 (가상동)', '가상시 신사1동 123-4 가상아파트 101동 1502호', '가상시 가상로 5 3층', '가상시 한빛로 3호길 12', '가상시 한빛로 149'].map(mapAddr)")
-       == ['가상시 가상구 가상로 12', '가상시 신사1동 123-4 가상아파트', '가상시 가상로 5', '가상시 한빛로 3호길 12', '가상시 한빛로 149'])
+    ok('지도에는 건물까지만 보낸다(동 · 호수는 빼고)', ev("['가상시 가상구 가상로 12, 101동 1502호 (가상동)', '가상시 신사1동 123-4 가상아파트 101동 1502호', '가상시 가상로 5 3층', '가상시 한빛로 3호길 12', '가상시 한빛로 149', '가상시 솔길 41 101-1502', '가상시 솔길 47 101동1502호', '가상시 가상동 123-4', '가상시 솔길 41 가상아파트 101-1502', '가상시 솔길 41 B동 302호', '가상시 솔길 41 1502호'].map(mapAddr)")
+       == ['가상시 가상구 가상로 12', '가상시 신사1동 123-4 가상아파트', '가상시 가상로 5', '가상시 한빛로 3호길 12', '가상시 한빛로 149', '가상시 솔길 41', '가상시 솔길 47', '가상시 가상동 123-4', '가상시 솔길 41 가상아파트', '가상시 솔길 41', '가상시 솔길 41'])
     page.fill('#q', '')
 
     section('새 카드: 종이 카드를 보고 자판으로만 옮겨 적기')
@@ -432,6 +433,12 @@ def run(pw):
     ok('혼자 등록한 미혼 청년은 청년부로 들어가고, 그렇게 넣었다고 알려 준다', toast('미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다'))
     r = ev("(p => [p.dept, p.parish, p.group])(DB.people.find(p => p.name === '미혼청년'))")
     ok('적혀 있던 장년 목장 · 셀은 청년부로 가져가지 않는다', r == ['청년부', '', ''], r)
+    ok('집사 임명을 받은 분은 마흔이 안 되어도 장년부(안수집사 · 권사 포함, 성도 · 전도사는 그대로)', ev("""['집사', '안수집사', '권사', '성도', '전도사', ''].map(o => guessDept({ id: 'x', name: '가', rel: '세대주', office: o, birth: (YEAR() - 30) + '-01-01' }, []))""")
+       == ['장년부', '장년부', '장년부', '청년부', '청년부', '청년부'])
+    page.click('[data-act="edit"]')
+    setv(own('office'), '집사')
+    page.keyboard.press('Control+s')
+    ok('청년부 사람의 직분을 집사로 바꿔 저장하면 장년부로 옮기고 알려 준다', toast('집사 임명을 받은 분이라 장년부로 옮겼습니다') and ev("DB.people.find(p => p.name === '미혼청년').dept") == '장년부')
     new_card()
     for k, v in [('parish', '시험 목장'), ('group', '시험 셀'), ('name', '기혼청년'), ('birth', yb(30))]:
         setv(own(k), v)
@@ -441,7 +448,8 @@ def run(pw):
     r = ev("(p => [p.dept, p.parish, p.group])(DB.people.find(p => p.name === '기혼청년'))")
     ok('같은 나이라도 배우자가 있으면 장년부(목장 · 셀 그대로)', r == ['장년부', '시험 목장', '시험 셀'], r)
     new_card()
-    page.fill(own('parish'), '청년부')
+    page.focus(own('parish'))
+    page.keyboard.type('청년부')   # 실제로 치는 것처럼(칸을 떠날 때 바뀐 것으로 알린다)
     page.keyboard.press('Enter')
     page.wait_for_function("() => (document.activeElement.dataset.b || '').endsWith('|group')")
     ok('교구 자리에 부서 이름을 적으면 그 소속이 된다(부서 · 목장으로 바뀌고 깜빡이는 목장 칸으로)', units() == '부서,목장' and page.input_value('#k-units select') == '청년부' and fkey() == 'group', [units(), fkey()])
@@ -625,20 +633,27 @@ def run(pw):
     ok('엑셀로 받기', fn.startswith('교적부 전체 명단 (청년부)') and fn.endswith(('.xlsx', '.csv')), fn)
     print(f'    (받은 파일: {fn})')
     page.check('#r-table tbody tr:first-child [data-pick]')
+    one = page.inner_text('#r-table tbody tr:first-child .lk')
     page.click('[data-act="r-print"]')
     page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('고른 1명')")
-    ok('표에서 고른 사람이 있으면 그 사람만 인쇄된다', ev("document.querySelectorAll('#print .plist tbody tr').length") == 1 and '고른 1명만' in page.inner_text('#r-bulk'))
+    ok('표에서 고른 사람이 있으면 그 사람만 인쇄된다', ev("document.querySelectorAll('#print .plist tbody tr').length") == 1 and '고른 1명만' in page.inner_text('#r-bulk') and '고른 사람의 카드(가족사항 포함)' in page.inner_text('#r-bulk'))
     ev("window.dispatchEvent(new Event('afterprint'))")
     page.click('[data-act="r-cards"]')
     mt = page.inner_text('#modal')
-    ok('교적 카드 인쇄는 몇 명 · 몇 가정 · 심방카드가 나오는지 알려 주고 묻는다', '교적 카드 1장' in mt and '1명' in mt and '1가정' in mt and '심방카드' in mt, mt)
-    modal('인쇄')
+    ok('교적 카드 인쇄는 무엇이 몇 장 나오는지 알려 주고, 뒷면(심방카드)을 넣을지 고르게 한다', all(x in mt for x in ('교적 카드 1장', '고른 1명', '가족사항', '앞면만 인쇄', '뒷면까지 인쇄')), mt)
+    modal('앞면만 인쇄')
     page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('교인기록카드')")
-    ok('고른 사람의 가정만 교적 카드로 인쇄된다', page.inner_html('#print').count('<div class="pt">교인기록카드</div>') == 1)
+    html = page.inner_html('#print')
+    ok('고른 사람 자신의 카드가 앞면만 인쇄된다', html.count('<div class="pt">교인기록카드</div>') == 1 and '심방카드' not in html and '교적 관리' not in html and f'<small>한글</small><b>{one}</b>' in html, html[:300])
+    ev("window.dispatchEvent(new Event('afterprint'))")
+    page.click('[data-act="r-cards"]')
+    modal('뒷면까지 인쇄')
+    page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('교적 관리')")
+    ok('뒷면까지 고르면 교적 관리 · 심방표가 따라 나온다', page.inner_html('#print').count('<div class="pt">교인기록카드</div>') == 1)
     ev("window.dispatchEvent(new Event('afterprint'))")
     page.click('[data-act="r-unpick"]')
     page.click('[data-act="r-cards"]')
-    modal('인쇄')
+    modal('앞면만 인쇄')
     page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('교인기록카드')")
     ok('명단에 나온 가정을 교적 카드로 한꺼번에 인쇄', page.inner_html('#print').count('<div class="pt">교인기록카드</div>') == ev("new Set(rosterRows().map(p => p.hid)).size"))
     ev("window.dispatchEvent(new Event('afterprint'))")
@@ -759,6 +774,76 @@ def run(pw):
     page.wait_for_selector('#pv-xls .pv.w')
     ok('이름 칸이 없으면 알려 준다', '"이름" 칸을 찾지 못했습니다' in page.inner_text('#pv-xls'))
     page.fill('#d-paste', '')
+
+    section('예전 교적 엑셀 — 깨지기 쉬운 경우(동명이인 · 갈라지는 가족 · 겹치는 줄 · 전화 · 날짜 · 다시 가져오기)')
+    R = lambda **k: [k.get(h, '') for h in OLD_HEAD]
+    A = lambda n: f'가상시 깨짐구 깨짐로 {n}'
+    def G(name, n, **k):   # 따로 적지 않으면 1980-01-02생, 본인, 3구역
+        d = {'그룹': '3구역', '이름': name, '성별': '남', '생년': '1980', '월': '1', '일': '2', '양/음': '양', '신앙세대주': name, '세대주와의관계': '본인', '지번 주소': A(n)}
+        d.update(k)
+        return R(**d)
+    Yn = datetime.date.today().year
+    hard = [
+        G('깨같음', 5, 생년='1962'), G('깨같음', 5, 생년='1973', 세대주와의관계=''),                                              # 이름 같은 세대주, 같은 주소, 생일 다름 → 두 가정
+        G('깨첫째', 9, 신앙세대주='깨없는', 세대주와의관계='아들'), G('깨둘째', 9, 신앙세대주='깨없는', 세대주와의관계='딸'),              # 세대주가 명단에 없음
+        G('깨병합', 43), G('깨병짝', 43, 신앙세대주='', 세대주와의관계='배우자'),                                                    # 신앙세대주 칸을 세로로 합친 두 줄(아래에서 합침)
+        G('깨주인', 45, 세대주와의관계=''), G('깨빈칸', 45, 신앙세대주='', 세대주와의관계='아들'),                                      # 가족 한 줄만 세대주 칸이 빔
+        G('깨본남', 13, 배우자='깨본여', 배우자연락처='010-0000-0014'), G('깨본여', 13, 성별='여', 배우자='깨본남', 배우자연락처='010-0000-0013'),   # 부부가 각자 본인
+        G('깨한집', 16, **{'배우자': '깨함께', '배우자연락처': '010-0000-0171', '부(연락처)': '깨부모 010-0000-0181', '모(연락처)': '깨엄마 010-0000-0191'}),
+        G('깨함께', 16, 성별='여', 신앙세대주='깨한집', 세대주와의관계='배우자'), G('깨부모', 16, 생년='1950', 신앙세대주='깨한집', 세대주와의관계='부'), G('깨엄마', 16, 성별='여', 생년='1952', 신앙세대주='깨한집', 세대주와의관계='모'),
+        G('깨두칸', 22, 생년='85', 월='', 일=''), G('깨한자', 23, **{'양/음': '陰'}), G('깨띄움', 25, 핸드폰='010 0000 0025'), G('깨복수', 24, 핸드폰='010-0000-0024, 010-0000-0124'),
+        G('깨점날', 29, 집례일='2020. 3. 7.', 최초입력일='2021. 1. 1.', 최근심방일='2021. 7. 23.', 신급='세례'), G('깨입교', 47, 신급='입교', 집례일='2020-03-07'),
+        G('깨완전', 34, 핸드폰='010-0000-0034'), G('깨완전', 34, 핸드폰='010-0000-0034'),                                         # 똑같은 줄 둘
+        G('깨누락', 36, 핸드폰='010-0000-0036'), G('깨누락', 36, 핸드폰='010-0000-0036', 생년='', 월='', 일=''),                     # 한 줄은 생일이 빔
+        G('깨표기', 41, **{'지번 주소': '가상시 솔길 41 101동 1502호'}), G('깨표짝', 41, 성별='여', 신앙세대주='깨표기', 세대주와의관계='배우자', **{'지번 주소': '가상시 솔길 41 101-1502'}),
+        G('깨집사', 51, 생년=str(Yn - 30), 교회직분='집사'), G('깨미혼', 52, 생년=str(Yn - 30), 교회직분='성도'),                      # 집사는 마흔이 안 되어도 장년부
+        G('깨연도', 20, 생년='1965', 월='', 일=''), G('깨참조', 15, **{'배우자': '깨배필', '배우자 교인구분': '교인', '부(연락처)': '깨부친 010-0000-0152'}),
+    ]
+    try:
+        b64 = ev("""async rows => { const X = await loadXLSX(), wb = X.utils.book_new(), aoa = [['2021년 교적 가상 자료'], ...rows], hd = aoa[1], nc = hd.indexOf('이름'), hc = hd.indexOf('신앙세대주'), ws = X.utils.aoa_to_sheet(aoa);
+            const i = aoa.findIndex(r => r[nc] === '깨병합'); delete ws[X.utils.encode_cell({r: i + 1, c: hc})];
+            ws['!merges'] = [{s: {r: 0, c: 0}, e: {r: 0, c: hd.length - 1}}, {s: {r: i, c: hc}, e: {r: i + 1, c: hc}}];
+            X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['표지']]), '표지'); X.utils.book_append_sheet(wb, ws, '전체');
+            return X.write(wb, {bookType: 'xlsx', type: 'base64'}); }""", [OLD_HEAD] + hard)
+    except Exception as e:
+        b64 = None
+        print('    (엑셀 도구를 받지 못해 건너뜀: %s)' % str(e)[:80])
+    if b64:
+        (TMP / 'hard.xlsx').write_bytes(base64.b64decode(b64))
+        page.click('.tab[data-view="data"]')
+        c = counts()
+        page.set_input_files('#d-xls', str(TMP / 'hard.xlsx'))
+        page.wait_for_selector('#pv-xls [data-go]')
+        pv = page.inner_text('#pv-xls')
+        ok('미리 보기는 처음 몇 줄이 아니라 가정마다 묶인 대로 모두 보여 준다', page.locator('#pv-xls .pv-all tbody tr').count() == ev("document.querySelectorAll('#pv-xls .pv-all tbody tr.hd').length") + page.locator('#pv-xls .pv-all tbody tr:not(.hd)').count()
+           and page.locator('#pv-xls .pv-all tbody tr').count() > 20 and '깨참조' in pv and '한 사람으로 합쳤습니다' in pv and '한 가정으로 합쳤습니다' in pv and '명단에 줄이 없습니다' in pv, pv[:400])
+        page.click('#pv-xls [data-go]')
+        toast('가져왔습니다')
+        g = ev("""(() => { const P = n => DB.people.filter(p => p.name === n), fam = n => famOf(P(n)[0].hid).map(p => p.name + ':' + p.rel), one = n => P(n)[0];
+            return { same: P('깨같음').map(p => [p.birth, p.rel, famOf(p.hid).length]).sort(), lost: [fam('깨첫째'), one('깨첫째').note],
+              merged: fam('깨병합'), blank: fam('깨주인'), couple: [fam('깨본남'), one('깨본남').phone, one('깨본여').phone, P('깨본남').length + P('깨본여').length],
+              tels: [fam('깨한집'), one('깨함께').phone, one('깨부모').phone, one('깨엄마').phone],
+              yy: one('깨두칸').birth, lunar: one('깨한자').lunar, sp: one('깨띄움').phone, two: [one('깨복수').phone, one('깨복수').note],
+              dates: [one('깨점날').career, one('깨점날').made, (IDX.vis.get(one('깨점날').hid) || []).map(v => v.date)], rite: one('깨입교').career,
+              dup: [P('깨완전').length, P('깨누락').length, one('깨누락').birth], addr: fam('깨표기'), dept: [one('깨집사').dept, one('깨미혼').dept],
+              ref: fam('깨참조'), n: {h: DB.houses.length, p: DB.people.length, v: DB.visits.length} }; })()""")
+        ok('이름이 같아도 생년월일이 다른 세대주는 다른 가정(같은 주소여도)', g['same'] == [['1962-01-02', '세대주', 1], ['1973-01-02', '세대주', 1]], g['same'])
+        ok('세대주가 명단에 없으면 가족은 한 가정으로 묶고 세대주 이름을 기타에 남긴다', g['lost'][0] == ['깨첫째:아들', '깨둘째:딸'] and '세대주 깨없는(명단에 없음)' in g['lost'][1], g['lost'])
+        ok('세로로 합친 신앙세대주 칸 · 한 줄만 빈 세대주 칸도 한 가정', g['merged'] == ['깨병합:세대주', '깨병짝:배우자'] and g['blank'] == ['깨주인:세대주', '깨빈칸:아들'], [g['merged'], g['blank']])
+        ok('서로 배우자로 적은 두 "본인"은 한 가정, 배우자 연락처도 채운다', g['couple'] == [['깨본남:세대주', '깨본여:배우자'], '010-0000-0013', '010-0000-0014', 2], g['couple'])
+        ok('배우자 · 부 · 모가 명단에도 있으면 따로 만들지 않고 빈 연락처를 채운다', g['tels'] == [['깨한집:세대주', '깨함께:배우자', '깨부모:부', '깨엄마:모'], '010-0000-0171', '010-0000-0181', '010-0000-0191'], g['tels'])
+        ok('두 자리 생년 · 한자 陰 · 띄어 쓴 전화 · 한 칸의 두 번호', [g['yy'], g['lunar'], g['sp'], g['two'][0]] == ['1985', True, '010-0000-0025', '010-0000-0024'] and '다른 번호 010-0000-0124' in g['two'][1], [g['yy'], g['lunar'], g['sp'], g['two']])
+        ok('"2020. 3. 7."처럼 띄어 쓴 날짜 · 입교 집례일', g['dates'] == ['세례 2020-03-07', '2021-01-01', ['2021-07-23']] and g['rite'] == '입교 2020-03-07', [g['dates'], g['rite']])
+        ok('한 엑셀 안의 같은 사람 두 줄은 한 사람(한 줄에 생일이 비어도)', g['dup'] == [1, 1, '1980-01-02'], g['dup'])
+        ok('동 · 호수를 다르게 적어도 한 가정(101동 1502호 = 101-1502)', g['addr'] == ['깨표기:세대주', '깨표짝:배우자'], g['addr'])
+        ok('집사는 마흔이 안 되어도 장년부, 같은 나이의 미혼 성도는 청년부', g['dept'] == ['장년부', '청년부'], g['dept'])
+        page.click('.tab[data-view="data"]')
+        page.set_input_files('#d-xls', str(TMP / 'hard.xlsx'))
+        page.wait_for_selector('#pv-xls [data-go]')
+        page.click('#pv-xls [data-go]')
+        toast('가져왔습니다')
+        n2 = ev("({h: DB.houses.length, p: DB.people.length, v: DB.visits.length, ref: famOf(DB.people.find(p => p.name === '깨참조').hid).map(p => p.name), yr: DB.people.filter(p => p.name === '깨연도').length})")
+        ok('같은 엑셀을 또 가져와도 가정 · 사람 · 심방이 늘지 않는다(생년만 있는 사람, 배우자 · 부 칸에서 만든 사람 포함)', [n2['h'], n2['p'], n2['v']] == [g['n']['h'], g['n']['p'], g['n']['v']] and n2['ref'] == ['깨참조', '깨배필', '깨부친'] and n2['yr'] == 1, (g['n'], n2))
 
     section('예전 교적 엑셀 — 파일(.xlsx, "전체" 시트, 날짜 칸)')
     try:
