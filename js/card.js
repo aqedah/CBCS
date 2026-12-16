@@ -120,8 +120,15 @@ function unitsHTML(p) {
   return `${M(n1, school ? sel(b('dept'), p.dept, DB.lists.depts, '부서', lock) : inp(b('parish'), p.parish, { list: 'dl-parish', label: '목장' }), 'u1')}
     ${M(n2, inp(b('group'), p.group, { list: 'dl-groups', label: n2 }), 'u2')}${school ? '' : dl('dl-parish', uniq('parish'))}${dl('dl-groups', uniq('group'))}`;
 }
-/* 소속이 바뀌면 위의 두 칸 이름을 맞춘다(목장 · 셀 ↔ 부서 · 목장) */
+/* 소속이 바뀌면 위의 두 칸 이름을 맞춘다(목장 · 셀 ↔ 부서 · 목장).
+   예전 소속의 목장 · 셀 · 반 이름은 따라가지 않는다(fitUnits). 고치는 동안 소속을 되돌리면 적혀 있던 값이 돌아온다 */
 function deptChanged(p) {
+  const d = S.draft, was = IDX.person.get(p.id), t = (d.units || (d.units = {}))[p.id] || (d.units[p.id] = { dept: was ? was.dept : '', by: {} });
+  if (t.dept !== p.dept) {
+    t.by[t.dept] = { parish: p.parish, group: p.group };
+    if (t.by[p.dept]) Object.assign(p, t.by[p.dept]); else fitUnits(p, t.dept);
+    t.dept = p.dept;
+  }
   if (isSchool(p) && p.parish && !p.group && !DB.lists.depts.includes(p.parish)) { p.group = p.parish; p.parish = ''; }
   const box = $('#k-units'); if (!box) return;
   const had = box.contains(document.activeElement) ? document.activeElement.dataset.b : '';
@@ -166,7 +173,7 @@ function cardHTML(vm) {
       ${L('직분')}${V(1, inp(b('office'), p.office, { list: 'dl-offices', label: '직분' }))}
       ${L('전화(집)')}${V(3, inp('h|tel', h.tel, { n: 'phone', label: '전화(집)' }) + sub('E-mail', inp(b('email'), p.email, { label: 'E-mail' }), 'wide'))}
       ${L('봉사기관')}${V(3, sub('①', inp(b('service1'), s1, { label: '봉사기관 ①' })) + sub('②', inp(b('service2'), s2, { label: '봉사기관 ②' })))}
-      ${L('주소')}${V(3, !ed && h.address ? `<a class="f addr" href="${esc(mapURL(h.address))}" target="_blank" rel="noopener noreferrer" title="구글 지도에서 보기">${esc(h.address)}</a>` : inp('h|address', h.address, { label: '주소' }))}
+      ${L('주소')}${V(3, !ed && h.address ? `<a class="f addr" href="${esc(mapURL(h.address))}" target="_blank" rel="noopener noreferrer" title="구글 지도에서 보기(동 · 호수는 보내지 않습니다)">${esc(h.address)}</a>` : inp('h|address', h.address, { label: '주소' }))}
       ${L('신앙경력')}${V(3, area(b('career'), p.career, '신앙경력'))}
       ${L('직장')}${V(3, inp(b('job'), p.job, { label: '직장' }) + sub('직위/', inp(b('pos'), p.pos, { label: '직위' })) + sub('☎', inp(b('jobTel'), p.jobTel, { n: 'phone', label: '직장 전화' })))}
       ${L('취미')}${V(1, inp(b('hobby'), p.hobby, { label: '취미' }))}
@@ -279,7 +286,7 @@ async function saveCard2(d, next) {
   const real = () => d.fam.filter(p => !p.shadow);   // 그림자(부서 계정에서 요약만 보이는 가족)는 그대로 두고 저장하지 않는다
   real().forEach(p => {
     for (const k in p) if (typeof p[k] === 'string') p[k] = p[k].trim();
-    p.name = cleanName(p.name); p.no = normNo(p.no); p.sex = normSex(p.sex); ['birth', 'made', 'statusDate'].forEach(k => { p[k] = normDate(p[k]); }); p.phone = normPhone(p.phone); p.jobTel = normPhone(p.jobTel);
+    p.name = cleanName(p.name); p.no = normNo(p.no); p.sex = normSex(p.sex); ['birth', 'made', 'statusDate'].forEach(k => { p[k] = normDate(p[k], k !== 'birth'); }); p.phone = normPhone(p.phone); p.jobTel = normPhone(p.jobTel);
   });
   if (!owner.name) return fail('이름을 적어 주세요.', `[data-b="p|${owner.id}|name"]`);
   if (real().some(p => !p.name)) return fail('가족사항에 이름이 빈 줄이 있습니다. 이름을 적거나 그 줄을 지워 주세요.');
@@ -318,7 +325,7 @@ async function saveCard2(d, next) {
   });
   if (ME.all && d.isNew && !owner.rel && !real().some(p => p.rel === '세대주')) owner.rel = '세대주';
   d.visits = d.visits.filter(keepVisit);
-  d.visits.forEach(v => { v.hid = d.h.id; v.date = normDate(v.date); delete v.auto; });
+  d.visits.forEach(v => { v.hid = d.h.id; v.date = normDate(v.date, true); delete v.auto; });
   const house = { id: d.h.id, address: String(d.h.address || '').trim(), tel: normPhone(d.h.tel), housing: String(d.h.housing || '').trim(), updated: nowISO() };
   const oldH = new Set(DB.people.filter(p => adopted.has(p.id)).map(p => p.hid));
   const hi = DB.houses.findIndex(x => x.id === house.id); if (hi < 0) DB.houses.push(house); else DB.houses[hi] = house;
@@ -501,7 +508,7 @@ function bindCardEvents() {
   });
   main.addEventListener('change', e => {
     const el = e.target; if (!S.editing || !el.dataset || !el.dataset.b) return;
-    const n = el.dataset.n; if (n) { const v = n === 'date' ? normDate(el.value) : n === 'sex' ? normSex(el.value) : normPhone(el.value); if (v !== el.value) { el.value = v; setBound(el.dataset.b, v); } }
+    const n = el.dataset.n; if (n) { const v = n === 'date' ? normDate(el.value, !/\|birth$/.test(el.dataset.b || '')) : n === 'sex' ? normSex(el.value) : normPhone(el.value); if (v !== el.value) { el.value = v; setBound(el.dataset.b, v); } }
     afterField(el);
   });
   main.addEventListener('keydown', e => {

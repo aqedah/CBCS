@@ -151,10 +151,10 @@ function buildCBCS(studs) {
     const parents = [s.father && '부: ' + s.father, s.mother && '모: ' + s.mother].filter(Boolean).join(' / ');
     const p = P0(); p.hid = h.id; p.name = cleanName(s.name); p.sex = s.sex || ''; p.birth = normDate(s.birth); p.phone = normPhone(s.phone); p.dept = DN[x.d] || ''; p.group = s.classId || '';
     p.faith = ['모름', '미정'].includes(s.faith) ? '' : (s.faith || ''); p.career = p.faith && s.faithYear ? `${p.faith} ${s.faithYear}` : ''; p.job = s.school || '';
-    p.made = normDate(s.churchJoin || s.joinDate || ''); p.guide = s.evangelist || '';
+    p.made = normDate(s.churchJoin || s.joinDate || '', true); p.guide = s.evangelist || '';
     p.note = [s.note, parents, s.guardianPhone && `보호자 ${normPhone(s.guardianPhone)}${s.guardianRel ? ' (' + s.guardianRel + ')' : ''}`, s.married === true && '기혼'].filter(Boolean).join(' / ');
     const a = ageOf(p.birth); p.rel = (a !== '' && a < 20) || parents ? (s.sex === '남' ? '아들' : s.sex === '여' ? '딸' : '') : '세대주';
-    if (s.status === 'left') { p.status = '제적'; p.statusDate = normDate(s.leftDate || ''); p.statusNote = [s.leftKind, s.leftReason].filter(Boolean).join(' · '); }
+    if (s.status === 'left') { p.status = '제적'; p.statusDate = normDate(s.leftDate || '', true); p.statusNote = [s.leftKind, s.leftReason].filter(Boolean).join(' · '); }
     people.push(p);
   });
   const byH = new Map(); people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
@@ -219,7 +219,7 @@ function buildSheet(aoa) {
   const unknown = rows[0].filter((h, i) => h && !taken.has(i) && !X_SKIP.includes(nz(h)));
   const get = (r, k) => (col[k] ? col[k].map(i => r[i]).filter(Boolean).join(['job', 'note', 'service'].includes(k) ? ' / ' : ' ').trim() : '');
   const tel0 = v => { let t = String(v || '').split(/[\s,]/)[0] || ''; if (/^[1-9]\d{7,9}$/.test(t)) t = '0' + t; return normPhone(t); };   // 엑셀이 숫자로 바꿔 앞의 0이 떨어진 전화번호
-  const date1 = v => normDate(String(v || '').split(' ')[0]), join = a => a.filter(Boolean).join(' / ');
+  const date1 = (v, birth) => normDate(String(v || '').split(' ')[0], !birth), join = a => a.filter(Boolean).join(' / ');
   const nameTel = v => { const t = String(v || '').trim(), nm = (t.match(/^[가-힣]{2,5}/) || [''])[0], ph = (t.replace(/^[가-힣\s]*/, '').match(/[\d][\d\s-]{6,}/) || [''])[0]; return { name: nm, tel: tel0(ph.replace(/\s/g, '')), raw: t }; };
   /* 한 가정으로 묶기: 세대주(신앙세대주) 이름 + 주소. 주소가 빈 줄은 세대주 이름이 하나뿐일 때 그 가정으로 */
   const recs = rows.slice(1).map((r, ri) => ({ r, ri, name: cleanName(get(r, 'name')), headN: cleanName(get(r, 'head')), address: get(r, 'address') })).filter(x => x.name);
@@ -234,7 +234,7 @@ function buildSheet(aoa) {
     ['no', 'rel', 'hanja', 'email', 'dept', 'parish', 'group', 'faith', 'office', 'service', 'job', 'pos', 'hobby', 'edu', 'guide', 'religion', 'statusNote'].forEach(k => { p[k] = get(r, k); });
     ['made', 'statusDate'].forEach(k => { p[k] = date1(get(r, k)); });
     const by = get(r, 'x_by'), bm = get(r, 'x_bm'), bd = get(r, 'x_bd');
-    p.birth = get(r, 'birth') ? date1(get(r, 'birth')) : by ? normDate([by.replace(/\D/g, ''), bm.replace(/\D/g, ''), bd.replace(/\D/g, '')].filter(Boolean).join('.')) : '';
+    p.birth = get(r, 'birth') ? date1(get(r, 'birth'), true) : by ? normDate([by.replace(/\D/g, ''), bm.replace(/\D/g, ''), bd.replace(/\D/g, '')].filter(Boolean).join('.')) : '';
     p.sex = normSex(get(r, 'sex')); if (!['남', '여'].includes(p.sex)) p.sex = '';
     p.phone = tel0(get(r, 'phone')); p.jobTel = tel0(get(r, 'jobTel'));
     p.lunar = /음/.test(get(r, 'lunar')); const st = get(r, 'status'); p.status = STATUSES.includes(st) ? st : '재적';

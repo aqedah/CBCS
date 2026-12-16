@@ -60,7 +60,7 @@ function renderRoster() {
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@gone', '떠난 분 모두']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, '소속 전체', [['@none', '소속 빈 칸']])}</select>
-      <select data-f="mok" aria-label="목장">${opt(allMoks(), f.mok, '목장 전체')}</select>
+      <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
       <select data-f="office" aria-label="직분">${opt(DB.lists.offices, f.office, '직분 전체', [['@any', '직분 있는 분']])}</select>
       <select data-f="faith" aria-label="신급">${opt(DB.lists.faiths, f.faith, '신급 전체', [['@bap', '세례·입교'], ['@none', '신급 빈 칸']])}</select>
       <select data-f="sex" aria-label="성별">${opt(['남', '여'], f.sex, '남녀')}</select>
@@ -73,7 +73,11 @@ function renderRoster() {
     <div class="bulk" id="r-bulk" hidden></div>
     <div class="sheet"><table class="roster" id="r-table"></table></div>
     <div class="r-foot" id="r-foot"></div></div>`;
-  $('#r-filters').addEventListener('input', e => { const k = e.target.dataset.f; if (!k) return; S.r.f[k] = e.target.value.trim(); S.r.picked.clear(); drawRoster(); });
+  $('#r-filters').addEventListener('input', e => {
+    const k = e.target.dataset.f; if (!k) return; S.r.f[k] = e.target.value.trim(); S.r.picked.clear();
+    if (k === 'dept') { const list = moksIn(f.dept), m = $('#r-filters [data-f="mok"]'); if (!list.includes(f.mok)) f.mok = ''; m.innerHTML = opt(list, f.mok, '목장 전체'); }   // 목장 목록은 고른 소속의 것만
+    drawRoster();
+  });
   $('#r-cols').addEventListener('change', e => { const k = e.target.dataset.col; if (!k) return; S.r.cols = Object.keys(COLS).filter(c => (c === k ? e.target.checked : S.r.cols.includes(c))); drawRoster(); });
   $('#r-table').addEventListener('change', e => {
     const t = e.target; if (t.id === 'r-all') { const rows = rosterRows(); S.r.picked = new Set(t.checked ? rows.map(p => p.id) : []); drawRoster(); return; }
@@ -93,18 +97,20 @@ const BULK = { dept: '소속', mok: '목장', cell: '셀', office: '직분', fai
 function drawBulk() {
   const el = $('#r-bulk'), n = S.r.picked.size; el.hidden = !n; if (!n) return;
   const k = S.r.bulkKey || 'mok', lists = { dept: DB.lists.depts, office: DB.lists.offices, faith: DB.lists.faiths, status: STATUSES };
-  el.innerHTML = `<b>${n}명 고름</b><span>한꺼번에 바꾸기:</span><select id="bk-key" aria-label="바꿀 칸">${Object.entries(BULK).map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+  el.innerHTML = `<b>${n}명 고름</b><span class="only">인쇄 · 엑셀 · 교적 카드도 고른 ${n}명만 나갑니다.</span><span>한꺼번에 바꾸기:</span><select id="bk-key" aria-label="바꿀 칸">${Object.entries(BULK).map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${lists[k] ? `<select id="bk-val" aria-label="바꿀 값">${k === 'status' ? '' : '<option value="">(비움)</option>'}${lists[k].map(v => `<option>${esc(v)}</option>`).join('')}</select>` : `<input id="bk-val" list="bk-dl" placeholder="새 값" aria-label="바꿀 값" autocomplete="off"><datalist id="bk-dl">${[...new Set(DB.people.map(p => (k === 'mok' ? mokOf(p) : cellOf(p))).filter(Boolean))].sort(ko).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`}
     <button class="btn sm primary" data-act="r-bulk">바꾸기</button><button class="btn sm ghost" data-act="r-unpick">고르기 풀기</button>`;
   $('#bk-key').onchange = e => { S.r.bulkKey = e.target.value; drawBulk(); };
 }
+/* 인쇄 · 엑셀 · 교적 카드로 나갈 사람: 표에서 고른(체크한) 사람이 있으면 그 사람들만, 없으면 지금 명단 전부 */
+const outRows = () => { const rows = rosterRows(), pk = S.r.picked; return pk.size ? rows.filter(p => pk.has(p.id)) : rows; };
 function rosterTable() {
-  const rows = rosterRows(), keys = S.r.cols;
+  const rows = outRows(), keys = S.r.cols;
   return { keys, head: keys.map(k => COLS[k][0]), rows: rows.map(p => keys.map(k => colVal(p, k))), people: rows };
 }
 function rosterTitle() {
   const f = S.r.f, bits = [f.dept && f.dept !== '@none' ? f.dept : '', f.mok, f.sex, f.bmonth ? f.bmonth + '월 생일' : '', f.age1 !== '' || f.age2 !== '' ? `${f.age1}~${f.age2}세` : ''].filter(Boolean);
-  return PRESETS[S.r.preset].label + (bits.length ? ` (${bits.join(' · ')})` : '');
+  return PRESETS[S.r.preset].label + (bits.length ? ` (${bits.join(' · ')})` : '') + (S.r.picked.size ? ` — 고른 ${S.r.picked.size}명` : '');
 }
 function rosterPrint() {
   const t = rosterTable();
@@ -119,9 +125,10 @@ Object.assign(ACT, {
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },
   'r-print': () => { const d = rosterPrint(); printDoc(d.html, d.land); },
   'r-xlsx': () => { const t = rosterTable(); if (!t.rows.length) return toast('받을 명단이 없습니다.', 'bad'); saveSheet(`교적부 ${rosterTitle()} ${today()}`, [t.head, ...t.rows]); },
-  'r-cards': async () => {
-    const ids = [...new Set(rosterRows().map(p => p.hid))]; if (!ids.length) return toast('인쇄할 가정이 없습니다.', 'bad');
-    if (ids.length > 20 && !(await confirmBox(`교적 카드 ${ids.length}장을 인쇄할까요?`, '<p>지금 명단에 나온 사람들의 가정마다 세대주 기준으로 한 장씩(심방 기록이 있으면 뒷면까지) 나옵니다.</p>', '인쇄'))) return;
+  'r-cards': async () => {   // 나가는 것이 많으니 늘 몇 명 · 몇 가정 · 무엇이 나오는지 보여 주고 묻는다
+    const rows = outRows(), ids = [...new Set(rows.map(p => p.hid))]; if (!ids.length) return toast('인쇄할 가정이 없습니다.', 'bad');
+    const back = ME.all ? ids.filter(id => (IDX.vis.get(id) || []).length).length : 0;
+    if (!(await confirmBox(`교적 카드 ${ids.length}장을 인쇄할까요?`, `<p>${S.r.picked.size ? '고른' : '지금 명단의'} <b>${rows.length}명</b>이 속한 <b>${ids.length}가정</b>이 가정마다 한 장씩(세대주 기준, 가족사항 포함) 나옵니다.</p><p>${back ? `심방 기록이 있는 <b>${back}가정</b>은 뒷면에 <b>심방카드(심방소견 · 기도제목)</b>도 나옵니다.` : '심방카드는 나오지 않습니다.'}</p>`, '인쇄'))) return;
     const out = []; for (const id of ids) { const o = ownerOf(id); out.push(cardPrintHTML(id, o && o.id, o && o.photo ? await photoData(o).catch(() => null) : null)); }   // 사진이 있는 카드는 사진도 함께
     printDoc(out.join(''), true);
   },
@@ -129,7 +136,7 @@ Object.assign(ACT, {
     const k = $('#bk-key').value, v = $('#bk-val').value.trim(), ids = [...S.r.picked]; if (!ids.length) return;
     if (!(await confirmBox(`${ids.length}명의 ${BULK[k]}을(를) 바꿀까요?`, `<p>고른 ${ids.length}명의 <b>${BULK[k]}</b> 칸을 <b>${v ? esc(v) : '빈 칸'}</b>(으)로 바꿉니다.</p>`, '바꾸기'))) return;
     const now = nowISO();
-    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else p[k] = v; if (k === 'status') { if (!GONE.includes(v)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today(); } const h = IDX.house.get(p.hid); if (h) h.updated = now; });
+    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); } else p[k] = v; if (k === 'status') { if (!GONE.includes(v)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today(); } const h = IDX.house.get(p.hid); if (h) h.updated = now; });
     const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast(`${ids.length}명을 바꿨습니다.`);
   },
 });

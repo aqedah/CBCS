@@ -15,11 +15,12 @@ const YEAR = () => new Date().getFullYear();
 const ko = (a, b) => String(a).localeCompare(String(b), 'ko', { numeric: true });
 
 /* 날짜: 650312 · 65.3.12 · 1965-3-12 · 19650312 · 1965 처럼 적어도 1965-03-12 꼴로 맞춘다 */
-function normDate(s) {
+/* next = true: 작성일 · 변동일 · 심방일처럼 내년 날짜를 미리 적을 수 있는 칸(12월에 적는 270103 → 2027-01-03). 생년월일은 올해까지만 2000년대로 본다 */
+function normDate(s, next) {
   const t = String(s || '').trim(); if (!t) return '';
   const ok = (y, m, d) => y >= 1880 && y <= YEAR() + 1 && (m == null || (m >= 1 && m <= 12)) && (d == null || (d >= 1 && d <= 31));
   const out = (y, m, d) => (ok(y, m, d) ? y + (m != null ? '-' + pad(m) + (d != null ? '-' + pad(d) : '') : '') : t);
-  const yy = n => (n <= YEAR() % 100 ? 2000 + n : 1900 + n);
+  const yy = n => (n <= (YEAR() + (next ? 1 : 0)) % 100 ? 2000 + n : 1900 + n);
   let m;
   if ((m = t.match(/^(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*[.일]?$/))) return out(+m[1], +m[2], +m[3]);
   if ((m = t.match(/^(\d{2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\.?$/))) return out(yy(+m[1]), +m[2], +m[3]);
@@ -94,9 +95,9 @@ const famOf = hid => IDX.fam.get(hid) || [];
 const headOf = hid => { const f = famOf(hid); return f.find(p => p.rel === '세대주') || f[0] || null; };   // 가정의 이름이 되는 사람(부서 계정에서는 요약으로만 보이는 부모일 수 있다)
 const houseName = hid => { const h = headOf(hid); return h && h.name ? h.name : '(이름 없음)'; };
 /* 카드 번호: 본래 "등록연도-등록번호"(예: 26-1)로 적는다. 종이 카드에는 빠진 것이 많으니 비워 둘 수 있고, 다른 꼴로 적혀 있으면 적힌 대로 둔다.
-   같은 번호인지 · 순서는 noKey / noParts로 본다(26-1 = 26-01 = 2026-1). 두 자리 연도는 올해보다 크면 1900년대 */
+   같은 번호인지 · 순서는 noKey / noParts로 본다(26-1 = 26-01 = 2026-1). 두 자리 연도는 내년까지 2000년대(12월에 미리 적는 27-1), 그보다 크면 1900년대 */
 const normNo = v => String(v == null ? '' : v).trim().replace(/\s*[-–—―‐‑−ㅡ]\s*/g, '-');
-const noParts = v => { const m = /^(\d{2}|\d{4})-(\d+)$/.exec(normNo(v)); if (!m) return null; const yy = +m[1] % 100; return { y: m[1].length === 4 ? +m[1] : (yy <= YEAR() % 100 ? 2000 : 1900) + yy, n: +m[2] }; };
+const noParts = v => { const m = /^(\d{2}|\d{4})-(\d+)$/.exec(normNo(v)); if (!m) return null; const yy = +m[1] % 100; return { y: m[1].length === 4 ? +m[1] : (yy <= (YEAR() + 1) % 100 ? 2000 : 1900) + yy, n: +m[2] }; };
 const noKey = v => { const t = normNo(v), a = noParts(t); return a ? `${a.y}-${a.n}` : /^\d+$/.test(t) ? String(+t) : t; };
 const nextNo = () => { const y = YEAR(); return `${String(y).slice(2)}-${DB.people.reduce((m, p) => { const a = noParts(p.no); return a && a.y === y ? Math.max(m, a.n) : m; }, 0) + 1}`; };   // 올해 번호의 다음 차례
 const regYear = p => (p.made ? p.made.slice(0, 4) : (a => (a ? String(a.y) : ''))(noParts(p.no)));   // 등록한 해: 작성일, 없으면 번호의 연도
@@ -108,7 +109,17 @@ const cellOf = p => (isSchool(p) ? '' : p.group) || '';
 const unitText = p => (isSchool(p) ? p.group : [p.parish, p.group].filter(Boolean).join(' ')) || '';
 const unitNames = p => (isSchool(p) ? ['부서', '목장'] : ['목장', '셀']);
 const allMoks = () => [...new Set(DB.people.map(mokOf).filter(Boolean))].sort(ko);
-const mapURL = addr => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr);   // 구글 지도에서 주소 찾기
+/* 구글 지도에서 주소 찾기. 지도에는 건물까지만 보낸다 — 동 · 호수 같은 상세 주소는 빼고(쉼표 뒤, "101동 902호", "3층") */
+const mapAddr = addr => String(addr || '').split(',')[0].replace(/\s*\(.*$/, '').replace(/\s+\d+동\s+\d+호.*$/, '').replace(/\s+(지하\s*)?\d+(호|층)(\s.*)?$/, '').trim();
+const mapURL = addr => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapAddr(addr));
+/* 소속을 옮길 때: 예전 소속의 목장 · 셀 · 반 이름(고3, 6학년, 2셀 …)은 새 소속에 같은 이름을 쓰는 사람이 있을 때만 남긴다 */
+function fitUnits(p, from) {
+  if (!from || !p.dept || from === p.dept) return;
+  const has = (k, v) => DB.people.some(x => x.id !== p.id && x.dept === p.dept && x[k] === v);
+  if (p.group && !has('group', p.group)) p.group = '';
+  if (p.parish && (isSchool(p) || !has('parish', p.parish))) p.parish = '';
+}
+const moksIn = dept => (dept && dept !== '@none' ? [...new Set(DB.people.filter(p => p.dept === dept).map(mokOf).filter(Boolean))].sort(ko) : allMoks());   // 그 소속에서 쓰는 목장 이름
 const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(ko);
 /* 소속 짐작: 학년은 태어난 해로 가른다(초1 = 일곱 살 되는 해, 고3까지 중고등부, 그다음 해 1월부터 청년부) */
 const guessDept = p => { const y = +String(p.birth).slice(0, 4); if (!y) return ''; const a = YEAR() - y; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a < 40 && !/세대주|배우자|처|남편|부인|아내/.test(p.rel) && (!p.office || p.office === '성도') ? '청년부' : '장년부'; };
@@ -131,7 +142,8 @@ function render() {
 }
 function topInfo() {
   const el = $('#top-info'); if (!el || !DB) return;
-  el.textContent = `재적 ${DB.people.filter(p => p.status === '재적').length}명 · ${DB.houses.length}가정`;
+  const act = DB.people.filter(p => p.status === '재적');   // 가정 수는 현황과 같은 기준: 재적 교인이 있는 가정
+  el.textContent = `재적 ${act.length}명 · ${new Set(act.map(p => p.hid)).size}가정`;
   if ($('#who')) $('#who').textContent = DEMO ? '' : ME.label;
 }
 async function go(view) { if (!(await guard())) return; S.view = view; render(); }

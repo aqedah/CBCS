@@ -226,6 +226,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .filters label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px}
 .cols{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}
 .cols label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.bulk .only{color:#7a5a12;font-weight:500;margin-right:6px}
 .bulk{background:var(--warn-soft);border:1px solid #e6d9b3;border-radius:10px;padding:8px 12px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .sheet{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px 10px 0 0}
 .roster{table-layout:auto;width:100%}
