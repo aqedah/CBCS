@@ -201,6 +201,7 @@ function idleWatch() {
 /* ---------- 시작 ---------- */
 async function boot() {
   $$('.tab').forEach(b => { b.onclick = () => go(b.dataset.view); });
+  $('#home').onclick = goHome;   // 왼쪽 위의 이름 = 처음 화면으로
   $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal' && !$('#modal .modal.hold')) closeModal(null); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) closeModal(null); closeMenu(); } });
   bindCardEvents();

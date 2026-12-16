@@ -101,6 +101,7 @@ def run(pw):
     kw = {'args': ['--no-sandbox']}
     if os.environ.get('CBCS_CHROME'):
         kw['executable_path'] = os.environ['CBCS_CHROME']
+    kw['ignore_default_args'] = ['--hide-scrollbars']   # 스크롤 막대를 실제 창처럼 보이게(막대가 생길 때 너비가 달라지는지 본다)
     browser = pw.chromium.launch(**kw)
 
     def new_ctx():
@@ -239,6 +240,7 @@ def run(pw):
     ok('적는 대로 제목이 바뀐다', page.inner_text('#card-title') == '가나다')
     ok('ㄴ만 쳐도 남', page.input_value(own('sex')) == '남', page.input_value(own('sex')))
     ok('650312 → 1965-03-12, 나이가 보인다', page.input_value(own('birth')) == '1965-03-12' and page.inner_text('#own-age').endswith('세'))
+    ok('나이는 "만 n세"로 적는다(생년만 있으면 "만 n~n+1세")', page.inner_text('#own-age').startswith('만 ') and ev("[ageText((YEAR() - 30) + '-01-01'), ageText(String(YEAR() - 30)), ageText('')]") == ['만 30세', '만 29~30세', ''], page.inner_text('#own-age'))
     ok('전화번호에 줄표가 들어간다', page.input_value(own('phone')) == '010-0000-1234' and page.input_value('#pane-card [data-b="h|tel"]') == '02-000-1111')
     ok('생년월일을 적으면 소속이 짐작된다', page.input_value(own('dept')) == '장년부', page.input_value(own('dept')))
     ok('인도자 다음은 가족사항 첫 줄', fkey() == 'name' and ev("!!document.activeElement.closest('.fam')"))
@@ -418,6 +420,56 @@ def run(pw):
     modal('버리기')
     open_person(ev("DB.people.find(p => p.name === '가나다').id"))
     ok('장년 카드: 교구 자리는 목장, 구역 자리는 셀', units() == '목장,셀' and [page.input_value(own('parish')), page.input_value(own('group'))] == ['2교구', '7구역'])
+
+    section('표의 크기는 어느 상황에서나 같다 · 교적 관리 표 · 소속 단추 · 처음 화면으로')
+    SIG = """(() => { const r = e => e.getBoundingClientRect(), f = r(document.querySelector('.kform')), q = x => Math.round(x * 2) / 2;
+        return { w: q(f.width), fam: q(r(document.querySelector('.kfam')).width), mng: q(r(document.querySelector('.kmng')).width),
+          cols: [...document.querySelectorAll('.fam thead th')].map(e => q(r(e).left - f.left) + ':' + q(r(e).width)).join(' '),
+          rows: [...new Set([...document.querySelectorAll('.fam tbody tr')].map(e => q(r(e).height)))].join(' '),
+          labs: [...document.querySelectorAll('.kform .kl')].map(e => q(r(e).left - f.left) + ',' + q(r(e).top - f.top) + ' ' + q(r(e).width) + 'x' + q(r(e).height)).join('|') }; })()"""
+    def card_of(expr):
+        ev("(() => { const p = DB.people.find(p => %s); return openHouse(p.hid, p.id); })()" % expr)
+        page.wait_for_selector('.card.ro')
+        return ev(SIG)
+    page.set_viewport_size({'width': 1440, 'height': 1500})
+    a = card_of("p.rel === '세대주' && p.dept === '장년부' && p.status === '재적' && famOf(p.hid).length === 1")   # 가족 없음, 스크롤 없음
+    bb = card_of("p.rel === '세대주' && p.status === '재적' && famOf(p.hid).length >= 5")                         # 가족 다섯
+    page.click('[data-act="edit"]')
+    cc = ev(SIG)                                                                                              # 고치는 중
+    page.click('[data-act="cancel"]')
+    page.set_viewport_size({'width': 1440, 'height': 560})
+    page.wait_for_function("() => { const e = document.querySelector('#pane-card'); return e.scrollHeight > e.clientHeight; }")
+    dd = ev(SIG)                                                                                              # 창이 낮아 스크롤 막대가 생김
+    bar = ev("(e => e.offsetWidth - e.clientWidth)(document.querySelector('#pane-card'))")
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    ok('가족이 없든 많든, 보든 고치든, 스크롤 막대가 생기든 표의 너비 · 칸 자리 · 줄 높이가 같다', a == bb == cc == dd and a['rows'] == '36' and bar > 0, {k: [x[k] for x in (a, bb, cc, dd)] for k in a if len({x[k] for x in (a, bb, cc, dd)}) > 1} or bar)
+    m = ev("""(() => { const r = s => document.querySelector(s).getBoundingClientRect(), L = t => [...document.querySelectorAll('.kform .kl')].find(e => e.textContent === t).getBoundingClientRect(), M = [...document.querySelectorAll('.kmng .kl')];
+        const near = (x, y) => Math.abs(x - y) <= 1.5, g = t => M.find(e => e.textContent === t).getBoundingClientRect();
+        return { labels: M.map(e => e.textContent).join(), line: near(g('소속').left, L('이름').left) && near(g('소속').right, L('이름').right) && near(g('관계').left, L('성별').left) && near(g('상태').left, L('생년월일').left) && near(g('사유').left, L('이름').left) && near(g('기타').left, L('생년월일').left),
+          edge: near(r('.kmng').left, r('.kform').left) && near(r('.kmng').right, r('.kform').right), tint: getComputedStyle(M[0]).backgroundColor !== 'rgb(255, 255, 255)' }; })()""")
+    ok('교적 관리도 이름표 칸 · 값 칸이 있는 표이고, 카드의 세로줄과 맞는다', m == {'labels': '소속,관계,상태,변동일,사유,종교,기타', 'line': True, 'edge': True, 'tint': True}, m)
+    g = ev("""(() => { const r = s => document.querySelector(s).getBoundingClientRect(), c = r('.kv.bd'), f = r('.kv.bd .f'), l = r('.kv.bd .lun'), a = r('.kv.bd .age'); return [Math.round(l.left - f.right), a.left - l.right > 20, Math.round(c.right - a.right) <= 2, document.querySelector('.kv.bd .lun').textContent]; })()""")
+    ok('양 · 음은 생년월일 바로 뒤에 붙고, 나이는 칸의 오른쪽 끝에 떨어져 있다', g[0] <= 4 and g[1] and g[2] and g[3] in ('양', '음'), g)
+    cnt = lambda: int(page.inner_text('#list-count').replace('가정', '').replace('명', '').strip())
+    tabs = ev("[[...document.querySelectorAll('#f-dept button')].map(b => b.textContent).join(), [...document.querySelectorAll('#f-sub button')].map(b => b.textContent).join(), !!document.querySelector('.list-head select')]")
+    n_all = cnt()
+    page.click('#f-dept [data-d="@edu"]')
+    n_edu = cnt()
+    w_edu = ev("new Set(DB.people.filter(p => p.status === '재적' && p.dept && p.dept !== '장년부').map(p => p.hid)).size")
+    page.click('#f-sub [data-d="초등부"]')
+    n_el = cnt()
+    on = ev("[...document.querySelectorAll('#f-dept button.on, #f-sub button.on')].map(b => b.textContent).join()")
+    page.click('#f-sub [data-d="초등부"]')
+    back = [cnt(), ev("[...document.querySelectorAll('#f-dept button.on, #f-sub button.on')].map(b => b.textContent).join()")]
+    page.click('#f-dept [data-d="장년부"]')
+    n_ad = cnt()
+    ok('소속은 펼침 목록이 아니라 늘 보이는 단추: 전체 · 장년부 · 교육부, 그 아래 교육부서', tabs == ['전체,장년부,교육부', '청년부,중고등부,초등부,영유치부', False], tabs)
+    ok('교육부 = 장년부가 아닌 소속 모두, 교육부서를 누르면 그 부서만, 다시 누르면 교육부 전체', n_edu == w_edu and 0 < n_el < n_edu < n_all and on == '교육부,초등부' and back == [n_edu, '교육부'] and n_ad == ev("new Set(DB.people.filter(p => p.status === '재적' && p.dept === '장년부').map(p => p.hid)).size"), [n_all, n_edu, w_edu, n_el, on, back, n_ad])
+    page.fill('#q', '가')
+    page.click('#home')
+    page.wait_for_selector('.empty-card')
+    ok('왼쪽 위의 이름(교회 로고)을 누르면 처음 화면으로: 고른 카드 · 찾는 말 · 소속 추리기가 풀린다', ev("[S.view, S.hid, S.q, S.fDept]") == ['card', None, '', ''] and page.input_value('#q') == '' and cnt() == n_all and ev("[...document.querySelectorAll('#home img, .empty-card .home-logo')].every(i => i.complete && i.naturalWidth > 0)"))
+    open_person(ev("DB.people.find(p => p.name === '가나다').id"))   # 다음 시험은 이 카드에서 이어진다
 
     section('청년부: 만 19세가 되는 해부터 만 39세가 되는 해까지의 미혼')
     ok('소속 짐작 규칙(나이 · 배우자 · 자녀 · 가져온 자료의 결혼 칸)', ev("""(() => { const Y = YEAR(), P = (age, rel) => ({ id: 'x', name: '가', rel, birth: (Y - age) + '-05-05' }), F = (...r) => r.map((rel, i) => ({ id: 'f' + i, name: '나', rel }));

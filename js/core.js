@@ -36,6 +36,8 @@ function ageOf(b) {
   if (m[2] && m[3] && (n.getMonth() + 1 < +m[2] || (n.getMonth() + 1 === +m[2] && n.getDate() < +m[3]))) a--;
   return a < 0 || a > 130 ? '' : a;
 }
+/* 화면에 보이는 나이는 늘 "만 n세". 생년만 있고 월 · 일이 없으면 생일이 지났는지 모르므로 "만 60~61세"로 적는다 */
+const ageText = b => { const a = ageOf(b); return a === '' ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(b)) ? `만 ${a}세` : `만 ${Math.max(a - 1, 0)}~${a}세`; };
 function normPhone(s) {
   const t = String(s || '').trim(), d = t.replace(/\D/g, '');
   if (!d || /[^\d\s\-().]/.test(t)) return t;
@@ -125,7 +127,9 @@ function fitUnits(p, from) {
   if (p.group && !has('group', p.group)) p.group = '';
   if (p.parish && (isSchool(p) || !has('parish', p.parish))) p.parish = '';
 }
-const moksIn = dept => (dept && dept !== '@none' ? [...new Set(DB.people.filter(p => p.dept === dept).map(mokOf).filter(Boolean))].sort(ko) : allMoks());   // 그 소속에서 쓰는 목장 이름
+/* 소속으로 추리기: '' = 전체, EDU = 교육부 전체(장년부가 아닌 소속 모두), 그 밖에는 그 소속 */
+const EDU = '@edu', inDept = (p, d) => !d || (d === EDU ? isSchool(p) : p.dept === d);
+const moksIn = dept => (dept && dept !== '@none' ? [...new Set(DB.people.filter(p => inDept(p, dept)).map(mokOf).filter(Boolean))].sort(ko) : allMoks());   // 그 소속에서 쓰는 목장 이름
 const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(ko);
 /* 소속 짐작 — 소속 칸이 비어 있을 때만 쓴다. 적혀 있는 소속은 건드리지 않는다(검정고시 · 조기 졸업처럼 나이와 다른 경우는 교육총괄이 확인해 소속을 직접 정한다).
    - 학년은 태어난 해로 가른다: 초1 = 일곱 살 되는 해, 고3까지 중고등부.
@@ -170,6 +174,8 @@ function topInfo() {
   if ($('#who')) $('#who').textContent = DEMO ? '' : ME.label;
 }
 async function go(view) { if (!(await guard())) return; S.view = view; render(); }
+/* 왼쪽 위의 이름을 누르면 처음 화면으로: 교적 카드 탭, 고른 카드 · 찾는 말 · 소속 추리기를 모두 비운다(고치던 것이 있으면 먼저 묻는다) */
+async function goHome() { if (!(await guard())) return; Object.assign(S, { view: 'card', q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null }); render(); }
 /* 서버에서 다른 사람이 고친 것이 들어왔을 때: 고치는 중이 아니면 지금 화면만 조용히 다시 그린다 */
 function refreshView() {
   topInfo(); if (S.editing || $('#app').hidden) return;

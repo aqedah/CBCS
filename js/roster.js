@@ -2,7 +2,7 @@
 /* ---------- 명단: 조건으로 추려 보고, 인쇄하고, 엑셀로 받고, 한꺼번에 바꾸기 · 현황 ---------- */
 const hOf = p => IDX.house.get(p.hid) || {};
 const COLS = {
-  no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['나이', p => ageOf(p.birth)],
+  no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['만 나이', p => ageOf(p.birth)],
   bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], email: ['E-mail'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], service: ['봉사기관'],
   career: ['신앙경력'], job: ['직장'], pos: ['직위'], jobTel: ['직장 전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''], housing: ['주거환경', p => hOf(p).housing || ''],
   religion: ['종교'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
@@ -27,7 +27,7 @@ function rosterRows() {
   const f = S.r.f, mt = matcher(f.q), [sk, dir] = S.r.sort;
   const rows = DB.people.filter(p => {
     if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status && p.status !== f.status) return false;
-    if (f.dept && (f.dept === '@none' ? !!p.dept : p.dept !== f.dept)) return false;
+    if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept))) return false;
     if (f.mok && mokOf(p) !== f.mok) return false;
     if (f.office === '@any') { if (!p.office || p.office === '성도') return false; } else if (f.office && p.office !== f.office) return false;
     if (f.faith === '@bap') { if (!BAPTIZED.includes(p.faith)) return false; } else if (f.faith === '@none') { if (p.faith) return false; } else if (f.faith && p.faith !== f.faith) return false;
@@ -59,13 +59,13 @@ function renderRoster() {
     <div class="chips-row">${Object.entries(PRESETS).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@gone', '떠난 분 모두']])}</select>
-      <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, '소속 전체', [['@none', '소속 빈 칸']])}</select>
+      <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
       <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
       <select data-f="office" aria-label="직분">${opt(DB.lists.offices, f.office, '직분 전체', [['@any', '직분 있는 분']])}</select>
       <select data-f="faith" aria-label="신급">${opt(DB.lists.faiths, f.faith, '신급 전체', [['@bap', '세례·입교'], ['@none', '신급 빈 칸']])}</select>
       <select data-f="sex" aria-label="성별">${opt(['남', '여'], f.sex, '남녀')}</select>
       <select data-f="bmonth" aria-label="생일 달">${opt([], f.bmonth, '생일 달', Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월 생일`]))}</select>
-      <label>나이 <input class="num" data-f="age1" inputmode="numeric" value="${esc(f.age1)}" aria-label="나이부터">~<input class="num" data-f="age2" inputmode="numeric" value="${esc(f.age2)}" aria-label="나이까지"></label>
+      <label>만 나이 <input class="num" data-f="age1" inputmode="numeric" value="${esc(f.age1)}" aria-label="나이부터">~<input class="num" data-f="age2" inputmode="numeric" value="${esc(f.age2)}" aria-label="나이까지"></label>
       <input type="search" data-f="q" placeholder="이름 · 번호 · 전화 · 주소" value="${esc(f.q)}" aria-label="찾기">
       <button class="btn sm" data-act="r-cols">보일 칸 ▾</button>
     </div>
@@ -109,7 +109,7 @@ function rosterTable() {
   return { keys, head: keys.map(k => COLS[k][0]), rows: rows.map(p => keys.map(k => colVal(p, k))), people: rows };
 }
 function rosterTitle() {
-  const f = S.r.f, bits = [f.dept && f.dept !== '@none' ? f.dept : '', f.mok, f.sex, f.bmonth ? f.bmonth + '월 생일' : '', f.age1 !== '' || f.age2 !== '' ? `${f.age1}~${f.age2}세` : ''].filter(Boolean);
+  const f = S.r.f, bits = [f.dept === EDU ? '교육부' : f.dept && f.dept !== '@none' ? f.dept : '', f.mok, f.sex, f.bmonth ? f.bmonth + '월 생일' : '', f.age1 !== '' || f.age2 !== '' ? `만 ${f.age1}~${f.age2}세` : ''].filter(Boolean);
   return PRESETS[S.r.preset].label + (bits.length ? ` (${bits.join(' · ')})` : '') + (S.r.picked.size ? ` — 고른 ${S.r.picked.size}명` : '');
 }
 function rosterPrint() {
@@ -180,7 +180,7 @@ function renderStats() {
     </div>
     <div class="panels">
       <div class="panel"><h2>소속별</h2>${legend}${bars(d.dept)}</div>
-      <div class="panel"><h2>나이대별</h2>${legend}${bars(d.age)}</div>
+      <div class="panel"><h2>나이대별(만 나이)</h2>${legend}${bars(d.age)}</div>
       <div class="panel"><h2>직분별</h2>${legend}${bars(d.office)}</div>
       <div class="panel"><h2>신급별</h2>${legend}${bars(d.faith)}</div>
       <div class="panel" style="grid-column:1/-1"><h2>목장별</h2>${legend}${bars(d.group)}</div>
