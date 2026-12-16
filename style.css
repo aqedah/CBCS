@@ -127,61 +127,77 @@ select.f{appearance:none;-webkit-appearance:none}
 
 /* 종이 교인기록카드 꼴 */
 .paper{padding:16px 20px 14px}
-.k-top{display:grid;grid-template-columns:200px minmax(0,1fr) 380px;gap:12px;align-items:end;margin-bottom:10px}
-.k-nos{display:grid;gap:5px}
-.k-units{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.k-top .kc .f{height:32px}
-.k-title{font:700 24px/1 var(--display);letter-spacing:.42em;padding-left:.42em;text-align:center;white-space:nowrap;align-self:center}
-.kc{display:flex;align-items:stretch;min-width:0;background:#fff;grid-column:span var(--s,1)}
-.kc>span{flex:0 0 66px;display:flex;align-items:center;justify-content:center;gap:5px;background:var(--tint);font-size:12.5px;font-weight:500;color:#3c4a35;padding:0 4px;white-space:nowrap}
-/* 한 칸 안의 작은 이름표(한글 · 한문, ① ②, 직위/, ☎) */
-.kc .sub{display:flex;align-items:center;flex:1 1 0;min-width:0}
-.kc .sub+.sub,.kc .f+.sub{border-left:1px solid var(--line-soft)}
-.kc .sub>i{flex:none;font-style:normal;font-size:11px;color:var(--muted);padding:0 0 0 7px;white-space:nowrap}
-.kc .sub .f{padding-left:5px}
-.kc .sub.t{flex:0 1 29%}
-/* 사진 칸: 종이 카드처럼 오른쪽 위 세 줄 */
-.kc.photo{grid-column:22/span 3;grid-row:1/span 3;align-items:center;justify-content:center;border:0;padding:3px;overflow:hidden;color:var(--muted);font-size:12.5px;cursor:pointer}
-.kc.photo>i{font-style:normal;letter-spacing:.5em;padding-left:.5em}
-.kc.photo img{height:100%;max-height:112px;aspect-ratio:3/4;object-fit:cover;border-radius:3px;display:block;background:var(--line-soft)}
-.kc.photo:hover{background:var(--accent-soft);color:var(--accent)}
-.kc a.addr{display:flex;align-items:center;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kc a.addr:hover{color:var(--accent);text-decoration:underline}
-.kc .f,.card.edit .kc .f{border:0;border-radius:0;height:36px;min-width:0;flex:1}
-.kc textarea.f{min-height:36px;padding-top:7px}
-.card.edit .kc .f{background:#fffef4}
-.card.edit .kc .f:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--accent)}
-.k-top .kc{border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.kform{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.kc .nm,.fam .nm{font-weight:700}
+/* 교인기록카드 표: 종이 카드처럼 세로줄이 위아래로 반듯하게 이어진다. 세 덩어리(위 · 본표 · 가족사항)가 같은 세로줄 자리를 쓴다.
+   세로줄 열 칸 = [이름표][한글·한문][성별·주거환경 이름표][그 값][생년월일·신급·봉사기관·신앙경력·취미 이름표][신급·취미 값][직분·학력 이름표][그 값][인도자 이름표][그 값].
+   사진은 맨 뒤 두 칸을 네 줄 높이로 차지한다(종이와 같다). 너비 비율은 종이 카드를 재서 옮긴 것이다. */
+.kgrid{display:grid;grid-template-columns:minmax(56px,6.9fr) minmax(0,29fr) minmax(62px,8.4fr) minmax(0,7.7fr) minmax(62px,8.2fr) minmax(0,9.8fr) minmax(46px,6fr) minmax(0,8.5fr) minmax(48px,6.2fr) minmax(0,9.3fr);gap:1px;padding:1px}
+.kl,.kv,.kgrid .photo,.kfam .tw{box-shadow:0 0 0 1px var(--line);background:#fff;min-width:0}
+.kl{background:var(--tint);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:500;color:#3c4a35;white-space:nowrap;padding:0 2px;min-height:36px}
+.kl.w2{letter-spacing:.55em;padding-left:calc(2px + .55em)}
+.kv{display:flex;align-items:stretch;grid-column:span var(--s,1);min-height:36px}
+.kv .f,.card.edit .kv .f{border:0;border-radius:0;height:36px;min-width:0;flex:1}
+.kv textarea.f{min-height:36px;padding-top:7px}
+.card.edit .kv{background:#fffef4}   /* 고칠 때: 적는 칸 전체를 같은 색으로(작은 이름표 자리까지) */
+.card.edit .kv .f{background:transparent}
+.card.edit .kv .f:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--accent)}
+.kv .nm,.fam .nm{font-weight:700}
+/* 한 칸 안의 작은 이름표(한글 · 한문, E-mail, ① ②, 직위/, ☎) */
+.kv .sub{display:flex;align-items:center;flex:1 1 0;min-width:0}
+.kv .sub>i{flex:none;font-style:normal;font-size:11px;color:var(--muted);padding:0 0 0 7px;white-space:nowrap}
+.kv .sub .f{padding-left:5px}
+.kv .sub.wide{flex:1.5 1 0}
+.kv a.addr{display:flex;align-items:center;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv a.addr:hover{color:var(--accent);text-decoration:underline}
+/* 위: 번호 · 작성일(왼쪽 두 줄) / 제목 / 목장 · 셀(오른쪽 아래, 본표에 붙는다) */
+.ktop{grid-template-rows:34px 34px}
+.ktop .kl,.ktop .kv{min-height:34px}
+.ktop .kv .f,.card.edit .ktop .kv .f{height:34px}
+.ktop>.kl:nth-child(1){grid-area:1/1}
+.ktop>.kv:nth-child(2){grid-area:1/2}
+.ktop>.kl:nth-child(4){grid-area:2/1}
+.ktop>.kv:nth-child(5){grid-area:2/2}
+.k-title{grid-area:1/3/span 2/span 3;align-self:center;font:700 24px/1 var(--display);letter-spacing:.36em;padding-left:.36em;text-align:center;white-space:nowrap}
+#k-units{display:contents}
+.kl.u1{grid-area:2/6}
+.kv.u1{grid-area:2/7/auto/span 2}
+.kl.u2{grid-area:2/9}
+.kv.u2{grid-area:2/10}
+/* 본표 */
+.kform{margin-top:-1px}
+.kform .photo{grid-area:1/9/span 4/span 2;display:flex;align-items:center;justify-content:center;border:0;padding:3px;color:var(--muted);font-size:12.5px;cursor:pointer}
+.kform .photo>i{font-style:normal;letter-spacing:.9em;padding-left:.9em}
+.kform .photo img{height:138px;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--line-soft)}
+.kform .photo:hover{background:var(--accent-soft);color:var(--accent)}
+/* 가족사항: 세로 이름표는 본표의 이름표 줄과 같은 자리, 표는 본표와 같은 오른쪽 끝 */
+.kfam{margin-top:10px}
+.kfam .k-vert{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.35em;padding:8px 0}
+.kfam .tw{grid-column:2/span 9}
 .age{flex:none;align-self:center;font-style:normal;color:var(--muted);font-size:12.5px;padding:0 9px 0 4px;white-space:nowrap}
 .lun{flex:none;align-self:center;font-style:normal;font-size:11.5px;line-height:20px;min-width:22px;text-align:center;border:0;border-radius:5px;padding:0 5px;color:#93a089;background:var(--line-soft)}
 .lun.on{color:var(--warn);background:var(--warn-soft);font-weight:700}
 i.lun{background:none;color:var(--muted)}
 i.lun.on{background:var(--warn-soft);color:var(--warn)}
-.k-fam{display:grid;grid-template-columns:30px minmax(0,1fr);margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
-.k-vert{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.12em;background:var(--tint);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:500;color:#3c4a35;border-right:1px solid var(--line)}
 .tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;table-layout:fixed}
 th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:4px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:1px 2px;border-bottom:1px solid var(--line-soft);height:36px;vertical-align:top}
-.fam{min-width:840px}
+.fam{min-width:760px}
 .fam th{background:var(--tint);color:#3c4a35;text-align:center;padding:6px 4px}
-.fam th,.fam td{border-right:1px solid var(--line-soft)}
+.fam th,.fam td{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .fam th:last-child,.fam td:last-child{border-right:0}
 .fam th.plus{background:var(--line-soft);color:var(--muted);font-weight:400}   /* 종이 카드에는 없는 칸 */
 .fam tr.shadow .f{color:var(--muted);-webkit-text-fill-color:var(--muted);background:transparent!important}
 .fam tbody tr:last-child td{border-bottom:0}
+.fam tr.pad td{height:34px}
 .fam td{vertical-align:middle;padding:0}
 .fam td.c{text-align:center}
-.fam .f{padding:5px 6px;font-size:13.5px;font-variant-numeric:tabular-nums;border-radius:0;height:34px}
+.fam .f{padding:5px 5px;font-size:13px;font-variant-numeric:tabular-nums;border-radius:0;height:34px}
 .card.edit .fam .f{border-color:transparent;background:#fffef4}
 .card.edit .fam .f:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--accent)}
 .card.ro .fam tr[data-mid]{cursor:pointer}
 .card.ro .fam tr[data-mid] .f{cursor:pointer}
 .card.ro .fam tbody tr[data-mid]:hover td{background:var(--accent-soft)}
 .fam tr.gone .f{color:var(--muted);-webkit-text-fill-color:var(--muted)}
-.fam tr.none td{text-align:center;color:var(--muted);font-size:13px;height:44px}
 td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .xbtn{border:0;background:none;color:var(--muted);width:26px;height:26px;border-radius:6px;font-size:17px;line-height:1;vertical-align:middle}
 .xbtn:hover{background:var(--bad-soft);color:var(--bad)}
@@ -279,7 +295,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 #toast.bad{background:var(--bad);border-radius:14px}
 
 /* 좁은 화면 */
-@media (max-width:1180px){.k-top{grid-template-columns:180px minmax(0,1fr) 300px}.k-title{font-size:21px;letter-spacing:.3em}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:260px minmax(0,1fr)}.pane-card{padding:16px 14px 60px}.card-head{top:-16px}}
+@media (max-width:1180px){.k-title{font-size:21px;letter-spacing:.26em;padding-left:.26em}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:260px minmax(0,1fr)}.pane-card{padding:16px 14px 60px}.card-head{top:-16px}}
 @media (max-width:860px){
   .top{height:48px;padding:0 12px;gap:10px}
   #top-info{display:none}
@@ -295,17 +311,17 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
   .card-actions{flex-wrap:wrap}
   .paper,.blk{padding-left:12px;padding-right:12px}
   .hintbar{margin:10px 12px 0}
-  .k-top{grid-template-columns:1fr}
-  .k-title{order:-1;font-size:19px;padding:4px 0 6px}
-  .k-nos{grid-template-columns:1fr 1fr}
-  .k-top .kc{grid-column:auto}
-  .kc.photo{grid-column:1/-1;grid-row:auto;height:124px;order:-1}
-  .kc.photo img{max-height:118px}
-  .kc .sub.t{flex:1 1 0}
-  .kform{grid-template-columns:1fr}
-  .kc{grid-column:1/-1}
-  .kc>span{flex-basis:78px}
-  .kc.t>span{flex-basis:78px}
+  /* 좁은 화면: 표를 한 줄에 이름표 하나 + 값 하나로 편다 */
+  .kgrid{grid-template-columns:82px minmax(0,1fr)}
+  .ktop{grid-template-rows:none}
+  .kgrid .kl,.kgrid .kv,.kgrid .photo,.k-title,.kfam .tw{grid-area:auto!important}
+  .kgrid .kv{grid-column:2!important}
+  .kgrid .kl{grid-column:1!important}
+  .k-title{grid-column:1/-1!important;order:-1;font-size:19px;padding:6px 0 8px}
+  .kform .photo{grid-column:1/-1!important;order:-1;height:128px}
+  .kform .photo img{height:118px}
+  .kfam .k-vert{grid-column:1/-1!important;writing-mode:horizontal-tb;padding:0}
+  .kfam .tw{grid-column:1/-1!important}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .page{padding:14px 12px 40px}
   .panels{grid-template-columns:1fr}

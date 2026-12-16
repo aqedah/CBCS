@@ -181,14 +181,32 @@ def run(pw):
     page.click('#list-body .li')
     page.wait_for_selector('.card.ro')
     ok('누르면 카드가 열린다(읽기만)', page.inner_text('#card-title') == someone['name'] and ev("document.querySelector('.card [data-b$=\"|name\"]').readOnly"))
-    ok('종이 카드의 칸이 순서대로 있다', ev("[...document.querySelectorAll('.paper .kc > span')].map(s => s.textContent).join(',')")
-       == '번호,작성일,목장,셀,이름,성별,생년월일,휴대폰,주거환경,신급,직분,전화(집),E-mail,봉사기관,주소,신앙경력,직장,취미,학력,인도자')
-    ok('칸 안의 작은 이름표(한글 · 한문, ① ②, 직위/, ☎)', ev("[...document.querySelectorAll('.paper .sub > i')].map(s => s.textContent).join(',')") == '한글,한문,①,②,직위/,☎')
-    geo = ev("""(() => { const r = s => document.querySelector(s).getBoundingClientRect(), f = r('.kform'), ph = r('#k-photo'), row = r('.kform .kc'), nos = [...document.querySelectorAll('.k-nos .kc')].map(e => e.getBoundingClientRect()), un = r('.k-units'), ti = r('.k-title');
-        return {photoRight: Math.abs(ph.right - f.right) < 3, photoTop: Math.abs(ph.top - f.top) < 3, photoThreeRows: ph.height > row.height * 2.6 && ph.height < row.height * 3.4, nosLeft: nos[0].right < ti.left + 40, nosStacked: nos[1].top >= nos[0].bottom - 1, unitsRight: un.left > ti.left}; })()""")
-    ok('자리도 종이와 같다: 번호 · 작성일은 왼쪽 위 두 줄, 목장 · 셀은 오른쪽 위, 사진은 오른쪽 세 줄', all(geo.values()), geo)
+    ok('종이 카드의 칸이 순서대로 있다', ev("[...document.querySelectorAll('.paper .kl')].map(s => s.textContent).join(',')")
+       == '번호,작성일,목장,셀,이름,성별,생년월일,휴대폰,주거환경,신급,직분,전화(집),봉사기관,주소,신앙경력,직장,취미,학력,인도자,가족사항')
+    ok('칸 안의 작은 이름표(한글 · 한문, E-mail, ① ②, 직위/, ☎)', ev("[...document.querySelectorAll('.paper .sub > i')].map(s => s.textContent).join(',')") == '한글,한문,E-mail,①,②,직위/,☎')
+    LINES = """(() => { const R = {}, near = (a, b) => Math.abs(a - b) <= 1.5; document.querySelectorAll('.paper .kl').forEach(e => { R[e.textContent] = e.getBoundingClientRect(); });
+        const r = s => document.querySelector(s).getBoundingClientRect(), ph = r('#k-photo'), form = r('.kform'), top = r('.ktop'), fam = r('.kfam'), tw = document.querySelector('.kfam .tw');
+        const same = (names, side) => names.every(n => near(R[n][side], R[names[0]][side]));
+        return {
+          '이름표 줄(번호 · 작성일 · 이름 · 휴대폰 · 전화 · 주소 · 직장 · 가족사항)': same(['번호', '작성일', '이름', '휴대폰', '전화(집)', '주소', '직장', '가족사항'], 'left') && same(['번호', '작성일', '이름', '휴대폰', '전화(집)', '주소', '직장', '가족사항'], 'right'),
+          '성별 · 주거환경 줄': same(['성별', '주거환경'], 'left') && same(['성별', '주거환경'], 'right'),
+          '생년월일 · 신급 · 봉사기관 · 신앙경력 · 취미 줄': same(['생년월일', '신급', '봉사기관', '신앙경력', '취미'], 'left') && same(['생년월일', '신급', '봉사기관', '신앙경력', '취미'], 'right'),
+          '직분 · 학력 줄': same(['직분', '학력'], 'left') && same(['직분', '학력'], 'right'),
+          '사진 · 인도자 · 셀(위 오른쪽) 줄': near(ph.left, R['인도자'].left) && near(R['셀'].left, R['인도자'].left) && near(R['셀'].right, R['인도자'].right),
+          '목장(위) 이름표는 신급 값 칸 줄에': near(R['목장'].left, R['신급'].right + 1) && near(R['목장'].right + 1, R['직분'].left),
+          '사진은 이름 줄부터 주소 줄까지 네 줄': near(ph.top, R['이름'].top) && near(ph.bottom, R['주소'].bottom),
+          '세 덩어리의 왼쪽 · 오른쪽 끝': near(top.left, form.left) && near(form.left, fam.left) && near(top.right, form.right) && near(form.right, fam.right),
+          '위 덩어리가 본표에 붙어 있다': near(R['작성일'].bottom + 1, R['이름'].top) || near(R['작성일'].bottom, R['이름'].top),
+          '가족사항 표가 옆으로 넘치지 않는다': tw.scrollWidth <= tw.clientWidth + 1,
+        }; })()"""
+    geo = ev(LINES)
+    ok('표의 세로줄이 종이처럼 위아래로 반듯하게 이어진다', all(geo.values()), [k for k, v in geo.items() if not v])
+    page.set_viewport_size({'width': 1180, 'height': 800})
+    geo = ev(LINES)
+    ok('창이 좁아져도(1180) 줄이 맞고 가족사항이 넘치지 않는다', all(geo.values()), [k for k, v in geo.items() if not v])
+    page.set_viewport_size({'width': 1440, 'height': 900})
     ok('가족사항 칸이 종이와 같다(종이에 없는 휴대폰은 맨 뒤)', ev("[...document.querySelectorAll('.fam thead th')].map(s => s.textContent).filter(Boolean).join(',')") == '이름,관계,성별,생년월일,음양,신급,직분,직업,학력,종교,기타,휴대폰')
-    adr = ev("(() => { const a = document.querySelector('.kc a.addr'), h = IDX.house.get(S.hid); return a ? {href: a.href, want: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.address), target: a.target, text: a.textContent === h.address} : null; })()")
+    adr = ev("(() => { const a = document.querySelector('.kv a.addr'), h = IDX.house.get(S.hid); return a ? {href: a.href, want: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.address), target: a.target, text: a.textContent === h.address} : null; })()")
     ok('주소를 누르면 구글 지도가 새 창으로 열린다', bool(adr) and adr['href'] == adr['want'] and adr['target'] == '_blank' and adr['text'], adr)
     page.fill('#q', '')
 
@@ -221,8 +239,14 @@ def run(pw):
     ok('가족 줄도 ㅇ → 여, 날짜 맞춤', page.input_value(row % (1, 'sex')) == '여' and page.input_value(row % (1, 'birth')) == '1968-05-05')
     page.focus(row % (1, 'name'))
     page.keyboard.press('Enter')
-    ok('마지막 가족 줄에서 Enter를 치면 새 줄이 생긴다', page.locator('.fam tbody tr').count() == 2 and ev("document.activeElement.closest('tr') === document.querySelectorAll('.fam tbody tr')[1]"))
+    ok('가족사항에는 종이처럼 빈 줄이 세 줄 있고, Enter를 치면 아래 줄로 간다', page.locator('.fam tbody tr').count() == 3 and ev("document.activeElement.closest('tr') === document.querySelectorAll('.fam tbody tr')[1]"))
     page.keyboard.type('가아들')
+    page.fill(row % (3, 'name'), '셋째줄')
+    page.focus(row % (3, 'name'))
+    page.keyboard.press('Enter')
+    ok('마지막 가족 줄에서 Enter를 치면 새 줄이 생긴다', page.locator('.fam tbody tr').count() == 4 and ev("document.activeElement.closest('tr') === document.querySelectorAll('.fam tbody tr')[3]"))
+    page.fill(row % (3, 'name'), '')
+    page.focus(row % (2, 'name'))
     setv(row % (2, 'rel'), '아들')
     setv(row % (2, 'birth'), '20150909')
     ok('새 카드에는 심방카드 빈 줄이 미리 있다', page.locator('.vis tbody tr').count() == 1)
@@ -352,7 +376,7 @@ def run(pw):
     ok('가족 줄을 누르면 그 사람의 카드가 된다', page.inner_text('#card-title') == '가아들' and ev("[...document.querySelectorAll('.fam tbody [data-b$=\"|name\"]')].map(e => e.value).join()") == '가나다,라마바')
 
     section('목장 · 셀 (교회학교는 부서 · 목장)')
-    units = lambda: ev("[...document.querySelectorAll('#k-units .kc > span')].map(s => s.textContent).join()")
+    units = lambda: ev("[...document.querySelectorAll('#k-units .kl')].map(s => s.textContent).join()")
     kid = ev("(() => { const p = DB.people.find(p => p.dept === '초등부' && p.status === '재적' && p.group); return {id: p.id, group: p.group}; })()")
     open_person(kid['id'])
     ok('교회학교 카드: 교구 자리는 부서, 구역 자리는 목장', units() == '부서,목장' and page.input_value('#k-units select') == '초등부' and page.input_value('#k-units input') == kid['group'], units())
