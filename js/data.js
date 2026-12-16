@@ -12,6 +12,8 @@ function renderData() {
     <div class="panel"><h2>엑셀 명단 가져오기</h2><p>첫 줄에 칸 이름(번호 · 이름 · 생년월일 · 휴대폰 · 주소 · 세대주 · 관계 · 목장 · 셀 · 신급 · 직분 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p>
       <div class="row"><label class="btn">엑셀 파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" data-act="d-template">빈 양식 받기</button></div>
       <textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><div id="pv-xls"></div></div>
+    <div class="panel"><h2>주일학교 학생 명단 가져오기 (한글 파일)</h2><p>주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.</p>
+      <div class="row"><select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">한글 파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple hidden></label></div><div id="pv-hwp"></div></div>
     <div class="panel"><h2>청지기 자료 가져오기</h2><p>청지기를 쓰던 컴퓨터가 있으면 <b>C:\\cc4\\data</b> 폴더에서 <b>sed</b>(세대) · <b>sindo</b>(교인) · <b>sinbaq</b>(심방) · <b>Sangdam</b>(상담) 파일을 한꺼번에 고르세요. 주민등록번호 · 본적 · 차량번호 · 사진은 가져오지 않습니다.</p>
       <div class="row"><label class="btn">청지기 파일 고르기<input type="file" id="d-cc4" multiple hidden></label></div><div id="pv-cc4"></div></div>
     <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
@@ -24,6 +26,9 @@ function renderData() {
   const onFile = (id, fn) => { const el = $(id); if (el) el.onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { try { await fn(fs); } catch (er) { toast(er.message || '파일을 읽지 못했습니다.', 'bad'); } } }; };
   onFile('#d-restore', async fs => previewRestore(JSON.parse(await fs[0].text())));
   onFile('#d-cc4', async fs => previewBundle('#pv-cc4', await readCC4(fs)));
+  /* 주일학교 한글 양식: 파일은 이 브라우저 안에서만 읽는다. 부서를 바꿔 고르면 읽어 둔 것으로 미리 보기를 다시 만든다 */
+  onFile('#d-hwp', async fs => { const X = await loadXLSX(), docs = []; for (const f of fs) docs.push(hwpRead(X.CFB, new Uint8Array(await f.arrayBuffer()), f.name)); S.data.hwp = docs; previewBundle('#pv-hwp', buildHwp(docs, $('#hwp-dept').value)); });
+  if ($('#hwp-dept')) $('#hwp-dept').onchange = () => { if (S.data.hwp) previewBundle('#pv-hwp', buildHwp(S.data.hwp, $('#hwp-dept').value)); };
   onFile('#d-xls', async fs => previewBundle('#pv-xls', buildSheet(await readSheetFile(fs[0]))));
   onFile('#d-cbcs', async fs => previewBundle('#pv-cbcs', buildCBCS(legacyFromFile(JSON.parse(await fs[0].text())))));
   $('#d-paste').addEventListener('input', e => {
@@ -36,19 +41,20 @@ function renderData() {
 function renderSettings() {
   const L = window.CBCS_LOGINS || {};
   $('#main').innerHTML = `<div class="page">
-  <header class="page-head"><h1>설정</h1><span class="note">교적부를 함께 쓰는 모든 분에게 똑같이 적용됩니다. 전체 계정만 바꿀 수 있습니다.</span></header>
+  <header class="page-head"><h1>설정</h1></header>
   <div class="panels">
-    <div class="panel" id="p-cal"><h2>월간 계획 (구글 캘린더)</h2><p>교적 카드의 처음 화면에 이번 달 계획을 달력으로 보여 줍니다. 구글 캘린더의 일정을 읽어 오기만 하고, 하루에 일정이 많아도 접지 않고 모두 보여 줍니다. 구글에는 날짜만 보내고, 교인 자료는 보내지 않습니다. 지금: <b id="cal-state">${calAddr(DB.cal) ? '연결됨' : '연결 안 됨'}</b></p>
-      <ol class="steps"><li>캘린더를 볼 수 있는 구글 계정으로 <b>script.google.com</b>에 들어가 <b>새 프로젝트</b>를 만듭니다.</li><li>아래 <b>넣을 코드 보기</b>의 코드를 복사해, 원래 있던 내용을 지우고 붙여넣습니다. 맨 위 <b>CALENDARS</b>에 보여 줄 캘린더 이름을 적습니다.</li><li><b>배포 → 새 배포 → 유형: 웹 앱</b>에서 실행은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 배포하고, 캘린더 보기를 허용합니다.</li><li>나온 <b>웹 앱 주소</b>(…/exec로 끝남)를 아래 칸에 붙여넣고 <b>연결</b>을 누릅니다.</li></ol>
+    <div class="panel" id="p-cal"><h2>월간 계획 (구글 캘린더)</h2><p>처음 화면에 이번 달 계획을 달력으로 보여 줍니다. 지금: <b id="cal-state">${calAddr(DB.cal) ? '연결됨' : '연결 안 됨'}</b></p>
       <input id="cal-url" class="addr" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(DB.cal || '')}" autocomplete="off" spellcheck="false" aria-label="웹 앱 주소">
       <div class="row" style="margin-top:8px"><button class="btn primary" data-act="d-cal-save">연결</button>${calAddr(DB.cal) ? '<button class="btn" data-act="d-cal-off">연결 끊기</button>' : ''}<button class="btn ghost" data-act="d-cal-code">넣을 코드 보기</button></div>
-      <p class="hint" style="margin-top:10px">웹 앱 주소를 아는 사람은 일정 제목을 읽을 수 있으니 다른 곳에 올리지 마세요. 캘린더에는 교인 이름 같은 개인정보를 적지 않는 것이 좋습니다. 교육부서 계정의 처음 화면에도 같은 달력이 보입니다.</p><div id="pv-cal"></div></div>
+      <details class="how"${calAddr(DB.cal) ? '' : ' open'}><summary>연결하는 법</summary><ol class="steps"><li>캘린더를 볼 수 있는 구글 계정으로 <b>script.google.com</b>에 들어가 <b>새 프로젝트</b>를 만듭니다.</li><li><b>넣을 코드 보기</b>의 코드를 복사해, 원래 있던 내용을 지우고 붙여넣습니다. 맨 위 <b>CALENDARS</b>에 보여 줄 캘린더 이름을 적습니다.</li><li><b>배포 → 새 배포 → 유형: 웹 앱</b>에서 실행은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 배포합니다.</li><li>나온 <b>웹 앱 주소</b>(…/exec로 끝남)를 위 칸에 붙여넣고 <b>연결</b>을 누릅니다.</li></ol></details>
+      <div id="pv-cal"></div></div>
+    <div class="pstack">
     <div class="panel"><h2>고르는 목록</h2><p>쉼표로 나눠 적습니다. 적은 순서대로 화면에 나옵니다.</p>
       <div class="lists">${Object.keys(LIST_LABEL).map(k => `<label for="ls-${k}">${LIST_LABEL[k]}</label><input id="ls-${k}" value="${esc(DB.lists[k].join(', '))}" autocomplete="off">`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn" data-act="d-lists">목록 저장</button></div></div>
-    <div class="panel"><h2>계정</h2><p>ID마다 볼 수 있는 범위가 정해져 있습니다. 비밀번호를 바꾸거나 계정을 더하고 빼는 일은 이 화면이 아니라 Firebase 콘솔(Authentication)에서 합니다.</p>
-      <div class="tw"><table class="acc"><thead><tr><th>ID</th><th>볼 수 있는 것</th></tr></thead><tbody>${Object.entries(L).map(([id, a]) => `<tr><td><b>${esc(id)}</b></td><td>${a.all ? '전체 — 장년부까지 모든 카드 · 심방카드 · 자료 · 설정' : `${esc(a.dept || '')} — 그 부서 사람의 카드와 사진, 가족은 이름 · 관계 · 소속 · 휴대폰만`}</td></tr>`).join('')}</tbody></table></div>
-      <p class="hint" style="margin-top:8px">"로그인 유지"를 고르지 않으면 창을 닫을 때 로그아웃되고, 한 시간 쓰지 않으면 자동으로 로그아웃됩니다.</p></div>
+    <div class="panel"><h2>계정</h2><p>ID마다 볼 수 있는 범위입니다.</p>
+      <div class="acc">${Object.entries(L).map(([id, a]) => `<span><b>${esc(id)}</b> ${a.all ? '전체' : esc(a.dept || '')}</span>`).join('')}</div></div>
+    </div>
   </div></div>`;
 }
 
@@ -118,6 +124,7 @@ function applyBundle(b, trace) {
   /* 관계의 세대(세대주 · 배우자 0, 자녀 1, 손주 2, 부모 -1, 조부모 -2). 같은 집에서 세대가 다르면 이름이 같아도 다른 사람이기 쉽다 */
   const gen = r => { r = String(r || ''); return !r ? null : r === '세대주' || REL_SPOUSE.includes(r) ? 0 : /손자|손녀|손주/.test(r) ? 2 : /조부|조모|할아버지|할머니/.test(r) ? -2 : /아들|딸|자녀|며느리|사위|장남|차남|장녀|차녀|조카/.test(r) ? 1 : /^(부|모|아버지|어머니|장인|장모|시부|시모|시아버지|시어머니)$/.test(r) ? -1 : null; };
   const doubt = (p, e, home) => (p.sex && e.sex && p.sex !== e.sex ? '성별이 다름' : home && gen(p.rel) != null && gen(e.rel) != null && gen(p.rel) !== gen(e.rel) ? `관계가 다름(${e.rel} ↔ ${p.rel})` : '');
+  const ids = new Map(); res.ids = ids;   // 가져온 사람의 id → 교적부에 들어간 사람의 id(사진을 넣을 때 쓴다)
   const taken = new Set(), asks = new Map();   // taken: 이번에 이미 짝지은 분 / asks: 합치지 않고 물어볼 것(사람 id → 견준 분 · 까닭)
   const byH = new Map(), visH = new Map();
   b.people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
@@ -159,10 +166,13 @@ function applyBundle(b, trace) {
       for (const k in p) { if (['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'no'].includes(k)) continue; if (p[k] && !e[k]) { e[k] = p[k]; ch = true; } }
       if (p.no && !e.no && !usedNo.has(noKey(p.no))) { e.no = p.no; usedNo.add(noKey(p.no)); ch = true; }
       if (p.birth && e.birth && p.birth.length > e.birth.length && p.birth.startsWith(e.birth)) { e.birth = p.birth; ch = true; }
+      if (e.status === '비교인' && p.status === '재적') { e.status = '재적'; ch = true; }   // 가족 줄로만 적혀 있던 사람(비교인)이 명단에 교인으로 들어오면 재적으로
+      if (b.addNote && p.note && e.note) { const t = tidyNote(e.note + ' / ' + p.note); if (t !== e.note) { e.note = t; ch = true; } }   // 기타는 없는 내용만 덧붙인다(상담내용이 사라지지 않게)
+      ids.set(p.id, e.id);
       if (ch) { res.filled++; touch(e.hid); }
       mark(p, Object.assign({ how: how[i], filled: ch }, was[i]));
     });
-    const addNew = (p, hid) => { if (p.no && usedNo.has(noKey(p.no))) p.no = ''; if (p.no) usedNo.add(noKey(p.no)); p.hid = hid; DB.people.push(p); if (p.birth && p.birth.length === 10) added.set(key(p), p); res.people++; };
+    const addNew = (p, hid) => { if (p.no && usedNo.has(noKey(p.no))) p.no = ''; if (p.no) usedNo.add(noKey(p.no)); p.hid = hid; DB.people.push(p); if (p.birth && p.birth.length === 10) added.set(key(p), p); res.people++; ids.set(p.id, p.id); };
     if (!T) {   // 처음 보는 가족(또는 세대주가 다른 가정): 새 가정
       if (fresh.length) { h.updated = now; DB.houses.push(h); res.houses++; fresh.forEach(p => { addNew(p, h.id); mark(p, { how: 'new', house: '' }); }); }
       const vt = fresh.length ? h.id : (dup.find(Boolean) || {}).hid; if (vt) (visH.get(h.id) || []).forEach(v => addVisit(v, vt));
@@ -193,7 +203,7 @@ function applyBundle(b, trace) {
 /* 미리 보기는 실제로 가져올 때와 똑같은 계산을 교적부의 사본에 해 본 결과다 — 미리 보기와 저장한 결과가 달라지지 않게 */
 function dryRun(b) {
   const real = DB, copy = o => JSON.parse(JSON.stringify(o)), trace = new Map(); let res;
-  try { DB = copy(real); const bb = copy({ houses: b.houses, people: b.people, visits: b.visits }); bb.apart = b.apart; bb.join = b.join; res = applyBundle(bb, trace); } finally { DB = real; reindex(); }
+  try { DB = copy(real); const bb = copy({ houses: b.houses, people: b.people, visits: b.visits }); bb.apart = b.apart; bb.join = b.join; bb.addNote = b.addNote; res = applyBundle(bb, trace); } finally { DB = real; reindex(); }
   return { res, trace };
 }
 function previewBundle(sel, b) {
@@ -210,7 +220,7 @@ function previewBundle(sel, b) {
     const where = p => { const t = trace.get(p.id) || {}; return t.how === 'new' ? (t.house ? `있던 ${t.house} 가정에 더함` : '새 가정') + (t.ask ? ' (같은 이름이 이미 있음 — 확인)' : '') : t.how === 'same' ? '이미 있음 — 빈 칸만 채움' + mv(t) : met(t) ? `이미 있는 ${t.to}(으)로 봄 — 확인` + mv(t) : ''; };
     const who = o => `<b>${esc(o.name)}</b>${esc(o.full.slice(o.name.length))}${o.house ? ` (${esc(o.house)} 가정)` : ''}`;
     box.innerHTML = `<div class="pv"><b>${hs}가정 · ${b.people.length}명</b>${act !== b.people.length ? ` (재적 ${act}명, 그 밖 ${b.people.length - act}명)` : ''}${b.visits.length ? ` · 심방 기록 ${b.visits.length}건` : ''}
-      <div class="pv-res"><b>가져오면</b> 새 가정 ${r.houses} · 새로 넣는 사람 ${r.people}명${r.filled ? ` · 이미 있어 빈 칸만 채우는 사람 ${r.filled}명` : ''}${r.joined ? ` · 있던 가정에 더하는 사람 ${r.joined}명` : ''}${r.merged ? ` · 다른 가정에 합쳐져 없어지는 가정 ${r.merged}` : ''}${r.visits ? ` · 심방 기록 ${r.visits}건` : ''}</div>
+      <div class="pv-res"><b>가져오면</b> 새 가정 ${r.houses} · 새로 넣는 사람 ${r.people}명${r.filled ? ` · 이미 있어 빈 칸만 채우는 사람 ${r.filled}명` : ''}${r.joined ? ` · 있던 가정에 더하는 사람 ${r.joined}명` : ''}${r.merged ? ` · 다른 가정에 합쳐져 없어지는 가정 ${r.merged}` : ''}${r.visits ? ` · 심방 기록 ${r.visits}건` : ''}${b.photos && b.photos.size ? ` · 사진 ${b.photos.size}장` : ''}</div>
       ${b.notes.length ? `<ul>${b.notes.map(n => `<li class="w">${esc(n)}</li>`).join('')}</ul>` : ''}
       ${near.length ? `<div class="pv-near"><b>같은 사람인지 확인해 주세요 (${near.length}명)</b><div class="hint">생년월일까지 같지는 않지만 이름이 같고, 주소나 휴대폰이 같거나 같은 가정이라서 교적부에 이미 있는 사람과 견주었습니다. <b>표시가 켜진 줄</b>은 같은 사람으로 보고 빈 칸만 채우고, <b>꺼진 줄</b>은 새 사람으로 넣습니다. 성별 · 관계가 다르거나 가릴 수 없는 줄은 꺼 두었습니다 — 같은 사람이면 켜세요.</div>
         ${near.map(p => { const t = trace.get(p.id) || {}, on = met(t), o = on ? t : t.ask; return `<label class="${on ? '' : 'off'}"><input type="checkbox" data-near="${p.id}" ${on ? 'checked' : ''}> 가져오는 <b>${esc(p.name)}</b> ${esc(p.birth || '(생년월일 없음)')}${p.rel ? ' · ' + esc(p.rel) : ''}${p.phone ? ' · ' + esc(p.phone) : ''} ${on ? '=' : '≠'} 이미 있는 ${who(o)}${o.why ? ` — <span class="w">${esc(o.why)}</span>` : ''}${on ? '' : ' → 새 사람으로 넣음'}</label>`; }).join('')}</div>` : ''}
@@ -221,8 +231,13 @@ function previewBundle(sel, b) {
     box.querySelectorAll('[data-near]').forEach(el => { el.onchange = () => { const id = el.dataset.near; if (el.checked) { b.apart.delete(id); b.join.add(id); } else { b.apart.add(id); b.join.delete(id); } draw(); }; });
     box.querySelector('[data-x]').onclick = () => { box.innerHTML = ''; };
     box.querySelector('[data-go]').onclick = async e => {
-      e.target.disabled = true; const r2 = applyBundle(b), done = commit(); Object.assign(S, { hid: null, mid: null, r: null, q: '' }); render();
-      $(sel).innerHTML = `<div class="pv"><b>가져왔습니다.</b> 새 가정 ${r2.houses} · 새로 넣은 사람 ${r2.people}명${r2.filled ? ` · 이미 있어 빈 칸만 채운 사람 ${r2.filled}명` : ''}${r2.joined ? ` · 가족에게 합친 사람 ${r2.joined}명` : ''}${r2.merged ? ` · 합쳐져 없어진 가정 ${r2.merged}` : ''}${r2.visits ? ` · 심방 기록 ${r2.visits}건` : ''}</div>`;
+      e.target.disabled = true; const r2 = applyBundle(b); let np = 0;
+      if (b.photos && b.photos.size) {   // 한글 파일의 사진: 사진이 없는 카드에만 넣는다
+        reindex(); e.target.textContent = '사진을 넣는 중…';
+        for (const [pid, im] of b.photos) { const p = IDX.person.get(r2.ids.get(pid)); if (!p || p.photo) continue; const data = await hwpPhotoData(im); if (!data) continue; p.photo = Date.now().toString(36) + (np++).toString(36); PHOTO.put(p.id, p.photo, data); Store.photoQueue(p.id, data); }
+      }
+      const done = commit(); Object.assign(S, { hid: null, mid: null, r: null, q: '' }); render();
+      $(sel).innerHTML = `<div class="pv"><b>가져왔습니다.</b> 새 가정 ${r2.houses} · 새로 넣은 사람 ${r2.people}명${r2.filled ? ` · 이미 있어 빈 칸만 채운 사람 ${r2.filled}명` : ''}${r2.joined ? ` · 가족에게 합친 사람 ${r2.joined}명` : ''}${r2.merged ? ` · 합쳐져 없어진 가정 ${r2.merged}` : ''}${np ? ` · 사진 ${np}장` : ''}${r2.visits ? ` · 심방 기록 ${r2.visits}건` : ''}</div>`;
       if (await done) toast('가져왔습니다.');
     };
   };

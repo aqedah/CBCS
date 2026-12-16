@@ -43,12 +43,12 @@ h1,h2,h3,p{margin:0}
 .side button.on{background:var(--c);color:#fff}.side button.on::before{background:#fff}
 .side button:not(.on):hover{background:#f1f1ec}
 .side button:focus-visible{outline:2px solid var(--c);outline-offset:1px}
-/* 가족사항에서 반대쪽 가족: 왼쪽에 그쪽 색 띠 */
-.fam tbody tr.xs-e td:first-child{box-shadow:inset 4px 0 0 #a8521a}
-.fam tbody tr.xs-a td:first-child{box-shadow:inset 4px 0 0 #2f6f3a}
-/* 찾기: 반대쪽에서 찾은 것을 가르는 줄 */
-.xside{margin:10px 0 2px;padding:7px 12px;font-size:12px;font-weight:600;color:#fff;border-radius:6px}
-.xside.e{background:#a8521a}.xside.a{background:#2f6f3a}
+/* 반대쪽은 색이 아니라 글자로 알린다 — 초록과 주황을 한 화면에 섞지 않는다(두 색이 함께 보이는 곳은 위의 단추뿐)
+   가족사항에서 반대쪽 가족: 맨 끝 칸의 꼬리표 "교육부" / "장년부".  찾기에서 반대쪽에서 찾은 것: 가르는 줄 */
+.tag.side{background:#fff;border:1px solid var(--line);color:var(--muted)}
+.fam td.x{overflow:hidden}   /* 꼬리표가 칸보다 넓어도 표 아래에 가로 스크롤 막대가 생기지 않게(막대가 생기면 그 아래가 밀린다) */
+.fam td.x .tag{font-size:10.5px;padding:0 4px;letter-spacing:-.02em}
+.xside{margin:10px 12px 2px;padding:6px 10px;font-size:12px;font-weight:600;color:var(--label);background:var(--line-soft);border-radius:6px}
 .tabs{display:flex;gap:2px;height:100%}
 .tab{display:flex;align-items:center;gap:7px;padding:0 14px;border:0;background:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tab svg{width:17px;height:17px;flex:none}
@@ -89,6 +89,9 @@ h1,h2,h3,p{margin:0}
 .list-head{padding:14px 14px 8px;border-bottom:1px solid var(--line-soft)}
 .search{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);outline:none}
 .search:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 2px var(--accent-soft)}
+.list-top{display:flex;gap:8px;align-items:center}
+.list-top .search{flex:1;min-width:0;width:auto;padding-left:10px;padding-right:8px}
+.list-top .seg button{padding:6px 10px}
 .list-tools{display:flex;gap:8px;margin-top:8px}
 .list-tools select,.filters select,.filters input,.bulk select,.bulk input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:0}
 .list-tools select{flex:1}
@@ -319,9 +322,13 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .pv-all tr.hd td{border-top:2px solid var(--line)}
 .pv-all thead th{position:sticky;top:0;background:var(--tint)}
 #r-table tr.grp td{border-top:2px solid var(--line)}
-.acc{width:100%;border-collapse:collapse;font-size:13px}
-.acc th,.acc td{border:1px solid var(--line-soft);padding:6px 9px;text-align:left}
-.acc th{background:var(--tint);font-weight:500}
+.acc{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.acc span{border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:#fff}
+.acc b{color:var(--label);margin-right:3px}
+.pstack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.how{margin-top:10px;font-size:13px}
+.how summary{cursor:pointer;color:var(--muted)}
+.how .steps{margin:8px 0 0}
 .bulk .only{color:#7a5a12;font-weight:500;margin-right:6px}
 .bulk{background:var(--warn-soft);border:1px solid #e6d9b3;border-radius:10px;padding:8px 12px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .sheet{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px 10px 0 0}

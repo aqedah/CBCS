@@ -89,7 +89,9 @@ function reindex() {
   DB.houses.forEach(h => { house.set(h.id, h); fam.set(h.id, []); });
   DB.people.forEach(p => { person.set(p.id, p); if (!fam.has(p.hid)) fam.set(p.hid, []); fam.get(p.hid).push(p); });
   (DB.shadows || []).forEach(p => { if (fam.has(p.hid)) fam.get(p.hid).push(p); });   // 부서 계정: 볼 수 없는 가족의 요약(가족사항 줄로만 보인다). DB.people에는 없다
-  fam.forEach(a => a.sort((x, y) => (x.ord || 0) - (y.ord || 0)));
+  /* 가족사항의 순서: 세대주 → 배우자 → 나머지는 태어난 순서(생년월일이 없는 사람은 그 뒤에, 적힌 순서대로). 가져온 자료든 손으로 적은 카드든 같은 순서로 보인다 */
+  const rank = p => (p.rel === '세대주' ? 0 : REL_SPOUSE.includes(p.rel) ? 1 : 2);
+  fam.forEach(a => a.sort((x, y) => rank(x) - rank(y) || (rank(x) < 2 ? 0 : (x.birth ? 0 : 1) - (y.birth ? 0 : 1) || (x.birth && y.birth ? (x.birth < y.birth ? -1 : x.birth > y.birth ? 1 : 0) : 0)) || (x.ord || 0) - (y.ord || 0)));
   DB.visits.forEach(v => { if (!vis.has(v.hid)) vis.set(v.hid, []); vis.get(v.hid).push(v); });
   vis.forEach(a => a.sort((x, y) => ((x.date || '9') < (y.date || '9') ? -1 : (x.date || '9') > (y.date || '9') ? 1 : 0)));   // 종이 심방카드처럼 오래된 것부터
   IDX = { fam, house, person, vis };

@@ -484,16 +484,19 @@ def run(pw):
     # 부모 + 자녀 가정: 교육부 쪽에서 자녀의 카드 → 가족사항의 부모 줄에 초록 띠 → 누르면 장년부 쪽으로 넘어간다
     kid = ev("(p => { openHouse(p.hid, p.id); return [p.id, p.hid, famOf(p.hid).find(x => x.dept === '장년부').id]; })(DB.people.find(p => p.dept === '초등부' && p.status === '재적' && famOf(p.hid).some(x => x.dept === '장년부' && x.status === '재적')))")
     page.wait_for_function("id => S.mid === id && !!document.querySelector('.card.ro')", arg=kid[0])
-    band = ev("[...document.querySelectorAll('.fam tbody tr[data-mid]')].map(tr => [IDX.person.get(tr.dataset.mid).dept === '장년부', tr.classList.contains('xs-a'), tr.classList.contains('xs-e')])")
-    ok('가족사항에서 반대쪽(장년부) 가족은 초록 띠로 알아본다', ev('S.side') == 'e' and all(x[0] == x[1] and not x[2] for x in band) and any(x[1] for x in band) and '초록 띠는 장년부 소속' in page.inner_text('.famfoot'), band)
+    TAGS = "[...document.querySelectorAll('.fam tbody tr[data-mid]')].map(tr => [sideOf(IDX.person.get(tr.dataset.mid)), (tr.querySelector('.tag.side') || {}).textContent || ''])"
+    band = ev(TAGS)
+    ok('가족사항에서 반대쪽(장년부) 가족은 맨 끝 칸의 글자 꼬리표로 알아본다(색을 섞지 않는다)', ev('S.side') == 'e' and all(x[1] == ('장년부' if x[0] == 'a' else '') for x in band) and any(x[1] for x in band) and '"장년부"라고 표시된 가족은' in page.inner_text('.famfoot') and ev("getComputedStyle(document.querySelector('.tag.side')).backgroundColor") == 'rgb(255, 255, 255)', band)
     page.click('.fam tbody tr[data-mid="%s"]' % kid[2])
     page.wait_for_function("id => S.mid === id && S.side === 'a'", arg=kid[2])
-    band = ev("[...document.querySelectorAll('.fam tbody tr[data-mid]')].map(tr => [IDX.person.get(tr.dataset.mid).dept !== '장년부', tr.classList.contains('xs-e')])")
-    ok('그 줄을 누르면 그 사람의 카드로 가면서 단추와 색이 따라간다(색 = 지금 보는 카드의 쪽)', ev(SIDE) == ['a', False, '장년부', '#2f6f3a'] and all(x[0] == x[1] for x in band) and any(x[1] for x in band) and '주황 띠는 교육부 소속' in page.inner_text('.famfoot') and page.locator('#list-body .li.on').count() == 1, (ev(SIDE), band))
+    band = ev(TAGS)
+    ok('그 줄을 누르면 그 사람의 카드로 가면서 단추와 색이 따라간다(색 = 지금 보는 카드의 쪽)', ev(SIDE) == ['a', False, '장년부', '#2f6f3a'] and all(x[1] == ('교육부' if x[0] == 'e' else '') for x in band) and any(x[1] for x in band) and '"교육부"라고 표시된 가족은' in page.inner_text('.famfoot') and page.locator('#list-body .li.on').count() == 1, (ev(SIDE), band))
+    g = ev("(() => { const r = s => document.querySelector(s).getBoundingClientRect(), q = r('#q'), m = r('#seg-mode'); return [Math.abs((q.top + q.bottom) - (m.top + m.bottom)) < 4, q.right <= m.left, document.querySelector('#q').placeholder, document.querySelector('#q').scrollWidth <= document.querySelector('#q').clientWidth + 1]; })()")
+    ok('찾기 칸과 가정 | 사람 단추가 한 줄에 있고, 흐린 안내 글이 잘리지 않는다', g == [True, True, '이름·번호·전화·주소', True], g)
     # 찾기는 반대쪽에서도 찾아 따로 보여 준다
     nm_kid = ev("(p => p.name)(DB.people.find(p => p.dept === '청년부' && p.status === '재적' && famOf(p.hid).every(x => x.dept !== '장년부') && DB.people.filter(x => x.name === p.name).length === 1))")
     page.fill('#q', nm_kid)
-    page.wait_for_selector('#list-body .xside.e')
+    page.wait_for_selector('#list-body .xside')
     x = [page.inner_text('#list-body .xside'), page.inner_text('#list-body .empty-s'), page.locator('#list-body .xside ~ .li').count(), page.inner_text('#list-count')]
     page.click('#list-body .xside ~ .li')
     page.wait_for_function("() => S.side === 'e' && !!document.querySelector('.card.ro')")
@@ -819,7 +822,7 @@ def run(pw):
     page.click('[data-act="d-lists"]')
     ok('고르는 목록 고치기(설정)', toast('목록을 저장했습니다') and ev("DB.lists.depts.includes('새가족부')") and ev("S.view") == 'set')
     page.click('.tab[data-view="data"]')
-    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '교육부 명단 옮겨 오기', '엑셀 명단 가져오기', '청지기 자료 가져오기', '가정 합치기 도우미', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
+    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '교육부 명단 옮겨 오기', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '청지기 자료 가져오기', '가정 합치기 도우미', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
     bpath = TMP / 'backup.json'
@@ -1089,7 +1092,7 @@ def run(pw):
     toast('가져왔습니다')
     ok('… 저장한 결과도 같다', snap() == [n0[0] - 1, n0[1], n0[2]] and ev("famOf(DB.people.find(p => p.name === '검아빠').hid).map(p => p.name + ':' + p.rel).join(' ')") == '검아빠:세대주 검막내:아들' and '합쳐져 없어진 가정 1' in page.inner_text('#pv-xls'))
     r = ev("""(async () => { const p = DB.people.find(x => x.name === '검세딸'), to = DB.people.find(x => x.name === '검세집' && x.birth.startsWith('1970')); const before = p.note; await movePerson(p.id, to.hid); return [before, p.note, famOf(to.hid).map(x => x.name).join(' ')]; })()""")
-    ok('따로 둔 가족을 가정으로 옮기면 기타 칸의 "어느 가정인지 확인 필요" 꼬리표가 떨어진다', '확인 필요' in r[0] and '확인 필요' not in r[1] and '세대주 검세집' not in r[1] and r[2] == '검세집 검확딸 검세딸', r)
+    ok('따로 둔 가족을 가정으로 옮기면 기타 칸의 "어느 가정인지 확인 필요" 꼬리표가 떨어진다', '확인 필요' in r[0] and '확인 필요' not in r[1] and '세대주 검세집' not in r[1] and r[2] == '검세집 검세딸 검확딸', r)   # 가족사항은 세대주 다음에 나이순(2000년생이 2001년생보다 먼저)
 
     section('예전 교적 엑셀 — 파일(.xlsx, "전체" 시트, 날짜 칸)')
     try:
@@ -1260,6 +1263,92 @@ def run(pw):
     ok('어느 카드를 남길지 묻는다(생년월일 · 소속 · 상태 · 휴대폰으로 가려 본다)', len(labs) == 3 and '1990-01-01' in labs[0] and '재적' in labs[0] and '1990-01-10' in labs[1] and '제적' in labs[1] and labs[2] == '취소' and toast('2장을 한 장으로 합쳤습니다'), labs)
     r = ev("DB.people.filter(p => p.name === '겹침이름').map(p => [p.birth, p.phone, p.faith, p.status, p.note, DB.visits.filter(v => v.hid === p.hid).map(v => v.text).join()])")
     ok('남긴 카드가 우선, 빈 칸만 채우고, 다른 생년월일 · 휴대폰은 기타에, 심방 기록은 따라온다', r == [['1990-01-01', '010-0000-7001', '세례', '재적', '첫 카드 / 둘째 카드 / 합친 카드: 생년월일 1990-01-10, 휴대폰 010-0000-7002', '둘째 카드의 심방']] and counts()['p'] == c1['p'] - 1 and counts()['h'] == c1['h'] - 1, (r, counts(), c1))
+
+    section('주일학교 학생 명단(한글 파일 .hwpx · .hwp) 가져오기 — 양식 그대로, 사진까지')
+    import struct
+    import zipfile
+    import zlib
+    def mkpng(w, h, rgb):   # 시험용 작은 사진(단색)
+        raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(h))
+        ch = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
+        return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
+    def mkform(name, sex, birth, tel, hobby, school, faith, addr, memo, fam, pic=False):   # 주일학교 양식의 표 한 개: [줄, 칸, 칸 합침, 줄 합침, 글, 사진]
+        c = [[0, 0, 1, 1, '이    름'], [0, 1, 1, 1, name], [0, 2, 1, 1, '성 별'], [0, 3, 1, 1, sex], [0, 4, 1, 1, '생년월일'], [0, 5, 1, 1, birth], [0, 6, 1, 5, '' if pic else '(사진)', pic],
+             [1, 0, 1, 1, '핸 드 폰'], [1, 1, 1, 1, tel], [1, 2, 1, 1, '취  미'], [1, 3, 3, 1, hobby], [2, 0, 1, 1, '학    교'], [2, 1, 1, 1, school], [2, 2, 1, 1, '신급'], [2, 3, 3, 1, faith],
+             [3, 0, 1, 1, '주    소'], [3, 1, 5, 1, addr], [4, 0, 1, 1, '상담내용\n(참고사항)'], [4, 1, 5, 1, memo],
+             [5, 0, 1, 1 + max(3, len(fam)), '가 족 사 항'], [5, 1, 1, 1, '이 름'], [5, 2, 1, 1, '관 계'], [5, 3, 1, 1, '생년월일'], [5, 4, 1, 1, '교회명(직분)'], [5, 5, 2, 1, '기  타']]
+        for i in range(max(3, len(fam))):
+            f = fam[i] if i < len(fam) else ['', '', '', '', '']
+            c += [[6 + i, 1, 1, 1, f[0]], [6 + i, 2, 1, 1, f[1]], [6 + i, 3, 1, 1, f[2]], [6 + i, 4, 1, 1, f[3]], [6 + i, 5, 2, 1, f[4]]]
+        return [x + [False] if len(x) == 5 else x for x in c]
+    xesc = lambda v: v.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    def mkhwpx(title, forms, img):   # .hwpx: 압축 파일 안의 XML
+        tc = lambda r, c, cs, rs, tx, pic: '<hp:tc><hp:subList>' + ''.join('<hp:p><hp:run>%s<hp:t>%s</hp:t></hp:run></hp:p>' % ('<hp:pic><hc:img binaryItemIDRef="image1"/></hp:pic>' if pic and i == 0 else '', xesc(line)) for i, line in enumerate(tx.split('\n'))) + '</hp:subList><hp:cellAddr colAddr="%d" rowAddr="%d"/><hp:cellSpan colSpan="%d" rowSpan="%d"/></hp:tc>' % (c, r, cs, rs)
+        tbl = lambda cells: '<hp:p><hp:run><hp:tbl>' + ''.join('<hp:tr>' + ''.join(tc(*x) for x in cells if x[0] == r) + '</hp:tr>' for r in sorted({x[0] for x in cells})) + '</hp:tbl></hp:run></hp:p>'
+        sec = '<?xml version="1.0" encoding="UTF-8"?><hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core"><hp:p><hp:run><hp:t>%s</hp:t></hp:run></hp:p>%s</hs:sec>' % (xesc(title), ''.join(tbl(f) for f in forms))
+        path = TMP / 'students.hwpx'
+        with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('mimetype', 'application/hwp+zip')
+            z.writestr('Contents/content.hpf', '<?xml version="1.0" encoding="UTF-8"?><opf:package xmlns:opf="http://www.idpf.org/2007/opf/"><opf:manifest><opf:item id="image1" href="BinData/image1.png" media-type="image/png" isEmbeded="1"/></opf:manifest></opf:package>')
+            z.writestr('Contents/section0.xml', sec)
+            z.writestr('BinData/image1.png', img)
+        return str(path)
+    AD = '가상시 한글로 1'
+    f1 = mkform('한글하나', '남', '2015.03.07 (만 11세)', '010) 0000-9001', '축구', '가상초 4학년', '유아세례', AD, '간식 선택에 주의', [['한글아빠', '부', '1985.OO.OO', '집사', ''], ['한글엄마', '모', '', '', '등록 안 하심'], ['한글맏이', '누나', '', '', '중고등부'], ['한글두리', '제', '', '', '']], pic=True)
+    f2 = mkform('한글두리', '남', '2017.OO.OO', '', '', '', '', AD, '', [['한글아빠', '부', '', '', ''], ['한글엄마', '모', '', '', ''], ['한글하나', '형', '', '', '']])
+    f0 = mkform('', '', '', '', '', '', '', '', '', [])
+    c1 = counts()
+    page.click('.tab[data-view="data"]')
+    page.set_input_files('#d-hwp', mkhwpx('가상교회 초등부 학생 명단', [f1, f2, f0], mkpng(40, 30, (200, 120, 60))))
+    page.wait_for_selector('#pv-hwp [data-go]')
+    pv = page.inner_text('#pv-hwp')
+    ok('.hwpx: 학생 표를 양식 그대로 읽는다 — 형제는 한 가정으로, 빈 표는 건너뛰고, 제목에서 부서를 안다', '1가정 · 5명' in pv and '새 가정 1 · 새로 넣는 사람 5명' in pv and '사진 1장' in pv and '이름이 비어 있는 표 1개는 건너뛰었습니다' in pv and '나이로 소속을 정했습니다' not in pv, pv[:260])
+    page.click('#pv-hwp [data-go]')
+    toast('가져왔습니다')
+    FAM = "(n => famOf(DB.people.find(p => p.name === n).hid).map(p => [p.name, p.rel, p.sex, p.birth, p.status, p.dept, p.office, p.phone, p.hobby, p.job, p.faith, p.note]))('한글하나')"
+    r = ev(FAM)
+    ok('… 칸마다 제자리에: 관계는 세대주 기준으로 바꾸고, 가족 줄은 직분이 적힌 분만 재적', r == [['한글아빠', '세대주', '남', '1985', '재적', '장년부', '집사', '', '', '', '', ''], ['한글엄마', '배우자', '여', '', '비교인', '', '', '', '', '', '', '등록 안 하심'],
+        ['한글하나', '아들', '남', '2015-03-07', '재적', '초등부', '', '010-0000-9001', '축구', '가상초 4학년', '유아세례', '간식 선택에 주의'], ['한글두리', '아들', '남', '2017', '재적', '초등부', '', '', '', '', '', ''], ['한글맏이', '딸', '여', '', '비교인', '', '', '', '', '', '', '중고등부']]
+        and ev("IDX.house.get(DB.people.find(p => p.name === '한글하나').hid).address") == AD and counts()['p'] == c1['p'] + 5 and counts()['h'] == c1['h'] + 1, r)
+    ph = ev("(async () => { const p = DB.people.find(x => x.name === '한글하나'), d = await photoData(p), im = new Image(); im.src = d; await im.decode(); return [!!p.photo, d.slice(0, 23), im.naturalWidth, im.naturalHeight, DB.people.filter(x => x.photo && x.name.startsWith('한글')).length]; })()")
+    ok('… 사진도 함께 들어간다(세로 3:4로 맞춰서)', ph == [True, 'data:image/jpeg;base64,', 360, 480, 1], ph)
+    page.set_input_files('#d-hwp', str(TMP / 'students.hwpx'))
+    page.wait_for_selector('#pv-hwp [data-go]')
+    ok('같은 파일을 다시 가져와도 늘지 않는다', '새 가정 0 · 새로 넣는 사람 0명' in page.inner_text('#pv-hwp .pv-res'), page.inner_text('#pv-hwp .pv-res'))
+    page.click('#pv-hwp [data-x]')
+    # .hwp(묶음 파일 안의 눌러 담은 레코드): 같은 양식을 이 형식으로 지어서 읽힌다 — 누나의 표(사진 포함)
+    f3 = mkform('한글맏이', '여', '2010.05.05', '', '', '가상중 1학년', '', AD, '', [['한글아빠', '부', '', '', ''], ['한글엄마', '모', '', '', ''], ['한글하나', '제', '', '', '']], pic=True)
+    hwp_bytes = ev("""async ([title, cells, png]) => {
+      const X = await loadXLSX(), C = X.CFB, U = C.utils, z = n => new Array(n).fill(0), u16 = n => [n & 255, n >> 8];
+      const rec = (tag, lv, d) => { const n = d.length, h = (tag | (lv << 10) | (Math.min(n, 0xfff) << 20)) >>> 0, a = [h & 255, (h >>> 8) & 255, (h >>> 16) & 255, h >>> 24]; if (n >= 0xfff) a.push(n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24); return a.concat(d); };
+      const txt = s => [...s].flatMap(ch => u16(ch.charCodeAt(0))).concat([13, 0]);
+      const para = (lv, s, pre) => rec(66, lv, z(22)).concat(rec(67, lv + 1, (pre || []).concat(txt(s))));
+      const picRec = z(71).concat(u16(1), z(10));
+      let body = para(0, title).concat(rec(71, 1, [0x20, 0x6c, 0x62, 0x74].concat(z(42))), rec(77, 2, z(28)));
+      cells.forEach(([r, c, cs, rs, tx, pic]) => {
+        body = body.concat(rec(72, 2, [1, 0, 0, 0, 32, 0, 0, 5].concat(u16(c), u16(r), u16(cs), u16(rs), z(31))));
+        tx.split('\\n').forEach((line, i) => { body = body.concat(para(2, line, pic && i === 0 ? [11, 0].concat(z(12), [11, 0]) : null)); });
+        if (pic) body = body.concat(rec(71, 3, [0x20, 0x6f, 0x73, 0x67].concat(z(40))), rec(76, 4, z(20)), rec(85, 5, picRec));
+      });
+      const head = z(256); [...'HWP Document File'].forEach((ch, i) => { head[i] = ch.charCodeAt(0); }); head[32] = 0; head[33] = 1; head[34] = 1; head[35] = 5; head[36] = 1;   // 눌러 담음
+      const def = a => U._deflateRaw(new Uint8Array(a)), cfb = U.cfb_new();
+      U.cfb_add(cfb, '/FileHeader', new Uint8Array(head));
+      U.cfb_add(cfb, '/DocInfo', def(rec(18, 0, [1, 0, 1, 0, 3, 0].concat(txt('png').slice(0, 6)))));
+      U.cfb_add(cfb, '/BodyText/Section0', def(body));
+      U.cfb_add(cfb, '/BinData/BIN0001.png', def(png));
+      return Array.from(new Uint8Array(C.write(cfb, { type: 'array' })));
+    }""", ['가상교회 중고등부 학생 명단', f3, list(mkpng(30, 60, (60, 120, 200)))])
+    page.set_input_files('#d-hwp', files=[{'name': 'students.hwp', 'mimeType': 'application/x-hwp', 'buffer': bytes(hwp_bytes)}])
+    page.wait_for_selector('#pv-hwp [data-go]')
+    pv = page.inner_text('#pv-hwp')
+    ok('.hwp: 같은 양식을 읽는다 — 이미 있는 가족을 찾아 그 가정으로, 사진도 읽는다', '새 가정 0 · 새로 넣는 사람 0명' in pv and '사진 1장' in pv and '같은 사람인지 확인해 주세요 (4명)' in pv and '한글맏이' in pv, pv[:300])
+    page.click('#pv-hwp [data-go]')
+    toast('가져왔습니다')
+    r = ev("(n => famOf(DB.people.find(p => p.name === n).hid).map(p => [p.name, p.rel, p.birth, p.status, p.dept, p.job, !!p.photo]))('한글하나')")
+    ok('가족 줄로만 적혀 있던 누나(비교인)가 자기 부서 명단으로 들어오면 재적이 되고, 가족사항은 세대주 · 배우자 · 나이순', r == [['한글아빠', '세대주', '1985', '재적', '장년부', '', False], ['한글엄마', '배우자', '', '비교인', '', '', False], ['한글맏이', '딸', '2010-05-05', '재적', '중고등부', '가상중 1학년', True], ['한글하나', '아들', '2015-03-07', '재적', '초등부', '가상초 4학년', True], ['한글두리', '아들', '2017', '재적', '초등부', '', False]] and counts()['p'] == c1['p'] + 5, r)
+    ok('기타 칸은 없는 내용만 덧붙인다(가족 줄에 적혀 있던 메모가 지워지지 않는다)', ev("DB.people.find(p => p.name === '한글맏이').note") == '중고등부')
+    page.set_input_files('#d-hwp', files=[{'name': 'memo.txt', 'mimeType': 'text/plain', 'buffer': b'hello'}])
+    ok('한글 파일이 아니면 알려 준다', toast('한글 파일(.hwp · .hwpx)이 아닙니다'))
 
     section('체험 자료 되돌리기')
     page.click('#demo-reset')
@@ -1481,7 +1570,7 @@ def run(pw):
     ok('서버가 내준 사람은 초등부 3명뿐', sorted(sp) == sorted(P + ids[n] for n in ('부서초등', '초등혼자', '서버첫째')), sp)
     ok('서버가 내준 가정은 초등부 학생이 있는 3집뿐', len([x for x in served if x.startswith(H)]) == 3 and all('초등부' in get(x)['depts'] for x in served if x.startswith(H)))
     ok('심방카드 · 사진 · 예전 명단은 하나도 내려오지 않는다', not [x for x in served if x.startswith(V) or x.startswith(PH) or x.startswith('depts/')], [x for x in served if not x.startswith(P) and not x.startswith(H)])
-    ok('부서 계정에는 장년부 | 교육부 단추가 없고 늘 주황이다(다른 쪽이 있다는 표시가 없다)', page.is_hidden('#side') and ev("[S.side, document.body.classList.contains('side-e'), getComputedStyle(document.body).getPropertyValue('--accent').trim(), !!document.querySelector('#f-sub'), document.querySelectorAll('.fam tr.xs-a, .fam tr.xs-e, .xside').length]") == ['e', True, '#a8521a', False, 0] and '장년부' not in page.inner_text('.top'), page.inner_text('.top'))
+    ok('부서 계정에는 장년부 | 교육부 단추가 없고 늘 주황이다(다른 쪽이 있다는 표시가 없다)', page.is_hidden('#side') and ev("[S.side, document.body.classList.contains('side-e'), getComputedStyle(document.body).getPropertyValue('--accent').trim(), !!document.querySelector('#f-sub'), document.querySelectorAll('.fam .tag.side, .xside').length]") == ['e', True, '#a8521a', False, 0] and '장년부' not in page.inner_text('.top'), page.inner_text('.top'))
     ok('위쪽에 어느 계정인지 보이고, 자료 메뉴는 없다', page.inner_text('#who') == '초등부' and not page.is_visible('.tab[data-view="data"]') and page.inner_text('#top-info') == '재적 3명 · 3가정', page.inner_text('#top-info'))
     ok('화면의 사람도 초등부뿐', ev("DB.people.map(p => p.name).sort().join()") == '부서초등,서버첫째,초등혼자' and ev('DB.visits.length') == 0)
     page.fill('#q', '부서')
@@ -1565,7 +1654,7 @@ def run(pw):
     ok('전체 계정은 부서 계정이 고친 것까지 모두 본다', top_all() == '재적 663명 · 658가정' and ev("DB.people.find(p => p.name === '부서초등').phone") == '010-0000-1212' and ev("(IDX.vis.get('%s') || []).length" % fam_hid) == 1 and ev('DB.shadows.length') == 0, page.inner_text('#top-info'))
     ev("id => openHouse(id)", fam_hid)
     page.wait_for_selector('.card.ro')
-    ok('전체 계정의 카드에는 가족의 모든 칸과 심방카드가 있다', ev("[...document.querySelectorAll('.fam tbody tr[data-mid]')].map(tr => tr.querySelectorAll('input')[3].value).join()") == '1982-02-02,2016-03-03,2012-05-05' and '부서 가정 심방' in ev("[...document.querySelectorAll('.vis textarea')].map(t => t.value).join()") and (photo_state() or {}).get('w') == 360)
+    ok('전체 계정의 카드에는 가족의 모든 칸과 심방카드가 있다', ev("[...document.querySelectorAll('.fam tbody tr[data-mid]')].map(tr => tr.querySelectorAll('input')[3].value).join()") == '1982-02-02,2012-05-05,2016-03-03' and '부서 가정 심방' in ev("[...document.querySelectorAll('.vis textarea')].map(t => t.value).join()") and (photo_state() or {}).get('w') == 360)
     menu('이 가정 모두 지우기')
     modal('가정 지우기')
     ok('가정을 지우면 사람 · 심방 · 사진 문서가 함께 지워진다', toast('지웠습니다') and not get(H + fam_hid) and not get(V + fam_hid) and not get(P + ids['부서아빠']) and not get(PH + ids['부서아빠']) and not get(PH + ids['부서초등']))
