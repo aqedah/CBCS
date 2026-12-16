@@ -8,7 +8,8 @@ const COLS = {
   religion: ['종교'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
 };
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
-const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', age1: '', age2: '', q: '' });
+const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', age1: '', age2: '', q: '' });
+const nameKey = p => String(p.name || '').replace(/\s/g, '');
 const PRESETS = {
   all: { label: '전체 명단', cols: ['no', 'name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'cell', 'office', 'faith'], f: {}, sort: ['name', 1] },
   addr: { label: '주소록', cols: ['name', 'phone', 'head', 'address', 'tel', 'mok'], f: {}, sort: ['name', 1] },
@@ -19,13 +20,16 @@ const PRESETS = {
   bday: { label: '이달 생일', cols: ['bday', 'name', 'age', 'dept', 'mok', 'phone'], f: () => ({ bmonth: String(new Date().getMonth() + 1) }), sort: ['bday', 1] },
   gone: { label: '이명·별세·제적', cols: ['status', 'statusDate', 'name', 'sex', 'age', 'statusNote', 'dept'], f: { status: '@gone' }, sort: ['statusDate', -1] },
   todo: { label: '번호 없는 카드', cols: ['name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'office', 'head'], f: { noNo: '1' }, sort: ['name', 1] },
+  same: { label: '같은 이름', cols: ['name', 'birth', 'age', 'sex', 'dept', 'mok', 'status', 'statusDate', 'phone', 'head', 'note'], f: { status: '', dup: '1' }, sort: ['name', 1] },   // 이름이 같은 카드(모든 상태): 같은 사람이면 골라서 한 장으로 합친다
   out: { label: '비교인 가족', cols: ['name', 'head', 'rel', 'sex', 'age', 'religion', 'phone', 'note'], f: { status: '비교인' }, sort: ['name', 1] },
 };
 function setPreset(k) { const p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false }; }
 
 function rosterRows() {
-  const f = S.r.f, mt = matcher(f.q), [sk, dir] = S.r.sort;
+  const f = S.r.f, mt = matcher(f.q), [sk, dir] = S.r.sort, cnt = new Map();
+  if (f.dup) DB.people.forEach(p => { const k = nameKey(p); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); });
   const rows = DB.people.filter(p => {
+    if (f.dup && !(cnt.get(nameKey(p)) > 1)) return false;   // 같은 이름이 둘 이상인 사람만
     if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status && p.status !== f.status) return false;
     if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept))) return false;
     if (f.mok && mokOf(p) !== f.mok) return false;
@@ -56,7 +60,7 @@ function renderRoster() {
   const f = S.r.f, opt = (arr, cur, first, extra = []) => `<option value="">${first}</option>${extra.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('')}${arr.map(v => `<option${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   $('#main').innerHTML = `<div class="page fixed">
     <header class="page-head"><h1>명단</h1><span class="sp"></span><button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
-    <div class="chips-row">${Object.entries(PRESETS).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
+    <div class="chips-row">${Object.entries(PRESETS).filter(([k]) => k !== 'same' || ME.all).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@gone', '떠난 분 모두']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
@@ -88,18 +92,20 @@ function renderRoster() {
 function drawRoster() {
   const rows = rosterRows(), cols = S.r.cols, [sk, dir] = S.r.sort, CAP = 1500;
   $('#r-table').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="r-all" aria-label="모두 고르기" ${rows.length && rows.every(p => S.r.picked.has(p.id)) ? 'checked' : ''}></th>${cols.map(k => `<th data-act="r-sort" data-k="${k}" class="${sk === k ? 's' + (dir < 0 ? ' d' : '') : ''}">${COLS[k][0]}</th>`).join('')}</tr></thead>
-  <tbody>${rows.slice(0, CAP).map(p => `<tr><td class="ck"><input type="checkbox" data-pick="${p.id}" aria-label="${esc(p.name)} 고르기" ${S.r.picked.has(p.id) ? 'checked' : ''}></td>${cols.map(k => (k === 'name' ? `<td><button class="lk" data-act="r-open" data-hid="${p.hid}" data-mid="${p.id}">${esc(p.name)}</button></td>` : `<td>${esc(colVal(p, k))}</td>`)).join('')}</tr>`).join('')}</tbody>`;
+  <tbody>${rows.slice(0, CAP).map((p, i) => `<tr${S.r.f.dup && i && nameKey(rows[i - 1]) !== nameKey(p) ? ' class="grp"' : ''}><td class="ck"><input type="checkbox" data-pick="${p.id}" aria-label="${esc(p.name)} 고르기" ${S.r.picked.has(p.id) ? 'checked' : ''}></td>${cols.map(k => (k === 'name' ? `<td><button class="lk" data-act="r-open" data-hid="${p.hid}" data-mid="${p.id}">${esc(p.name)}</button></td>` : `<td>${esc(colVal(p, k))}</td>`)).join('')}</tr>`).join('')}</tbody>`;
   const m = rows.filter(p => p.sex === '남').length, w = rows.filter(p => p.sex === '여').length;
   $('#r-foot').innerHTML = rows.length ? `<b>${rows.length}명</b> (남 ${m} · 여 ${w}${rows.length - m - w ? ` · 성별 빈 칸 ${rows.length - m - w}` : ''}) · ${new Set(rows.map(p => p.hid)).size}가정${rows.length > CAP ? ` · 화면에는 ${CAP}명까지만 보입니다(인쇄·엑셀에는 모두 들어갑니다)` : ''}` : '조건에 맞는 사람이 없습니다.';
   drawBulk();
 }
+/* 고른 카드가 둘 이상이고 모두 같은 이름이면 한 장으로 합칠 수 있다(전체 계정) */
+const canMerge = () => { const ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean); return ME.all && ps.length > 1 && new Set(ps.map(nameKey)).size === 1; };
 const BULK = { dept: '소속', mok: '목장', cell: '셀', office: '직분', faith: '신급', status: '상태' };
 function drawBulk() {
   const el = $('#r-bulk'), n = S.r.picked.size; el.hidden = !n; if (!n) return;
   const k = S.r.bulkKey || 'mok', lists = { dept: DB.lists.depts, office: DB.lists.offices, faith: DB.lists.faiths, status: STATUSES };
   el.innerHTML = `<b>${n}명 고름</b><span class="only">명단 인쇄 · 엑셀은 고른 ${n}명만, 교적 카드는 고른 사람의 카드(가족사항 포함)만 나갑니다.</span><span>한꺼번에 바꾸기:</span><select id="bk-key" aria-label="바꿀 칸">${Object.entries(BULK).map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${lists[k] ? `<select id="bk-val" aria-label="바꿀 값">${k === 'status' ? '' : '<option value="">(비움)</option>'}${lists[k].map(v => `<option>${esc(v)}</option>`).join('')}</select>` : `<input id="bk-val" list="bk-dl" placeholder="새 값" aria-label="바꿀 값" autocomplete="off"><datalist id="bk-dl">${[...new Set(DB.people.map(p => (k === 'mok' ? mokOf(p) : cellOf(p))).filter(Boolean))].sort(ko).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`}
-    <button class="btn sm primary" data-act="r-bulk">바꾸기</button><button class="btn sm ghost" data-act="r-unpick">고르기 풀기</button>`;
+    <button class="btn sm primary" data-act="r-bulk">바꾸기</button>${canMerge() ? '<button class="btn sm" data-act="r-merge">한 장으로 합치기</button>' : ''}<button class="btn sm ghost" data-act="r-unpick">고르기 풀기</button>`;
   $('#bk-key').onchange = e => { S.r.bulkKey = e.target.value; drawBulk(); };
 }
 /* 인쇄 · 엑셀 · 교적 카드로 나갈 사람: 표에서 고른(체크한) 사람이 있으면 그 사람들만, 없으면 지금 명단 전부 */
@@ -123,6 +129,13 @@ Object.assign(ACT, {
   'r-cols': () => { S.r.colsOpen = !S.r.colsOpen; $('#r-cols').hidden = !S.r.colsOpen; },
   'r-open': el => openHouse(el.dataset.hid, el.dataset.mid),
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },
+  'r-merge': async () => {
+    if (!canMerge()) return; const ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean);
+    const line = p => [p.birth || '생년월일 없음', [p.dept, mokOf(p)].filter(Boolean).join(' '), p.status + (p.statusDate ? ' ' + p.statusDate : ''), p.phone].filter(Boolean).join(' · ');
+    const keep = await ask(`${ps[0].name} — 어느 카드를 남길까요?`, `<p>고른 ${ps.length}장을 한 장으로 합칩니다. <b>남기는 카드에 적힌 것이 우선</b>이고, 그 카드의 빈 칸만 다른 카드에서 채웁니다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둡니다. 나머지 카드는 지워집니다(가족과 심방 기록은 남습니다).</p>`, [...ps.map(p => ({ label: line(p), val: p.id })), { label: '취소', cls: 'ghost', val: null }]);
+    if (!keep) return;
+    const done = await mergePeople(keep, ps.filter(p => p.id !== keep).map(p => p.id)); S.r.picked.clear(); renderRoster(); if (done) toast(`${ps.length}장을 한 장으로 합쳤습니다.`);
+  },
   'r-print': () => { const d = rosterPrint(); printDoc(d.html, d.land); },
   'r-xlsx': () => { const t = rosterTable(); if (!t.rows.length) return toast('받을 명단이 없습니다.', 'bad'); saveSheet(`교적부 ${rosterTitle()} ${today()}`, [t.head, ...t.rows]); },
   'r-cards': async () => {   // 나가는 것이 많으니 늘 무엇이 몇 장 나오는지 보여 주고, 뒷면(심방카드)을 넣을지 고르게 한다

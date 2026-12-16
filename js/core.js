@@ -151,6 +151,28 @@ const youthAge = p => { const a = ageYear(p); return a != null && a >= 19 && a <
 const isDeacon = o => /집사|권사|장로|목사/.test(o || '');   // 집사 임명을 받은 분(안수집사 · 권사 · 장로 · 목사 포함)
 const guessDept = (p, fam, married) => { const a = ageYear(p); if (a == null) return ''; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a <= 39 && !married && !isDeacon(p.office) && !seemsMarried(p, fam) ? '청년부' : ADULT; };
 
+/* 기타 칸 다듬기: " / "로 나눈 토막 가운데 똑같은 것, 다른 토막 안에 낱말째 들어 있는 것을 뺀다.
+   "임원" + "청년부 임원(찬양팀장)" → 뒤의 것만.  "세례"는 "유아세례" 안에 있어도 다른 낱말이라 남긴다. */
+function tidyNote(s) {
+  const parts = String(s || '').split(/\s+\/\s+|\s*\n+\s*/).map(x => x.trim()).filter(Boolean), key = x => x.replace(/\s+/g, ''), W = '0-9A-Za-z가-힣';
+  const inside = (a, b) => key(a).length >= 2 && new RegExp(`(^|[^${W}])${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^${W}])`).test(b);
+  return parts.filter((x, i) => !parts.some((y, j) => j !== i && (key(y) === key(x) ? j < i : inside(x, y)))).join(' / ');
+}
+/* 예전 교육부 명단에는 "부서를 떠남"이 한 가지로 적혀 있다. 교회 전체의 교적에서는 뜻이 갈린다:
+   결혼 · 직분 = 청년부 회원 자격이 끝나 장년부 소속이 된 것(교회를 떠난 것이 아님) → 장년부 · 재적
+   졸업 · 상급 부서 진급 = 윗부서로 올라간 것 → 나이에 맞는 윗부서 · 재적
+   타 교회 = 이명, 그 밖(제적 · 이사 · 기타 · 적히지 않음) = 제적.   재적으로 돌렸으면 true */
+const LEFT_UP = ['결혼', '직분', '졸업', '상급 부서 진급'];
+function leftToChurch(p, kind, reason, date) {
+  const from = p.dept, why = [kind, reason].filter(Boolean).join(' · ');
+  if (!LEFT_UP.includes(kind)) { p.status = kind === '타 교회' ? '이명' : '제적'; p.statusDate = date || ''; p.statusNote = why; return false; }
+  if (kind === '직분' && !p.office) { const m = /^(\S+?)\s*직분/.exec(reason || ''); if (m && isDeacon(m[1])) p.office = m[1]; }
+  if (kind === '결혼' || kind === '직분') p.dept = ADULT;
+  else { const order = ['영유치부', '초등부', '중고등부', '청년부', ADULT], i = order.indexOf(from), g = guessDept(p, [], false); p.dept = g && order.indexOf(g) > i ? g : order[Math.min(i + 1, order.length - 1)]; }
+  p.status = '재적'; p.statusDate = ''; p.statusNote = ''; if (p.dept !== from) { p.group = ''; p.parish = ''; }
+  p.note = tidyNote([p.note, kind === '결혼' && '기혼', `${from}에서 옴${date ? ' ' + date : ''}(${why})`].filter(Boolean).join(' / ')); return true;
+}
+
 /* 고친 것을 저장소(체험: 이 브라우저 / 실제: 서버)에 보낸다. 성공하면 true */
 async function commit() {
   DB.changed = nowISO(); reindex();
@@ -162,7 +184,7 @@ async function commit() {
 
 /* ---------- 화면 상태 · 틀 ---------- */
 const S = { view: 'card', q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
-const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData() };
+const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings() };
 function render() {
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
   VIEWS[S.view]();

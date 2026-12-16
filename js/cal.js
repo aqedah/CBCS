@@ -2,7 +2,7 @@
    구글 캘린더의 일정을 읽어 와서 "보여 주기만" 한다(일정을 고치는 것은 구글 캘린더에서).
    구글 캘린더의 달 보기는 하루에 일정이 많으면 "+N개 더보기"로 접는다 → 여기서는 몇 개든 접지 않고 모두 적는다(칸이 일정만큼 길어진다).
 
-   읽어 오는 길: 캘린더를 볼 수 있는 사람이 자기 구글 계정에 작은 "웹 앱"(calendar-bridge.gs)을 하나 만들어 두고, 그 주소를 "자료 → 월간 계획"에 적는다.
+   읽어 오는 길: 캘린더를 볼 수 있는 사람이 자기 구글 계정에 작은 "웹 앱"(calendar-bridge.gs)을 하나 만들어 두고, 그 주소를 "설정 → 월간 계획"에 적는다.
      · 주소는 서버의 설정 문서(member/main의 cal)에만 있다 — 이 공개 저장소에는 적지 않는다(주소를 아는 사람은 일정 제목을 읽을 수 있다).
      · 보내는 것은 날짜 두 개(from · to)뿐. 교인 자료는 쓰지도 보내지도 않는다.
      · 받는 것은 날짜 · 시각 · 제목뿐. 화면에 넣을 때는 글자로만 넣는다(esc).
@@ -65,7 +65,7 @@ const Cal = {
     return `<section class="mcal" id="mcal" aria-label="월간 계획">${this.head(y, m, `일정 ${n}건 · 하루의 일정을 접지 않고 모두 보여 줍니다`)}
       <table class="mcal-t"><thead><tr>${WD.map((w, i) => `<th${i ? '' : ' class="sun"'}>${w}</th>`).join('')}</tr></thead>
         <tbody>${weeks.map(w => `<tr>${w.map(cell).join('')}</tr>`).join('')}</tbody></table>
-      ${n ? '' : '<div class="hint mcal-foot">이 달에는 캘린더에 적힌 일정이 없습니다.</div>'}${this.source() === 'demo' ? '<div class="hint mcal-foot">체험판의 계획은 지어낸 것입니다. 실제로는 교회의 구글 캘린더에서 읽어 옵니다(자료 → 월간 계획).</div>' : ''}</section>`;
+      ${n ? '' : '<div class="hint mcal-foot">이 달에는 캘린더에 적힌 일정이 없습니다.</div>'}${this.source() === 'demo' ? '<div class="hint mcal-foot">체험판의 계획은 지어낸 것입니다. 실제로는 교회의 구글 캘린더에서 읽어 옵니다(설정 → 월간 계획).</div>' : ''}</section>`;
   },
   wire(box) {
     box.querySelectorAll('[data-cal]').forEach(bt => {
@@ -88,7 +88,7 @@ const Cal = {
     try { const ev = await this.load(y, m, fresh); if (!same()) return; box.innerHTML = this.html(y, m, ev); }
     catch (e) {
       if (!same()) return;
-      box.innerHTML = `<section class="mcal" id="mcal" aria-label="월간 계획">${this.head(y, m, '')}<div class="pv w mcal-err">월간 계획을 읽어 오지 못했습니다. 인터넷을 확인하고 "다시 읽기"를 눌러 주세요.${ME.all ? ' 계속 안 되면 자료 → 월간 계획에서 주소를 다시 확인해 주세요.' : ''}</div></section>`;
+      box.innerHTML = `<section class="mcal" id="mcal" aria-label="월간 계획">${this.head(y, m, '')}<div class="pv w mcal-err">월간 계획을 읽어 오지 못했습니다. 인터넷을 확인하고 "다시 읽기"를 눌러 주세요.${ME.all ? ' 계속 안 되면 설정 → 월간 계획에서 주소를 다시 확인해 주세요.' : ''}</div></section>`;
     }
     box.classList.remove('busy'); this.wire(box);
   },

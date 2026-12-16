@@ -260,6 +260,11 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .xbtn{border:0;background:none;color:var(--muted);width:26px;height:26px;border-radius:6px;font-size:17px;line-height:1;vertical-align:middle}
 .xbtn:hover{background:var(--bad-soft);color:var(--bad)}
 .add{margin-top:8px}
+/* 가족사항 아래 줄(설명 · "+ 가족 줄"): 글이 있든 없든, 보든 고치든 같은 높이 — 그 아래 "소속 · 교적 상태"가 오르내리지 않게 */
+.famfoot{display:flex;align-items:center;gap:10px;height:38px;padding-left:10px;white-space:nowrap;overflow:hidden}
+.famfoot .add,.famfoot .tip{margin:0}
+.famfoot .add{flex:none}
+.famfoot .tip{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .vis{min-width:760px}
 .vis td{vertical-align:top}
 .menu{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(27,26,24,.16);padding:5px;min-width:230px}
@@ -289,11 +294,17 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .pv-near{margin:8px 0;padding:8px 10px;border:1px solid #d9c07a;background:#fffaf0;border-radius:6px;font-size:13px}
 .pv-near label{display:block;padding:3px 0;cursor:pointer}
 .pv-near input{margin-right:6px;vertical-align:-2px}
+.pv-near label.off{color:var(--muted)}
+.pv-near .hint{margin:2px 0 6px}
 .pv-all tr.near td{background:#fffaf0}
 .pv-all{max-height:340px;overflow:auto}
 .pv-all td{padding:0 7px;height:28px;vertical-align:middle;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .pv-all tr.hd td{border-top:2px solid var(--line)}
 .pv-all thead th{position:sticky;top:0;background:var(--tint)}
+#r-table tr.grp td{border-top:2px solid var(--line)}
+.acc{width:100%;border-collapse:collapse;font-size:13px}
+.acc th,.acc td{border:1px solid var(--line-soft);padding:6px 9px;text-align:left}
+.acc th{background:var(--tint);font-weight:500}
 .bulk .only{color:#7a5a12;font-weight:500;margin-right:6px}
 .bulk{background:var(--warn-soft);border:1px solid #e6d9b3;border-radius:10px;padding:8px 12px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .sheet{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px 10px 0 0}

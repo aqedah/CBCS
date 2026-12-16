@@ -177,7 +177,7 @@ function showLogin(msg, busy) {
 }
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
-  $('#who').textContent = DEMO ? '' : ME.label; $('#who').hidden = DEMO; $('.tab[data-view="data"]').hidden = !ME.all;   // 자료(백업 · 가져오기 · 모두 지우기)는 전체 계정만
+  $('#who').textContent = DEMO ? '' : ME.label; $('#who').hidden = DEMO; $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all;   // 자료(백업 · 가져오기 · 모두 지우기)는 전체 계정만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   PHOTO.clear(); topInfo(); render();
 }
