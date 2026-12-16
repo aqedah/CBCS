@@ -72,9 +72,9 @@ let IDX = { fam: new Map(), house: new Map(), person: new Map(), vis: new Map() 
 const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', photo: '' });
 const H0 = () => ({ id: uid(), address: '', tel: '', housing: '', updated: nowISO() });
 const V0 = hid => ({ id: uid(), hid, date: '', by: '', bible: '', hymn: '', text: '', pray: '' });
-function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], backupAt: '', changed: '' }; }
+function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], backupAt: '', cal: '', changed: '' }; }
 function fixDB(d) {
-  d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회';
+  d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회'; d.cal = typeof d.cal === 'string' ? d.cal : '';
   d.lists = Object.assign(clone(LISTS0), d.lists || {}); for (const k in d.lists) if (!LISTS0[k]) delete d.lists[k];
   ['houses', 'people', 'visits'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];
   const p0 = P0(), v0 = V0('');

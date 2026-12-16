@@ -22,7 +22,7 @@ const houseDoc = hid => {
   return { address: h.address || '', tel: h.tel || '', housing: h.housing || '', updated: h.updated || '', depts: [...new Set(f.map(p => p.dept).filter(Boolean))].sort(),
     fam: f.map(p => ({ id: p.id, ord: p.ord || 0, name: p.name || '', rel: p.rel || '', phone: p.phone || '', dept: p.dept || '', status: p.status || '재적' })) };
 };
-const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '' });
+const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '', cal: DB.cal || '' });   // cal: 월간 계획을 읽어 오는 주소(js/cal.js)
 const photoIds = () => new Map(DB.people.filter(p => p.photo).map(p => [p.id, p.dept || '']));
 
 const LocalStore = {
@@ -86,7 +86,7 @@ const FireStore = {
   soon() { clearTimeout(this.timer); this.timer = setTimeout(() => { this.rebuild(); refreshView(); }, 0); },
   rebuild() {
     const m = this.rawM;
-    if (m) { DB.church = m.church || DB.church; DB.lists = Object.assign(clone(LISTS0), m.lists || {}); for (const k in DB.lists) if (!LISTS0[k]) delete DB.lists[k]; DB.backupAt = m.backupAt || ''; }
+    if (m) { DB.church = m.church || DB.church; DB.lists = Object.assign(clone(LISTS0), m.lists || {}); for (const k in DB.lists) if (!LISTS0[k]) delete DB.lists[k]; DB.backupAt = m.backupAt || ''; DB.cal = typeof m.cal === 'string' ? m.cal : ''; }
     const people = [], houses = [], visits = [], shadows = [], hs = new Set(), old = new Set();
     this.rawP.forEach((d, id) => people.push(Object.assign(P0(), d, { id })));
     this.rawH.forEach((d, id) => {
@@ -189,7 +189,7 @@ async function enter() {
     showLogin(c === 'permission-denied' ? '로그인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 Firebase에 새 규칙(firestore.rules)을 올려야 합니다.' : '자료를 불러오지 못했습니다. 인터넷을 확인해 주세요. ' + c);
   }
 }
-async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); DB = blankDB(); reindex(); PHOTO.clear(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.cache.clear(); Cal.ym = null; $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 한 시간 동안 아무것도 누르지 않으면 로그아웃한다(적던 것이 있으면 기다린다) */
 let idleT = 0;
 function idleWatch() {

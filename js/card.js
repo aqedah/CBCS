@@ -112,7 +112,7 @@ function renderCard() {
   const pane = $('#pane-card'); if (!pane) return;
   if (!S.editing && (!S.hid || !IDX.house.get(S.hid))) S.hid = null;
   $('.split').classList.toggle('has-card', !!(S.hid || S.editing));
-  if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); return; }
+  if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); Cal.draw($('#home-cal')); return; }
   const vm = curVM();
   if (!vm.fam.some(p => p.id === S.mid && !p.shadow)) S.mid = (ownerIn(vm.fam) || {}).id || null;
   pane.innerHTML = cardHTML(vm); growAll(pane); drawHint(); fillPhoto();
@@ -121,10 +121,14 @@ function keepScroll(fn) { const pane = $('#pane-card'), t = pane ? pane.scrollTo
 function focusSel(s) { const el = $(s); if (el) { el.focus(); if (el.select && el.tagName === 'INPUT') el.select(); } }
 function emptyCardHTML() {
   const act = DB.people.filter(p => p.status === '재적'), nh = new Set(act.map(p => p.hid)).size;   // 위쪽 · 현황과 같은 기준: 재적 교인이 있는 가정
-  if (!DB.houses.length) return `<div class="empty-card"><img class="home-logo" src="church-logo.png" alt="" width="77" height="100"><h1>아직 카드가 없습니다</h1><p>종이 교인기록카드를 옆에 두고 "새 카드"로 옮겨 적기 시작하세요.${ME.all ? '<br>교육부 명단이나 엑셀이 있으면 "자료"에서 먼저 가져올 수 있습니다.' : ''}</p><div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">자료 가져오기</button>' : ''}</div></div>`;
-  return `<div class="empty-card"><img class="home-logo" src="church-logo.png" alt="" width="77" height="100"><h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p>
-    <div class="nums"><span><b>${act.length}</b>재적 교인</span><span><b>${nh}</b>가정</span></div>
-    <ul><li>찾기 칸에 <b>이름</b>, <b>초성</b>(ㄱㅎㄷ), <b>카드 번호</b>, <b>전화 뒷자리</b>, <b>주소</b>를 적으면 바로 좁혀집니다.</li><li><b>새 카드</b>는 종이 카드와 같은 순서로 칸이 놓여 있습니다. Tab으로 옆 칸, Enter로 다음 칸, <b>Ctrl+Enter</b>로 저장하고 다음 카드.</li><li>카드는 보기만 되고, <b>수정</b>을 눌러야 고칠 수 있습니다. 고친 뒤에는 <b>저장</b>을 누르세요.</li></ul></div>`;
+  const cal = Cal.on(), logo = '<img class="home-logo" src="church-logo.png" alt="" width="77" height="100">', calBox = cal ? '<div id="home-cal" class="home-cal"></div>' : '';   // 월간 계획(js/cal.js)
+  if (!DB.houses.length) return `<div class="empty-card">${logo}<h1>아직 카드가 없습니다</h1><p>종이 교인기록카드를 옆에 두고 "새 카드"로 옮겨 적기 시작하세요.${ME.all ? '<br>교육부 명단이나 엑셀이 있으면 "자료"에서 먼저 가져올 수 있습니다.' : ''}</p><div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">자료 가져오기</button>' : ''}</div></div>${calBox}`;
+  const nums = `<div class="nums"><span><b>${act.length}</b>재적 교인</span><span><b>${nh}</b>가정</span></div>`;
+  const tips = '<ul><li>찾기 칸에 <b>이름</b>, <b>초성</b>(ㄱㅎㄷ), <b>카드 번호</b>, <b>전화 뒷자리</b>, <b>주소</b>를 적으면 바로 좁혀집니다.</li><li><b>새 카드</b>는 종이 카드와 같은 순서로 칸이 놓여 있습니다. Tab으로 옆 칸, Enter로 다음 칸, <b>Ctrl+Enter</b>로 저장하고 다음 카드.</li><li>카드는 보기만 되고, <b>수정</b>을 눌러야 고칠 수 있습니다. 고친 뒤에는 <b>저장</b>을 누르세요.</li></ul>';
+  /* 월간 계획이 있으면: 위에 이름 · 숫자를 한 줄로 줄이고, 달력을 가운데 크게, 쓰는 법은 아래로 */
+  if (cal) return `<div class="empty-card with-cal">${logo}<div class="home-name"><h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p></div>${nums}</div>${calBox}<div class="home-tips">${tips}</div>`;
+  return `<div class="empty-card">${logo}<h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p>
+    ${nums}${tips}${ME.all ? '<p class="hint home-calhint">이 화면에 이번 달 계획(구글 캘린더)을 보이게 하려면 <b>자료 → 월간 계획</b>에서 연결하세요.</p>' : ''}</div>`;
 }
 /* 종이의 "교구 · 구역(속)" 두 칸: 장년은 목장 · 셀, 교회학교(장년부가 아닌 소속)는 부서 · 목장 */
 function unitsHTML(p) {

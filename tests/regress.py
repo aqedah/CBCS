@@ -475,6 +475,23 @@ def run(pw):
     page.click('#home')
     page.wait_for_selector('.empty-card')
     ok('왼쪽 위의 이름(교회 로고)을 누르면 처음 화면으로: 고른 카드 · 찾는 말 · 소속 추리기가 풀린다', ev("[S.view, S.hid, S.q, S.fDept]") == ['card', None, '', ''] and page.input_value('#q') == '' and cnt() == n_all and ev("[...document.querySelectorAll('#home img, .empty-card .home-logo')].every(i => i.complete && i.naturalWidth > 0)"))
+    section('처음 화면의 월간 계획 (체험판: 지어낸 계획)')
+    page.wait_for_selector('#mcal .mcal-t')
+    cal = ev("""() => { const t = document.querySelector('#mcal .mcal-t'), tds = [...t.querySelectorAll('td')], evs = td => [...td.querySelectorAll('.ev')], w = [...t.querySelectorAll('thead th')].map(th => th.getBoundingClientRect().width);
+        return { title: document.querySelector('#mcal h2').textContent, month: (new Date().getMonth() + 1) + '월 월간 계획', cols: w.length, weeks: t.querySelectorAll('tbody tr').length, today: t.querySelectorAll('td.today').length,
+          even: Math.max(...w) - Math.min(...w) < 1.5, most: Math.max(...tds.map(td => evs(td).length)), sun: Math.min(...[...t.querySelectorAll('tbody tr')].map(tr => evs(tr.children[0]).length)),
+          clipped: tds.filter(td => td.scrollHeight > td.clientHeight + 1 || evs(td).some(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height < 10 || getComputedStyle(e).display === 'none')).length,
+          more: /더보기|\+\s*\d/.test(t.innerText), nums: document.querySelectorAll('.empty-card .nums b').length }; }""")
+    ok('처음 화면에 이번 달 월간 계획이 달력으로 보인다(주일부터 토요일까지 같은 너비의 일곱 칸, 오늘 표시)', cal['title'] == cal['month'] and cal['cols'] == 7 and 4 <= cal['weeks'] <= 6 and cal['today'] == 1 and cal['even'] and cal['nums'] == 2, cal)
+    ok('하루에 일정이 넷을 넘어도 접지 않고 모두 보인다(잘리지 않고, "+N" · "더보기"로 줄지 않는다)', cal['most'] >= 6 and cal['sun'] >= 4 and cal['clipped'] == 0 and not cal['more'], cal)
+    mon = ev("new Date().getMonth() + 1")
+    page.click('#mcal [data-cal="1"]')
+    nxt = page.inner_text('#mcal h2')
+    page.click('#mcal [data-cal="-1"]')
+    page.click('#mcal [data-cal="-1"]')
+    prv = page.inner_text('#mcal h2')
+    page.click('#mcal [data-cal="0"]')
+    ok('지난달 · 다음 달 · 이번 달로 넘겨 본다', [nxt, prv, page.inner_text('#mcal h2')] == ['%d월 월간 계획' % (mon % 12 + 1), '%d월 월간 계획' % ((mon - 2) % 12 + 1), '%d월 월간 계획' % mon], [nxt, prv])
     open_person(ev("DB.people.find(p => p.name === '가나다').id"))   # 다음 시험은 이 카드에서 이어진다
 
     section('청년부: 만 19세가 되는 해부터 만 39세가 되는 해까지의 미혼')
@@ -1349,6 +1366,90 @@ def run(pw):
     page.click('#rs-go')
     modal('그냥 바꾸기')
     ok('백업으로 되돌리면 서버의 사람 · 심방 · 사진이 백업 때로 돌아간다', toast('백업 내용으로 바꿨습니다') and len(paths(P)) == len(sb['db']['people']) and get(P + ids['부서초등'])['phone'] == '' and get(V + fam_hid)['items'][0]['text'] == '부서 가정 심방' and sorted(paths(PH)) == sorted(PH + ids[n] for n in ('부서아빠', '부서초등')) and not get(P + nid), (len(paths(P)), paths(PH)))
+    section('월간 계획: 구글 캘린더 연결 (전체 계정이 주소를 적고, 모든 계정의 처음 화면에 보인다)')
+    import re
+    import urllib.parse
+    CAL, LONG = 'https://script.google.com/macros/s/TEST_id-123/exec', '아주 긴 제목의 일정 — 교육부서 연합 겨울 성경학교 준비 모임과 교사 기도회를 함께 갖습니다'
+    cal_mode, cal_calls = ['ok'], []
+
+    def cal_route(route):   # 구글의 웹 앱 흉내: 물어 온 달의 15일에 일정 여덟 건, 사흘짜리 일정, 휴일, 못 쓸 것 둘
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(route.request.url).query))
+        cal_calls.append(q)
+        send = lambda body, ct='application/json': route.fulfill(status=200, content_type=ct, headers={'access-control-allow-origin': '*'}, body=body)
+        if cal_mode[0] == 'html':
+            return send('<html><body>로그인이 필요합니다</body></html>', 'text/html')
+        if cal_mode[0] == 'bad':
+            return send('{"ok":false,"error":"x"}')
+        if cal_mode[0] == 'missing':
+            return send(json.dumps({'ok': True, 'events': [], 'missing': ['없는 캘린더']}, ensure_ascii=False))
+        d = datetime.date.fromisoformat(q['from'])
+        while d.day != 1:
+            d += datetime.timedelta(days=1)
+        day = lambda n: (d + datetime.timedelta(days=n - 1)).isoformat()
+        evs = [{'d': day(15), 'e': day(15), 't': '%02d:00' % h, 'title': '모임 %d시' % h, 'c': '교회'} for h in (16, 7, 14, 9, 11)]
+        evs += [{'d': day(15), 'e': day(15), 't': '19:30', 'title': LONG, 'c': '교회'}, {'d': day(15), 'e': day(15), 't': '', 'title': '종일 <b>굵게</b>', 'c': '교회'}, {'d': day(15), 'e': day(15), 't': '', 'title': '종일 둘', 'c': '교회'},
+                {'d': day(20), 'e': day(22), 't': '', 'title': '사흘 수련회', 'c': '교회'}, {'d': day(25), 'e': day(25), 't': '', 'title': '쉬는 날', 'c': '대한민국의 휴일'},
+                {'d': '날짜아님', 't': '', 'title': '버려질 것'}, {'d': day(27), 'e': day(27), 't': '25시', 'title': '시각이 이상한 것'}]
+        send(json.dumps({'ok': True, 'events': evs, 'missing': []}, ensure_ascii=False))
+    ctx.route('https://script.google.com/**', cal_route)
+    META = 'member/main'
+    page.click('.tab[data-view="card"]')
+    page.wait_for_selector('.empty-card')
+    ok('연결하기 전에는 달력이 없고, 전체 계정에게 어디서 연결하는지 알려 준다', not page.query_selector('#mcal') and '자료 → 월간 계획' in page.inner_text('.home-calhint'))
+    page.click('.tab[data-view="data"]')
+    page.fill('#cal-url', 'https://example.com/macros/s/abc/exec')
+    page.click('[data-act="d-cal-save"]')
+    ok('웹 앱 주소가 아닌 것은 받지 않는다(어디에도 물어보지 않는다)', '웹 앱 주소가 아닙니다' in page.inner_text('#pv-cal') and not cal_calls and not (get(META) or {}).get('cal'))
+    page.fill('#cal-url', CAL)
+    cal_mode[0] = 'html'
+    page.click('[data-act="d-cal-save"]')
+    page.wait_for_function("() => /읽지 못했습니다/.test(document.querySelector('#pv-cal').textContent)")
+    cal_mode[0] = 'missing'
+    page.click('[data-act="d-cal-save"]')
+    page.wait_for_function("() => /찾지 못했습니다/.test(document.querySelector('#pv-cal').textContent)")
+    ok('일정이 읽히지 않거나 캘린더 이름이 틀리면 까닭을 알려 주고 저장하지 않는다', '없는 캘린더' in page.inner_text('#pv-cal') and not (get(META) or {}).get('cal') and page.inner_text('#cal-state') == '연결 안 됨')
+    cal_mode[0] = 'ok'
+    page.click('[data-act="d-cal-save"]')
+    ok('일정이 읽히면 주소를 서버의 설정에 저장한다', toast('월간 계획을 연결했습니다') and get(META)['cal'] == CAL and page.inner_text('#cal-state') == '연결됨' and '일정 11건' in page.inner_text('#pv-cal'), page.inner_text('#pv-cal'))
+    ok('구글에는 날짜 두 개만 보낸다(교인 자료는 보내지 않는다)', all(sorted(q) == ['from', 'to'] and all(re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) for v in q.values()) for q in cal_calls) and len(cal_calls) >= 3, cal_calls[-1:])
+    page.click('.tab[data-view="card"]')
+    page.wait_for_selector('#mcal .mcal-t')
+    d15 = ev("iso(new Date(new Date().getFullYear(), new Date().getMonth(), 15))")
+    look = """d => { const t = document.querySelector('#mcal .mcal-t'), td = t.querySelector(`td[data-d="${d}"]`), es = [...td.querySelectorAll('.ev')], long = es.find(e => e.textContent.includes('아주 긴')), has = s => [...t.querySelectorAll('td')].filter(x => x.textContent.includes(s));
+        return { texts: es.map(e => e.textContent.trim()), clipped: td.scrollHeight > td.clientHeight + 1 || es.some(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height < 10), lines: Math.round(long.getBoundingClientRect().height / 16.8), tags: td.querySelectorAll('.ev b').length,
+          tdw: td.getBoundingClientRect().width - t.querySelector('thead th').getBoundingClientRect().width, days3: has('사흘 수련회').map(x => x.dataset.d.slice(8)).join(), hol: has('쉬는 날').map(x => x.className + '/' + x.querySelector('.ev').className).join(), junk: has('버려질 것').length, odd: has('시각이 이상한 것').map(x => x.querySelector('.ev').className).join() }; }"""
+    got = ev(look, d15)
+    ok('하루에 여덟 건이어도 모두 보인다: 종일 일정 먼저, 그다음 시각 순서', got['texts'] == ['종일 <b>굵게</b>', '종일 둘', '07:00 모임 7시', '09:00 모임 9시', '11:00 모임 11시', '14:00 모임 14시', '16:00 모임 16시', '19:30 ' + LONG] and not got['clipped'], got)
+    ok('긴 제목은 자르지 않고 줄을 바꾼다(칸의 너비는 그대로), 제목은 글자로만 넣는다', got['lines'] >= 3 and abs(got['tdw']) < 1.5 and got['tags'] == 6, got)
+    ok('여러 날 일정은 날마다, 휴일 캘린더는 붉게, 못 쓸 것은 버린다', got['days3'] == '20,21,22' and 'sun' in got['hol'] and 'hol' in got['hol'] and got['junk'] == 0 and got['odd'] == 'ev all', got)
+    page.click('#logout')
+    page.wait_for_selector('#login:not([hidden])')
+    login('youth')
+    page.wait_for_selector('#mcal .mcal-t')
+    ok('부서 계정의 처음 화면에도 같은 달력이 보인다(연결 칸이 있는 "자료"는 보이지 않는다)', ev(look, d15)['texts'] == got['texts'] and page.is_hidden('.tab[data-view="data"]') and page.inner_text('#who') == '초등부')
+    cal_mode[0] = 'bad'
+    page.click('#mcal [data-cal="r"]')
+    page.wait_for_selector('#mcal .mcal-err')
+    rows = page.locator('#list-body [data-hid]').count()
+    cal_mode[0] = 'ok'
+    page.click('#mcal [data-cal="r"]')
+    page.wait_for_selector('#mcal .mcal-t')
+    ok('일정을 읽지 못하면 그 자리에만 알리고(교적부는 그대로 쓴다), "다시 읽기"로 되살린다', rows > 0 and ev(look, d15)['texts'] == got['texts'])
+    page.click('#logout')
+    page.wait_for_selector('#login:not([hidden])')
+    login('bible')
+    page.wait_for_selector('#mcal .mcal-t')
+    page.click('.tab[data-view="data"]')
+    ok('연결한 주소는 연결 칸에 남아 있다', page.input_value('#cal-url') == CAL)
+    page.click('[data-act="d-cal-off"]')
+    ok('연결 끊기', toast('월간 계획 연결을 끊었습니다') and get(META)['cal'] == '' and page.inner_text('#cal-state') == '연결 안 됨')
+    page.click('.tab[data-view="card"]')
+    page.wait_for_selector('.empty-card')
+    ok('끊으면 처음 화면의 달력이 사라진다', not page.query_selector('#mcal'))
+    page.click('.tab[data-view="data"]')
+    page.click('[data-act="d-cal-code"]')
+    page.wait_for_selector('#cal-code')
+    ok('붙여넣을 코드를 화면에서 바로 볼 수 있다', 'function doGet' in page.input_value('#cal-code') and 'CALENDARS' in page.input_value('#cal-code'))
     ctx.close()
     browser.close()
 

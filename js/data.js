@@ -16,6 +16,11 @@ function renderData() {
       <div class="row"><label class="btn">청지기 파일 고르기<input type="file" id="d-cc4" multiple hidden></label></div><div id="pv-cc4"></div></div>
     <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
+    <div class="panel" id="p-cal"><h2>월간 계획 (구글 캘린더)</h2><p>교적 카드의 처음 화면에 이번 달 계획을 달력으로 보여 줍니다. 구글 캘린더의 일정을 읽어 오기만 하고, 하루에 일정이 많아도 접지 않고 모두 보여 줍니다. 구글에는 날짜만 보내고, 교인 자료는 보내지 않습니다. 지금: <b id="cal-state">${calAddr(DB.cal) ? '연결됨' : '연결 안 됨'}</b></p>
+      <ol class="steps"><li>캘린더를 볼 수 있는 구글 계정으로 <b>script.google.com</b>에 들어가 <b>새 프로젝트</b>를 만듭니다.</li><li>아래 <b>넣을 코드 보기</b>의 코드를 복사해, 원래 있던 내용을 지우고 붙여넣습니다. 맨 위 <b>CALENDARS</b>에 보여 줄 캘린더 이름을 적습니다.</li><li><b>배포 → 새 배포 → 유형: 웹 앱</b>에서 실행은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 배포하고, 캘린더 보기를 허용합니다.</li><li>나온 <b>웹 앱 주소</b>(…/exec로 끝남)를 아래 칸에 붙여넣고 <b>연결</b>을 누릅니다.</li></ol>
+      <input id="cal-url" class="addr" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(DB.cal || '')}" autocomplete="off" spellcheck="false" aria-label="웹 앱 주소">
+      <div class="row" style="margin-top:8px"><button class="btn primary" data-act="d-cal-save">연결</button>${calAddr(DB.cal) ? '<button class="btn" data-act="d-cal-off">연결 끊기</button>' : ''}<button class="btn ghost" data-act="d-cal-code">넣을 코드 보기</button></div>
+      <p class="hint" style="margin-top:10px">웹 앱 주소를 아는 사람은 일정 제목을 읽을 수 있으니 다른 곳에 올리지 마세요. 캘린더에는 교인 이름 같은 개인정보를 적지 않는 것이 좋습니다. 교육부서 계정의 처음 화면에도 같은 달력이 보입니다.</p><div id="pv-cal"></div></div>
     <div class="panel"><h2>고르는 목록</h2><p>쉼표로 나눠 적습니다. 적은 순서대로 화면에 나옵니다.</p>
       <div class="lists">${Object.keys(LIST_LABEL).map(k => `<label for="ls-${k}">${LIST_LABEL[k]}</label><input id="ls-${k}" value="${esc(DB.lists[k].join(', '))}" autocomplete="off">`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn" data-act="d-lists">목록 저장</button></div></div>
@@ -544,6 +549,30 @@ Object.assign(ACT, {
   'd-cands': () => drawCands(),
   'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); mergeHouses(x.to, x.from); drawCands(); toast('합쳤습니다.'); },
   'd-lists': async () => { Object.keys(LIST_LABEL).forEach(k => { const v = $('#ls-' + k).value.split(',').map(s => s.trim()).filter(Boolean); if (v.length) DB.lists[k] = [...new Set(v)]; }); const ok = await commit(); renderData(); if (ok) toast('목록을 저장했습니다.'); },
+  /* 월간 계획: 주소를 적으면 먼저 이번 달 일정을 읽어 보고, 읽히면 저장한다 */
+  'd-cal-save': async el => {
+    const box = $('#pv-cal'), u = calAddr($('#cal-url').value);
+    if (!u) { box.innerHTML = '<div class="pv w">구글 Apps Script의 웹 앱 주소가 아닙니다. <b>https://script.google.com/macros/s/…/exec</b> 꼴의 주소를 붙여넣어 주세요.</div>'; return; }
+    el.disabled = true; box.innerHTML = '<div class="pv">일정을 읽어 보는 중…</div>';
+    const n = Cal.now(), [a, b] = Cal.range(n.y, n.m); let got = null;
+    try { got = await calFetch(u, iso(a), iso(b)); } catch (e) { got = null; }
+    if (S.view !== 'data' || !$('#pv-cal')) return;
+    if (!got) { el.disabled = false; $('#pv-cal').innerHTML = '<div class="pv w">이 주소에서 일정을 읽지 못했습니다. 배포할 때 <b>액세스 권한: 모든 사용자</b>로 했는지, 주소가 <b>/exec</b>로 끝나는지 확인해 주세요. 코드를 고친 뒤에는 <b>배포 관리 → 수정 → 새 버전</b>으로 다시 배포해야 바뀝니다.</div>'; return; }
+    if (got.missing.length) { el.disabled = false; $('#pv-cal').innerHTML = `<div class="pv w">캘린더 <b>${got.missing.map(esc).join(', ')}</b>을(를) 찾지 못했습니다. 코드 맨 위 CALENDARS의 이름을 구글 캘린더 왼쪽에 보이는 이름과 똑같이 적고, <b>배포 관리 → 수정 → 새 버전</b>으로 다시 배포한 뒤 연결을 눌러 주세요.</div>`; return; }
+    const was = DB.cal; DB.cal = u; Cal.cache.clear(); const ok = await commit(); if (!ok) DB.cal = was;
+    renderData(); if (!ok) return;
+    $('#pv-cal').innerHTML = `<div class="pv">연결했습니다. 이번 달 달력에 들어가는 일정 <b>${got.events.length}건</b>을 읽었습니다. 교적 카드의 처음 화면에서 확인하세요.</div>`; toast('월간 계획을 연결했습니다.');
+  },
+  'd-cal-off': async () => { const was = DB.cal; DB.cal = ''; Cal.cache.clear(); const ok = await commit(); if (!ok) DB.cal = was; renderData(); if (ok) toast('월간 계획 연결을 끊었습니다.'); },
+  'd-cal-code': async () => {
+    const box = $('#pv-cal');
+    try {
+      const r = await fetch('calendar-bridge.gs', { cache: 'no-store' }); if (!r.ok) throw new Error('http'); const t = await r.text();
+      box.innerHTML = '<div class="pv"><div class="row"><b>Apps Script에 붙여넣을 코드</b><button class="btn sm" id="cal-copy" style="margin-left:auto">복사</button></div><textarea class="paste code" id="cal-code" readonly spellcheck="false" aria-label="Apps Script에 붙여넣을 코드"></textarea></div>';
+      $('#cal-code').value = t;
+      $('#cal-copy').onclick = async () => { try { await navigator.clipboard.writeText(t); toast('코드를 복사했습니다.'); } catch (e) { $('#cal-code').select(); toast('칸 안의 코드를 모두 골랐습니다. Ctrl+C로 복사하세요.'); } };
+    } catch (e) { box.innerHTML = '<div class="pv w">코드를 불러오지 못했습니다. 인터넷을 확인해 주세요.</div>'; }
+  },
   'd-wipe': async () => {
     const word = '모두 지우기';
     const a = await new Promise(res => {
