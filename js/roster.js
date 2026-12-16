@@ -130,7 +130,7 @@ Object.assign(ACT, {
     const hs = [...new Set(rows.map(p => p.hid))], cards = pick ? rows.map(p => [p.hid, p]) : hs.map(hid => [hid, ownerOf(hid)]);   // 고른 사람이 있으면 그 사람의 카드, 없으면 가정마다 세대주 카드
     const vis = ME.all ? hs.filter(hid => (IDX.vis.get(hid) || []).length).length : 0;
     const how = await ask(`교적 카드 ${cards.length}장을 인쇄할까요?`, `<p>${pick ? `고른 <b>${rows.length}명</b>의 카드가 한 사람에 한 장씩` : `지금 명단의 <b>${rows.length}명</b>이 속한 <b>${hs.length}가정</b>이 가정마다 한 장씩(세대주 기준)`} 나옵니다. 교인기록카드에는 그 사람의 <b>가족사항</b>이 함께 들어 있습니다.</p>
-      <p><b>뒷면까지 인쇄</b>하면 교적 관리 칸과 심방표가 나옵니다. ${vis ? `심방 기록이 있는 <b>${vis}가정</b>은 <b>심방소견 · 기도제목</b>도 나옵니다.` : '적혀 있는 심방 기록은 없습니다.'}</p>`,
+      <p><b>뒷면까지 인쇄</b>하면 소속 · 교적 상태 칸과 심방표가 나옵니다. ${vis ? `심방 기록이 있는 <b>${vis}가정</b>은 <b>심방소견 · 기도제목</b>도 나옵니다.` : '적혀 있는 심방 기록은 없습니다.'}</p>`,
     [{ label: '앞면만 인쇄', cls: 'primary', val: 'front' }, { label: '뒷면까지 인쇄', val: 'both' }, { label: '취소', cls: 'ghost', val: null }]);
     if (!how) return;
     const out = []; for (const [hid, o] of cards) out.push(cardPrintHTML(hid, o && o.id, o && o.photo ? await photoData(o).catch(() => null) : null, how === 'both'));   // 사진이 있는 카드는 사진도 함께

@@ -186,7 +186,8 @@ select.f{appearance:none;-webkit-appearance:none}
 /* 교적 관리: 카드와 같은 표(같은 세로줄 자리). 종이 카드에 없는 칸이라 이름표 칸을 한 톤 옅게 */
 .kmng .kl{background:var(--line-soft);color:#4a5547}
 .kmng .kv,.kmng .kl{min-height:36px}
-.mng-tip{margin-top:6px}
+.kl.l2{font-size:11px;line-height:1.25;white-space:normal;text-align:center}
+.kmng .f::placeholder{color:#a9b3a4;font-size:12px}
 .kfam .k-vert{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.35em;padding:8px 0}
 .kfam .tw{grid-column:2/span 9}
 .age{flex:none;align-self:center;font-style:normal;color:var(--muted);font-size:12.5px;padding:0 9px 0 4px;white-space:nowrap}

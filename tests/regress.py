@@ -421,7 +421,7 @@ def run(pw):
     open_person(ev("DB.people.find(p => p.name === '가나다').id"))
     ok('장년 카드: 교구 자리는 목장, 구역 자리는 셀', units() == '목장,셀' and [page.input_value(own('parish')), page.input_value(own('group'))] == ['2교구', '7구역'])
 
-    section('표의 크기는 어느 상황에서나 같다 · 교적 관리 표 · 소속 단추 · 처음 화면으로')
+    section('표의 크기는 어느 상황에서나 같다 · 소속 · 교적 상태 표 · 소속 단추 · 처음 화면으로')
     SIG = """(() => { const r = e => e.getBoundingClientRect(), f = r(document.querySelector('.kform')), q = x => Math.round(x * 2) / 2;
         return { w: q(f.width), fam: q(r(document.querySelector('.kfam')).width), mng: q(r(document.querySelector('.kmng')).width),
           cols: [...document.querySelectorAll('.fam thead th')].map(e => q(r(e).left - f.left) + ':' + q(r(e).width)).join(' '),
@@ -445,9 +445,10 @@ def run(pw):
     ok('가족이 없든 많든, 보든 고치든, 스크롤 막대가 생기든 표의 너비 · 칸 자리 · 줄 높이가 같다', a == bb == cc == dd and a['rows'] == '36' and bar > 0, {k: [x[k] for x in (a, bb, cc, dd)] for k in a if len({x[k] for x in (a, bb, cc, dd)}) > 1} or bar)
     m = ev("""(() => { const r = s => document.querySelector(s).getBoundingClientRect(), L = t => [...document.querySelectorAll('.kform .kl')].find(e => e.textContent === t).getBoundingClientRect(), M = [...document.querySelectorAll('.kmng .kl')];
         const near = (x, y) => Math.abs(x - y) <= 1.5, g = t => M.find(e => e.textContent === t).getBoundingClientRect();
-        return { labels: M.map(e => e.textContent).join(), line: near(g('소속').left, L('이름').left) && near(g('소속').right, L('이름').right) && near(g('관계').left, L('성별').left) && near(g('상태').left, L('생년월일').left) && near(g('사유').left, L('이름').left) && near(g('기타').left, L('생년월일').left),
+        return { labels: M.map(e => e.textContent).join(), line: near(g('소속').left, L('이름').left) && near(g('소속').right, L('이름').right) && near(g('세대주와의관계').left, L('성별').left) && near(g('교적 상태').left, L('생년월일').left) && near(g('사유').left, L('이름').left) && near(g('기타').left, L('생년월일').left),
           edge: near(r('.kmng').left, r('.kform').left) && near(r('.kmng').right, r('.kform').right), tint: getComputedStyle(M[0]).backgroundColor !== 'rgb(255, 255, 255)' }; })()""")
-    ok('교적 관리도 이름표 칸 · 값 칸이 있는 표이고, 카드의 세로줄과 맞는다', m == {'labels': '소속,관계,상태,변동일,사유,종교,기타', 'line': True, 'edge': True, 'tint': True}, m)
+    ok('"소속 · 교적 상태"도 이름표 칸 · 값 칸이 있는 표이고, 카드의 세로줄과 맞는다', m == {'labels': '소속,세대주와의관계,교적 상태,변동일,사유,종교,기타', 'line': True, 'edge': True, 'tint': True}, m)
+    ok('빈 칸이 무슨 칸인지 흐린 글로 알려 준다(볼 때도)', ev("[...document.querySelectorAll('.kmng input')].map(i => i.placeholder).join('|')") == '|이명 · 별세 · 제적한 날|이명 · 제적한 까닭, 옮겨 간 교회|비교인만|그 밖에 적어 둘 것' and '어느 부서 소속인지, 지금 교인인지' in page.inner_text('.kmng >> xpath=..'))
     g = ev("""(() => { const r = s => document.querySelector(s).getBoundingClientRect(), c = r('.kv.bd'), f = r('.kv.bd .f'), l = r('.kv.bd .lun'), a = r('.kv.bd .age'); return [Math.round(l.left - f.right), a.left - l.right > 20, Math.round(c.right - a.right) <= 2, document.querySelector('.kv.bd .lun').textContent]; })()""")
     ok('양 · 음은 생년월일 바로 뒤에 붙고, 나이는 칸의 오른쪽 끝에 떨어져 있다', g[0] <= 4 and g[1] and g[2] and g[3] in ('양', '음'), g)
     cnt = lambda: int(page.inner_text('#list-count').replace('가정', '').replace('명', '').strip())
@@ -456,6 +457,11 @@ def run(pw):
     page.click('#f-dept [data-d="@edu"]')
     n_edu = cnt()
     w_edu = ev("new Set(DB.people.filter(p => p.status === '재적' && p.dept && p.dept !== '장년부').map(p => p.hid)).size")
+    rows = ev("""[...document.querySelectorAll('#list-body .li')].map(li => { const p = IDX.person.get(li.dataset.mid) || headOf(li.dataset.hid), hd = headOf(li.dataset.hid); return [isSchool(p) && li.querySelector('b').textContent === p.name, p !== hd && li.querySelector('.sub').textContent.includes(hd.name + ' 가정'), p === hd]; })""")
+    page.click('#list-body .li[data-mid]')
+    page.wait_for_selector('.card.ro')
+    opened = ev("(p => [p.dept !== '장년부' && !!p.dept, document.querySelector('#card-title').textContent === p.name])(IDX.person.get(S.mid))")
+    ok('교육부를 고르면 줄의 이름은 교육부 사람이다(장년부 세대주가 아니라) — 아랫줄에 "○○○ 가정", 누르면 그 사람의 카드', all(r[0] for r in rows) and any(r[1] for r in rows) and all(r[1] or r[2] for r in rows) and opened == [True, True], [sum(1 for r in rows if not r[0]), opened])
     page.click('#f-sub [data-d="초등부"]')
     n_el = cnt()
     on = ev("[...document.querySelectorAll('#f-dept button.on, #f-sub button.on')].map(b => b.textContent).join()")
@@ -698,12 +704,12 @@ def run(pw):
     modal('앞면만 인쇄')
     page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('교인기록카드')")
     html = page.inner_html('#print')
-    ok('고른 사람 자신의 카드가 앞면만 인쇄된다', html.count('<div class="pt">교인기록카드</div>') == 1 and '심방카드' not in html and '교적 관리' not in html and f'<small>한글</small><b>{one}</b>' in html, html[:300])
+    ok('고른 사람 자신의 카드가 앞면만 인쇄된다', html.count('<div class="pt">교인기록카드</div>') == 1 and '심방카드' not in html and '교적 상태' not in html and f'<small>한글</small><b>{one}</b>' in html, html[:300])
     ev("window.dispatchEvent(new Event('afterprint'))")
     page.click('[data-act="r-cards"]')
     modal('뒷면까지 인쇄')
-    page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('교적 관리')")
-    ok('뒷면까지 고르면 교적 관리 · 심방표가 따라 나온다', page.inner_html('#print').count('<div class="pt">교인기록카드</div>') == 1)
+    page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('교적 상태')")
+    ok('뒷면까지 고르면 소속 · 교적 상태 · 심방표가 따라 나온다', page.inner_html('#print').count('<div class="pt">교인기록카드</div>') == 1)
     ev("window.dispatchEvent(new Event('afterprint'))")
     page.click('[data-act="r-unpick"]')
     page.click('[data-act="r-cards"]')

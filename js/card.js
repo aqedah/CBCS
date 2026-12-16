@@ -40,7 +40,7 @@ function matcher(q) {
 }
 function renderList() {
   const body = $('#list-body'); if (!body) return;
-  const mt = matcher(S.q), act = p => S.gone || p.status === '재적', CAP = 300;
+  const mt = matcher(S.q), act = p => S.gone || p.status === '재적', CAP = 300, scope = S.fDept || (ME.all ? '' : ME.dept);
   let html = '', label = '';
   if (S.mode === 'house') {
     const rows = [];
@@ -50,13 +50,21 @@ function renderList() {
       if (S.fDept && !fam.some(p => inDept(p, S.fDept) && act(p))) continue;
       let hit = [];
       if (mt) { hit = fam.filter(p => mt.p(p)); if (!hit.length && !mt.h(h)) continue; }
-      rows.push({ h, fam, hit, head: headOf(h.id) });
+      /* 소속을 골라 보는 중(또는 부서 계정)이면, 그 소속 사람이 줄의 이름이 된다 — 교육부를 골랐는데 장년부인 세대주 이름이 나오면 헷갈린다.
+         세대주가 그 소속이면 평소대로 세대주가 이름이고, 아니면 그 소속의 첫 사람이 이름, 아랫줄에 "○○○ 가정" */
+      const head = headOf(h.id), mine = scope ? fam.filter(p => !p.shadow && inDept(p, scope) && act(p)) : [];
+      rows.push({ h, fam, hit, head, mine, front: scope && mine.length && !mine.includes(head) ? mine[0] : head });
     }
-    rows.sort((a, b) => ko(a.head ? a.head.name : '', b.head ? b.head.name : ''));
-    html = rows.slice(0, CAP).map(({ h, fam, hit, head }) => {
+    rows.sort((a, b) => ko(a.front ? a.front.name : '', b.front ? b.front.name : ''));
+    html = rows.slice(0, CAP).map(({ h, fam, hit, head, mine, front }) => {
       const nm = p => (hit.includes(p) ? `<mark>${esc(p.name)}</mark>` : esc(p.name));
+      const tag = p => (scope === EDU && isSchool(p) ? [p.dept, p.group].filter(Boolean).join(' ') : unitText(p) || p.dept);   // 교육부 전체를 볼 때는 어느 부서인지도 함께
+      if (front !== head) {   // 고른 소속의 사람이 이름인 줄: 누르면 그 사람의 카드가 열린다
+        const go = hit.length && !hit[0].shadow ? hit[0] : front, rest = mine.filter(p => p !== front).map(nm).join(' · ');
+        return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}" data-mid="${go.id}"><span><b>${nm(front)}</b><i>${esc(tag(front))}</i></span><span class="sub">${head && head.name ? nm(head) + ' 가정' : ''}${rest ? ' · ' + rest : ''}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
+      }
       const others = fam.filter(p => p !== head && (act(p) || hit.includes(p))).map(p => (p.rel ? esc(p.rel) + ' ' : '') + nm(p)).join(' · ');
-      return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}"${hit.length && hit[0] !== head && !hit[0].shadow ? ` data-mid="${hit[0].id}"` : ''}><span><b>${head ? nm(head) : '(이름 없음)'}</b><i>${esc(head ? unitText(head) || head.dept : '')}</i></span><span class="sub">${others || esc(h.address || '')}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
+      return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}"${hit.length && hit[0] !== head && !hit[0].shadow ? ` data-mid="${hit[0].id}"` : ''}><span><b>${head ? nm(head) : '(이름 없음)'}</b><i>${esc(head ? tag(head) : '')}</i></span><span class="sub">${others || esc(h.address || '')}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
     }).join('');
     label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   } else {
@@ -85,9 +93,9 @@ const vmOf = hid => ({ h: IDX.house.get(hid), fam: famOf(hid), visits: IDX.vis.g
 const ownerIn = fam => { const f = fam.filter(p => !p.shadow); return f.find(p => p.rel === '세대주') || f[0] || null; };
 const ownerOf = hid => ownerIn(famOf(hid));
 const curVM = () => (S.editing ? S.draft : vmOf(S.hid));
-function inp(b, val, o = {}) {
+function inp(b, val, o = {}) {   // ph = 고칠 때만 보이는 흐린 글, hint = 볼 때도 보이는 흐린 글(빈 칸이 무슨 칸인지 알려 줄 때)
   const ro = !S.editing || !!o.ro;
-  return `<input class="f ${o.cls || ''}" data-b="${b}" value="${esc(val)}"${o.n ? ` data-n="${o.n}"` : ''}${o.list && !ro ? ` list="${o.list}"` : ''}${o.ph && !ro ? ` placeholder="${esc(o.ph)}"` : ''}${ro ? ' readonly tabindex="-1"' : ''}${o.label ? ` aria-label="${esc(o.label)}"` : ''} autocomplete="off">`;
+  return `<input class="f ${o.cls || ''}" data-b="${b}" value="${esc(val)}"${o.n ? ` data-n="${o.n}"` : ''}${o.list && !ro ? ` list="${o.list}"` : ''}${o.hint || (o.ph && !ro) ? ` placeholder="${esc(o.hint || o.ph)}"` : ''}${ro ? ' readonly tabindex="-1"' : ''}${o.label ? ` aria-label="${esc(o.label)}"` : ''} autocomplete="off">`;
 }
 function sel(b, val, opts, label, lock) {
   const all = !val || opts.includes(val) ? opts : [...opts, val];
@@ -192,17 +200,16 @@ function cardHTML(vm) {
     </div>
     ${ed ? `<button class="btn sm add" data-act="add-person">+ 가족 줄</button><span class="hint tip">Tab 옆 칸 · Enter 다음 칸(가족사항에서는 아래 칸, 마지막 줄에서는 새 줄) · 날짜는 650312처럼 · 성별은 ㄴ/ㅇ만 쳐도 됩니다${ME.all ? '' : ' · 가족 줄에는 같은 부서의 형제자매만 더할 수 있습니다(부모는 기타 칸에)'}</span>` : (others.length ? `<span class="hint tip">가족 줄을 누르면 그 사람의 카드가 열립니다.${ME.all ? '' : ' 다른 부서 · 장년 가족은 이름 · 관계 · 휴대폰만 보입니다.'}</span>` : '')}
   </section>
-  <section class="blk"><div class="blk-head"><h2>교적 관리</h2><span class="hint">종이 카드에는 없는 칸 · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명</span></div>
+  <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 별세 · 제적) · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명</span></div>
     <div class="kgrid kmng">
       ${L('소속')}${V(1, sel(b('dept'), p.dept, DB.lists.depts, '소속', lockDept))}
-      ${L('관계')}${V(1, inp(b('rel'), p.rel, { list: 'dl-rels', label: '세대주와의 관계' }))}
-      ${L('상태')}${V(1, `<select class="f" data-b="${b('status')}"${ed ? '' : ' disabled tabindex="-1"'} aria-label="상태">${STATUSES.map(st => `<option${st === p.status ? ' selected' : ''}>${st}</option>`).join('')}</select>`)}
-      ${L('변동일')}${V(3, inp(b('statusDate'), p.statusDate, { n: 'date', label: '변동일' }))}
-      ${L('사유')}${V(1, inp(b('statusNote'), p.statusNote, { label: '사유 · 옮겨 간 교회', ph: ed ? '사유 · 옮겨 간 교회' : '' }))}
-      ${L('종교')}${V(1, inp(b('religion'), p.religion, { list: 'dl-religion', label: '종교(비교인 가족일 때)' }))}
-      ${L('기타')}${V(5, inp(b('note'), p.note, { label: '기타' }))}
-    </div>
-    <div class="hint mng-tip">관계 = 세대주와의 관계 · 변동일 · 사유 = 이명 · 별세 · 제적한 날과 까닭(옮겨 간 교회) · 종교 = 교인이 아닌 가족의 종교</div></section>
+      <div class="kl l2">세대주와의<br>관계</div>${V(1, inp(b('rel'), p.rel, { list: 'dl-rels', label: '세대주와의 관계' }))}
+      ${L('교적 상태')}${V(1, `<select class="f" data-b="${b('status')}"${ed ? '' : ' disabled tabindex="-1"'} aria-label="교적 상태">${STATUSES.map(st => `<option${st === p.status ? ' selected' : ''}>${st}</option>`).join('')}</select>`)}
+      ${L('변동일')}${V(3, inp(b('statusDate'), p.statusDate, { n: 'date', label: '변동일', hint: '이명 · 별세 · 제적한 날' }))}
+      ${L('사유')}${V(1, inp(b('statusNote'), p.statusNote, { label: '사유 · 옮겨 간 교회', hint: '이명 · 제적한 까닭, 옮겨 간 교회' }))}
+      ${L('종교')}${V(1, inp(b('religion'), p.religion, { list: 'dl-religion', label: '종교(교인이 아닌 가족)', hint: '비교인만' }))}
+      ${L('기타')}${V(5, inp(b('note'), p.note, { label: '기타', hint: '그 밖에 적어 둘 것' }))}
+    </div></section>
   ${ME.all ? `<section class="blk"><div class="blk-head"><h2>심방카드</h2><span class="hint">${(n => (n ? n + '건' : ''))(vm.visits.filter(v => [v.date, v.by, v.bible, v.hymn, v.text, v.pray].some(Boolean)).length)}</span><span class="sp"></span><button class="btn sm" data-act="add-visit">+ 심방 기록</button></div>${visitsHTML(vm)}</section>` : ''}
   ${dl('dl-rels', DB.lists.rels)}${dl('dl-faiths', DB.lists.faiths)}${dl('dl-offices', DB.lists.offices)}${dl('dl-housing', HOUSING)}${dl('dl-religion', RELIGIONS)}
   </article>`;
@@ -580,5 +587,5 @@ function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인
   <table class="kc-v"><colgroup><col style="width:12%"><col style="width:10%"><col style="width:11%"><col style="width:6%"><col style="width:35%"><col></colgroup>
     <thead><tr><th>심방년월일</th><th>심방자</th><th colspan="2">성경 · 찬송</th><th>심방소견</th><th>기도요청제목</th></tr></thead>
     <tbody>${visits.map(v => `<tr><td class="nw">${e(v.date)}</td><td>${e(v.by)}</td><td>${e(v.bible)}</td><td>${e(v.hymn)}</td><td class="l">${e(v.text)}</td><td class="l">${e(v.pray)}</td></tr>`).join('')}${blank(10 - visits.length, 6)}</tbody></table>
-  <div class="keep"><h3>교적 관리 (종이 카드에 없는 칸)</h3><div class="pnote">${e(memo)}</div><div class="pfoot">${e(DB.church)} · 출력 ${today()}</div></div></section>`;
+  <div class="keep"><h3>소속 · 교적 상태 (종이 카드에 없는 칸)</h3><div class="pnote">${e(memo)}</div><div class="pfoot">${e(DB.church)} · 출력 ${today()}</div></div></section>`;
 }
