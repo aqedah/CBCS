@@ -5,7 +5,7 @@ function renderData() {
   $('#main').innerHTML = `<div class="page">
   <header class="page-head"><h1>자료</h1><span class="note">${fire ? '자료는 교회 전용 서버에 저장되고, 교적부 비밀번호로 들어온 사람만 볼 수 있습니다.' : '체험판입니다. 자료는 이 브라우저에만 저장됩니다.'}</span></header>
   <div class="panels">
-    <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 교회 컴퓨터나 시놀로지에 두세요. 마지막 백업: <b>${DB.backupAt ? esc(DB.backupAt.slice(0, 10)) : '없음'}</b></p>
+    <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 교회 컴퓨터나 시놀로지에 두세요. 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
       <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" hidden></label></div><div id="pv-restore"></div></div>
     <div class="panel"><h2>교육부 명단 옮겨 오기</h2><p>예전 CBCS(교육부 화면)에 있던 영유치부 · 초등부 · 중고등부 · 청년부 명단을 옮겨 옵니다. 형제자매이거나 주소가 같은 학생은 한 가정으로 묶고, 부모 이름은 "기타"에 적어 둡니다. 나중에 부모의 종이 카드를 적으면 자녀를 가족사항으로 데려올 수 있습니다.</p>
       <div class="row">${fire ? `<button class="btn primary" data-act="d-legacy">서버에서 바로 가져오기</button>` : ''}<label class="btn">예전 백업 파일로 가져오기<input type="file" id="d-cbcs" accept=".json,application/json" hidden></label></div><div id="pv-cbcs"></div></div>
@@ -79,7 +79,7 @@ function upgradeV1(o) {
 function previewRestore(j) {
   if (!j || j.kind !== 'cbcs-gyojeok-backup' || !j.db || !Array.isArray(j.db.people)) throw new Error('교적부 백업 파일이 아닙니다.');
   const nd = fixDB(j.v === 2 ? clone(j.db) : upgradeV1(j.db)), ph = (j.v === 2 && j.photos) || {}, nph = nd.people.filter(p => p.photo && ph[p.id]).length;
-  $('#pv-restore').innerHTML = `<div class="pv"><b>${esc(String(j.saved || '').slice(0, 10))}</b>에 받은 백업 — ${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건${nph ? ` · 사진 ${nph}장` : ''}${j.v === 2 ? '' : ' (첫 시제품 백업을 지금 짜임으로 바꿔 넣습니다)'}<div class="row" style="margin-top:8px"><button class="btn primary sm" id="rs-go">이 백업으로 바꾸기</button><button class="btn ghost sm" id="rs-x">취소</button></div></div>`;
+  $('#pv-restore').innerHTML = `<div class="pv"><b>${esc(dayOf(j.saved))}</b>에 받은 백업 — ${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건${nph ? ` · 사진 ${nph}장` : ''}${j.v === 2 ? '' : ' (첫 시제품 백업을 지금 짜임으로 바꿔 넣습니다)'}<div class="row" style="margin-top:8px"><button class="btn primary sm" id="rs-go">이 백업으로 바꾸기</button><button class="btn ghost sm" id="rs-x">취소</button></div></div>`;
   $('#rs-x').onclick = () => { $('#pv-restore').innerHTML = ''; };
   $('#rs-go').onclick = async () => {
     const has = DB.people.length > 0;

@@ -11,6 +11,7 @@ const pad = (n, w = 2) => String(n).padStart(w, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => iso(new Date());
 const nowISO = () => new Date().toISOString();
+const dayOf = t => { const d = new Date(t); return t && !isNaN(d) ? iso(d) : String(t || '').slice(0, 10); };   // 저장된 시각 → 이 컴퓨터의 날짜(글자를 잘라 쓰면 오전 9시 전에는 하루 전 날짜가 된다)
 const YEAR = () => new Date().getFullYear();
 const ko = (a, b) => String(a).localeCompare(String(b), 'ko', { numeric: true });
 
@@ -128,7 +129,16 @@ function fitUnits(p, from) {
   if (p.parish && (isSchool(p) || !has('parish', p.parish))) p.parish = '';
 }
 /* 소속으로 추리기: '' = 전체, EDU = 교육부 전체(장년부가 아닌 소속 모두), 그 밖에는 그 소속 */
-const EDU = '@edu', inDept = (p, d) => !d || (d === EDU ? isSchool(p) : p.dept === d);
+const EDU = '@edu', ADU = '@adu', inDept = (p, d) => !d || (d === EDU ? isSchool(p) : d === ADU ? !isSchool(p) : p.dept === d);
+/* 교적부는 두 쪽으로 나눠 본다: 장년부(초록) / 교육부(주황 — 장년부가 아닌 소속 모두). 어느 쪽인지는 "소속" 칸 하나로 정한다(소속이 비어 있으면 장년부 쪽).
+   전체 계정은 위쪽 단추로 쪽을 고르고(S.side), 부서 계정은 자기 쪽으로 고정된다 — 화면에 다른 쪽이 있다는 표시가 없다.
+   색은 "지금 보고 있는 쪽"이다: 반대쪽 사람의 카드를 열면 단추와 색이 따라간다(card.js의 followSide). */
+const sideOf = p => (isSchool(p) ? 'e' : 'a'), sideName = s => (s === 'e' ? '교육부' : ADULT);
+const savedSide = () => { try { return localStorage.getItem('cbcs-side') === 'e' ? 'e' : 'a'; } catch (e) { return 'a'; } };   // 마지막에 본 쪽(화면 설정일 뿐, 교인 자료가 아니다)
+function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+function setSide(s, keep) { S.side = s === 'e' ? 'e' : 'a'; if (!keep) S.r = null; try { localStorage.setItem('cbcs-side', S.side); } catch (e) { /* 기억하지 못해도 쓰는 데는 지장 없다 */ } paintSide(); topInfo(); }
+/* 지금 보는 범위: 전체 계정은 고른 쪽(교육부 쪽에서는 고른 부서가 있으면 그 부서), 부서 계정은 자기 부서 */
+const scopeNow = () => (ME.all ? (S.side === 'e' ? (S.fDept || EDU) : ADU) : ME.dept);
 const moksIn = dept => (dept && dept !== '@none' ? [...new Set(DB.people.filter(p => inDept(p, dept)).map(mokOf).filter(Boolean))].sort(ko) : allMoks());   // 그 소속에서 쓰는 목장 이름
 const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(ko);
 /* 소속 짐작 — 소속 칸이 비어 있을 때만 쓴다. 적혀 있는 소속은 건드리지 않는다(검정고시 · 조기 졸업처럼 나이와 다른 경우는 교육총괄이 확인해 소속을 직접 정한다).
@@ -183,7 +193,7 @@ async function commit() {
 }
 
 /* ---------- 화면 상태 · 틀 ---------- */
-const S = { view: 'card', q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
+const S = { view: 'card', side: savedSide(), q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
 const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings() };
 function render() {
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
@@ -191,8 +201,8 @@ function render() {
 }
 function topInfo() {
   const el = $('#top-info'); if (!el || !DB) return;
-  const act = DB.people.filter(p => p.status === '재적');   // 가정 수는 현황과 같은 기준: 재적 교인이 있는 가정
-  el.textContent = `재적 ${act.length}명 · ${new Set(act.map(p => p.hid)).size}가정`;
+  const act = DB.people.filter(p => p.status === '재적' && (!ME.all || sideOf(p) === S.side));   // 가정 수는 현황과 같은 기준: 재적 교인이 있는 가정. 전체 계정은 지금 보는 쪽만
+  el.textContent = `${ME.all ? sideName(S.side) + ' ' : ''}재적 ${act.length}명 · ${new Set(act.map(p => p.hid)).size}가정`;
   if ($('#who')) $('#who').textContent = DEMO ? '' : ME.label;
 }
 async function go(view) { if (!(await guard())) return; S.view = view; render(); }

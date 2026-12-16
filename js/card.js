@@ -9,10 +9,10 @@ function renderCardView() {
       <div class="list-head">
         <input id="q" class="search" type="search" placeholder="이름 · 초성 · 번호 · 전화 · 주소" value="${esc(S.q)}" autocomplete="off" aria-label="찾기">
         <div class="list-tools">
-          ${ME.all ? `<div class="seg dtabs" id="f-dept" role="group" aria-label="소속">${[['', '전체'], [ADULT, ADULT], [EDU, '교육부']].map(([v, t]) => `<button type="button" data-d="${esc(v)}">${esc(t)}</button>`).join('')}</div>` : '<span class="grow"></span>'}
+          <span class="grow"></span>
           <div class="seg" id="seg-mode"><button data-mode="house" class="${S.mode === 'house' ? 'on' : ''}">가정</button><button data-mode="person" class="${S.mode === 'person' ? 'on' : ''}">사람</button></div>
         </div>
-        ${ME.all && school.length ? `<div class="seg dtabs row2" id="f-sub" role="group" aria-label="교육부서">${school.map(d => `<button type="button" data-d="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''}
+        ${ME.all && S.side === 'e' && school.length ? `<div class="seg dtabs row2" id="f-sub" role="group" aria-label="교육부서"><button type="button" data-d="">전체</button>${school.map(d => `<button type="button" data-d="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''}
         <div class="list-meta"><span id="list-count"></span><label><input type="checkbox" id="f-gone" ${S.gone ? 'checked' : ''}> 재적 아닌 분 포함</label></div>
       </div>
       <div class="list-body" id="list-body"></div>
@@ -20,9 +20,10 @@ function renderCardView() {
     </section>
     <section class="pane-card" id="pane-card"></section></div>`;
   $('#q').oninput = e => { S.q = e.target.value; renderList(); };
-  /* 소속 단추: 윗줄 전체 · 장년부 · 교육부, 아랫줄 교육부서. 한 번 누르면 바로 추려지고, 지금 고른 것이 늘 보인다. 고른 교육부서를 다시 누르면 교육부 전체 */
-  const markDept = () => $$('#f-dept button, #f-sub button').forEach(b => b.classList.toggle('on', b.dataset.d === S.fDept || (b.dataset.d === EDU && school.includes(S.fDept))));
-  $$('#f-dept button, #f-sub button').forEach(b => { b.onclick = () => { S.fDept = b.closest('#f-sub') && S.fDept === b.dataset.d ? EDU : b.dataset.d; markDept(); renderList(); }; });
+  /* 교육부 쪽에서만: 부서 단추(전체 · 청년부 · 중고등부 · 초등부 · 영유치부). 장년부 | 교육부는 위쪽 단추로 고른다 */
+  if (S.fDept && !school.includes(S.fDept)) S.fDept = '';
+  const markDept = () => $$('#f-sub button').forEach(b => b.classList.toggle('on', b.dataset.d === (S.fDept || '')));
+  $$('#f-sub button').forEach(b => { b.onclick = () => { S.fDept = b.dataset.d; markDept(); renderList(); }; });
   markDept();
   $('#f-gone').onchange = e => { S.gone = e.target.checked; renderList(); };
   $$('#seg-mode button').forEach(b => { b.onclick = () => { S.mode = b.dataset.mode; $$('#seg-mode button').forEach(x => x.classList.toggle('on', x === b)); renderList(); }; });
@@ -40,43 +41,49 @@ function matcher(q) {
 }
 function renderList() {
   const body = $('#list-body'); if (!body) return;
-  const mt = matcher(S.q), act = p => S.gone || p.status === '재적', CAP = 300, scope = S.fDept || (ME.all ? '' : ME.dept);
-  let html = '', label = '';
+  const mt = matcher(S.q), act = p => S.gone || p.status === '재적', CAP = 300, scope = scopeNow();
+  const oth = ME.all && mt ? (S.side === 'e' ? 'a' : 'e') : '', oScope = oth === 'e' ? EDU : ADU;   // 찾을 때는 반대쪽에서도 찾아 아래에 따로 보여 준다("없는 사람"으로 알고 새 카드를 또 만들지 않게)
+  const xhead = (n, unit) => `<div class="xside ${oth}">${sideName(oth)}에서 찾음 · ${n}${unit}</div>`;
+  let html = '', label = '', xhtml = '';
   if (S.mode === 'house') {
-    const rows = [];
-    for (const h of DB.houses) {
-      const fam = famOf(h.id);
-      if (!S.gone && fam.length && !fam.some(p => p.status === '재적')) continue;
-      if (S.fDept && !fam.some(p => inDept(p, S.fDept) && act(p))) continue;
-      let hit = [];
-      if (mt) { hit = fam.filter(p => mt.p(p)); if (!hit.length && !mt.h(h)) continue; }
-      /* 소속을 골라 보는 중(또는 부서 계정)이면, 그 소속 사람이 줄의 이름이 된다 — 교육부를 골랐는데 장년부인 세대주 이름이 나오면 헷갈린다.
-         세대주가 그 소속이면 평소대로 세대주가 이름이고, 아니면 그 소속의 첫 사람이 이름, 아랫줄에 "○○○ 가정" */
-      const head = headOf(h.id), mine = scope ? fam.filter(p => !p.shadow && inDept(p, scope) && act(p)) : [];
-      rows.push({ h, fam, hit, head, mine, front: scope && mine.length && !mine.includes(head) ? mine[0] : head });
-    }
-    rows.sort((a, b) => ko(a.front ? a.front.name : '', b.front ? b.front.name : ''));
-    html = rows.slice(0, CAP).map(({ h, fam, hit, head, mine, front }) => {
+    /* sc: 보는 범위. only: 그 범위의 사람 이름이 찾는 말에 맞는 가정만(반대쪽용). skip: 이미 나온 가정 */
+    const build = (sc, only, skip) => {
+      const rows = [];
+      for (const h of DB.houses) {
+        if (skip && skip.has(h.id)) continue;
+        const fam = famOf(h.id);
+        if (!S.gone && fam.length && !fam.some(p => p.status === '재적')) continue;
+        if (ME.all && !fam.some(p => inDept(p, sc) && act(p))) continue;
+        let hit = [];
+        if (mt) { hit = fam.filter(p => mt.p(p)); if (only ? !hit.some(p => inDept(p, sc)) : !hit.length && !mt.h(h)) continue; }
+        /* 그 범위의 사람이 줄의 이름이 된다 — 교육부 쪽인데 장년부인 세대주 이름이 나오면 헷갈린다.
+           세대주가 그 범위이면 세대주가 이름이고, 아니면 그 범위의 첫 사람이 이름, 아랫줄에 "○○○ 가정" */
+        const head = headOf(h.id), mine = fam.filter(p => !p.shadow && inDept(p, sc) && act(p));
+        rows.push({ h, fam, hit, head, mine, front: mine.length && !mine.includes(head) ? mine[0] : head });
+      }
+      return rows.sort((a, b) => ko(a.front ? a.front.name : '', b.front ? b.front.name : ''));
+    };
+    const draw = (rows, sc) => rows.slice(0, CAP).map(({ h, fam, hit, head, mine, front }) => {
       const nm = p => (hit.includes(p) ? `<mark>${esc(p.name)}</mark>` : esc(p.name));
-      const tag = p => (scope === EDU && isSchool(p) ? [p.dept, p.group].filter(Boolean).join(' ') : unitText(p) || p.dept);   // 교육부 전체를 볼 때는 어느 부서인지도 함께
-      if (front !== head) {   // 고른 소속의 사람이 이름인 줄: 누르면 그 사람의 카드가 열린다
-        const go = hit.length && !hit[0].shadow ? hit[0] : front, rest = mine.filter(p => p !== front).map(nm).join(' · ');
+      const tag = p => (sc === EDU && isSchool(p) ? [p.dept, p.group].filter(Boolean).join(' ') : unitText(p) || p.dept);   // 교육부 전체를 볼 때는 어느 부서인지도 함께
+      if (front !== head) {   // 그 범위의 사람이 이름인 줄: 누르면 그 사람의 카드가 열린다
+        const mh = hit.filter(p => !p.shadow && inDept(p, sc)), go = mh.length ? mh[0] : hit.length && !hit[0].shadow ? hit[0] : front, rest = mine.filter(p => p !== front).map(nm).join(' · ');
         return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}" data-mid="${go.id}"><span><b>${nm(front)}</b><i>${esc(tag(front))}</i></span><span class="sub">${head && head.name ? nm(head) + ' 가정' : ''}${rest ? ' · ' + rest : ''}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
       }
       const others = fam.filter(p => p !== head && (act(p) || hit.includes(p))).map(p => (p.rel ? esc(p.rel) + ' ' : '') + nm(p)).join(' · ');
       return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}"${hit.length && hit[0] !== head && !hit[0].shadow ? ` data-mid="${hit[0].id}"` : ''}><span><b>${head ? nm(head) : '(이름 없음)'}</b><i>${esc(head ? tag(head) : '')}</i></span><span class="sub">${others || esc(h.address || '')}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
     }).join('');
+    const rows = build(scope), xr = oth ? build(oScope, true, new Set(rows.map(r => r.h.id))) : [];
+    html = draw(rows, scope); if (xr.length) xhtml = xhead(xr.length, '가정') + draw(xr, oScope);
     label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   } else {
-    const rows = DB.people.filter(p => act(p) && inDept(p, S.fDept) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {})));
-    rows.sort((a, b) => ko(a.name, b.name));
-    html = rows.slice(0, CAP).map(p => {
-      const age = ageOf(p.birth);
-      return `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${esc(p.name)}</b><i>${esc([p.sex, ageText(p.birth), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`;
-    }).join('');
+    const draw = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${esc(p.name)}</b><i>${esc([p.sex, ageText(p.birth), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
+    const rows = DB.people.filter(p => act(p) && (!ME.all || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
+    const xr = oth ? DB.people.filter(p => act(p) && inDept(p, oScope) && mt.p(p)).sort((a, b) => ko(a.name, b.name)) : [];
+    html = draw(rows); if (xr.length) xhtml = xhead(xr.length, '명') + draw(xr);
     label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   }
-  body.innerHTML = html || `<div class="empty-s">${DB.houses.length ? '찾는 사람이 없습니다.' : '아직 카드가 없습니다.'}</div>`;
+  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length ? '아직 카드가 없습니다.' : xhtml ? `${sideName(S.side)}에는 없습니다.` : '찾는 사람이 없습니다.'}</div>`) + xhtml;
   $('#list-count').textContent = label;
 }
 function markList() { $$('#list-body .li').forEach(b => b.classList.toggle('on', b.dataset.hid === S.hid && (S.mode === 'house' || b.dataset.mid === S.mid))); }
@@ -108,11 +115,14 @@ const dl = (id, arr) => `<datalist id="${id}">${arr.map(v => `<option value="${e
 const lunBtn = p => (S.editing ? `<button type="button" class="lun ${p.lunar ? 'on' : ''}" data-act="lunar" data-id="${p.id}" title="음력 생일이면 누르세요" aria-pressed="${p.lunar}">${p.lunar ? '음' : '양'}</button>` : `<i class="lun ${p.lunar ? 'on' : ''}">${p.birth ? (p.lunar ? '음' : '양') : ''}</i>`);
 const chipsOf = p => { return [p.dept, p.office, ageText(p.birth)].filter(Boolean).map(esc).join(' · ') + (p.status !== '재적' ? ` <span class="tag warn">${esc(p.status)}</span>` : ''); };
 
+/* 색과 단추는 지금 보는 카드의 주인을 따라간다(전체 계정). 고치는 중에는 바꾸지 않고, 저장하고 나서 따라간다. 명단에서 고르던 것은 그대로 둔다 */
+function followSide() { if (!ME.all || S.editing || !S.hid) return false; const p = IDX.person.get(S.mid) || ownerOf(S.hid); if (!p || p.shadow || sideOf(p) === S.side) return false; setSide(sideOf(p), true); S.fDept = ''; return true; }
 function renderCard() {
   const pane = $('#pane-card'); if (!pane) return;
   if (!S.editing && (!S.hid || !IDX.house.get(S.hid))) S.hid = null;
   $('.split').classList.toggle('has-card', !!(S.hid || S.editing));
   if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); Cal.draw($('#home-cal')); return; }
+  if (followSide()) { render(); return; }   // 반대쪽 사람의 카드를 열었으면 단추와 색이 따라간다
   const vm = curVM();
   if (!vm.fam.some(p => p.id === S.mid && !p.shadow)) S.mid = (ownerIn(vm.fam) || {}).id || null;
   pane.innerHTML = cardHTML(vm); growAll(pane); drawHint(); fillPhoto();
@@ -120,10 +130,10 @@ function renderCard() {
 function keepScroll(fn) { const pane = $('#pane-card'), t = pane ? pane.scrollTop : 0; fn(); const p2 = $('#pane-card'); if (p2) p2.scrollTop = t; }
 function focusSel(s) { const el = $(s); if (el) { el.focus(); if (el.select && el.tagName === 'INPUT') el.select(); } }
 function emptyCardHTML() {
-  const act = DB.people.filter(p => p.status === '재적'), nh = new Set(act.map(p => p.hid)).size;   // 위쪽 · 현황과 같은 기준: 재적 교인이 있는 가정
+  const act = DB.people.filter(p => p.status === '재적' && (!ME.all || sideOf(p) === S.side)), nh = new Set(act.map(p => p.hid)).size;   // 위쪽 · 현황과 같은 기준: 재적 교인이 있는 가정. 전체 계정은 지금 보는 쪽만
   const cal = Cal.on(), logo = '<img class="home-logo" src="church-logo.png" alt="" width="77" height="100">', calBox = cal ? '<div id="home-cal" class="home-cal"></div>' : '';   // 월간 계획(js/cal.js)
   if (!DB.houses.length) return `<div class="empty-card">${logo}<h1>아직 카드가 없습니다</h1><p>종이 교인기록카드를 옆에 두고 "새 카드"로 옮겨 적기 시작하세요.${ME.all ? '<br>교육부 명단이나 엑셀이 있으면 "자료"에서 먼저 가져올 수 있습니다.' : ''}</p><div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">자료 가져오기</button>' : ''}</div></div>${calBox}`;
-  const nums = `<div class="nums"><span><b>${act.length}</b>재적 교인</span><span><b>${nh}</b>가정</span></div>`;
+  const nums = `<div class="nums"><span><b>${act.length}</b>${ME.all ? sideName(S.side) + ' 재적' : '재적 교인'}</span><span><b>${nh}</b>가정</span></div>`;
   const tips = '<ul><li>찾기 칸에 <b>이름</b>, <b>초성</b>(ㄱㅎㄷ), <b>카드 번호</b>, <b>전화 뒷자리</b>, <b>주소</b>를 적으면 바로 좁혀집니다.</li><li><b>새 카드</b>는 종이 카드와 같은 순서로 칸이 놓여 있습니다. Tab으로 옆 칸, Enter로 다음 칸, <b>Ctrl+Enter</b>로 저장하고 다음 카드.</li><li>카드는 보기만 되고, <b>수정</b>을 눌러야 고칠 수 있습니다. 고친 뒤에는 <b>저장</b>을 누르세요.</li></ul>';
   /* 월간 계획이 있으면: 위에 이름 · 숫자를 한 줄로 줄이고, 달력을 가운데 크게, 쓰는 법은 아래로 */
   if (cal) return `<div class="empty-card with-cal">${logo}<div class="home-name"><h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p></div>${nums}</div>${calBox}<div class="home-tips">${tips}</div>`;
@@ -203,7 +213,7 @@ function cardHTML(vm) {
       <thead><tr><th>이름</th><th>관계</th><th>성별</th><th>생년월일</th><th>음양</th><th>신급</th><th>직분</th><th>직업</th><th>학력</th><th>종교</th><th>기타</th><th class="plus" title="종이 카드에는 없는 칸입니다">휴대폰</th><th></th></tr></thead>
       <tbody>${others.map(famRow).join('')}${ed ? '' : `<tr class="pad">${'<td></td>'.repeat(13)}</tr>`.repeat(others.length >= 3 ? 1 : 3 - others.length)}</tbody></table></div>
     </div>
-    <div class="famfoot">${ed ? `<button class="btn sm add" data-act="add-person">+ 가족 줄</button><span class="hint tip">Tab 옆 칸 · Enter 다음 칸(가족사항에서는 아래 칸, 마지막 줄에서는 새 줄) · 날짜는 650312처럼 · 성별은 ㄴ/ㅇ만 쳐도 됩니다${ME.all ? '' : ' · 가족 줄에는 같은 부서의 형제자매만 더할 수 있습니다(부모는 기타 칸에)'}</span>` : `<span class="hint tip">${[others.length ? '가족 줄을 누르면 그 사람의 카드가 열립니다.' + (ME.all ? '' : ' 다른 부서 · 장년 가족은 이름 · 관계 · 휴대폰만 보입니다.') : '', noHead ? '세대주(부모)의 카드가 아직 없어, 관계는 부모를 기준으로 적혀 있습니다.' : ''].filter(Boolean).join(' ')}</span>`}</div>
+    <div class="famfoot">${ed ? `<button class="btn sm add" data-act="add-person">+ 가족 줄</button><span class="hint tip">Tab 옆 칸 · Enter 다음 칸(가족사항에서는 아래 칸, 마지막 줄에서는 새 줄) · 날짜는 650312처럼 · 성별은 ㄴ/ㅇ만 쳐도 됩니다${ME.all ? '' : ' · 가족 줄에는 같은 부서의 형제자매만 더할 수 있습니다(부모는 기타 칸에)'}</span>` : `<span class="hint tip">${[others.length ? '가족 줄을 누르면 그 사람의 카드가 열립니다.' + (ME.all ? (others.some(x => sideOf(x) !== S.side) ? ` ${S.side === 'e' ? '초록' : '주황'} 띠는 ${sideName(S.side === 'e' ? 'a' : 'e')} 소속 — 누르면 그쪽으로 넘어갑니다.` : '') : ' 다른 부서 · 장년 가족은 이름 · 관계 · 휴대폰만 보입니다.') : '', noHead ? '세대주(부모)의 카드가 아직 없어, 관계는 부모를 기준으로 적혀 있습니다.' : ''].filter(Boolean).join(' ')}</span>`}</div>
   </section>
   <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 별세 · 제적) · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명</span></div>
     <div class="kgrid kmng">
@@ -223,7 +233,7 @@ function cardHTML(vm) {
 function famRow(p) {
   const b = k => `p|${p.id}|${k}`, ro = !!p.shadow, o = x => Object.assign({ ro }, x);   // 그림자(부서 계정에서 요약만 보이는 가족)는 고칠 수 없다
   const canDel = S.editing && !ro && (ME.all || !IDX.person.get(p.id));   // 부서 계정은 이미 저장된 사람을 지울 수 없다
-  return `<tr data-mid="${p.id}" class="${GONE.includes(p.status) ? 'gone' : ''}${ro ? ' shadow' : ''}">
+  return `<tr data-mid="${p.id}" class="${GONE.includes(p.status) ? 'gone' : ''}${ro ? ' shadow' : ''}${ME.all && !S.editing && sideOf(p) !== S.side ? ' xs-' + sideOf(p) : ''}">
     <td>${inp(b('name'), p.name, o({ cls: 'nm', label: '가족 이름' }))}</td><td>${inp(b('rel'), p.rel, o({ list: 'dl-rels', label: '관계' }))}</td><td>${inp(b('sex'), p.sex, o({ n: 'sex', label: '성별' }))}</td>
     <td>${inp(b('birth'), p.birth, o({ n: 'date', label: '생년월일' }))}</td><td class="c">${ro ? '' : lunBtn(p)}</td>
     <td>${inp(b('faith'), p.faith, o({ list: 'dl-faiths', label: '신급' }))}</td><td>${inp(b('office'), p.office, o({ list: 'dl-offices', label: '직분' }))}</td>
@@ -469,7 +479,7 @@ const ACT = {
   'go-data': () => go('data'),
   'new-card': async () => {
     if (!(await guard())) return;
-    const h = H0(), p = P0(); p.hid = h.id; if (ME.all) p.rel = '세대주'; else p.dept = ME.dept;   // 부서 계정이 적는 카드는 그 부서 사람
+    const h = H0(), p = P0(); p.hid = h.id; if (ME.all) { p.rel = '세대주'; if (S.side === 'e' && S.fDept) p.dept = S.fDept; } else p.dept = ME.dept;   // 부서 계정이 적는 카드는 그 부서 사람. 전체 계정이 교육부 쪽에서 부서를 골라 두었으면 그 부서
     S.prev = S.editing ? S.prev : S.hid; S.draft = { h, fam: [p], visits: [], isNew: true }; spareRows(S.draft); S.hid = h.id; S.mid = p.id; S.editing = true; S.dirty = false;
     if (S.view !== 'card') { S.view = 'card'; render(); } else { renderCard(); markList(); }
     $('#pane-card').scrollTop = 0; focusSel(`[data-b="p|${p.id}|no"]`);

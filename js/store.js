@@ -179,6 +179,7 @@ function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').hidden = DEMO; $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all;   // 자료(백업 · 가져오기 · 모두 지우기)는 전체 계정만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
+  $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.dept }));   // 부서 계정은 자기 쪽으로 고정(단추 없음)
   PHOTO.clear(); topInfo(); render();
 }
 async function enter() {
@@ -201,7 +202,9 @@ function idleWatch() {
 /* ---------- 시작 ---------- */
 async function boot() {
   $$('.tab').forEach(b => { b.onclick = () => go(b.dataset.view); });
-  $('#home').onclick = goHome;   // 왼쪽 위의 이름 = 처음 화면으로
+  $('#home').onclick = goHome;
+  /* 장년부 | 교육부 단추: 누르면 교적 카드 · 명단 · 현황이 그쪽으로 바뀐다. 열어 둔 카드는 닫는다(그 카드는 이전 쪽의 것) */
+  $('#side').onclick = async e => { const b = e.target.closest('[data-side]'); if (!b || b.dataset.side === S.side) return; if (!(await guard())) return; setSide(b.dataset.side); Object.assign(S, { fDept: '', hid: null, mid: null }); render(); };   // 왼쪽 위의 이름 = 처음 화면으로
   $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal' && !$('#modal .modal.hold')) closeModal(null); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) closeModal(null); closeMenu(); } });
   bindCardEvents();

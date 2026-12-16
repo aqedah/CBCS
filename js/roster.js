@@ -20,10 +20,12 @@ const PRESETS = {
   bday: { label: '이달 생일', cols: ['bday', 'name', 'age', 'dept', 'mok', 'phone'], f: () => ({ bmonth: String(new Date().getMonth() + 1) }), sort: ['bday', 1] },
   gone: { label: '이명·별세·제적', cols: ['status', 'statusDate', 'name', 'sex', 'age', 'statusNote', 'dept'], f: { status: '@gone' }, sort: ['statusDate', -1] },
   todo: { label: '번호 없는 카드', cols: ['name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'office', 'head'], f: { noNo: '1' }, sort: ['name', 1] },
-  same: { label: '같은 이름', cols: ['name', 'birth', 'age', 'sex', 'dept', 'mok', 'status', 'statusDate', 'phone', 'head', 'note'], f: { status: '', dup: '1' }, sort: ['name', 1] },   // 이름이 같은 카드(모든 상태): 같은 사람이면 골라서 한 장으로 합친다
-  out: { label: '비교인 가족', cols: ['name', 'head', 'rel', 'sex', 'age', 'religion', 'phone', 'note'], f: { status: '비교인' }, sort: ['name', 1] },
+  same: { label: '같은 이름', cols: ['name', 'birth', 'age', 'sex', 'dept', 'mok', 'status', 'statusDate', 'phone', 'head', 'note'], f: { status: '', dup: '1', dept: '' }, sort: ['name', 1] },   // 이름이 같은 카드(모든 상태): 같은 사람이면 골라서 한 장으로 합친다
+  out: { label: '비교인 가족', cols: ['name', 'head', 'rel', 'sex', 'age', 'religion', 'phone', 'note'], f: { status: '비교인', dept: '' }, sort: ['name', 1] },
 };
-function setPreset(k) { const p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false }; }
+/* 전체 계정의 명단은 지금 보는 쪽(장년부 / 교육부 전체)에서 시작한다. 두 쪽을 함께 봐야 하는 명단(같은 이름 · 비교인 가족)은 "교회 전체"로. 소속 칸에서 "교회 전체"를 고르면 언제든 함께 볼 수 있다 */
+const deptSide = d => (d === ADULT ? 'a' : d && d !== '@none' ? 'e' : '');   // 소속 추리기가 어느 쪽 것인지('' = 어느 쪽도 아님: 교회 전체 · 빈 칸)
+function setPreset(k) { const p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false }; if (ME.all && !('dept' in f)) S.r.f.dept = S.side === 'e' ? EDU : ADULT; }
 
 function rosterRows() {
   const f = S.r.f, mt = matcher(f.q), [sk, dir] = S.r.sort, cnt = new Map();
@@ -57,13 +59,14 @@ function rosterRows() {
 }
 function renderRoster() {
   if (!S.r) setPreset('all');
+  if (ME.all) { const ds = deptSide(S.r.f.dept); if (ds && ds !== S.side) { S.r.f.dept = S.side === 'e' ? EDU : ADULT; S.r.f.mok = ''; } }   // 쪽이 바뀌었으면 소속 추리기도 그쪽으로
   const f = S.r.f, opt = (arr, cur, first, extra = []) => `<option value="">${first}</option>${extra.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('')}${arr.map(v => `<option${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   $('#main').innerHTML = `<div class="page fixed">
     <header class="page-head"><h1>명단</h1><span class="sp"></span><button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
     <div class="chips-row">${Object.entries(PRESETS).filter(([k]) => k !== 'same' || ME.all).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@gone', '떠난 분 모두']])}</select>
-      <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
+      <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, ME.all ? '교회 전체' : '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
       <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
       <select data-f="office" aria-label="직분">${opt(DB.lists.offices, f.office, '직분 전체', [['@any', '직분 있는 분']])}</select>
       <select data-f="faith" aria-label="신급">${opt(DB.lists.faiths, f.faith, '신급 전체', [['@bap', '세례·입교'], ['@none', '신급 빈 칸']])}</select>
@@ -79,6 +82,7 @@ function renderRoster() {
     <div class="r-foot" id="r-foot"></div></div>`;
   $('#r-filters').addEventListener('input', e => {
     const k = e.target.dataset.f; if (!k) return; S.r.f[k] = e.target.value.trim(); S.r.picked.clear();
+    if (k === 'dept' && ME.all) { const ds = deptSide(f.dept); if (ds && ds !== S.side) setSide(ds, true); }   // 반대쪽 소속을 골랐으면 단추와 색도 그쪽으로
     if (k === 'dept') { const list = moksIn(f.dept), m = $('#r-filters [data-f="mok"]'); if (!list.includes(f.mok)) f.mok = ''; m.innerHTML = opt(list, f.mok, '목장 전체'); }   // 목장 목록은 고른 소속의 것만
     drawRoster();
   });
@@ -162,7 +166,7 @@ Object.assign(ACT, {
 
 /* ---------- 현황 ---------- */
 function statsData() {
-  const act = DB.people.filter(p => p.status === '재적'), y = String(YEAR());
+  const mine = p => !ME.all || sideOf(p) === S.side, all = DB.people.filter(p => p.status === '재적'), act = all.filter(mine), y = String(YEAR());   // 전체 계정은 지금 보는 쪽만 센다
   const by = (f, order) => {
     const m = new Map(); act.forEach(p => { const k = f(p) || '(빈 칸)'; if (!m.has(k)) m.set(k, { k, m: 0, f: 0, n: 0 }); const o = m.get(k); o.n++; if (p.sex === '남') o.m++; else if (p.sex === '여') o.f++; });
     const arr = [...m.values()]; const rk = k => { if (k === '(빈 칸)') return 9999; const i = order ? order.indexOf(k) : -1; return i < 0 ? 999 : i; };
@@ -172,8 +176,9 @@ function statsData() {
   return {
     n: act.length, m: act.filter(p => p.sex === '남').length, f: act.filter(p => p.sex === '여').length, houses: new Set(act.map(p => p.hid)).size,
     bap: act.filter(p => BAPTIZED.includes(p.faith)).length,
-    reg: DB.people.filter(p => regYear(p) === y && p.status !== '비교인').length, out: DB.people.filter(p => p.status === '비교인').length,
-    gone: GONE.map(s => [s, DB.people.filter(p => p.status === s && p.statusDate.startsWith(y)).length]),
+    reg: DB.people.filter(p => mine(p) && regYear(p) === y && p.status !== '비교인').length, out: DB.people.filter(p => mine(p) && p.status === '비교인').length,
+    gone: GONE.map(s => [s, DB.people.filter(p => mine(p) && p.status === s && p.statusDate.startsWith(y)).length]),
+    whole: { n: all.length, a: all.filter(p => sideOf(p) === 'a').length, e: all.filter(p => sideOf(p) === 'e').length, houses: new Set(all.map(p => p.hid)).size },   // 교회 전체
     dept: by(p => p.dept, DB.lists.depts), office: by(p => p.office, DB.lists.offices), faith: by(p => p.faith, DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
     age: by(p => { const a = ageOf(p.birth); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),
   };
@@ -183,7 +188,7 @@ function renderStats() {
   const bars = rows => { const max = Math.max(1, ...rows.map(r => r.n)); return `<div class="bars">${rows.map(r => `<span>${esc(r.k)}</span><span class="bar"><i style="width:${r.m / max * 100}%"></i><i style="width:${r.f / max * 100}%"></i><i class="u" style="width:${(r.n - r.m - r.f) / max * 100}%"></i></span><span class="n">남 ${r.m} · 여 ${r.f} · <b>${r.n}</b></span>`).join('')}</div>`; };
   const legend = '<div class="legend"><span><i></i>남</span><span><i class="f2"></i>여</span></div>';
   $('#main').innerHTML = `<div class="page">
-    <header class="page-head"><h1>현황</h1><span class="note">${today()} 기준 · 재적 교인만 셉니다${d.out ? ` (비교인 가족 ${d.out}명은 빼고)` : ''}</span><span class="sp"></span><button class="btn" data-act="s-print">인쇄</button></header>
+    <header class="page-head"><h1>${ME.all ? sideName(S.side) + ' ' : ''}현황</h1><span class="note">${today()} 기준 · 재적 교인만 셉니다${d.out ? ` (비교인 가족 ${d.out}명은 빼고)` : ''}${ME.all ? ` · 교회 전체 재적 ${d.whole.n}명(장년부 ${d.whole.a} · 교육부 ${d.whole.e}) · ${d.whole.houses}가정` : ''}</span><span class="sp"></span><button class="btn" data-act="s-print">인쇄</button></header>
     <div class="tiles">
       <div class="tile"><span>재적 교인</span><b>${d.n}</b><small>남 ${d.m} · 여 ${d.f}</small></div>
       <div class="tile"><span>가정</span><b>${d.houses}</b></div>
