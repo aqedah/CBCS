@@ -1,4 +1,4 @@
-/* CBCS 교적부 — 색은 종이 교적부(연두 · 초록)를 따른다. 위쪽 메뉴 + 본문. 교적 카드는 종이 교인기록카드와 같은 칸을 같은 자리에 둔다. 인쇄할 때는 종이 꼴만 남긴다. */
+/* 중앙성서교회 교적부 — 색은 종이 교적부(연두 · 초록)를 따른다. 위쪽 메뉴 + 본문. 교적 카드는 종이 교인기록카드와 같은 칸을 같은 자리에 둔다. 인쇄할 때는 종이 꼴만 남긴다. */
 :root{--bg:#f3f6ee;--panel:#fff;--ink:#1a1f18;--muted:#5f6a59;--line:#cdd7c2;--line-soft:#e5ebdd;--tint:#e2eed3;--accent:#2f6f3a;--accent-soft:#e6f1e1;--warn:#7a5a12;--warn-soft:#f7f0dc;--bad:#a3282f;--bad-soft:#f8e8e8;--display:"Noto Serif KR","Nanum Myeongjo",serif;--body:"Noto Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -12,7 +12,7 @@ h1,h2,h3,p{margin:0}
 /* 로그인 */
 #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .login-card{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:34px 30px 26px;text-align:center;box-shadow:0 18px 50px rgba(26,31,24,.08)}
-.login-mark{font:700 15px/1 var(--display);color:var(--accent);letter-spacing:.14em}
+.login-mark{display:block;width:46px;height:46px;margin:0 auto}
 .login-card h1{font:700 23px/1.35 var(--display);margin:12px 0 4px}
 .login-card p{color:var(--muted);font-size:13px;margin-bottom:22px}
 .login-card input[type=password]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);outline:none;text-align:center;letter-spacing:.12em;font-size:16px}
@@ -27,9 +27,8 @@ h1,h2,h3,p{margin:0}
 #app{display:flex;flex-direction:column;height:100vh}
 .top{flex:none;height:54px;display:flex;align-items:center;gap:22px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
-.brand b{font:700 17px/1 var(--display);color:var(--accent);letter-spacing:.06em}
+.brand b{font:700 17px/1 var(--display);color:var(--accent);letter-spacing:.02em}
 .brand span{font-weight:700;font-size:15px}
-.brand small{color:var(--muted);font-size:12px}
 .tabs{display:flex;gap:2px;height:100%}
 .tab{display:flex;align-items:center;gap:7px;padding:0 14px;border:0;background:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tab svg{width:17px;height:17px;flex:none}
@@ -252,7 +251,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 #toast.bad{background:var(--bad);border-radius:14px}
 
 /* 좁은 화면 */
-@media (max-width:1180px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:260px minmax(0,1fr)}.brand small{display:none}.pane-card{padding:16px 14px 60px}.card-head{top:-16px}}
+@media (max-width:1180px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:260px minmax(0,1fr)}.pane-card{padding:16px 14px 60px}.card-head{top:-16px}}
 @media (max-width:860px){
   .top{height:48px;padding:0 12px;gap:10px}
   #top-info{display:none}

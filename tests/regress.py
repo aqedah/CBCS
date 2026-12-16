@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CBCS 교적부 회귀 시험 — 브라우저를 띄워 실제로 눌러 본다.
+"""중앙성서교회 교적부 회귀 시험 — 브라우저를 띄워 실제로 눌러 본다.
 
     python -m http.server 8765 &          # 저장소 맨 위에서
     python tests/regress.py http://localhost:8765
@@ -161,6 +161,7 @@ def run(pw):
     section('시작 · 찾기')
     c0 = counts()
     ok('체험 자료가 들어 있다', c0['h'] > 50 and c0['p'] > 120, c0)
+    ok('이름은 "중앙성서교회 교적부"', page.title() == '중앙성서교회 교적부' and page.inner_text('.brand').split() == ['중앙성서교회', '교적부'], page.title())
     ok('체험판 띠가 보이고 로그아웃 단추는 숨는다', page.is_visible('#demo-bar') and not page.is_visible('#logout'))
     ok('위쪽에 재적 · 가정 수가 보인다', page.inner_text('#top-info') == f"재적 {c0['a']}명 · {c0['h']}가정", page.inner_text('#top-info'))
     someone = ev("(() => { const p = DB.people.find(p => p.status === '재적' && p.rel === '세대주' && p.phone); return {id: p.id, name: p.name, tail: p.phone.slice(-4), cho: chosung(p.name), no: p.no}; })()")
@@ -444,6 +445,7 @@ def run(pw):
     b = json.loads(bpath.read_text(encoding='utf-8'))
     c = counts()
     ok('백업 파일에 모두 들어 있다', b.get('kind') == 'cbcs-gyojeok-backup' and b.get('v') == 2 and [len(b['db'][k]) for k in ('houses', 'people', 'visits')] == [c['h'], c['p'], c['v']] and '새가족부' in b['db']['lists']['depts'])
+    ok('백업 파일 이름', d.value.suggested_filename == f"중앙성서교회 교적부 백업 {ev('today()')}.json", d.value.suggested_filename)
     ok('마지막 백업 날짜가 보인다', ev('today()') in page.inner_text('.panels .panel:first-child'))
     page.click('[data-act="d-wipe"]')
     ok('모두 지우기는 글자를 적어야 눌린다', page.is_disabled('#wipe-go'))

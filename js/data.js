@@ -36,7 +36,7 @@ function renderData() {
 /* ---------- 백업 ---------- */
 function doBackup() {
   DB.backupAt = nowISO(); const done = commit();
-  download(`CBCS 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, houses: DB.houses, people: DB.people, visits: DB.visits } }), 'application/json');
+  download(`${DB.church} 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, houses: DB.houses, people: DB.people, visits: DB.visits } }), 'application/json');
   return done;
 }
 /* 12/16 첫 시제품(파일 한 장짜리)의 백업을 지금 짜임으로 바꾼다 */
