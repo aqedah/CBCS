@@ -418,6 +418,37 @@ def run(pw):
     open_person(ev("DB.people.find(p => p.name === '가나다').id"))
     ok('장년 카드: 교구 자리는 목장, 구역 자리는 셀', units() == '목장,셀' and [page.input_value(own('parish')), page.input_value(own('group'))] == ['2교구', '7구역'])
 
+    section('청년부: 만 19세가 되는 해부터 만 39세가 되는 해까지의 미혼')
+    ok('소속 짐작 규칙(나이 · 배우자 · 자녀 · 가져온 자료의 결혼 칸)', ev("""(() => { const Y = YEAR(), P = (age, rel) => ({ id: 'x', name: '가', rel, birth: (Y - age) + '-05-05' }), F = (...r) => r.map((rel, i) => ({ id: 'f' + i, name: '나', rel }));
+        return [guessDept(P(19, '세대주'), []), guessDept(P(39, '세대주'), []), guessDept(P(40, '세대주'), []), guessDept(P(18, '아들'), []), guessDept(P(30, '세대주'), F('배우자')), guessDept(P(30, '세대주'), F('딸')),
+          guessDept(P(30, '배우자'), []), guessDept(P(28, '아들'), F('세대주', '배우자')), guessDept(P(33, '아들'), F('세대주', '며느리')), guessDept(P(25, '세대주'), F('모')), guessDept(P(25, '세대주'), [], true), guessDept({ name: '가', rel: '세대주', birth: '' }, [])]; })()""")
+       == ['청년부', '청년부', '장년부', '중고등부', '장년부', '장년부', '장년부', '청년부', '장년부', '청년부', '장년부', ''])
+    yb = lambda age: f'{datetime.date.today().year - age}0101'
+    new_card()
+    for k, v in [('parish', '시험 목장'), ('group', '시험 셀'), ('name', '미혼청년'), ('birth', yb(25))]:
+        setv(own(k), v)
+    ok('만 19~39세는 적는 동안 소속을 정하지 않는다(가족사항까지 본 뒤 저장할 때)', page.input_value('.blk select[data-b$="|dept"]') == '' and units() == '목장,셀', units())
+    page.keyboard.press('Control+s')
+    ok('혼자 등록한 미혼 청년은 청년부로 들어가고, 그렇게 넣었다고 알려 준다', toast('미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다'))
+    r = ev("(p => [p.dept, p.parish, p.group])(DB.people.find(p => p.name === '미혼청년'))")
+    ok('적혀 있던 장년 목장 · 셀은 청년부로 가져가지 않는다', r == ['청년부', '', ''], r)
+    new_card()
+    for k, v in [('parish', '시험 목장'), ('group', '시험 셀'), ('name', '기혼청년'), ('birth', yb(30))]:
+        setv(own(k), v)
+    setv(row % (1, 'name'), '기혼배우')
+    setv(row % (1, 'rel'), '배우자')
+    ok('배우자가 있는 카드 저장', save())
+    r = ev("(p => [p.dept, p.parish, p.group])(DB.people.find(p => p.name === '기혼청년'))")
+    ok('같은 나이라도 배우자가 있으면 장년부(목장 · 셀 그대로)', r == ['장년부', '시험 목장', '시험 셀'], r)
+    new_card()
+    page.fill(own('parish'), '청년부')
+    page.keyboard.press('Enter')
+    page.wait_for_function("() => (document.activeElement.dataset.b || '').endsWith('|group')")
+    ok('교구 자리에 부서 이름을 적으면 그 소속이 된다(부서 · 목장으로 바뀌고 깜빡이는 목장 칸으로)', units() == '부서,목장' and page.input_value('#k-units select') == '청년부' and fkey() == 'group', [units(), fkey()])
+    page.click('[data-act="cancel"]')
+    modal('버리기')
+    open_person(ev("DB.people.find(p => p.name === '가나다').id"))   # 다음 시험은 이 카드에서 이어진다
+
     section('사진: 넣기 · 자르기 · 바꾸기 · 지우기')
     pid = ev('S.mid')
     pick = lambda act, w=400, h=300, g=140, name='face.png', data=None: (lambda fc: fc.value.set_files({'name': name, 'mimeType': 'image/png', 'buffer': data or png(w, h, g)}))(chooser(act))
@@ -707,6 +738,22 @@ def run(pw):
     page.click('#pv-xls [data-go]')
     toast('가져왔습니다')
     ok('같은 명단을 또 가져와도 생년월일까지 같은 사람은 늘지 않는다', ev("['엑셀하나', '엑셀두리', '엑셀세나', '엑셀다섯'].every(n => DB.people.filter(p => p.name === n).length === 1)"))
+    Y0 = datetime.date.today().year
+    rule = [['그룹', '이름', '성별', '생년', '월', '일', '신앙세대주', '세대주와의관계', '지번 주소', '배우자', '배우자 교인구분'],
+            ['7구역', '청룰하나', '남', str(Y0 - 25), '3', '3', '청룰하나', '본인', '가상시 규칙구 규칙로 1', '', ''],
+            ['7구역', '청룰두리', '남', str(Y0 - 30), '3', '3', '청룰두리', '본인', '가상시 규칙구 규칙로 2', '청룰배우', '비교인'],
+            ['유치부', '청룰세나', '여', str(Y0 - 10), '3', '3', '청룰세나', '본인', '가상시 규칙구 규칙로 3', '', ''],
+            ['청년2부', '청룰네모', '여', str(Y0 - 41), '3', '3', '청룰네모', '본인', '가상시 규칙구 규칙로 4', '', ''],
+            ['청년2부', '청룰다섯', '남', str(Y0 - 22), '3', '3', '청룰다섯', '본인', '가상시 규칙구 규칙로 5', '', '']]
+    page.click('.tab[data-view="data"]')
+    page.fill('#d-paste', '\n'.join('\t'.join(r) for r in rule))
+    page.wait_for_selector('#pv-xls [data-go]')
+    pv = page.inner_text('#pv-xls')
+    page.click('#pv-xls [data-go]')
+    toast('가져왔습니다')
+    got = ev("Object.fromEntries(['청룰하나', '청룰두리', '청룰세나', '청룰네모', '청룰다섯'].map(n => { const p = DB.people.find(x => x.name === n); return [n, [p.dept, p.group, p.note.includes('예전 그룹')]]; }))")
+    ok('예전 엑셀: 소속은 지금 나이로(만 19~39세 미혼은 청년부, 배우자 칸이 있으면 장년부), 맞지 않는 예전 그룹은 기타로', got == {'청룰하나': ['청년부', '', True], '청룰두리': ['장년부', '7구역', False],
+       '청룰세나': ['초등부', '', True], '청룰네모': ['장년부', '', True], '청룰다섯': ['청년부', '청년2부', False]} and '지금 나이로 소속을 정했습니다' in pv, (got, pv[-300:]))
     page.click('.tab[data-view="data"]')
     page.fill('#d-paste', '성명 없음\t주소\n가\t나')
     page.wait_for_selector('#pv-xls .pv.w')

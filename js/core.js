@@ -121,8 +121,20 @@ function fitUnits(p, from) {
 }
 const moksIn = dept => (dept && dept !== '@none' ? [...new Set(DB.people.filter(p => p.dept === dept).map(mokOf).filter(Boolean))].sort(ko) : allMoks());   // 그 소속에서 쓰는 목장 이름
 const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(ko);
-/* 소속 짐작: 학년은 태어난 해로 가른다(초1 = 일곱 살 되는 해, 고3까지 중고등부, 그다음 해 1월부터 청년부) */
-const guessDept = p => { const y = +String(p.birth).slice(0, 4); if (!y) return ''; const a = YEAR() - y; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a < 40 && !/세대주|배우자|처|남편|부인|아내/.test(p.rel) && (!p.office || p.office === '성도') ? '청년부' : '장년부'; };
+/* 소속 짐작 — 소속 칸이 비어 있을 때만 쓴다. 적혀 있는 소속은 건드리지 않는다(검정고시 · 조기 졸업처럼 나이와 다른 경우는 교육총괄이 확인해 소속을 직접 정한다).
+   - 학년은 태어난 해로 가른다: 초1 = 일곱 살 되는 해, 고3까지 중고등부.
+   - 청년부: 만 19세가 되는 해부터 만 39세가 되는 해까지의 미혼. 혼인한 분, 사별 · 이혼한 분은 장년부. 마흔이 되는 해부터는 장년부.
+   - 미혼인지는 교적부에 칸이 없어서 가족사항으로 짐작한다(seemsMarried). married = 가져오는 자료에 배우자 · 결혼 칸이 적혀 있을 때 */
+const REL_SPOUSE = ['배우자', '처', '남편', '부인', '아내'], REL_ELDER = ['부', '모', '아버지', '어머니', '조부', '조모', '할아버지', '할머니', '장인', '장모', '시부', '시모'], REL_CHILD = ['아들', '딸', '자녀', '며느리', '사위', '손자', '손녀'];
+const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며느리 · 사위로 적혀 있거나, 세대주인데 가족사항에 배우자 · 자녀가 있으면 혼인한(했던) 분으로 본다
+  const r = p.rel || '', others = (fam || []).filter(x => x !== p && x.id !== p.id && x.name).map(x => x.rel || '');
+  if (REL_SPOUSE.includes(r) || REL_ELDER.includes(r) || r === '며느리' || r === '사위') return true;
+  if (r === '세대주' || !r) return others.some(o => REL_SPOUSE.includes(o) || REL_CHILD.includes(o));
+  return (r === '아들' && others.includes('며느리')) || (r === '딸' && others.includes('사위'));
+};
+const ageYear = p => { const y = +String(p.birth).slice(0, 4); return y ? YEAR() - y : null; };   // 올해 되는 나이
+const youthAge = p => { const a = ageYear(p); return a != null && a >= 19 && a <= 39; };            // 미혼이면 청년부인 나이
+const guessDept = (p, fam, married) => { const a = ageYear(p); if (a == null) return ''; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a <= 39 && !married && !seemsMarried(p, fam) ? '청년부' : ADULT; };
 
 /* 고친 것을 저장소(체험: 이 브라우저 / 실제: 서버)에 보낸다. 성공하면 true */
 async function commit() {
@@ -171,7 +183,7 @@ function ask(title, body, buttons) {
 }
 const confirmBox = (title, body, yes, danger) => ask(title, body, [{ label: yes, cls: danger ? 'danger' : 'primary', val: true }, { label: '취소', cls: 'ghost', val: null }]);
 let toastT = 0;
-function toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, kind === 'bad' ? 5000 : 2600); }
+function toast(msg, kind, ms) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, ms || (kind === 'bad' ? 5000 : 2600)); }
 function popMenu(anchor, items) {
   closeMenu();
   const m = document.createElement('div'); m.className = 'menu'; m.id = 'pop-menu';

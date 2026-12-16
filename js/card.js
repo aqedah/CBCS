@@ -314,12 +314,20 @@ async function saveCard2(d, next) {
   }
   const pend = d.photos || {};
   d.fam.forEach((p, i) => { p.ord = i; p.hid = d.h.id; });
+  const youth = [];   // 미혼으로 보아 청년부에 넣은 사람(저장한 뒤에 알려 준다)
   real().forEach(p => {
     if (!STATUSES.includes(p.status)) p.status = '재적';
     if (!ME.all && isNewP(p)) { p.dept = ME.dept; if (p.status === '비교인') p.status = '재적'; }   // 부서 계정이 새로 적는 사람은 그 부서 사람이다
     else if (p !== owner && isNewP(p) && !adopted.has(p.id) && p.status === '재적' && p.religion && p.religion !== '기독교') p.status = '비교인';   // 가족사항 종교 칸에 다른 종교를 적은 사람
     if (!GONE.includes(p.status)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today();
-    if (!p.dept && p.status !== '비교인') p.dept = guessDept(p);
+    if (!p.dept && DB.lists.depts.includes(p.parish)) { p.dept = p.parish; p.parish = ''; }   // 종이의 교구 칸에 부서 이름이 적힌 카드(교회학교 · 청년부)
+    if (!p.dept && p.status !== '비교인') {
+      p.dept = guessDept(p, real());
+      if (p.dept === '청년부') {   // 만 19~39세 미혼. 장년 목장 · 셀이 적혀 있었으면 청년부에는 가져가지 않는다
+        const had = p.parish ? [p.parish, p.group].filter(Boolean).join(' ') : ''; if (had) fitUnits(p, ADULT);
+        youth.push(p.name + (had ? `(적혀 있던 목장 · 셀 "${had}"은 넣지 않음)` : ''));
+      }
+    }
     if (isSchool(p) && p.parish) { if (!p.group && !DB.lists.depts.includes(p.parish)) p.group = p.parish; p.parish = ''; }   // 교회학교는 "목장" 한 칸(구역 칸)만 쓴다
     const was = IDX.person.get(p.id); p.photo = was ? was.photo : (pend[p.id] ? p.photo : '');   // 사진은 카드 저장과 따로 저장되므로 지금 서버에 있는 것을 따른다(새 사람만 함께 올린다)
   });
@@ -339,7 +347,7 @@ async function saveCard2(d, next) {
   const done = commit();
   if ($('#list-body')) renderList();
   if (next) await ACT['new-card'](); else keepScroll(renderCard);
-  markList(); done.then(ok => { if (ok) toast('저장했습니다.'); });
+  markList(); done.then(ok => { if (!ok) return; if (youth.length) toast(`저장했습니다. ${youth.join(', ')}님은 미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다. 혼인하셨으면 소속을 장년부로 바꿔 주세요.`, '', 9000); else toast('저장했습니다.'); });
   return true;
 }
 function setBound(b, val) {
@@ -359,9 +367,12 @@ function afterField(el) {   // 고친 칸에 따라 옆에 보이는 것만 살�
   if (k === 'name') { $('#card-title').textContent = p.name || '새 카드'; drawHint(); }
   if (k === 'birth') {
     const a = ageOf(p.birth); $('#own-age').textContent = a === '' ? '' : a + '세';
-    if (!p.dept && p.status !== '비교인' && ME.all) { p.dept = guessDept(p); deptChanged(p); }
+    if (!p.dept && p.status !== '비교인' && ME.all && !youthAge(p)) { p.dept = guessDept(p, S.draft.fam); deptChanged(p); }   // 만 19~39세는 가족사항까지 적은 뒤(저장할 때) 정한다
   }
   if (k === 'dept') deptChanged(p);
+  if (k === 'parish' && !p.dept && DB.lists.depts.includes(p.parish) && (ME.all || p.parish === ME.dept)) {   // 교구 자리에 부서 이름(청년부, 초등부 …)을 적으면 그 소속이 된다
+    p.dept = p.parish; p.parish = ''; deptChanged(p); setTimeout(() => focusSel(`[data-b="p|${p.id}|group"]`), 0);
+  }
   if (k === 'status') { const sd = $(`[data-b="p|${id}|statusDate"]`); if (GONE.includes(p.status) && !p.statusDate) { p.statusDate = today(); if (sd) sd.value = p.statusDate; } if (!GONE.includes(p.status)) { p.statusDate = ''; if (sd) sd.value = ''; } }
   if (['birth', 'dept', 'office', 'status'].includes(k)) $('#card-chips').innerHTML = chipsOf(p);
 }

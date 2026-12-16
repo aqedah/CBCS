@@ -243,10 +243,8 @@ function buildSheet(aoa) {
     p.career = join([get(r, 'career'), get(r, 'x_regKind') && get(r, 'x_regKind') + ' 등록', get(r, 'x_prev') && '전 교회 ' + get(r, 'x_prev'), bap && '세례 ' + bap]);
     const dad = nameTel(get(r, 'x_dad')), mom = nameTel(get(r, 'x_mom')), sp = { name: cleanName(get(r, 'x_sp')), tel: tel0(get(r, 'x_spTel')), office: get(r, 'x_spOffice'), kind: get(r, 'x_spKind') };
     p.note = join([get(r, 'note'), get(r, 'x_married') && '결혼: ' + get(r, 'x_married'), get(r, 'x_guard') && '보호자 ' + tel0(get(r, 'x_guard')), get(r, 'x_fam') && '가족관계: ' + get(r, 'x_fam')]);
-    if (!p.dept && p.status !== '비교인') p.dept = deptOfGroup(p.group) || deptOfGroup(p.parish) || ((p.group || p.parish) && +String(p.birth).slice(0, 4) && YEAR() - +p.birth.slice(0, 4) >= 19 ? ADULT : guessDept(p));
-    schoolUnit(p);
     const vd = date1(get(r, 'x_visit')); if (/^\d{4}/.test(vd) && !visits.some(v => v.hid === h.id && v.date === vd)) visits.push({ id: uid(), hid: h.id, date: vd, by: '', bible: '', hymn: '', text: '예전 명단에 적힌 최근 심방일', pray: '' });
-    people.push(p); extra.push({ p, h, dad, mom, sp });
+    people.push(p); extra.push({ p, h, dad, mom, sp, need: !p.dept && p.status !== '비교인', wed: !!get(r, 'x_married') });
   });
   /* 배우자 · 부 · 모 칸: 명단에 따로 줄이 없는 사람은 가족사항 줄로 만든다(교인인지 모르면 비교인) */
   let made = 0;
@@ -261,6 +259,22 @@ function buildSheet(aoa) {
       else p.note = join([p.note, rel + ': ' + [o.name, o.tel || (o.name ? '' : o.raw)].filter(Boolean).join(' ')]);
     });
   });
+  /* 소속이 비어 있는 사람: 생년월일이 있으면 지금 나이로 정한다(만 19~39세 미혼은 청년부 — 배우자 · 결혼 칸이 적혀 있거나 가족에 배우자 · 자녀가 있으면 장년부).
+     예전 명단의 그룹은 몇 해 전 것이라, 지금 소속과 맞지 않으면 목장 · 셀로 쓰지 않고 "기타"에 옮겨 적는다. 생년월일이 없으면 그룹 이름으로 짐작한다 */
+  let aged = 0, moved = 0;
+  extra.forEach(({ p, sp, need, wed }) => {
+    if (need) {
+      const byAge = guessDept(p, people.filter(q => q.hid === p.hid), !!sp.name || wed);
+      if (byAge) {
+        p.dept = byAge; aged++;
+        const old = [p.parish, p.group].filter(v => v && (deptOfGroup(v) || ADULT) !== byAge);
+        if (old.length) { ['parish', 'group'].forEach(k => { if (old.includes(p[k])) p[k] = ''; }); p.note = join([p.note, '예전 그룹: ' + old.join(' ')]); moved++; }
+      } else p.dept = deptOfGroup(p.group) || deptOfGroup(p.parish);
+    }
+    schoolUnit(p);
+  });
+  if (aged) notes.push(`소속 칸이 비어 있던 ${aged}명은 지금 나이로 소속을 정했습니다(만 19~39세 미혼은 청년부, 배우자 · 자녀가 있으면 장년부). 나이와 다른 분은 카드에서 소속을 고쳐 주세요.`);
+  if (moved) notes.push(`그 가운데 ${moved}명은 예전 그룹이 지금 소속과 맞지 않아 목장 · 셀로 쓰지 않고 기타 칸에 "예전 그룹: …"으로 적어 두었습니다.`);
   headFirst(people);
   if (made) notes.push(`배우자 · 부 · 모 칸에만 있는 ${made}명은 가족사항 줄로 만들었습니다(교인인지 알 수 없으면 "비교인"). 교인이면 그분 카드에서 상태를 "재적"으로 바꿔 주세요.`);
   if (unknown.length) notes.push(`알아보지 못해 가져오지 않는 칸: ${unknown.join(', ')}`);
@@ -313,7 +327,7 @@ async function readCC4(files) {
   return b;
 }
 function buildCC4(T) {
-  const houses = [], people = [], visits = [], notes = [], hmap = new Map(), hmemo = new Map(), cnt = new Map(), join = a => a.filter(Boolean).join(' / '); let guess = 0, deptGuess = 0;
+  const houses = [], people = [], visits = [], notes = [], hmap = new Map(), hmemo = new Map(), cnt = new Map(), join = a => a.filter(Boolean).join(' / '), needDept = []; let guess = 0, deptGuess = 0;
   const all = [...(T.sindo ? T.sindo.rows : []), ...(T.isindo ? T.isindo.rows : [])];
   const era = Math.min(YEAR(), Math.max(2005, ...all.flatMap(r => [cc4Date(r.D_DAY), cc4Date(r.SDAY)]).concat((T.sinbaq ? T.sinbaq.rows : []).map(r => cc4Date(r.SBDATE))).map(d => +String(d).slice(0, 4) || 0)));
   const addH = (t, arch) => t && t.rows.forEach(r => { const k = (arch ? 'i' : '') + r.DNUM; if (hmap.has(k)) return; const h = newHouse({ address: r.ADD || '', tel: normPhone(r.HTEL) }); hmap.set(k, h); houses.push(h); hmemo.set(h.id, join([r.SM, r.SED02, r.SED03])); });
@@ -335,7 +349,7 @@ function buildCC4(T) {
     p.faith = { '유아': '유아세례', '유세': '유아세례', '원입': '없음' }[r.SIN] || r.SIN || ''; p.guide = r.QINDO || '';
     p.job = r.JIG || ''; p.pos = r.JIGQ || ''; p.edu = [r.SCHOOL, r.SCHOOLC].filter(Boolean).join(' ');
     const org = r.GIGOAN || '', hit = DEPT.find(([re]) => re.test(org));
-    if (hit) { p.dept = hit[1]; if (hit[1] === '장년부' && org !== '장년부') p.service = [org, p.service].filter(Boolean).join(', '); } else if (org) p.dept = org; else { p.dept = guessDept(p); if (p.dept) deptGuess++; }
+    if (hit) { p.dept = hit[1]; if (hit[1] === '장년부' && org !== '장년부') p.service = [org, p.service].filter(Boolean).join(', '); } else if (org) p.dept = org; else needDept.push([p, !!(wed || r.BAI || /기혼|사별|이혼|재혼/.test(r.WEDD || ''))]);   // 가족이 다 모인 뒤에 정한다
     const bap = [bapDate, r.S_CH, r.SMAN].filter(Boolean).join(' '), study = [cc4Date(r.SDAY2), r.S_CH2, r.SMAN2].filter(Boolean).join(' ');
     p.career = join([r.D_MEMO && r.D_MEMO + ' 등록', r.JCH && '전 교회 ' + r.JCH, study && '학습 ' + study, bap && '세례 ' + bap]);
     p.note = join([r.M1, (r.WEDD || wed) && '결혼: ' + [r.WEDD, wed].filter(Boolean).join(' '), r.XX_CH && '사유: ' + r.XX_CH, r.DOQGI && '미등록: ' + r.DOQGI, r.BAI && '배우자 ' + r.BAI, ...['SIN04', 'SIN05', 'SIN06', 'SIN07'].map(x => r[x])]);
@@ -343,6 +357,7 @@ function buildCC4(T) {
     people.push(schoolUnit(p));
   });
   addP(T.sindo, false); addP(T.isindo, true);
+  needDept.forEach(([p, m]) => { p.dept = guessDept(p, people.filter(q => q.hid === p.hid), m); if (p.dept) deptGuess++; schoolUnit(p); });
   headFirst(people).forEach((f, hid) => {
     const names = new Set(f.map(p => p.name)); f.forEach(p => { p.note = p.note.split(' / ').filter(x => !(x.startsWith('배우자 ') && names.has(x.slice(4)))).join(' / '); });
     const m = hmemo.get(hid); if (m) f[0].note = join([f[0].note, m]);
@@ -350,7 +365,7 @@ function buildCC4(T) {
   const addV = (t, dflt) => t && t.rows.forEach(r => { const h = hmap.get(r.DNUM); if (!h || ![r.SBWHY, r.SMEMO, r.SBBI, r.SBBIBL, r.SBSONG].some(Boolean)) return; visits.push({ id: uid(), hid: h.id, date: cc4Date(r.SBDATE), by: r.SBMAN || '', bible: r.SBBIBL || '', hymn: r.SBSONG || '', text: [(r.SBWHY || dflt) && '[' + (r.SBWHY || dflt) + ']', r.SMEMO, r.SBBI].filter(Boolean).join(' '), pray: '' }); });
   addV(T.sinbaq, ''); addV(T.sangdam, '상담');
   if (guess) notes.push(`태어난 해가 두 자리로만 적혀 있어 1900년대로 짐작한 사람이 ${guess}명 있습니다. 가져온 뒤 명단에서 나이를 확인해 주세요.`);
-  if (deptGuess) notes.push(`소속 기관이 비어 있는 ${deptGuess}명은 나이와 직분으로 소속을 짐작해 넣었습니다.`);
+  if (deptGuess) notes.push(`소속 기관이 비어 있는 ${deptGuess}명은 나이와 가족으로 소속을 짐작해 넣었습니다(만 19~39세 미혼은 청년부).`);
   return { houses, people, visits, notes };
 }
 
