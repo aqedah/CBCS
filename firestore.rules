@@ -16,6 +16,17 @@ service cloud.firestore {
     }
     function isDept(d) { return signedIn() && email() == deptEmail(d); }
 
+    // ── 교적부(맨 위 화면) ──
+    // 공용 계정 하나(비밀번호 로그인)만 읽고 쓴다. 이 주소는 config.js의 CBCS_LOGIN_EMAIL과 같아야 한다.
+    // 순서: Authentication에 이 주소로 사용자를 먼저 만든 다음에 이 규칙을 올린다(주소 하나에는 계정이 하나만 생긴다).
+    function isGyojeok() { return email() == 'gyojeok@centralbible.net'; }
+    // gyojeok/main(고르는 목록 · 마지막 백업 날짜), gyojeok/main/houses/{가정}(주소 · 가족 · 심방)
+    match /gyojeok/{document=**} { allow read, write: if isGyojeok(); }
+    // 예전 교육부 학생 명단을 교적부로 옮겨 올 때: 읽기만 (심방 카드 care는 읽지 못한다)
+    match /depts/{d}/students/{docId} { allow read: if isGyojeok(); }
+
+    // ── 아래는 예전 교육부 화면 · 교육부 수첩(planner/)의 규칙. 수첩을 정리할 때 함께 정리한다 ──
+
     // 부서 자료: 그 부서 계정과 교육위원회(minist)만 읽고 씀
     match /depts/{d} { allow read, write: if isDept(d) || isCommittee(); }
     // 심방 카드(care)는 부서 관리자 비밀번호로 암호화되어 저장됨 — 그 부서 계정만 접근 (교육위원회도 읽지 못함)

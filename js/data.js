@@ -1,0 +1,390 @@
+'use strict';
+/* ---------- 자료: 백업 · 가져오기(예전 CBCS 교육부 명단 / 엑셀 / 청지기) · 가정 합치기 도우미 · 목록 ---------- */
+function renderData() {
+  const fire = Store.kind === 'fire';
+  $('#main').innerHTML = `<div class="page">
+  <header class="page-head"><h1>자료</h1><span class="note">${fire ? '자료는 교회 전용 서버에 저장되고, 교적부 비밀번호로 들어온 사람만 볼 수 있습니다.' : '체험판입니다. 자료는 이 브라우저에만 저장됩니다.'}</span></header>
+  <div class="panels">
+    <div class="panel"><h2>백업</h2><p>교적부 전체를 파일 하나로 받습니다. 한 달에 한 번은 받아서 교회 컴퓨터나 시놀로지에 두세요. 마지막 백업: <b>${DB.backupAt ? esc(DB.backupAt.slice(0, 10)) : '없음'}</b></p>
+      <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" hidden></label></div><div id="pv-restore"></div></div>
+    <div class="panel"><h2>교육부 명단 옮겨 오기</h2><p>예전 CBCS(교육부 화면)에 있던 영유치부 · 초등부 · 중고등부 · 청년부 명단을 옮겨 옵니다. 형제자매이거나 주소가 같은 학생은 한 가정으로 묶고, 부모 이름은 "기타"에 적어 둡니다. 나중에 부모의 종이 카드를 적으면 자녀를 가족사항으로 데려올 수 있습니다.</p>
+      <div class="row">${fire ? `<button class="btn primary" data-act="d-legacy">서버에서 바로 가져오기</button>` : ''}<label class="btn">예전 백업 파일로 가져오기<input type="file" id="d-cbcs" accept=".json,application/json" hidden></label></div><div id="pv-cbcs"></div></div>
+    <div class="panel"><h2>엑셀 명단 가져오기</h2><p>첫 줄에 칸 이름(번호 · 이름 · 생년월일 · 휴대폰 · 주소 · 세대주 · 관계 · 구역 · 신급 · 직분 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p>
+      <div class="row"><label class="btn">엑셀 파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" data-act="d-template">빈 양식 받기</button></div>
+      <textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><div id="pv-xls"></div></div>
+    <div class="panel"><h2>청지기 자료 가져오기</h2><p>청지기를 쓰던 컴퓨터가 있으면 <b>C:\\cc4\\data</b> 폴더에서 <b>sed</b>(세대) · <b>sindo</b>(교인) · <b>sinbaq</b>(심방) · <b>Sangdam</b>(상담) 파일을 한꺼번에 고르세요. 주민등록번호 · 본적 · 차량번호 · 사진은 가져오지 않습니다.</p>
+      <div class="row"><label class="btn">청지기 파일 고르기<input type="file" id="d-cc4" multiple hidden></label></div><div id="pv-cc4"></div></div>
+    <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
+      <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
+    <div class="panel"><h2>고르는 목록</h2><p>쉼표로 나눠 적습니다. 적은 순서대로 화면에 나옵니다.</p>
+      <div class="lists">${Object.keys(LIST_LABEL).map(k => `<label for="ls-${k}">${LIST_LABEL[k]}</label><input id="ls-${k}" value="${esc(DB.lists[k].join(', '))}" autocomplete="off">`).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn" data-act="d-lists">목록 저장</button></div></div>
+    <div class="panel"><h2>모두 지우기</h2><p>교적부를 통째로 비웁니다. 되돌릴 수 없으니 먼저 백업을 받으세요.</p>
+      <div class="row"><button class="btn danger" data-act="d-wipe">모두 지우기</button></div></div>
+  </div></div>`;
+  const onFile = (id, fn) => { const el = $(id); if (el) el.onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { try { await fn(fs); } catch (er) { toast(er.message || '파일을 읽지 못했습니다.', 'bad'); } } }; };
+  onFile('#d-restore', async fs => previewRestore(JSON.parse(await fs[0].text())));
+  onFile('#d-cc4', async fs => previewBundle('#pv-cc4', await readCC4(fs)));
+  onFile('#d-xls', async fs => previewBundle('#pv-xls', buildSheet(await readSheetFile(fs[0]))));
+  onFile('#d-cbcs', async fs => previewBundle('#pv-cbcs', buildCBCS(legacyFromFile(JSON.parse(await fs[0].text())))));
+  $('#d-paste').addEventListener('input', e => {
+    const t = e.target.value; if (!t.trim()) { $('#pv-xls').innerHTML = ''; return; }
+    try { previewBundle('#pv-xls', buildSheet(t.replace(/\r/g, '').split('\n').filter(l => l.trim()).map(l => l.split('\t')))); } catch (er) { $('#pv-xls').innerHTML = `<div class="pv w">${esc(er.message)}</div>`; }
+  });
+}
+
+/* ---------- 백업 ---------- */
+function doBackup() {
+  DB.backupAt = nowISO(); const done = commit();
+  download(`CBCS 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, houses: DB.houses, people: DB.people, visits: DB.visits } }), 'application/json');
+  return done;
+}
+/* 12/16 첫 시제품(파일 한 장짜리)의 백업을 지금 짜임으로 바꾼다 */
+function upgradeV1(o) {
+  const db = blankDB(), join = a => a.filter(Boolean).join(' / ');
+  db.houses = (o.houses || []).map(h => ({ id: h.id, address: h.address || '', tel: h.tel || '', housing: h.housing || '', updated: h.updated || nowISO() }));
+  db.people = (o.people || []).map(p => Object.assign(P0(), {
+    id: p.id, hid: p.hid, ord: p.ord || 0, rel: p.rel || '', name: p.name || '', hanja: p.hanja || '', sex: p.sex || '', birth: p.birth || '', lunar: !!p.lunar, phone: p.phone || '', email: p.email || '', dept: p.dept || '', parish: p.parish || '', group: p.group || '',
+    faith: p.faith || '', office: p.office || '', service: p.service || '', job: p.job || '', jobTel: p.jobTel || '', hobby: p.hobby || '', edu: p.edu || '', guide: p.guide || '', religion: p.religion || '', made: p.regDate || '',
+    career: join([p.career, (p.regKind || p.prevChurch) && join([p.regKind && p.regKind + ' 등록', p.prevChurch && '전 교회 ' + p.prevChurch]), (p.bapDate || p.bapChurch || p.bapBy) && '세례 ' + [p.bapDate, p.bapChurch, p.bapBy].filter(Boolean).join(' '), p.officeDate && (p.office || '직분') + ' ' + p.officeDate]),
+    status: STATUSES.includes(p.status) ? p.status : '재적', statusDate: p.statusDate || '', statusNote: p.statusNote || '', note: join([p.note, p.married && '결혼: ' + p.married + (p.wedDate ? ' ' + p.wedDate : ''), p.guardian && '보호자 ' + p.guardian]),
+  }));
+  (o.houses || []).forEach(h => { const f = db.people.filter(p => p.hid === h.id).sort((a, b) => a.ord - b.ord), head = f.find(p => p.rel === '세대주') || f[0]; if (!head) return; if (h.no) head.no = String(h.no); if (h.made && !head.made) head.made = h.made; if (h.note) head.note = join([head.note, h.note]); });
+  db.visits = (o.visits || []).map(v => ({ id: v.id, hid: v.hid, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: [v.kind && '[' + v.kind + ']', v.text].filter(Boolean).join(' '), pray: v.pray || '' }));
+  if (o.lists) ['depts', 'faiths', 'offices', 'rels'].forEach(k => { if (Array.isArray(o.lists[k]) && o.lists[k].length) db.lists[k] = o.lists[k]; });
+  return db;
+}
+function previewRestore(j) {
+  if (!j || j.kind !== 'cbcs-gyojeok-backup' || !j.db || !Array.isArray(j.db.people)) throw new Error('교적부 백업 파일이 아닙니다.');
+  const nd = fixDB(j.v === 2 ? clone(j.db) : upgradeV1(j.db));
+  $('#pv-restore').innerHTML = `<div class="pv"><b>${esc(String(j.saved || '').slice(0, 10))}</b>에 받은 백업 — ${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건${j.v === 2 ? '' : ' (첫 시제품 백업을 지금 짜임으로 바꿔 넣습니다)'}<div class="row" style="margin-top:8px"><button class="btn primary sm" id="rs-go">이 백업으로 바꾸기</button><button class="btn ghost sm" id="rs-x">취소</button></div></div>`;
+  $('#rs-x').onclick = () => { $('#pv-restore').innerHTML = ''; };
+  $('#rs-go').onclick = async () => {
+    const has = DB.people.length > 0;
+    const a = await ask('백업으로 바꿀까요?', `<p>지금 교적부(${DB.houses.length}가정 · ${DB.people.length}명)를 <b>모두 지우고</b> 백업 내용으로 바꿉니다.${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면이 바뀝니다.' : ''}</p>`, [...(has ? [{ label: '지금 것을 백업 받고 바꾸기', cls: 'primary', val: 'b' }] : []), { label: has ? '그냥 바꾸기' : '바꾸기', cls: has ? 'danger' : 'primary', val: 'y' }, { label: '취소', cls: 'ghost', val: null }]);
+    if (!a) return; if (a === 'b') doBackup();
+    DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; Object.assign(S, { hid: null, mid: null, r: null, q: '' });
+    const ok = await commit(); render(); if (ok) toast('백업 내용으로 바꿨습니다.');
+  };
+}
+
+/* ---------- 가져온 묶음을 지금 교적부에 더하기 ----------
+   같은 사람(이름 + 생년월일)이 이미 있으면 새로 만들지 않고 빈 칸만 채운다.
+   이미 있는 사람들로만 이루어진 가정(예: 자녀만 있는 가정)이 새 가정에 통째로 들어 있으면 새 가정으로 합친다. */
+function applyBundle(b) {
+  reindex();
+  const key = p => (p.birth && p.birth.length >= 10 ? String(p.name).replace(/\s/g, '') + '|' + p.birth : '');
+  const have = new Map(); DB.people.forEach(p => { const k = key(p); if (k && !have.has(k)) have.set(k, p); });
+  const usedNo = new Set(DB.people.map(p => p.no).filter(Boolean));
+  const res = { houses: 0, people: 0, filled: 0, joined: 0, visits: 0 }, now = nowISO(), touch = hid => { const h = DB.houses.find(x => x.id === hid); if (h) h.updated = now; };
+  const byH = new Map(), visH = new Map();
+  b.people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
+  b.visits.forEach(v => { if (!visH.has(v.hid)) visH.set(v.hid, []); visH.get(v.hid).push(v); });
+  for (const h of b.houses) {
+    const inc = byH.get(h.id) || []; if (!inc.length) continue;
+    const dup = inc.map(p => have.get(key(p)) || null), fresh = inc.filter((p, i) => !dup[i]);
+    inc.forEach((p, i) => { const e = dup[i]; if (!e) return; let ch = false; for (const k in p) { if (['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'no'].includes(k)) continue; if (p[k] && !e[k]) { e[k] = p[k]; ch = true; } } if (p.no && !e.no && !usedNo.has(p.no)) { e.no = p.no; usedNo.add(p.no); ch = true; } if (ch) { res.filled++; touch(e.hid); } });
+    if (!fresh.length) {
+      const e = dup.find(Boolean), H = DB.houses.find(x => x.id === e.hid);
+      if (H) ['address', 'tel', 'housing'].forEach(k => { if (!H[k] && h[k]) { H[k] = h[k]; H.updated = now; } });
+      (visH.get(h.id) || []).forEach(v => { v.hid = e.hid; DB.visits.push(v); res.visits++; touch(e.hid); });
+      continue;
+    }
+    h.updated = now; DB.houses.push(h); res.houses++;
+    fresh.forEach(p => { if (p.no && usedNo.has(p.no)) p.no = ''; if (p.no) usedNo.add(p.no); DB.people.push(p); const k = key(p); if (k) have.set(k, p); res.people++; });
+    const dupSet = new Set(dup.filter(Boolean));
+    new Set([...dupSet].map(e => e.hid)).forEach(oh => {
+      const mem = DB.people.filter(x => x.hid === oh); if (!mem.length || !mem.every(x => dupSet.has(x))) return;
+      mem.forEach(x => { const i = dup.indexOf(x); x.hid = h.id; x.ord = inc[i].ord; if (inc[i].rel) x.rel = inc[i].rel; res.joined++; });
+      const O = DB.houses.find(x => x.id === oh); if (O) ['address', 'tel', 'housing'].forEach(k => { if (!h[k]) h[k] = O[k]; });
+      DB.visits.forEach(v => { if (v.hid === oh) v.hid = h.id; }); DB.houses = DB.houses.filter(x => x.id !== oh);
+    });
+    (visH.get(h.id) || []).forEach(v => { DB.visits.push(v); res.visits++; });
+  }
+  [['depts', 'dept'], ['offices', 'office'], ['faiths', 'faith']].forEach(([lk, pk]) => { new Set(DB.people.map(p => p[pk]).filter(Boolean)).forEach(v => { if (!DB.lists[lk].includes(v)) DB.lists[lk].push(v); }); });
+  return res;
+}
+function previewBundle(sel, b) {
+  const box = $(sel), act = b.people.filter(p => p.status === '재적').length, hs = new Set(b.people.map(p => p.hid)).size;
+  if (!b.people.length) { box.innerHTML = `<div class="pv w">가져올 사람이 없습니다.${b.notes.length ? '<ul>' + b.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' : ''}</div>`; return; }
+  box.innerHTML = `<div class="pv"><b>${hs}가정 · ${b.people.length}명</b>${act !== b.people.length ? ` (재적 ${act}명, 그 밖 ${b.people.length - act}명)` : ''}${b.visits.length ? ` · 심방 기록 ${b.visits.length}건` : ''}
+    ${b.notes.length ? `<ul>${b.notes.map(n => `<li class="w">${esc(n)}</li>`).join('')}</ul>` : ''}
+    <div class="tw" style="margin-top:8px"><table style="table-layout:auto"><thead><tr><th>이름</th><th>관계</th><th>생년월일</th><th>소속</th><th>구역(속)</th><th>직분</th><th>신급</th><th>휴대폰</th></tr></thead><tbody>${b.people.slice(0, 6).map(p => `<tr>${[p.name, p.rel, p.birth, p.dept, p.group, p.office, p.faith, p.phone].map(v => `<td style="padding:0 7px;height:28px;vertical-align:middle">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="hint" style="margin-top:6px">처음 몇 줄입니다. 글자가 깨지지 않았는지, 칸이 맞게 들어갔는지 보세요. 이미 있는 사람(이름과 생년월일이 같음)은 새로 만들지 않고 빈 칸만 채웁니다.</div>
+    <div class="row" style="margin-top:8px"><button class="btn primary sm" data-go>가져오기</button><button class="btn ghost sm" data-x>취소</button></div></div>`;
+  box.querySelector('[data-x]').onclick = () => { box.innerHTML = ''; };
+  box.querySelector('[data-go]').onclick = async e => {
+    e.target.disabled = true; const r = applyBundle(b), done = commit(); Object.assign(S, { hid: null, mid: null, r: null, q: '' }); render();
+    $(sel).innerHTML = `<div class="pv"><b>가져왔습니다.</b> 새 가정 ${r.houses} · 새로 넣은 사람 ${r.people}명${r.filled ? ` · 이미 있어 빈 칸만 채운 사람 ${r.filled}명` : ''}${r.joined ? ` · 가족에게 합친 사람 ${r.joined}명` : ''}${r.visits ? ` · 심방 기록 ${r.visits}건` : ''}</div>`;
+    if (await done) toast('가져왔습니다.');
+  };
+}
+const newHouse = (o = {}) => Object.assign({ id: uid(), address: '', tel: '', housing: '', updated: nowISO() }, o);
+const headFirst = people => { const byH = new Map(); people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); }); byH.forEach(f => f.sort((a, b) => (b.rel === '세대주') - (a.rel === '세대주') || a.ord - b.ord).forEach((p, i) => { p.ord = i; })); return byH; };
+
+/* ---------- 예전 CBCS(교육부 화면)의 학생 명단 ---------- */
+function legacyFromFile(j) {
+  const studs = [];
+  if (j && Array.isArray(j.raw)) j.raw.forEach(x => { const m = /^depts\/(\w+)\/students\/[^/]+$/.exec(x.path || ''); if (m && x.data) studs.push({ d: m[1], s: x.data }); });
+  else if (j && j.depts) Object.entries(j.depts).forEach(([d, v]) => (v.students || []).forEach(s => studs.push({ d, s })));
+  if (!studs.length) throw new Error('이 파일에서 교육부 명단을 찾지 못했습니다. 예전 CBCS에서 받은 백업 파일(CBCS-backup-날짜.json)인지 확인해 주세요.');
+  return studs;
+}
+function buildCBCS(studs) {
+  const DN = { kinder: '영유치부', elem: '초등부', youth: '중고등부', young: '청년부' }, best = new Map();
+  studs.forEach(x => { if (!x.s || !x.s.name) return; const k = x.s.name + '|' + (x.s.birth || ''), cur = best.get(k), sc = y => (y.s.status === 'left' ? 0 : 1); if (!cur || sc(x) > sc(cur)) best.set(k, x); });
+  const list = [...best.values()], par = list.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i]))), uni = (a, b) => { par[find(a)] = find(b); };
+  const byName = new Map(), byAddr = new Map(), na = a => String(a || '').replace(/\s+/g, '');
+  list.forEach((x, i) => { if (!byName.has(x.s.name)) byName.set(x.s.name, []); byName.get(x.s.name).push(i); });
+  list.forEach((x, i) => {
+    (x.s.siblings || []).forEach(n => { const js = byName.get(String(n).trim()); if (js && js.length === 1) uni(i, js[0]); });
+    const a = na(x.s.address); if (a.length >= 8) { if (byAddr.has(a)) uni(i, byAddr.get(a)); else byAddr.set(a, i); }
+  });
+  const houses = [], people = [], hmap = new Map(), notes = [];
+  list.forEach((x, i) => {
+    const s = x.s, g = find(i); let h = hmap.get(g); if (!h) { h = newHouse(); hmap.set(g, h); houses.push(h); }
+    if (!h.address && s.address) h.address = s.address;
+    const parents = [s.father && '부: ' + s.father, s.mother && '모: ' + s.mother].filter(Boolean).join(' / ');
+    const p = P0(); p.hid = h.id; p.name = cleanName(s.name); p.sex = s.sex || ''; p.birth = normDate(s.birth); p.phone = normPhone(s.phone); p.dept = DN[x.d] || ''; p.group = s.classId || '';
+    p.faith = ['모름', '미정'].includes(s.faith) ? '' : (s.faith || ''); p.career = p.faith && s.faithYear ? `${p.faith} ${s.faithYear}` : ''; p.job = s.school || '';
+    p.made = normDate(s.churchJoin || s.joinDate || ''); p.guide = s.evangelist || '';
+    p.note = [s.note, parents, s.guardianPhone && `보호자 ${normPhone(s.guardianPhone)}${s.guardianRel ? ' (' + s.guardianRel + ')' : ''}`, s.married === true && '기혼'].filter(Boolean).join(' / ');
+    const a = ageOf(p.birth); p.rel = (a !== '' && a < 20) || parents ? (s.sex === '남' ? '아들' : s.sex === '여' ? '딸' : '') : '세대주';
+    if (s.status === 'left') { p.status = '제적'; p.statusDate = normDate(s.leftDate || ''); p.statusNote = [s.leftKind, s.leftReason].filter(Boolean).join(' · '); }
+    people.push(p);
+  });
+  const byH = new Map(); people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
+  byH.forEach(f => { f.sort((a, b) => (b.rel === '세대주') - (a.rel === '세대주') || ko(a.birth || '9', b.birth || '9')).forEach((p, i) => { p.ord = i; if (p.rel === '세대주' && i > 0) p.rel = ''; }); });
+  if (studs.length !== list.length) notes.push(`두 부서에 함께 있던 ${studs.length - list.length}명은 한 번만 넣었습니다(진급 · 이동).`);
+  notes.push('심방 카드(부서 관리자 비밀번호로 잠긴 기록)는 옮겨 오지 않습니다.');
+  return { houses, people, visits: [], notes };
+}
+
+/* ---------- 엑셀 · 붙여넣기 ----------
+   칸 이름으로 알아듣는다. 종이 카드의 칸 이름과, 교회가 예전에 쓰던 교적 엑셀의 칸 이름
+   (그룹 · 그룹직책 · 생년/월/일 · 양/음 · 교회직분 · 신앙세대주 · 세대주와의관계 · 전화번호 · 핸드폰 · 지번 주소 · 집례일 · 최근심방일 ·
+    가족관계 · 배우자(연락처 · 직분 · 교인구분) · 부(연락처) · 모(연락처) · 최근연간메모 · 특이사항 · 최초입력일)을 모두 받는다. */
+const XMAP = {
+  no: ['번호', '카드번호', '교적번호'], made: ['작성일', '등록일', '최초입력일'], name: ['이름', '성명', '한글이름'], hanja: ['한문', '한문이름', '한자', '한자이름'], sex: ['성별'], birth: ['생년월일', '생일', '출생일'], lunar: ['음양', '음력', '양음'],
+  phone: ['휴대폰', '핸드폰', '휴대전화', 'HP', '연락처', '전화번호', '전화'], email: ['EMAIL', '이메일', '전자우편', '메일'], address: ['주소', '집주소', '지번주소', '도로명주소'], tel: ['전화집', '집전화', '자택전화'], housing: ['주거환경'],
+  head: ['세대주', '신앙세대주'], rel: ['관계', '세대주와의관계'], dept: ['소속', '부서', '소속부서'], parish: ['교구'], group: ['구역속', '구역', '그룹', '속', '목장', '반', '셀', '순', '팸'], faith: ['신급'], office: ['직분', '교회직분'], service: ['봉사기관', '봉사', '소속기관', '그룹직책'],
+  career: ['신앙경력'], job: ['직장', '직장직위', '직위', '직장학교', '학교', '직업'], jobTel: ['직장전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자', '전도자'], religion: ['종교'],
+  status: ['상태'], statusDate: ['변동일'], statusNote: ['사유', '사유옮겨간교회'], note: ['기타', '기타메모', '메모', '비고', '특이사항', '최근연간메모'],
+  x_by: ['생년'], x_bm: ['월', '생월'], x_bd: ['일', '생일일'], x_bap: ['세례일', '수세일', '집례일'], x_bapCh: ['세례받은교회', '세례교회', '수세교회'], x_bapBy: ['집례자'], x_prev: ['전에다닌교회', '전교회', '이전교회', '전출석교회'], x_regKind: ['등록구분'],
+  x_married: ['결혼', '결혼여부'], x_guard: ['보호자연락처', '보호자'], x_visit: ['최근심방일'], x_fam: ['가족관계', '가족관계나이전체', '가족사항'],
+  x_sp: ['배우자'], x_spTel: ['배우자연락처'], x_spOffice: ['배우자직분'], x_spKind: ['배우자교인구분'], x_dad: ['부연락처', '부'], x_mom: ['모연락처', '모'],
+};
+const X_SKIP = ['나이', '우편번호', '최종수정일', '연번', '순번', 'NO', '전체'];   // 쓰지 않아도 되는 칸(알림 없이 넘긴다)
+const TEMPLATE = ['번호', '작성일', '교구', '구역(속)', '이름', '한문', '성별', '생년월일', '음양', '휴대폰', '주거환경', '신급', '직분', '전화(집)', 'E-mail', '봉사기관', '주소', '신앙경력', '직장', '직장 전화', '취미', '학력', '인도자', '세대주', '관계', '종교', '소속', '상태', '변동일', '사유', '기타'];
+const deptOfGroup = g => (/청년/.test(g) ? '청년부' : /중고|중등|고등|학생회/.test(g) ? '중고등부' : /초등|아동|유년|소년/.test(g) ? '초등부' : /유치|영아|유아/.test(g) ? '영유치부' : '');
+let XLSXP = null;
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!XLSXP) XLSXP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => (window.XLSX ? res(window.XLSX) : rej(new Error('xlsx'))); s.onerror = () => { XLSXP = null; s.remove(); rej(new Error('offline')); }; document.head.appendChild(s); });
+  return XLSXP;
+}
+async function readSheetFile(f) {
+  if (/\.csv$/i.test(f.name)) {   // 엑셀이 저장한 CSV는 한글 윈도우 글자표(CP949)일 때가 많다
+    const buf = await f.arrayBuffer(); let t;
+    try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder('euc-kr').decode(buf); }
+    return parseCSV(t.replace(/^\ufeff/, ''));
+  }
+  let X; try { X = await loadXLSX(); } catch (e) { throw new Error('엑셀 파일을 읽으려면 인터넷 연결이 필요합니다. 엑셀에서 표를 복사해 아래 칸에 붙여넣어도 됩니다.'); }
+  const wb = X.read(await f.arrayBuffer(), { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames.find(n => n.trim() === '전체') || wb.SheetNames[0]];   // "전체" 시트가 있으면 그것을, 없으면 첫 시트를 읽는다
+  return X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+}
+function parseCSV(t) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; } else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; } else if (c !== '\r') cur += c; }
+  if (cur || row.length) { row.push(cur); rows.push(row); } return rows;
+}
+function buildSheet(aoa) {
+  const cell = v => (v instanceof Date ? iso(new Date(v.getTime() + 12 * 3600 * 1000)) : String(v == null ? '' : v).trim());
+  const all = aoa.map(r => r.map(cell)).filter(r => r.some(Boolean));
+  const nz = s => String(s).replace(/[\s·.,/()_-]/g, '').toUpperCase(), isName = c => XMAP.name.some(a => nz(a) === nz(c));
+  const hi = all.slice(0, 12).findIndex(r => r.some(isName));   // 제목 줄("전체" 등)이 위에 있어도 칸 이름 줄을 찾아낸다
+  if (hi < 0) throw new Error('"이름" 칸을 찾지 못했습니다. 칸 이름이 적힌 줄이 있는지 확인해 주세요.');
+  const rows = all.slice(hi), head = rows[0].map(nz), col = {}, taken = new Set();
+  if (rows.length < 2) throw new Error('칸 이름 줄 아래에 사람이 한 줄도 없습니다.');
+  for (const k in XMAP) { const idx = []; XMAP[k].forEach(a => head.forEach((h, i) => { if (nz(a) === h && !taken.has(i)) { idx.push(i); taken.add(i); } })); if (idx.length) col[k] = idx; }
+  /* "전화번호"와 "핸드폰"이 함께 있으면 전화번호는 집 전화다 */
+  if (col.phone && col.phone.length > 1 && !col.tel) { const mob = col.phone.filter(i => /휴대|핸드|HP/.test(head[i])); if (mob.length && mob.length < col.phone.length) { col.tel = col.phone.filter(i => !mob.includes(i)); col.phone = mob; } }
+  const unknown = rows[0].filter((h, i) => h && !taken.has(i) && !X_SKIP.includes(nz(h)));
+  const get = (r, k) => (col[k] ? col[k].map(i => r[i]).filter(Boolean).join(['job', 'note', 'service'].includes(k) ? ' / ' : ' ').trim() : '');
+  const tel0 = v => { let t = String(v || '').split(/[\s,]/)[0] || ''; if (/^[1-9]\d{7,9}$/.test(t)) t = '0' + t; return normPhone(t); };   // 엑셀이 숫자로 바꿔 앞의 0이 떨어진 전화번호
+  const date1 = v => normDate(String(v || '').split(' ')[0]), join = a => a.filter(Boolean).join(' / ');
+  const nameTel = v => { const t = String(v || '').trim(), nm = (t.match(/^[가-힣]{2,5}/) || [''])[0], ph = (t.replace(/^[가-힣\s]*/, '').match(/[\d][\d\s-]{6,}/) || [''])[0]; return { name: nm, tel: tel0(ph.replace(/\s/g, '')), raw: t }; };
+  /* 한 가정으로 묶기: 세대주(신앙세대주) 이름 + 주소. 주소가 빈 줄은 세대주 이름이 하나뿐일 때 그 가정으로 */
+  const recs = rows.slice(1).map((r, ri) => ({ r, ri, name: cleanName(get(r, 'name')), headN: cleanName(get(r, 'head')), address: get(r, 'address') })).filter(x => x.name);
+  const keyOf = x => (x.headN ? 'h' + x.headN + '|' + x.address.replace(/\s/g, '') : x.address.replace(/\s/g, '').length >= 8 ? 'a' + x.address.replace(/\s/g, '') : 'r' + x.ri);
+  const byHead = new Map(); recs.forEach(x => { if (x.headN && x.address) { if (!byHead.has(x.headN)) byHead.set(x.headN, new Set()); byHead.get(x.headN).add(keyOf(x)); } });
+  const houses = [], people = [], visits = [], hmap = new Map(), notes = [], sheetNames = new Set(recs.map(x => x.name)), extra = [];
+  recs.forEach(x => {
+    const r = x.r; let key = keyOf(x); if (x.headN && !x.address && byHead.has(x.headN) && byHead.get(x.headN).size === 1) key = [...byHead.get(x.headN)][0];
+    let h = hmap.get(key); if (!h) { h = newHouse(); hmap.set(key, h); houses.push(h); }
+    if (!h.address) h.address = x.address; if (!h.tel) h.tel = tel0(get(r, 'tel')); if (!h.housing) h.housing = get(r, 'housing');
+    const p = P0(); p.hid = h.id; p.ord = people.filter(q => q.hid === h.id).length; p.name = x.name;
+    ['no', 'rel', 'hanja', 'email', 'dept', 'parish', 'group', 'faith', 'office', 'service', 'job', 'hobby', 'edu', 'guide', 'religion', 'statusNote'].forEach(k => { p[k] = get(r, k); });
+    ['made', 'statusDate'].forEach(k => { p[k] = date1(get(r, k)); });
+    const by = get(r, 'x_by'), bm = get(r, 'x_bm'), bd = get(r, 'x_bd');
+    p.birth = get(r, 'birth') ? date1(get(r, 'birth')) : by ? normDate([by.replace(/\D/g, ''), bm.replace(/\D/g, ''), bd.replace(/\D/g, '')].filter(Boolean).join('.')) : '';
+    p.sex = normSex(get(r, 'sex')); if (!['남', '여'].includes(p.sex)) p.sex = '';
+    p.phone = tel0(get(r, 'phone')); p.jobTel = tel0(get(r, 'jobTel'));
+    p.lunar = /음/.test(get(r, 'lunar')); const st = get(r, 'status'); p.status = STATUSES.includes(st) ? st : '재적';
+    if (/^(본인|세대주)$/.test(p.rel) || (!p.rel && x.headN && x.headN === x.name)) p.rel = '세대주';
+    const bap = [date1(get(r, 'x_bap')), get(r, 'x_bapCh'), get(r, 'x_bapBy')].filter(Boolean).join(' ');
+    p.career = join([get(r, 'career'), get(r, 'x_regKind') && get(r, 'x_regKind') + ' 등록', get(r, 'x_prev') && '전 교회 ' + get(r, 'x_prev'), bap && '세례 ' + bap]);
+    const dad = nameTel(get(r, 'x_dad')), mom = nameTel(get(r, 'x_mom')), sp = { name: cleanName(get(r, 'x_sp')), tel: tel0(get(r, 'x_spTel')), office: get(r, 'x_spOffice'), kind: get(r, 'x_spKind') };
+    p.note = join([get(r, 'note'), get(r, 'x_married') && '결혼: ' + get(r, 'x_married'), get(r, 'x_guard') && '보호자 ' + tel0(get(r, 'x_guard')), get(r, 'x_fam') && '가족관계: ' + get(r, 'x_fam')]);
+    if (!p.dept && p.status !== '비교인') p.dept = deptOfGroup(p.group) || (p.group && +String(p.birth).slice(0, 4) && YEAR() - +p.birth.slice(0, 4) >= 19 ? '장년부' : guessDept(p));
+    const vd = date1(get(r, 'x_visit')); if (/^\d{4}/.test(vd) && !visits.some(v => v.hid === h.id && v.date === vd)) visits.push({ id: uid(), hid: h.id, date: vd, by: '', bible: '', hymn: '', text: '예전 명단에 적힌 최근 심방일', pray: '' });
+    people.push(p); extra.push({ p, h, dad, mom, sp });
+  });
+  /* 배우자 · 부 · 모 칸: 명단에 따로 줄이 없는 사람은 가족사항 줄로 만든다(교인인지 모르면 비교인) */
+  let made = 0;
+  extra.forEach(({ p, h, dad, mom, sp }) => {
+    const fam = () => people.filter(q => q.hid === h.id), inFam = n => fam().some(q => q.name === n);
+    const addFam = (o, rel, sex, member) => { const q = P0(); Object.assign(q, { hid: h.id, ord: fam().length, name: o.name, rel, sex, phone: o.tel || '', office: o.office || '', status: member ? '재적' : '비교인', dept: member ? '장년부' : '', note: '예전 명단의 ' + rel + ' 칸에서 옴' }); people.push(q); made++; };
+    if (sp.name && !inFam(sp.name)) { if (sheetNames.has(sp.name)) p.note = join([p.note, '배우자 ' + sp.name]); else addFam(sp, '배우자', p.sex === '남' ? '여' : p.sex === '여' ? '남' : '', /교인|등록|재적/.test(sp.kind) && !/비|불신|타|미/.test(sp.kind)); }
+    [[dad, '부', '남'], [mom, '모', '여']].forEach(([o, rel, sex]) => {
+      if (!o.raw) return;
+      if (o.name && inFam(o.name)) return;
+      if (o.name && !sheetNames.has(o.name)) addFam(o, rel, sex, false);
+      else p.note = join([p.note, rel + ': ' + [o.name, o.tel || (o.name ? '' : o.raw)].filter(Boolean).join(' ')]);
+    });
+  });
+  headFirst(people);
+  if (made) notes.push(`배우자 · 부 · 모 칸에만 있는 ${made}명은 가족사항 줄로 만들었습니다(교인인지 알 수 없으면 "비교인"). 교인이면 그분 카드에서 상태를 "재적"으로 바꿔 주세요.`);
+  if (unknown.length) notes.push(`알아보지 못해 가져오지 않는 칸: ${unknown.join(', ')}`);
+  if (!col.head) notes.push('세대주 칸이 없어, 주소가 같은 사람끼리만 한 가정으로 묶었습니다.');
+  return { houses, people, visits, notes };
+}
+const csvOf = aoa => aoa.map(r => r.map(c => { let s = String(c == null ? '' : c); if (/^[=+@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
+async function saveSheet(name, aoa) {
+  try {
+    const X = await loadXLSX(), ws = X.utils.aoa_to_sheet(aoa), wb = X.utils.book_new();
+    ws['!cols'] = aoa[0].map((h, i) => ({ wch: Math.min(44, Math.max(String(h).length * 2 + 2, ...aoa.slice(1, 300).map(r => [...String(r[i] == null ? '' : r[i])].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 2 : 1), 0) + 2))) }));
+    X.utils.book_append_sheet(wb, ws, '명단');
+    download(name + '.xlsx', new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    toast('엑셀 파일로 받았습니다.');
+  } catch (e) { download(name + '.csv', '\ufeff' + csvOf(aoa), 'text/csv'); toast('인터넷이 연결되지 않아 CSV 파일로 받았습니다. 엑셀에서 그대로 열립니다.'); }
+}
+
+/* ---------- 청지기(로컬청지기 4.x, dBase 파일) ---------- */
+function parseDBF(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf); if (u8.length < 66 || ![0x03, 0x83, 0x30, 0x8b, 0xf5].includes(u8[0])) throw new Error('dBase 파일이 아닙니다');
+  const n = dv.getUint32(4, true), hl = dv.getUint16(8, true), rl = dv.getUint16(10, true), dec = new TextDecoder('euc-kr'), fields = []; let off = 32, pos = 1;
+  while (off + 32 <= hl && u8[off] !== 0x0d) { let name = ''; for (let i = 0; i < 11 && u8[off + i]; i++) name += String.fromCharCode(u8[off + i]); const len = u8[off + 16]; fields.push({ name, len, pos }); pos += len; off += 32; }
+  const rows = [];
+  for (let i = 0; i < n; i++) { const base = hl + i * rl; if (base + rl > u8.length) break; if (u8[base] === 0x2a) continue; const r = {}; for (const f of fields) r[f.name] = dec.decode(u8.subarray(base + f.pos, base + f.pos + f.len)).replace(/\0/g, '').trim(); rows.push(r); }
+  return { fields: fields.map(f => f.name), rows };
+}
+function cc4Date(s) {
+  const t = String(s || '').replace(/\s/g, '').replace(/[.\-/]+$/, ''); if (!t || /^[.\-/0]*$/.test(t)) return '';
+  const d = normDate(t); if (/^\d{4}(-\d{2}){0,2}$/.test(d)) return d;
+  const yy = n => (n <= YEAR() % 100 ? 2000 + n : 1900 + n); let m;
+  if ((m = t.match(/^(\d{2})[.\-/](\d{1,2})$/)) && +m[2] >= 1 && +m[2] <= 12) return yy(+m[1]) + '-' + pad(+m[2]);
+  if ((m = t.match(/^(\d{2})$/))) return String(yy(+m[1]));
+  return '';
+}
+async function readCC4(files) {
+  const T = {}, unused = [];
+  for (const f of files) {
+    const nm = f.name.toLowerCase().split('.')[0]; let t;
+    try { t = parseDBF(await f.arrayBuffer()); } catch (e) { unused.push(f.name); continue; }
+    const has = k => t.fields.includes(k), arch = nm.startsWith('i');
+    if (has('NAME') && has('GOAN')) T[arch ? 'isindo' : 'sindo'] = t;
+    else if (has('SNAME') && has('ADD')) T[arch ? 'ised' : 'sed'] = t;
+    else if (has('SBDATE')) T[/sang/.test(nm) ? 'sangdam' : 'sinbaq'] = t;
+    else unused.push(f.name);
+  }
+  if (!T.sindo && !T.isindo) throw new Error('교인 파일(sindo)을 찾지 못했습니다. C:\\cc4\\data 폴더의 sindo 파일을 함께 골라 주세요.');
+  const b = buildCC4(T);
+  if (!T.sed) b.notes.push('세대 파일(sed)이 없어 주소 없이 가져옵니다.');
+  if (unused.length) b.notes.push(`쓰지 않는 파일: ${unused.join(', ')}`);
+  return b;
+}
+function buildCC4(T) {
+  const houses = [], people = [], visits = [], notes = [], hmap = new Map(), hmemo = new Map(), cnt = new Map(), join = a => a.filter(Boolean).join(' / '); let guess = 0, deptGuess = 0;
+  const all = [...(T.sindo ? T.sindo.rows : []), ...(T.isindo ? T.isindo.rows : [])];
+  const era = Math.min(YEAR(), Math.max(2005, ...all.flatMap(r => [cc4Date(r.D_DAY), cc4Date(r.SDAY)]).concat((T.sinbaq ? T.sinbaq.rows : []).map(r => cc4Date(r.SBDATE))).map(d => +String(d).slice(0, 4) || 0)));
+  const addH = (t, arch) => t && t.rows.forEach(r => { const k = (arch ? 'i' : '') + r.DNUM; if (hmap.has(k)) return; const h = newHouse({ address: r.ADD || '', tel: normPhone(r.HTEL) }); hmap.set(k, h); houses.push(h); hmemo.set(h.id, join([r.SM, r.SED02, r.SED03])); });
+  addH(T.sed, false); addH(T.ised, true);
+  const DEPT = [[/청년/, '청년부'], [/중고|학생회|중등|고등/, '중고등부'], [/초등|아동|유년|소년|주일학교/, '초등부'], [/유치|영아|유아/, '영유치부'], [/전도회|선교회|장년|권사|집사|장로/, '장년부']];
+  const addP = (t, arch) => t && t.rows.forEach(r => {
+    if (!r.NAME) return; const k = (arch ? 'i' : '') + r.DNUM; let h = hmap.get(k); if (!h) { h = newHouse(); hmap.set(k, h); houses.push(h); }
+    const p = P0(); p.hid = h.id; p.ord = cnt.get(h.id) || 0; cnt.set(h.id, p.ord + 1);
+    p.rel = r.GOAN || ''; p.name = cleanName(r.NAME); p.sex = /남|^M/i.test(r.SEX) ? '남' : /여|^F/i.test(r.SEX) ? '여' : '';
+    p.made = cc4Date(r.D_DAY); const bapDate = cc4Date(r.SDAY), wed = cc4Date(r.WEDAY); p.office = r.JIGB1 || '';
+    let birth = cc4Date(r.BIRTH);
+    if (/^20/.test(birth) && !/^\d{4}/.test(String(r.BIRTH).trim())) {   // 두 자리 연도: 1900년대인지 2000년대인지 가린다
+      const y = +birth.slice(0, 4), grown = /세대주|배우자|처|부인|아내|남편|^부$|^모$|조부|조모|시부|시모|장인|장모/.test(p.rel) || (p.office && !/학생|유아|어린이/.test(p.office)) || /기혼|사별/.test(r.WEDD || '') || wed || r.BAI || r.JIG;
+      if (y > era || (grown && era - y < 18) || (p.made && p.made < birth) || (bapDate && bapDate < birth)) { birth = (y - 100) + birth.slice(4); guess++; }
+    }
+    p.birth = birth; p.lunar = /음/.test(r.SUN || ''); p.phone = normPhone(r.SIN01); p.email = r.SIN03 || ''; p.jobTel = normPhone(r.JTEL);
+    p.parish = r.GV || ''; p.group = r.GU || '';
+    p.service = [r.JIGB2, r.JIGB3, r.JIGB4, r.JIGB5].filter(Boolean).join(', ');
+    p.faith = { '유아': '유아세례', '유세': '유아세례', '원입': '없음' }[r.SIN] || r.SIN || ''; p.guide = r.QINDO || '';
+    p.job = [r.JIG, r.JIGQ].filter(Boolean).join(' '); p.edu = [r.SCHOOL, r.SCHOOLC].filter(Boolean).join(' ');
+    const org = r.GIGOAN || '', hit = DEPT.find(([re]) => re.test(org));
+    if (hit) { p.dept = hit[1]; if (hit[1] === '장년부' && org !== '장년부') p.service = [org, p.service].filter(Boolean).join(', '); } else if (org) p.dept = org; else { p.dept = guessDept(p); if (p.dept) deptGuess++; }
+    const bap = [bapDate, r.S_CH, r.SMAN].filter(Boolean).join(' '), study = [cc4Date(r.SDAY2), r.S_CH2, r.SMAN2].filter(Boolean).join(' ');
+    p.career = join([r.D_MEMO && r.D_MEMO + ' 등록', r.JCH && '전 교회 ' + r.JCH, study && '학습 ' + study, bap && '세례 ' + bap]);
+    p.note = join([r.M1, (r.WEDD || wed) && '결혼: ' + [r.WEDD, wed].filter(Boolean).join(' '), r.XX_CH && '사유: ' + r.XX_CH, r.DOQGI && '미등록: ' + r.DOQGI, r.BAI && '배우자 ' + r.BAI, ...['SIN04', 'SIN05', 'SIN06', 'SIN07'].map(x => r[x])]);
+    if (arch) { p.status = '제적'; p.statusNote = '청지기 삭제 보관함'; }
+    people.push(p);
+  });
+  addP(T.sindo, false); addP(T.isindo, true);
+  headFirst(people).forEach((f, hid) => {
+    const names = new Set(f.map(p => p.name)); f.forEach(p => { p.note = p.note.split(' / ').filter(x => !(x.startsWith('배우자 ') && names.has(x.slice(4)))).join(' / '); });
+    const m = hmemo.get(hid); if (m) f[0].note = join([f[0].note, m]);
+  });
+  const addV = (t, dflt) => t && t.rows.forEach(r => { const h = hmap.get(r.DNUM); if (!h || ![r.SBWHY, r.SMEMO, r.SBBI, r.SBBIBL, r.SBSONG].some(Boolean)) return; visits.push({ id: uid(), hid: h.id, date: cc4Date(r.SBDATE), by: r.SBMAN || '', bible: r.SBBIBL || '', hymn: r.SBSONG || '', text: [(r.SBWHY || dflt) && '[' + (r.SBWHY || dflt) + ']', r.SMEMO, r.SBBI].filter(Boolean).join(' '), pray: '' }); });
+  addV(T.sinbaq, ''); addV(T.sangdam, '상담');
+  if (guess) notes.push(`태어난 해가 두 자리로만 적혀 있어 1900년대로 짐작한 사람이 ${guess}명 있습니다. 가져온 뒤 명단에서 나이를 확인해 주세요.`);
+  if (deptGuess) notes.push(`소속 기관이 비어 있는 ${deptGuess}명은 나이와 직분으로 소속을 짐작해 넣었습니다.`);
+  return { houses, people, visits, notes };
+}
+
+/* ---------- 가정 합치기 도우미 ---------- */
+function mergeCands() {
+  const out = [], seen = new Set(), grown = new Map(), na = a => String(a || '').replace(/\s+/g, '');
+  DB.people.forEach(p => { const a = ageOf(p.birth); if (a !== '' && a < 20) return; if (!grown.has(p.name)) grown.set(p.name, new Set()); grown.get(p.name).add(p.hid); });
+  const push = (from, to, why) => { const k = from + '>' + to; if (from === to || seen.has(k) || seen.has(to + '>' + from)) return; seen.add(k); out.push({ from, to, why }); };
+  DB.houses.forEach(h => {
+    const names = [...new Set(famOf(h.id).flatMap(p => [...String(p.note || '').matchAll(/(?:부|모)\s*[:：]\s*([가-힣]{2,4})/g)].map(m => m[1])))]; if (!names.length) return;
+    const tg = new Set(); names.forEach(n => (grown.get(n) || []).forEach(x => { if (x !== h.id) tg.add(x); }));
+    if (tg.size === 1) push(h.id, [...tg][0], `"기타"에 적힌 부모 이름(${names.join(', ')})`);
+  });
+  const byA = new Map(); DB.houses.forEach(h => { const a = na(h.address); if (a.length < 8) return; if (!byA.has(a)) byA.set(a, []); byA.get(a).push(h.id); });
+  byA.forEach(ids => { if (ids.length < 2) return; ids.sort((a, b) => famOf(b).length - famOf(a).length); ids.slice(1).forEach(x => push(x, ids[0], '주소가 같음')); });
+  return out;
+}
+function drawCands() {
+  const c = mergeCands(), box = $('#pv-cands'); if (!box) return;
+  box.innerHTML = c.length ? `<div class="pv">${c.map((x, i) => `<div class="cand"><span><b>${esc(houseName(x.from))} 가정</b> (${esc(famOf(x.from).map(p => p.name).join(' · '))}) → <b>${esc(houseName(x.to))} 가정</b> (${esc(famOf(x.to).map(p => p.name).join(' · '))})<br><span class="hint">${esc(x.why)}</span></span><span class="sp"></span><button class="btn sm" data-act="d-merge" data-i="${i}">합치기</button></div>`).join('')}</div>` : '<div class="pv">합칠 만한 가정을 찾지 못했습니다.</div>';
+  S.data.cands = c;
+}
+
+Object.assign(ACT, {
+  'd-backup': async () => { const ok = await doBackup(); renderData(); if (ok) toast('백업 파일을 받았습니다.'); },
+  'd-legacy': async el => {
+    el.disabled = true; const box = $('#pv-cbcs'); box.innerHTML = '<div class="pv">서버에서 읽는 중…</div>';
+    try { const list = await FireStore.legacyStudents(); if (!list.length) { box.innerHTML = '<div class="pv w">서버에 예전 교육부 명단이 없습니다.</div>'; return; } previewBundle('#pv-cbcs', buildCBCS(list)); }
+    catch (e) { box.innerHTML = `<div class="pv w">${(e && e.code) === 'permission-denied' ? '예전 명단을 읽을 권한이 없습니다. 관리자가 Firebase에 새 규칙(firestore.rules)을 올렸는지 확인해 주세요.' : '읽지 못했습니다. ' + esc((e && (e.code || e.message)) || '')}</div>`; }
+    finally { el.disabled = false; }
+  },
+  'd-template': () => saveSheet('교적부 명단 양식', [TEMPLATE, ['1', '2010-01-03', '', '1구역', '홍길동', '', '남', '1970-03-12', '양', '010-0000-0000', '자가', '세례', '집사', '', '', '찬양대', '가상시 새봄구 한빛로 1', '', '', '', '', '', '', '홍길동', '세대주', '', '장년부', '재적', '', '', '이 줄은 본보기입니다. 지우고 쓰세요.']]),
+  'd-cands': () => drawCands(),
+  'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); mergeHouses(x.to, x.from); drawCands(); toast('합쳤습니다.'); },
+  'd-lists': async () => { Object.keys(LIST_LABEL).forEach(k => { const v = $('#ls-' + k).value.split(',').map(s => s.trim()).filter(Boolean); if (v.length) DB.lists[k] = [...new Set(v)]; }); const ok = await commit(); renderData(); if (ok) toast('목록을 저장했습니다.'); },
+  'd-wipe': async () => {
+    const word = '모두 지우기';
+    const a = await new Promise(res => {
+      openModal(`<h2>교적부를 모두 지울까요?</h2><div class="modal-body"><p>${DB.houses.length}가정 · ${DB.people.length}명 · 심방 기록 ${DB.visits.length}건을 모두 지웁니다. <b>되돌릴 수 없습니다.</b>${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면에서 사라집니다.' : ''}</p><p>정말 지우려면 아래 칸에 <b>${word}</b>라고 적어 주세요.</p><input id="wipe-in" class="search" autocomplete="off" autofocus aria-label="확인 글자"></div><div class="modal-btns"><button class="btn danger" id="wipe-go" disabled>모두 지우기</button><button class="btn ghost" id="wipe-x">취소</button></div>`);
+      modalResolve = res; $('#wipe-in').oninput = e => { $('#wipe-go').disabled = e.target.value.trim() !== word; }; $('#wipe-go').onclick = () => closeModal(true); $('#wipe-x').onclick = () => closeModal(null);
+    });
+    if (!a) return;
+    DB.houses = []; DB.people = []; DB.visits = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' }); const ok = await commit(); render(); if (ok) toast('모두 지웠습니다.');
+  },
+});

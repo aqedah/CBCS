@@ -1,17 +1,19 @@
-# 올릴 때마다 자동 검사: 정의되지 않은 이름(오타·잘못 옮긴 변수) 같은 실수를 찾는다.
-# 실패하면 GitHub 커밋 옆에 빨간 X가 뜬다.
+# 올릴 때마다 자동 검사. 실패하면 GitHub 커밋 옆에 빨간 X가 뜬다.
 name: check
 on: [push, pull_request]
 jobs:
   lint:
+    # 정의되지 않은 이름(오타 · 잘못 옮긴 변수), 두 번 선언한 이름을 찾는다.
+    # 화면의 파일들은 이름을 서로 나눠 쓰므로(빌드 없이 <script>로 차례로 읽음) 한 파일로 이어 붙여서 본다.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npx --yes eslint@8.57.0 --no-eslintrc -c .eslintrc.json app.js tour.js patches.js config.js
+      - run: cat config.js js/core.js js/store.js js/card.js js/roster.js js/data.js js/demo.js js/main.js > all.js
+      - run: npx --yes eslint@8.57.0 --no-eslintrc -c .eslintrc.json all.js
   regress:
-    # 체험 모드(가상 자료)로 회귀 시험: 고친 문제가 다시 생기지 않는지 브라우저에서 확인
+    # 브라우저를 띄워 실제로 눌러 본다: 체험 모드(가상 자료) + 로그인 · 서버 저장(tests/fake 의 가짜 Firebase)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

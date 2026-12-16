@@ -1,0 +1,501 @@
+'use strict';
+/* ---------- 교적 카드: 왼쪽 찾기 목록 + 오른쪽 "교인기록카드"(종이 카드와 같은 칸 · 같은 순서) ----------
+   가정 한 집이 한 묶음이고, 그 안의 한 사람이 카드의 주인이다. 나머지 가족은 가족사항 줄로 보인다.
+   가족 줄을 누르면 그 사람이 주인인 카드로 바뀐다(종이로 치면 그 사람의 카드를 꺼내는 것). */
+function renderCardView() {
+  $('#main').innerHTML = `<div class="split">
+    <section class="pane-list">
+      <div class="list-head">
+        <input id="q" class="search" type="search" placeholder="이름 · 초성 · 번호 · 전화 · 주소" value="${esc(S.q)}" autocomplete="off" aria-label="찾기">
+        <div class="list-tools">
+          <select id="f-dept" aria-label="소속"><option value="">소속 전체</option>${DB.lists.depts.map(d => `<option ${S.fDept === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+          <div class="seg" id="seg-mode"><button data-mode="house" class="${S.mode === 'house' ? 'on' : ''}">가정</button><button data-mode="person" class="${S.mode === 'person' ? 'on' : ''}">사람</button></div>
+        </div>
+        <div class="list-meta"><span id="list-count"></span><label><input type="checkbox" id="f-gone" ${S.gone ? 'checked' : ''}> 재적 아닌 분 포함</label></div>
+      </div>
+      <div class="list-body" id="list-body"></div>
+      <div class="list-foot"><button class="btn primary wide" data-act="new-card">+ 새 카드</button></div>
+    </section>
+    <section class="pane-card" id="pane-card"></section></div>`;
+  $('#q').oninput = e => { S.q = e.target.value; renderList(); };
+  $('#f-dept').onchange = e => { S.fDept = e.target.value; renderList(); };
+  $('#f-gone').onchange = e => { S.gone = e.target.checked; renderList(); };
+  $$('#seg-mode button').forEach(b => { b.onclick = () => { S.mode = b.dataset.mode; $$('#seg-mode button').forEach(x => x.classList.toggle('on', x === b)); renderList(); }; });
+  renderList(); renderCard();
+}
+
+/* 찾기: 숫자는 번호(똑같이) · 전화(세 자리부터), 초성만 적으면 초성, 그 밖에는 이름 · 구역 · 주소 */
+function matcher(q) {
+  q = String(q || '').trim(); if (!q) return null;
+  const digits = q.replace(/[\s-]/g, '');
+  if (/^\d+$/.test(digits)) { const tel = digits.length >= 3; return { p: p => p.no === digits || (tel && ((p.phone || '').replace(/\D/g, '').includes(digits) || (p.note || '').replace(/\D/g, '').includes(digits))), h: h => tel && (h.tel || '').replace(/\D/g, '').includes(digits) }; }
+  if (/^[ㄱ-ㅎ]+$/.test(q)) return { p: p => chosung(p.name).includes(q), h: () => false };
+  const l = q.toLowerCase();
+  return { p: p => (p.name || '').toLowerCase().includes(l) || (p.group || '').toLowerCase().includes(l) || (p.parish || '').toLowerCase() === l || p.no === q, h: h => (h.address || '').toLowerCase().includes(l) };
+}
+function renderList() {
+  const body = $('#list-body'); if (!body) return;
+  const mt = matcher(S.q), act = p => S.gone || p.status === '재적', CAP = 300;
+  let html = '', label = '';
+  if (S.mode === 'house') {
+    const rows = [];
+    for (const h of DB.houses) {
+      const fam = famOf(h.id);
+      if (!S.gone && fam.length && !fam.some(p => p.status === '재적')) continue;
+      if (S.fDept && !fam.some(p => p.dept === S.fDept && act(p))) continue;
+      let hit = [];
+      if (mt) { hit = fam.filter(p => mt.p(p)); if (!hit.length && !mt.h(h)) continue; }
+      rows.push({ h, fam, hit, head: headOf(h.id) });
+    }
+    rows.sort((a, b) => ko(a.head ? a.head.name : '', b.head ? b.head.name : ''));
+    html = rows.slice(0, CAP).map(({ h, fam, hit, head }) => {
+      const nm = p => (hit.includes(p) ? `<mark>${esc(p.name)}</mark>` : esc(p.name));
+      const others = fam.filter(p => p !== head && (act(p) || hit.includes(p))).map(p => (p.rel ? esc(p.rel) + ' ' : '') + nm(p)).join(' · ');
+      return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}"${hit.length && hit[0] !== head ? ` data-mid="${hit[0].id}"` : ''}><span><b>${head ? nm(head) : '(이름 없음)'}</b><i>${esc(head ? head.group || head.dept : '')}</i></span><span class="sub">${others || esc(h.address || '')}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
+    }).join('');
+    label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
+  } else {
+    const rows = DB.people.filter(p => act(p) && (!S.fDept || p.dept === S.fDept) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {})));
+    rows.sort((a, b) => ko(a.name, b.name));
+    html = rows.slice(0, CAP).map(p => {
+      const age = ageOf(p.birth);
+      return `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${esc(p.name)}</b><i>${esc([p.sex, age === '' ? '' : age + '세', p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, p.group, p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`;
+    }).join('');
+    label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
+  }
+  body.innerHTML = html || `<div class="empty-s">${DB.houses.length ? '찾는 사람이 없습니다.' : '아직 카드가 없습니다.'}</div>`;
+  $('#list-count').textContent = label;
+}
+function markList() { $$('#list-body .li').forEach(b => b.classList.toggle('on', b.dataset.hid === S.hid && (S.mode === 'house' || b.dataset.mid === S.mid))); }
+async function openHouse(hid, mid) {
+  if (!(await guard())) return;
+  S.hid = hid; S.mid = mid && IDX.person.get(mid) ? mid : (headOf(hid) || {}).id || null;
+  if (S.view !== 'card') { S.view = 'card'; render(); } else { renderCard(); markList(); }
+  const pane = $('#pane-card'); if (pane) pane.scrollTop = 0;
+}
+
+/* ---------- 카드 그리기 ---------- */
+const vmOf = hid => ({ h: IDX.house.get(hid), fam: famOf(hid), visits: IDX.vis.get(hid) || [] });
+const curVM = () => (S.editing ? S.draft : vmOf(S.hid));
+function inp(b, val, o = {}) {
+  const ro = !S.editing;
+  return `<input class="f ${o.cls || ''}" data-b="${b}" value="${esc(val)}"${o.n ? ` data-n="${o.n}"` : ''}${o.list && !ro ? ` list="${o.list}"` : ''}${o.ph && !ro ? ` placeholder="${esc(o.ph)}"` : ''}${ro ? ' readonly tabindex="-1"' : ''}${o.label ? ` aria-label="${esc(o.label)}"` : ''} autocomplete="off">`;
+}
+function sel(b, val, opts, label) {
+  const all = !val || opts.includes(val) ? opts : [...opts, val];
+  return `<select class="f" data-b="${b}"${S.editing ? '' : ' disabled tabindex="-1"'}${label ? ` aria-label="${esc(label)}"` : ''}><option value=""></option>${all.map(o => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+}
+const area = (b, val, label) => `<textarea class="f" rows="1" data-b="${b}"${S.editing ? '' : ' readonly tabindex="-1"'}${label ? ` aria-label="${esc(label)}"` : ''}>${esc(val)}</textarea>`;
+const grow = t => { t.style.height = 'auto'; t.style.height = Math.max(32, t.scrollHeight + 2) + 'px'; };
+const growAll = r => $$('textarea.f', r).forEach(grow);
+const dl = (id, arr) => `<datalist id="${id}">${arr.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+const lunBtn = p => (S.editing ? `<button type="button" class="lun ${p.lunar ? 'on' : ''}" data-act="lunar" data-id="${p.id}" title="음력 생일이면 누르세요" aria-pressed="${p.lunar}">${p.lunar ? '음' : '양'}</button>` : `<i class="lun ${p.lunar ? 'on' : ''}">${p.birth ? (p.lunar ? '음' : '양') : ''}</i>`);
+const chipsOf = p => { const age = ageOf(p.birth); return [p.dept, p.office, age === '' ? '' : age + '세'].filter(Boolean).map(esc).join(' · ') + (p.status !== '재적' ? ` <span class="tag warn">${esc(p.status)}</span>` : ''); };
+
+function renderCard() {
+  const pane = $('#pane-card'); if (!pane) return;
+  if (!S.editing && (!S.hid || !IDX.house.get(S.hid))) S.hid = null;
+  $('.split').classList.toggle('has-card', !!(S.hid || S.editing));
+  if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); return; }
+  const vm = curVM();
+  if (!vm.fam.some(p => p.id === S.mid)) S.mid = ((vm.fam.find(p => p.rel === '세대주') || vm.fam[0]) || {}).id || null;
+  pane.innerHTML = cardHTML(vm); growAll(pane); drawHint();
+}
+function keepScroll(fn) { const pane = $('#pane-card'), t = pane ? pane.scrollTop : 0; fn(); const p2 = $('#pane-card'); if (p2) p2.scrollTop = t; }
+function focusSel(s) { const el = $(s); if (el) { el.focus(); if (el.select && el.tagName === 'INPUT') el.select(); } }
+function emptyCardHTML() {
+  const act = DB.people.filter(p => p.status === '재적').length;
+  if (!DB.houses.length) return `<div class="empty-card"><h1>아직 카드가 없습니다</h1><p>종이 교인기록카드를 옆에 두고 "새 카드"로 옮겨 적기 시작하세요.<br>교육부 명단이나 엑셀이 있으면 "자료"에서 먼저 가져올 수 있습니다.</p><div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" data-act="new-card">+ 새 카드</button><button class="btn" data-act="go-data">자료 가져오기</button></div></div>`;
+  return `<div class="empty-card"><h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p>
+    <div class="nums"><span><b>${act}</b>재적 교인</span><span><b>${DB.houses.length}</b>가정</span></div>
+    <ul><li>찾기 칸에 <b>이름</b>, <b>초성</b>(ㄱㅎㄷ), <b>카드 번호</b>, <b>전화 뒷자리</b>, <b>주소</b>를 적으면 바로 좁혀집니다.</li><li><b>새 카드</b>는 종이 카드와 같은 순서로 칸이 놓여 있습니다. Tab으로 옆 칸, Enter로 다음 칸, <b>Ctrl+Enter</b>로 저장하고 다음 카드.</li><li>카드는 보기만 되고, <b>수정</b>을 눌러야 고칠 수 있습니다. 고친 뒤에는 <b>저장</b>을 누르세요.</li></ul></div>`;
+}
+function cardHTML(vm) {
+  const ed = S.editing, h = vm.h, p = vm.fam.find(x => x.id === S.mid) || vm.fam[0], others = vm.fam.filter(x => x !== p), b = k => `p|${p.id}|${k}`, age = ageOf(p.birth);
+  const head = vm.fam.find(x => x.rel === '세대주') || vm.fam[0];
+  return `<article class="card ${ed ? 'edit' : 'ro'}">
+  <header class="card-head">
+    <button class="btn ghost sm back" data-act="back">‹ 목록</button>
+    <div class="who"><h1 id="card-title">${esc(p.name || '새 카드')}</h1><span class="chips" id="card-chips">${chipsOf(p)}</span>${!ed && p.phone ? `<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : ''}</div>
+    <div class="card-actions">${ed ? `${vm.isNew ? `<button class="btn" data-act="save-next" title="Ctrl+Enter">저장하고 다음 카드</button>` : ''}<button class="btn primary" data-act="save" title="Ctrl+S">저장</button><button class="btn" data-act="cancel">취소</button>` : `<button class="btn primary" data-act="edit">수정</button><button class="btn" data-act="print-card">인쇄</button><button class="btn" data-act="card-menu">정리 ▾</button>`}</div>
+  </header>
+  <div id="k-hint"></div>
+  <section class="paper">
+    <div class="k-top">
+      <label class="kc"><span>번호</span>${inp(b('no'), p.no, { ph: '다음 ' + nextNo() })}</label>
+      <label class="kc"><span>작성일</span>${inp(b('made'), p.made, { n: 'date', ph: '연월일' })}</label>
+      <div class="k-title">교인기록카드</div>
+      <label class="kc"><span>교구</span>${inp(b('parish'), p.parish, { list: 'dl-parish' })}</label>
+      <label class="kc"><span>구역(속)</span>${inp(b('group'), p.group, { list: 'dl-groups' })}</label>
+    </div>
+    <div class="kform">
+      <label class="kc" style="--s:7"><span>이름</span>${inp(b('name'), p.name, { cls: 'nm' })}</label>
+      <label class="kc" style="--s:5"><span>한문</span>${inp(b('hanja'), p.hanja)}</label>
+      <label class="kc" style="--s:4"><span>성별</span>${inp(b('sex'), p.sex, { n: 'sex', ph: '남 · 여' })}</label>
+      <div class="kc" style="--s:8"><span>생년월일</span>${inp(b('birth'), p.birth, { n: 'date', label: '생년월일', ph: '650312' })}${lunBtn(p)}<em class="age" id="own-age">${age === '' ? '' : age + '세'}</em></div>
+      <label class="kc" style="--s:7"><span>휴대폰</span>${inp(b('phone'), p.phone, { n: 'phone' })}</label>
+      <label class="kc" style="--s:5"><span>주거환경</span>${inp('h|housing', h.housing, { list: 'dl-housing' })}</label>
+      <label class="kc" style="--s:6"><span>신급</span>${inp(b('faith'), p.faith, { list: 'dl-faiths' })}</label>
+      <label class="kc" style="--s:6"><span>직분</span>${inp(b('office'), p.office, { list: 'dl-offices' })}</label>
+      <label class="kc" style="--s:7"><span>전화(집)</span>${inp('h|tel', h.tel, { n: 'phone' })}</label>
+      <label class="kc" style="--s:8"><span>E-mail</span>${inp(b('email'), p.email)}</label>
+      <label class="kc" style="--s:9"><span>봉사기관</span>${inp(b('service'), p.service, { ph: '① ②' })}</label>
+      <label class="kc" style="--s:13"><span>주소${!ed && h.address ? `<a class="map" href="https://map.kakao.com/?q=${encodeURIComponent(h.address)}" target="_blank" rel="noopener noreferrer">지도</a>` : ''}</span>${inp('h|address', h.address)}</label>
+      <label class="kc" style="--s:11"><span>신앙경력</span>${area(b('career'), p.career, '신앙경력')}</label>
+      <label class="kc" style="--s:7"><span>직장</span>${inp(b('job'), p.job, { ph: '직장 · 직위' })}</label>
+      <label class="kc t" style="--s:4"><span>☎</span>${inp(b('jobTel'), p.jobTel, { n: 'phone', label: '직장 전화' })}</label>
+      <label class="kc" style="--s:4"><span>취미</span>${inp(b('hobby'), p.hobby)}</label>
+      <label class="kc" style="--s:4"><span>학력</span>${inp(b('edu'), p.edu)}</label>
+      <label class="kc" style="--s:5"><span>인도자</span>${inp(b('guide'), p.guide)}</label>
+    </div>
+    <div class="k-fam"><div class="k-vert">가족사항</div>
+      <div class="tw"><table class="fam"><colgroup><col style="width:9%"><col style="width:7.5%"><col style="width:4.5%"><col style="width:11%"><col style="width:4%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:9%"><col style="width:7%"><col style="width:6.5%"><col style="width:13%"><col><col style="width:${ed ? 3.5 : 5.5}%"></colgroup>
+      <thead><tr><th>이름</th><th>관계</th><th>성별</th><th>생년월일</th><th>음양</th><th>신급</th><th>직분</th><th>직업</th><th>학력</th><th>종교</th><th>휴대폰</th><th>기타</th><th></th></tr></thead>
+      <tbody>${others.map(famRow).join('') || (ed ? '' : `<tr class="none"><td colspan="13">가족사항에 적힌 사람이 없습니다.</td></tr>`)}</tbody></table></div>
+    </div>
+    ${ed ? `<button class="btn sm add" data-act="add-person">+ 가족 줄</button><span class="hint tip">Tab 옆 칸 · Enter 아래 칸(마지막 줄에서는 새 줄) · 날짜는 650312처럼 · 성별은 ㄴ/ㅇ만 쳐도 됩니다</span>` : (others.length ? `<span class="hint tip">가족 줄을 누르면 그 사람의 카드가 열립니다.</span>` : '')}
+  </section>
+  <section class="blk"><div class="blk-head"><h2>교적 관리</h2><span class="hint">종이 카드에는 없는 칸 · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명</span></div>
+    <div class="grid">
+      <label class="fld"><span>소속</span>${sel(b('dept'), p.dept, DB.lists.depts, '소속')}</label>
+      <label class="fld"><span>세대주와의 관계</span>${inp(b('rel'), p.rel, { list: 'dl-rels' })}</label>
+      <label class="fld"><span>상태</span><select class="f" data-b="${b('status')}"${ed ? '' : ' disabled tabindex="-1"'} aria-label="상태">${STATUSES.map(s => `<option${s === p.status ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+      <label class="fld"><span>변동일</span>${inp(b('statusDate'), p.statusDate, { n: 'date' })}</label>
+      <label class="fld w2"><span>사유 · 옮겨 간 교회</span>${inp(b('statusNote'), p.statusNote)}</label>
+      <label class="fld"><span>종교 (비교인 가족일 때)</span>${inp(b('religion'), p.religion, { list: 'dl-religion' })}</label>
+      <label class="fld"><span>기타</span>${inp(b('note'), p.note)}</label>
+    </div></section>
+  <section class="blk"><div class="blk-head"><h2>심방카드</h2><span class="hint">${(n => (n ? n + '건' : ''))(vm.visits.filter(v => [v.date, v.by, v.bible, v.hymn, v.text, v.pray].some(Boolean)).length)}</span><span class="sp"></span><button class="btn sm" data-act="add-visit">+ 심방 기록</button></div>${visitsHTML(vm)}</section>
+  ${dl('dl-rels', DB.lists.rels)}${dl('dl-groups', allGroups())}${dl('dl-parish', allOf('parish'))}${dl('dl-faiths', DB.lists.faiths)}${dl('dl-offices', DB.lists.offices)}${dl('dl-housing', HOUSING)}${dl('dl-religion', RELIGIONS)}
+  </article>`;
+}
+function famRow(p) {
+  const b = k => `p|${p.id}|${k}`;
+  return `<tr data-mid="${p.id}" class="${GONE.includes(p.status) ? 'gone' : ''}">
+    <td>${inp(b('name'), p.name, { cls: 'nm', label: '가족 이름' })}</td><td>${inp(b('rel'), p.rel, { list: 'dl-rels', label: '관계' })}</td><td>${inp(b('sex'), p.sex, { n: 'sex', label: '성별' })}</td>
+    <td>${inp(b('birth'), p.birth, { n: 'date', label: '생년월일' })}</td><td class="c">${lunBtn(p)}</td>
+    <td>${inp(b('faith'), p.faith, { list: 'dl-faiths', label: '신급' })}</td><td>${inp(b('office'), p.office, { list: 'dl-offices', label: '직분' })}</td>
+    <td>${inp(b('job'), p.job, { label: '직업' })}</td><td>${inp(b('edu'), p.edu, { label: '학력' })}</td><td>${inp(b('religion'), p.religion, { list: 'dl-religion', label: '종교' })}</td>
+    <td>${inp(b('phone'), p.phone, { n: 'phone', label: '휴대폰' })}</td><td>${inp(b('note'), p.note, { label: '기타' })}</td>
+    <td class="x">${S.editing ? `<button type="button" class="xbtn" data-act="del-person" title="이 줄 지우기" aria-label="${esc(p.name)} 줄 지우기">×</button>` : (p.status !== '재적' ? `<span class="tag warn">${esc(p.status)}</span>` : '')}</td></tr>`;
+}
+function visitsHTML(vm) {
+  const ed = S.editing; if (!vm.visits.length) return `<div class="hint pad">아직 기록이 없습니다.</div>`;
+  return `<div class="tw"><table class="vis"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:12%"><col style="width:7%"><col><col style="width:24%"><col style="width:${ed ? 4 : 1}%"></colgroup>
+  <thead><tr><th>심방년월일</th><th>심방자</th><th>성경</th><th>찬송</th><th>심방소견</th><th>기도요청제목</th><th></th></tr></thead><tbody>${vm.visits.map(v => {
+    const b = k => `v|${v.id}|${k}`;
+    return `<tr data-vid="${v.id}"><td>${inp(b('date'), v.date, { n: 'date', label: '심방년월일' })}</td><td>${inp(b('by'), v.by, { label: '심방자' })}</td><td>${inp(b('bible'), v.bible, { label: '성경' })}</td><td>${inp(b('hymn'), v.hymn, { label: '찬송' })}</td><td>${area(b('text'), v.text, '심방소견')}</td><td>${area(b('pray'), v.pray, '기도요청제목')}</td><td class="x">${ed ? `<button type="button" class="xbtn" data-act="del-visit" title="이 기록 지우기" aria-label="심방 기록 지우기">×</button>` : ''}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+function selectPerson(mid) { if (S.mid === mid) return; S.mid = mid; renderCard(); const pane = $('#pane-card'); if (pane) pane.scrollTop = 0; if (S.mode === 'person') markList(); }
+
+/* ---------- 새 카드를 적을 때: 이미 있는 사람 · 교육부 명단의 자녀 알림 ---------- */
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const cleanName = s => { const t = String(s || '').trim(); return /^[가-힣\s]+$/.test(t) ? t.replace(/\s/g, '') : t; };
+const kidsOf = (name, skip) => DB.people.filter(x => !skip.has(x.id) && new RegExp(`(?:부|모)\\s*[:：]\\s*${escRe(name)}(?![가-힣])`).test(x.note || ''));
+function drawHint() {
+  const box = $('#k-hint'), d = S.draft; if (!box) return;
+  const put = html => { if (box._h !== html) { box._h = html; box.innerHTML = html; } };   // 내용이 같으면 다시 그리지 않는다(이름을 적고 곧바로 띠의 단추를 누를 때 누름이 사라지지 않게)
+  if (!S.editing || !d || !d.isNew) return put('');
+  const p = d.fam.find(x => x.id === S.mid) || d.fam[0], name = cleanName(p.name); if (name.length < 2) return put('');
+  const skip = new Set(d.adopted || []), same = DB.people.filter(x => x.name === name && !skip.has(x.id)).slice(0, 4), kids = kidsOf(name, skip).slice(0, 8);
+  put((same.length ? `<div class="hintbar"><b>같은 이름이 이미 있습니다.</b> 같은 분이면 새로 만들지 말고 그 카드에 이어 적으세요.${same.map(x => `<div class="hrow"><span>${esc(x.name)} · ${esc(x.birth || '생년월일 없음')} · ${esc(houseName(x.hid))} 가정${x.rel ? '의 ' + esc(x.rel) : ''}${x.status !== '재적' ? ' · ' + esc(x.status) : ''}</span><button type="button" class="btn sm" data-act="dup-open" data-id="${x.id}">이 카드에 이어 적기</button></div>`).join('')}</div>` : '')
+    + (kids.length ? `<div class="hintbar"><b>교육부 명단에 자녀로 적힌 사람이 있습니다.</b><div class="hrow"><span>${kids.map(x => `${esc(x.name)} (${esc([x.dept, x.group].filter(Boolean).join(' ') || x.birth)})`).join(' · ')}</span><button type="button" class="btn sm" data-act="adopt-kids">가족사항으로 데려오기</button></div></div>` : ''));
+}
+function adopt(d, x, typed) {   // 다른 가정에 이미 있는 사람을 이 카드의 가족으로 데려온다(저장할 때 옛 가정에서 빠진다)
+  const c = clone(x); c.hid = d.h.id;
+  if (typed) { for (const k in typed) if (!['id', 'hid', 'ord', 'status', 'lunar'].includes(k) && typed[k] && !c[k]) c[k] = typed[k]; d.fam[d.fam.indexOf(typed)] = c; }
+  else { const last = d.fam[d.fam.length - 1]; if (d.fam.length > 1 && blankPerson(last) && last.id !== S.mid) d.fam.splice(d.fam.length - 1, 0, c); else d.fam.push(c); }
+  (d.adopted = d.adopted || []).push(x.id); return c;
+}
+
+/* ---------- 고치기 · 저장 ---------- */
+function startEdit() {
+  if (S.editing || !S.hid) return;
+  S.draft = clone(vmOf(S.hid)); S.draft.isNew = false; S.draft.base = S.draft.h.updated; spareRows(S.draft); S.editing = true; S.dirty = false; keepScroll(renderCard);
+}
+/* 적기 편하게 가족사항 맨 아래에 빈 줄 하나를 늘 둔다(새 카드는 심방카드에도). 빈 줄은 저장할 때 사라진다 */
+function spareRows(d) {
+  const last = d.fam[d.fam.length - 1]; if (d.fam.length < 2 || !blankPerson(last)) { const p = P0(); p.hid = d.h.id; d.fam.push(p); }
+  if (d.isNew && !d.visits.length) d.visits.push(V0(d.h.id));
+}
+async function cancelEdit(silent) {
+  if (!S.editing) return true;
+  if (S.dirty && !silent && !(await ask('고친 내용을 버릴까요?', '<p>저장하지 않은 내용은 사라집니다.</p>', [{ label: '버리기', cls: 'danger', val: true }, { label: '계속 고치기', cls: 'ghost', val: null }]))) return false;
+  if (S.draft && S.draft.isNew) { S.hid = S.prev && IDX.house.get(S.prev) ? S.prev : null; S.mid = null; }
+  S.editing = false; S.draft = null; S.dirty = false; keepScroll(renderCard); markList(); return true;
+}
+async function guard() {
+  if (!S.editing) return true;
+  if (!S.dirty) return cancelEdit(true);
+  const a = await ask('저장하지 않은 내용이 있습니다', '<p>적던 카드를 어떻게 할까요?</p>', [{ label: '저장', cls: 'primary', val: 'save' }, { label: '버리기', val: 'drop' }, { label: '계속 적기', cls: 'ghost', val: null }]);
+  if (a === 'save') return saveCard();
+  if (a === 'drop') return cancelEdit(true);
+  return false;
+}
+const keepVisit = v => [v.by, v.bible, v.hymn, v.text, v.pray].some(x => String(x || '').trim()) || (!!String(v.date || '').trim() && v.date !== v.auto);   // "+ 심방 기록"이 넣어 준 오늘 날짜만 있는 줄은 빈 줄
+const blankPerson = p => !['name', 'rel', 'sex', 'birth', 'phone', 'note', 'job', 'edu', 'faith', 'office', 'religion'].some(k => String(p[k] || '').trim());
+let saving = false;
+async function saveCard(next) {
+  const d = S.draft; if (!d || saving) return !d;
+  saving = true; try { return await saveCard2(d, next); } finally { saving = false; }
+}
+async function saveCard2(d, next) {
+  const owner = d.fam.find(x => x.id === S.mid) || d.fam[0], adopted = new Set(d.adopted || []), fail = (msg, sel) => { keepScroll(renderCard); if (sel) focusSel(sel); toast(msg, 'bad'); return false; };
+  d.fam = d.fam.filter(p => p === owner || !blankPerson(p));
+  d.fam.forEach(p => {
+    for (const k in p) if (typeof p[k] === 'string') p[k] = p[k].trim();
+    p.name = cleanName(p.name); p.sex = normSex(p.sex); ['birth', 'made', 'statusDate'].forEach(k => { p[k] = normDate(p[k]); }); p.phone = normPhone(p.phone); p.jobTel = normPhone(p.jobTel);
+  });
+  if (!owner.name) return fail('이름을 적어 주세요.', `[data-b="p|${owner.id}|name"]`);
+  if (d.fam.some(p => !p.name)) return fail('가족사항에 이름이 빈 줄이 있습니다. 이름을 적거나 그 줄을 지워 주세요.');
+  for (const p of d.fam) { if (!p.no) continue; const c = DB.people.find(x => x.no === p.no && x.id !== p.id && !adopted.has(x.id)) || d.fam.find(x => x !== p && x.no === p.no); if (c) return fail(`번호 ${p.no}은(는) ${c.name}님의 카드가 쓰고 있습니다.`, p === owner ? `[data-b="p|${p.id}|no"]` : null); }
+  /* 이미 다른 가정에 있는 사람(이름 + 생년월일이 같음)을 또 만들지 않게 묻는다 */
+  const isNewP = p => !IDX.person.get(p.id), twin = p => (p.birth.length >= 10 ? DB.people.find(x => x.name === p.name && x.birth === p.birth && x.id !== p.id && x.hid !== d.h.id && !adopted.has(x.id)) : null);
+  if (!d.dupOk) {
+    const ot = isNewP(owner) ? twin(owner) : null;
+    if (ot) {
+      const a = await ask('이미 있는 분입니다', `<p><b>${esc(owner.name)}</b>(${esc(owner.birth)})님은 이미 <b>${esc(houseName(ot.hid))} 가정</b>에 들어 있습니다.</p>`, [{ label: '그 카드에 이어 적기', cls: 'primary', val: 'open' }, { label: '따로 새로 저장', val: 'new' }, { label: '취소', cls: 'ghost', val: null }]);
+      if (a === 'open') { ACT['dup-open'](null, null, ot.id); return false; } if (!a) return false;
+    }
+    const tw = d.fam.filter(p => p !== owner && isNewP(p)).map(p => [p, twin(p)]).filter(x => x[1]);
+    if (tw.length) {
+      const a = await ask('가족 가운데 이미 있는 사람이 있습니다', `<p>${tw.map(([p, x]) => `<b>${esc(p.name)}</b>(${esc(p.birth)}) — ${esc(houseName(x.hid))} 가정${x.dept ? ' · ' + esc(x.dept) : ''}`).join('<br>')}</p><p>이미 있는 기록을 이 가정으로 옮겨 오면 한 사람이 두 번 세어지지 않습니다.</p>`, [{ label: '이 가정으로 옮겨 오기', cls: 'primary', val: 'move' }, { label: '따로 새로 저장', val: 'new' }, { label: '취소', cls: 'ghost', val: null }]);
+      if (!a) return false; if (a === 'move') tw.forEach(([p, x]) => { adopt(d, x, p); adopted.add(x.id); });
+    }
+    d.dupOk = true;
+  }
+  /* 내가 고치는 사이 다른 분이 이 가정을 고쳤으면 묻는다 */
+  const cur = IDX.house.get(d.h.id);
+  if (!d.isNew && cur && cur.updated !== d.base) {
+    const a = await ask('다른 분이 방금 이 카드를 고쳤습니다', '<p>내가 적은 것으로 덮어쓰면 그분이 고친 내용이 사라질 수 있습니다.</p>', [{ label: '내 것으로 덮어쓰기', cls: 'danger', val: 'over' }, { label: '내 수정 버리고 새로 보기', val: 'drop' }, { label: '계속 적기', cls: 'ghost', val: null }]);
+    if (a === 'drop') { await cancelEdit(true); return false; } if (a !== 'over') return false;
+  }
+  d.fam.forEach((p, i) => {
+    p.ord = i; p.hid = d.h.id;
+    if (!STATUSES.includes(p.status)) p.status = '재적';
+    if (p !== owner && isNewP(p) && !adopted.has(p.id) && p.status === '재적' && p.religion && p.religion !== '기독교') p.status = '비교인';   // 가족사항 종교 칸에 다른 종교를 적은 사람
+    if (!GONE.includes(p.status)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today();
+    if (!p.dept && p.status !== '비교인') p.dept = guessDept(p);
+  });
+  if (d.isNew && !owner.rel && !d.fam.some(p => p.rel === '세대주')) owner.rel = '세대주';
+  d.visits = d.visits.filter(keepVisit);
+  d.visits.forEach(v => { v.hid = d.h.id; v.date = normDate(v.date); delete v.auto; });
+  const house = { id: d.h.id, address: String(d.h.address || '').trim(), tel: normPhone(d.h.tel), housing: String(d.h.housing || '').trim(), updated: nowISO() };
+  const oldH = new Set(DB.people.filter(p => adopted.has(p.id)).map(p => p.hid));
+  const hi = DB.houses.findIndex(x => x.id === house.id); if (hi < 0) DB.houses.push(house); else DB.houses[hi] = house;
+  DB.people = DB.people.filter(p => p.hid !== house.id && !adopted.has(p.id)).concat(d.fam);
+  DB.visits = DB.visits.filter(v => v.hid !== house.id).concat(d.visits);
+  reindex();
+  oldH.forEach(oh => { if (oh === house.id) return; if (!famOf(oh).length) DB.visits.forEach(v => { if (v.hid === oh) v.hid = house.id; }); else { const o = IDX.house.get(oh); if (o) o.updated = nowISO(); } });
+  S.editing = false; S.draft = null; S.dirty = false; S.hid = house.id; S.mid = owner.id;
+  const done = commit();
+  if ($('#list-body')) renderList();
+  if (next) await ACT['new-card'](); else keepScroll(renderCard);
+  markList(); done.then(ok => { if (ok) toast('저장했습니다.'); });
+  return true;
+}
+function setBound(b, val) {
+  const [t, id, k] = b.split('|'), d = S.draft; if (!d) return;
+  if (t === 'h') d.h[id] = val;
+  else if (t === 'p') { const p = d.fam.find(x => x.id === id); if (p) p[k] = val; }
+  else if (t === 'v') { const v = d.visits.find(x => x.id === id); if (v) v[k] = val; }
+  S.dirty = true;
+}
+function afterField(el) {   // 고친 칸에 따라 옆에 보이는 것만 살짝 맞춘다(화면을 다시 그리지 않음)
+  const [t, id, k] = el.dataset.b.split('|'); if (t !== 'p' || id !== S.mid) return;
+  const p = S.draft.fam.find(x => x.id === id); if (!p) return;
+  if (k === 'name') { $('#card-title').textContent = p.name || '새 카드'; drawHint(); }
+  if (k === 'birth') {
+    const a = ageOf(p.birth); $('#own-age').textContent = a === '' ? '' : a + '세';
+    if (!p.dept && p.status !== '비교인') { p.dept = guessDept(p); const s = $(`[data-b="p|${id}|dept"]`); if (s) s.value = p.dept; }
+  }
+  if (k === 'status') { const sd = $(`[data-b="p|${id}|statusDate"]`); if (GONE.includes(p.status) && !p.statusDate) { p.statusDate = today(); if (sd) sd.value = p.statusDate; } if (!GONE.includes(p.status)) { p.statusDate = ''; if (sd) sd.value = ''; } }
+  if (['birth', 'dept', 'office', 'status'].includes(k)) $('#card-chips').innerHTML = chipsOf(p);
+}
+
+/* ---------- 가정 정리: 합치기 · 분가 · 옮기기 · 지우기 ---------- */
+function pickHouse(title, exclude) {
+  return new Promise(res => {
+    openModal(`<h2>${esc(title)}</h2><input id="pk-q" class="search" type="search" placeholder="세대주 · 가족 이름 · 주소" autofocus autocomplete="off"><div class="pk-list" id="pk-list"></div><div class="modal-btns"><button class="btn ghost" id="pk-x">닫기</button></div>`);
+    modalResolve = res;
+    const draw = () => {
+      const mt = matcher($('#pk-q').value);
+      const rows = DB.houses.filter(h => h.id !== exclude && (!mt || famOf(h.id).some(mt.p) || mt.h(h))).sort((a, b) => ko(houseName(a.id), houseName(b.id))).slice(0, 40);
+      $('#pk-list').innerHTML = rows.map(h => `<button class="li" data-pk="${h.id}"><span><b>${esc(houseName(h.id))}</b><i>${esc(h.address || '')}</i></span><span class="sub">${esc(famOf(h.id).map(p => p.name).join(' · '))}&nbsp;</span></button>`).join('') || '<div class="empty-s">찾는 가정이 없습니다.</div>';
+    };
+    $('#pk-q').oninput = draw; $('#pk-x').onclick = () => closeModal(null);
+    $('#pk-list').onclick = e => { const b = e.target.closest('[data-pk]'); if (b) closeModal(b.dataset.pk); };
+    draw();
+  });
+}
+function mergeHouses(keep, other) {
+  const k = IDX.house.get(keep), o = IDX.house.get(other); if (!k || !o || keep === other) return;
+  let ord = famOf(keep).length; const hasHead = famOf(keep).some(p => p.rel === '세대주');
+  famOf(other).forEach(p => { p.hid = keep; p.ord = ord++; if (hasHead && p.rel === '세대주') p.rel = ''; });
+  DB.visits.forEach(v => { if (v.hid === other) v.hid = keep; });
+  ['address', 'tel', 'housing'].forEach(f => { if (!k[f]) k[f] = o[f]; });
+  k.updated = nowISO(); DB.houses = DB.houses.filter(h => h.id !== other); return commit();
+}
+function splitPerson(mid) {
+  const p = IDX.person.get(mid); if (!p) return null; const old = p.hid, o = IDX.house.get(old), h = H0();
+  h.address = o ? o.address : ''; DB.houses.push(h);
+  p.hid = h.id; p.ord = 0; p.rel = '세대주'; if (o) o.updated = nowISO();
+  reindex(); if (!famOf(old).length) DB.visits.forEach(v => { if (v.hid === old) v.hid = h.id; });
+  commit(); return h.id;
+}
+function movePerson(mid, to) {
+  const p = IDX.person.get(mid); if (!p || p.hid === to) return; const old = p.hid, o = IDX.house.get(old), t = IDX.house.get(to);
+  if (p.rel === '세대주' && famOf(to).some(x => x.rel === '세대주')) p.rel = '';
+  p.hid = to; p.ord = famOf(to).length; if (t) t.updated = nowISO(); if (o) o.updated = nowISO();
+  reindex(); if (!famOf(old).length) DB.visits.forEach(v => { if (v.hid === old) v.hid = to; });
+  return commit();
+}
+function deletePerson(mid) { const p = IDX.person.get(mid); if (!p) return; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); DB.people = DB.people.filter(x => x.id !== mid); return commit(); }
+function deleteHouse(hid) { DB.houses = DB.houses.filter(h => h.id !== hid); DB.people = DB.people.filter(p => p.hid !== hid); DB.visits = DB.visits.filter(v => v.hid !== hid); return commit(); }
+function afterStructure(hid, mid, msg) { S.hid = hid; S.mid = mid || null; if ($('#list-body')) renderList(); renderCard(); markList(); toast(msg); }
+
+/* ---------- 누름 동작 ---------- */
+const ACT = {
+  'go-data': () => go('data'),
+  'new-card': async () => {
+    if (!(await guard())) return;
+    const h = H0(), p = P0(); p.hid = h.id; p.rel = '세대주';
+    S.prev = S.editing ? S.prev : S.hid; S.draft = { h, fam: [p], visits: [], isNew: true }; spareRows(S.draft); S.hid = h.id; S.mid = p.id; S.editing = true; S.dirty = false;
+    if (S.view !== 'card') { S.view = 'card'; render(); } else { renderCard(); markList(); }
+    $('#pane-card').scrollTop = 0; focusSel(`[data-b="p|${p.id}|no"]`);
+  },
+  edit: () => startEdit(),
+  cancel: () => { cancelEdit(); },
+  save: () => { saveCard(); },
+  'save-next': () => { saveCard(true); },
+  back: async () => { if (!(await guard())) return; S.hid = null; renderCard(); markList(); },
+  'add-person': () => { const d = S.draft, last = d.fam[d.fam.length - 1]; let p = last; if (d.fam.length < 2 || last.id === S.mid || !blankPerson(last)) { p = P0(); p.hid = d.h.id; d.fam.push(p); keepScroll(renderCard); } focusSel(`[data-b="p|${p.id}|name"]`); return p; },
+  'del-person': async el => {
+    const id = el.closest('tr').dataset.mid, d = S.draft, p = d.fam.find(x => x.id === id); if (!p) return;
+    if (IDX.person.get(id) && !(d.adopted || []).includes(id) && !(await confirmBox(`${p.name || '이 사람'}의 기록을 지울까요?`, '<p>교적에서 완전히 지웁니다. <b>다른 교회로 옮겼거나 별세하신 분은 지우지 말고</b>, 그분 카드의 "상태"를 이명 · 별세 · 제적으로 바꿔 주세요.</p><p>저장을 눌러야 실제로 지워집니다.</p>', '이 줄 지우기', true))) return;
+    d.fam = d.fam.filter(x => x.id !== id); if (d.adopted) d.adopted = d.adopted.filter(x => x !== id); S.dirty = true; keepScroll(renderCard);
+  },
+  lunar: el => { const p = S.draft.fam.find(x => x.id === el.dataset.id); if (!p) return; p.lunar = !p.lunar; S.dirty = true; el.classList.toggle('on', p.lunar); el.textContent = p.lunar ? '음' : '양'; el.setAttribute('aria-pressed', p.lunar); },
+  'add-visit': () => {
+    if (!S.editing) startEdit(); if (!S.draft) return;
+    const v = V0(S.draft.h.id); v.date = v.auto = today(); S.draft.visits.push(v); S.dirty = true; keepScroll(renderCard); focusSel(`[data-b="v|${v.id}|date"]`);
+  },
+  'del-visit': el => { const id = el.closest('tr').dataset.vid; S.draft.visits = S.draft.visits.filter(v => v.id !== id); S.dirty = true; keepScroll(renderCard); },
+  'print-card': () => printDoc(cardPrintHTML(S.hid, S.mid), true),
+  'dup-open': (el, ev, pid) => {   // 새 카드에 적던 것을 버리지 않고, 이미 있는 그 사람의 카드에 이어 적는다
+    const x = IDX.person.get(pid || el.dataset.id), d = S.draft; if (!x) return;
+    const typed = d && d.isNew ? d.fam.find(q => q.id === S.mid) : null, th = d && d.isNew ? d.h : null, extra = d && d.isNew ? d.fam.filter(q => q !== typed && !blankPerson(q)) : [], tv = d && d.isNew ? d.visits : [];
+    S.editing = false; S.draft = null; S.dirty = false; S.hid = x.hid; S.mid = x.id; startEdit();
+    const me = S.draft.fam.find(q => q.id === x.id);
+    if (typed) for (const k in typed) if (!['id', 'hid', 'ord', 'status', 'lunar', 'rel'].includes(k) && typed[k] && !me[k]) me[k] = typed[k];
+    if (typed && typed.lunar) me.lunar = true;
+    if (th) ['address', 'tel', 'housing'].forEach(k => { if (th[k] && !S.draft.h[k]) S.draft.h[k] = th[k]; });
+    S.draft.fam = S.draft.fam.filter(q => q.id === x.id || !blankPerson(q)); extra.forEach(q => { q.hid = x.hid; S.draft.fam.push(q); }); tv.filter(keepVisit).forEach(v => { v.hid = x.hid; S.draft.visits.push(v); }); spareRows(S.draft);
+    S.dirty = true; renderCard(); if ($('#list-body')) { renderList(); markList(); } $('#pane-card').scrollTop = 0; focusSel(`[data-b="p|${x.id}|no"]`); toast('이미 있던 카드에 이어 적습니다. 다 적은 뒤 저장을 누르세요.');
+  },
+  'adopt-kids': () => {
+    const d = S.draft, p = d.fam.find(x => x.id === S.mid) || d.fam[0], kids = kidsOf(cleanName(p.name), new Set(d.adopted || [])); if (!kids.length) return;
+    const mates = new Set(); kids.forEach(k => famOf(k.hid).forEach(m => { if (!kids.includes(m)) mates.add(m); }));   // 같은 가정에 묶여 있던 형제자매도 함께
+    [...kids, ...mates].forEach(k => adopt(d, k)); S.dirty = true; keepScroll(renderCard); toast(`${kids.length + mates.size}명을 가족사항으로 데려왔습니다.`);
+  },
+  'card-menu': el => {
+    const p = IDX.person.get(S.mid), hid = S.hid; if (!p) return; const fam = famOf(hid);
+    popMenu(el, [
+      { label: `${p.name} — 새 가정으로 분가`, run: async () => {
+        if (fam.length < 2) return toast('혼자 있는 가정은 분가할 수 없습니다.', 'bad');
+        if (!(await confirmBox(`${p.name}님을 새 가정으로 분가할까요?`, '<p>가족에서 떼어 따로 한 가정으로 만듭니다. 주소는 지금 것을 그대로 가져가니, 옮긴 뒤 고쳐 주세요.</p>', '분가'))) return;
+        afterStructure(splitPerson(p.id), p.id, '분가했습니다. 주소를 확인해 주세요.');
+      } },
+      { label: `${p.name} — 다른 가정으로 옮기기`, run: async () => {
+        const to = await pickHouse(`${p.name}님을 옮길 가정`, p.hid); if (!to) return;
+        movePerson(p.id, to); afterStructure(to, p.id, `${houseName(to)} 가정으로 옮겼습니다. 관계 칸을 확인해 주세요.`);
+      } },
+      { label: '다른 가정을 이 가정에 합치기', run: async () => {
+        const other = await pickHouse(`${houseName(hid)} 가정에 합칠 가정`, hid); if (!other) return;
+        if (!(await confirmBox('두 가정을 합칠까요?', `<p><b>${esc(houseName(other))} 가정</b>(${famOf(other).length}명)의 가족과 심방 기록을 <b>${esc(houseName(hid))} 가정</b>으로 옮깁니다.</p>`, '합치기'))) return;
+        mergeHouses(hid, other); afterStructure(hid, p.id, '합쳤습니다. 관계 칸을 확인해 주세요.');
+      } },
+      ...(fam.length > 1 ? [{ label: `${p.name} — 이 사람의 기록 지우기`, danger: true, run: async () => {
+        if (!(await confirmBox(`${p.name}님의 기록을 지울까요?`, '<p>교적에서 완전히 지웁니다. <b>되돌릴 수 없습니다.</b></p><p>다른 교회로 옮겼거나 별세하신 분은 지우지 말고 "상태"를 바꿔 주세요.</p>', '이 사람 지우기', true))) return;
+        deletePerson(p.id); afterStructure(hid, null, '지웠습니다.');
+      } }] : []),
+      { label: '이 가정 모두 지우기', danger: true, run: async () => {
+        if (!(await confirmBox(`${houseName(hid)} 가정을 지울까요?`, `<p>가족 ${fam.length}명과 심방 기록 ${(IDX.vis.get(hid) || []).length}건을 모두 지웁니다. <b>되돌릴 수 없습니다.</b></p><p>교회를 떠난 가정이라면 지우지 말고 "상태"를 이명 · 제적으로 바꿔 주세요.</p>`, '가정 지우기', true))) return;
+        deleteHouse(hid); afterStructure(null, null, '지웠습니다.');
+      } },
+    ]);
+  },
+};
+function bindCardEvents() {
+  const main = $('#main');
+  document.addEventListener('keydown', e => {   // Ctrl+S 저장 · Ctrl+Enter 저장하고 다음 카드 (깜빡이가 칸 밖에 있어도 듣는다)
+    if (!S.editing || S.view !== 'card' || e.isComposing || e.keyCode === 229 || !(e.ctrlKey || e.metaKey) || !['s', 'S', 'Enter'].includes(e.key)) return;
+    e.preventDefault(); if (!$('#modal').hidden) return;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    saveCard(e.key === 'Enter' && S.draft && S.draft.isNew);
+  });
+  main.addEventListener('click', e => {
+    const a = e.target.closest('[data-act]'); if (a) { const f = ACT[a.dataset.act]; if (f) { e.preventDefault(); f(a, e); } return; }
+    const li = e.target.closest('.li'); if (li && li.dataset.hid) { openHouse(li.dataset.hid, li.dataset.mid); return; }
+    const tr = !S.editing && e.target.closest('.fam tr[data-mid]'); if (tr) selectPerson(tr.dataset.mid);
+  });
+  main.addEventListener('input', e => {
+    const el = e.target; if (!S.editing || !el.dataset || !el.dataset.b) return;
+    setBound(el.dataset.b, el.value);
+    if (el.tagName === 'TEXTAREA') grow(el);
+    if (!el.dataset.n) afterField(el);
+  });
+  main.addEventListener('change', e => {
+    const el = e.target; if (!S.editing || !el.dataset || !el.dataset.b) return;
+    const n = el.dataset.n; if (n) { const v = n === 'date' ? normDate(el.value) : n === 'sex' ? normSex(el.value) : normPhone(el.value); if (v !== el.value) { el.value = v; setBound(el.dataset.b, v); } }
+    afterField(el);
+  });
+  main.addEventListener('keydown', e => {
+    if (!S.editing || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey) return;
+    if (e.key !== 'Enter') return;
+    const el = e.target; if (!el.classList || !el.classList.contains('f')) return;
+    if (el.tagName === 'TEXTAREA' && e.shiftKey) return;
+    e.preventDefault();
+    const td = el.closest('td');
+    if (td) {
+      const tr = td.parentElement, i = [...tr.children].indexOf(td), nx = tr.nextElementSibling, t = nx && nx.children[i] && nx.children[i].querySelector('.f');
+      if (t) { t.focus(); return; }
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      const tb = tr.parentElement.parentElement;
+      if (tb.classList.contains('fam')) { const p = S.draft.fam.find(x => x.id === tr.dataset.mid); if (p && !blankPerson(p)) { ACT['add-person'](); const rows = $$('.fam tbody tr'), f = rows[rows.length - 1].children[i].querySelector('.f'); if (f) f.focus(); } }
+      else if (tb.classList.contains('vis')) { const v = V0(S.draft.h.id); S.draft.visits.push(v); S.dirty = true; keepScroll(renderCard); const rows = $$('.vis tbody tr'), f = rows[rows.length - 1].children[i].querySelector('.f'); if (f) f.focus(); }
+      return;
+    }
+    const all = $$('.card .f:not([disabled])'), k = all.indexOf(el); if (all[k + 1]) all[k + 1].focus();
+  });
+}
+
+/* ---------- 인쇄: 종이 교인기록카드 · 심방카드와 같은 자리에 같은 칸 ---------- */
+function cardPrintHTML(hid, mid) {
+  const { h, fam, visits } = vmOf(hid), e = esc, s = fam.find(p => p.id === mid) || headOf(hid) || P0(), others = fam.filter(p => p !== s);
+  const blank = (n, cols) => Array.from({ length: Math.max(0, n) }, () => `<tr>${'<td></td>'.repeat(cols)}</tr>`).join('');
+  const bd = p => { const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(p.birth || ''); return m ? `${m[1]}년${m[2] ? ' ' + +m[2] + '월' : ''}${m[3] ? ' ' + +m[3] + '일생' : ''}` : e(p.birth); };
+  const etc = p => [GONE.includes(p.status) ? `${p.status} ${p.statusDate}` : '', p.phone, p.note].filter(Boolean).join(' · ');
+  const memo = [s.note && `기타: ${s.note}`, s.dept && `소속: ${s.dept}`, ...fam.filter(p => GONE.includes(p.status)).map(p => `${p.name} ${p.status} ${p.statusDate} ${p.statusNote}`.trim())].filter(Boolean).join('\n');
+  const front = `<section class="pg kc">
+  <div class="kc-head"><table class="kc-s"><tr><th>번호</th><td>${e(s.no)}</td></tr><tr><th>작성일</th><td>${e(s.made)}</td></tr></table><div class="pt">교인기록카드</div><table class="kc-s"><tr><th>교구</th><td>${e(s.parish)}</td><th>구역(속)</th><td>${e(s.group)}</td></tr></table></div>
+  <table class="kc-t"><colgroup>${'<col>'.repeat(24)}</colgroup>
+    <tr><th colspan="2">이름</th><td colspan="4"><small>한글</small><b>${e(s.name)}</b></td><td colspan="4"><small>한문</small>${e(s.hanja)}</td><th colspan="2">성별</th><td colspan="2">${e(s.sex)}</td><th colspan="2">생년월일</th><td colspan="5">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="3" rowspan="3" class="photo">사진</td></tr>
+    <tr><th colspan="2">휴대폰</th><td colspan="5">${e(s.phone)}</td><th colspan="2">주거환경</th><td colspan="3">${e(h.housing)}</td><th colspan="2">신급</th><td colspan="3">${e(s.faith)}</td><th colspan="2">직분</th><td colspan="2">${e(s.office)}</td></tr>
+    <tr><th colspan="2">전화(집)</th><td colspan="4">${e(h.tel)}</td><th colspan="2">E-mail</th><td colspan="5">${e(s.email)}</td><th colspan="2">봉사기관</th><td colspan="6" class="l">${e(s.service)}</td></tr>
+    <tr><th colspan="2">주소</th><td colspan="11" class="l">${e(h.address)}</td><th colspan="2">신앙경력</th><td colspan="9" class="l">${e(s.career)}</td></tr>
+    <tr><th colspan="2">직장</th><td colspan="5" class="l">${e(s.job)}</td><th>☎</th><td colspan="3">${e(s.jobTel)}</td><th colspan="2">취미</th><td colspan="3">${e(s.hobby)}</td><th colspan="2">학력</th><td colspan="2">${e(s.edu)}</td><th colspan="2">인도자</th><td colspan="2">${e(s.guide)}</td></tr>
+  </table>
+  <table class="kc-f"><colgroup><col style="width:3.2%"><col style="width:9%"><col style="width:7%"><col style="width:4.5%"><col style="width:10.5%"><col style="width:4.5%"><col style="width:7%"><col style="width:7.5%"><col style="width:10%"><col style="width:8%"><col style="width:6.5%"><col></colgroup>
+    <tr><th rowspan="${Math.max(others.length, 8) + 1}" class="vert">가<br>족<br>사<br>항</th><th>이름</th><th>관계</th><th>성별</th><th>생년월일</th><th>음양</th><th>신급</th><th>직분</th><th>직업</th><th>학력</th><th>종교</th><th>기타</th></tr>
+    ${others.map(p => `<tr><td class="b">${e(p.name)}</td><td>${e(p.rel)}</td><td>${e(p.sex)}</td><td class="nw">${e(p.birth)}</td><td>${p.birth ? (p.lunar ? '음' : '양') : ''}</td><td>${e(p.faith)}</td><td>${e(p.office)}</td><td>${e(p.job)}</td><td>${e(p.edu)}</td><td>${e(p.religion || (p.status === '비교인' ? '' : '기독교'))}</td><td class="l">${e(etc(p))}</td></tr>`).join('')}${blank(8 - others.length, 11)}
+  </table><div class="pfoot">${e(DB.church)} · 출력 ${today()}</div></section>`;
+  if (!visits.length && !memo) return front;
+  return front + `<section class="pg kc">
+  <div class="kc-head"><span class="kc-who">번호 ${e(s.no)} · ${e(s.name)}</span><div class="pt">심방카드</div><span class="kc-who"></span></div>
+  <table class="kc-v"><colgroup><col style="width:12%"><col style="width:10%"><col style="width:11%"><col style="width:6%"><col style="width:35%"><col></colgroup>
+    <thead><tr><th>심방년월일</th><th>심방자</th><th colspan="2">성경 · 찬송</th><th>심방소견</th><th>기도요청제목</th></tr></thead>
+    <tbody>${visits.map(v => `<tr><td class="nw">${e(v.date)}</td><td>${e(v.by)}</td><td>${e(v.bible)}</td><td>${e(v.hymn)}</td><td class="l">${e(v.text)}</td><td class="l">${e(v.pray)}</td></tr>`).join('')}${blank(10 - visits.length, 6)}</tbody></table>
+  <div class="keep"><h3>교적 관리 (종이 카드에 없는 칸)</h3><div class="pnote">${e(memo)}</div><div class="pfoot">${e(DB.church)} · 출력 ${today()}</div></div></section>`;
+}

@@ -1,108 +1,97 @@
-# CBCS — 중앙성서교회 교육부 관리
+# CBCS 교적부 — 중앙성서교회
 
-교육부 네 부서(영유치부·초등부·중고등부·청년부)의 **주일 보고서 · 출결 · 회계 · 월간 보고서 · 연간 계획 · 장학**을 한곳에서 작성·보관·자동 집계하는 웹앱입니다.
-주소: `https://aqedah.github.io/CBCS/` (GitHub Pages) · 데이터: Firebase Firestore · 로그인: 부서 비밀번호(부서별 계정)
+부교역자회가 함께 쓰는 교적부입니다. 지금 쓰는 **종이 교인기록카드(앞면) · 심방카드(뒷면)** 와 같은 칸, 같은 순서로 되어 있어서 종이 카드를 옆에 두고 그대로 옮겨 적을 수 있습니다. 장년부와 교육부(영유치 · 초등 · 중고등 · 청년)를 한 교적부에 담습니다.
 
-- **PC**: 작성·수정·출력(PDF) 전부
-- **휴대폰**: 메인·일정·공지·보고서 열람·통계·멤버 연락처·**출석 체크**
-- 2026년 자료는 HWP·엑셀에서 변환해 넣었고, **2027년 1월 1일부터 앱에서 직접 작성**합니다.
-- 2025년까지는 중등부·고등부가 따로 보고했고 2026년부터 중고등부로 통합되었습니다(화면·PDF에 단서 표시).
+- 주소: <https://aqedah.github.io/CBCS/>
+- 체험판(가상 자료, 로그인 없음): <https://aqedah.github.io/CBCS/?demo=1>
+- 이 저장소는 공개되어 있습니다. **실제 교인 자료는 저장소에 넣지 않습니다.** 자료는 Firebase(서버)에만 있고, 교적부 비밀번호로 들어온 사람만 봅니다.
+
+## 무엇을 할 수 있나
+
+| 화면 | 하는 일 |
+|---|---|
+| **교적 카드** | 이름 · 초성 · 카드 번호 · 전화 뒷자리 · 주소로 찾기. 교인기록카드 보기 · 고치기 · 새 카드 적기. 가족사항, 심방카드, 인쇄(가로 A4, 종이 카드와 같은 모양). 분가 · 다른 가정으로 옮기기 · 가정 합치기. |
+| **명단** | 전체 명단 · 주소록 · 구역별 · 세례교인 · 직분자 · 올해 등록 · 이달 생일 · 이명/별세/제적 · **번호 없는 카드** · 비교인 가족. 조건으로 추리기, 한꺼번에 바꾸기, 인쇄, 엑셀로 받기, 교적 카드로 한꺼번에 인쇄. |
+| **현황** | 재적 · 가정 · 세례교인 · 올해 등록 · 올해 떠난 분, 소속 · 나이대 · 직분 · 신급 · 구역별 수. |
+| **자료** | 백업 받기 · 불러오기, 예전 교육부 명단 옮겨 오기, 엑셀 명단 가져오기, 청지기 자료 가져오기, 가정 합치기 도우미, 고르는 목록, 모두 지우기. |
+
+### 종이 카드를 옮겨 적을 때
+
+- **+ 새 카드** → 번호 칸부터 종이 카드 순서대로 칸이 이어집니다. `Enter` 다음 칸, `Tab` 옆 칸, `Ctrl+S` 저장, **`Ctrl+Enter` 저장하고 바로 다음 카드**.
+- 날짜는 `650312` · `65.3.12` · `1965-3-12` 어느 꼴로 적어도 `1965-03-12`로 맞춰집니다. 성별은 `ㄴ` · `ㅇ`만 쳐도 됩니다. 전화번호는 숫자만 쳐도 줄표가 들어갑니다.
+- 이름을 적으면 **같은 이름이 이미 있는지** 바로 알려 줍니다. 같은 분이면 "이 카드에 이어 적기"를 누르세요(엑셀이나 교육부 명단에서 먼저 들어온 사람에게 번호와 빈 칸만 채워집니다).
+- 부모 카드를 적을 때 교육부 명단에 자녀가 있으면 "가족사항으로 데려오기"가 나옵니다.
+- 가족사항의 종교 칸에 기독교가 아닌 종교를 적은 가족은 **비교인**으로 들어가 재적 수에 세지 않습니다.
+- 명단의 **번호 없는 카드**는 "종이 카드와 아직 맞춰 보지 않은 사람" 목록입니다. 이 목록이 비면 옮겨 적기가 끝난 것입니다.
+
+### 예전 자료 가져오기
+
+- **예전 교적 엑셀**: 칸 이름으로 알아듣습니다. 종이 카드의 칸 이름과, 예전에 쓰던 엑셀의 칸 이름(그룹 · 그룹직책 · 생년/월/일 · 양/음 · 교회직분 · 신앙세대주 · 세대주와의관계 · 전화번호 · 핸드폰 · 지번 주소 · 신급 · 집례일 · 인도자 · 최근심방일 · 가족관계 · 배우자(연락처 · 직분 · 교인구분) · 부(연락처) · 모(연락처) · 최근연간메모 · 특이사항 · 최초입력일)을 모두 받습니다. "전체" 시트가 있으면 그 시트를 읽습니다. 가져오기 전에 몇 가정 · 몇 명인지와 처음 몇 줄을 보여 줍니다.
+- **예전 교육부 명단**(이 주소에 있던 예전 CBCS): 자료 → "서버에서 바로 가져오기". 읽기만 하고 예전 자료는 건드리지 않습니다.
+- **청지기**: `C:\cc4\data` 폴더의 `sed` · `sindo` · `sinbaq` · `Sangdam` 파일. 주민등록번호 · 본적 · 차량번호 · 사진은 가져오지 않습니다.
+- 어느 것이든 이름과 생년월일이 같은 사람은 새로 만들지 않고 빈 칸만 채웁니다.
+
+## 처음 설정 (한 번만, Firebase 콘솔에서)
+
+1. **공용 계정 만들기** — Authentication → 사용자 → 사용자 추가. 이메일 `gyojeok@centralbible.net`, 비밀번호는 길고 남이 짐작하기 어려운 것으로. **이 비밀번호가 곧 "교적부 비밀번호"** 입니다(부교역자회만 압니다). 실제로 메일을 받는 주소가 아니어도 됩니다.
+2. **규칙 올리기** — Firestore Database → 규칙에 이 저장소의 `firestore.rules`를 통째로 붙여 넣고 게시. 반드시 1번을 먼저 합니다.
+3. 새 가입이 막혀 있는지 확인 — Authentication → 설정 → 사용자 작업에서 아무나 새 계정을 만드는 것(가입)이 꺼져 있어야 합니다. (예전 교육부 화면 때 이미 꺼 두었습니다.)
+
+비밀번호를 바꿀 때: Authentication → 사용자 → `gyojeok@centralbible.net` → 비밀번호 재설정. 부교역자가 바뀌면 비밀번호를 바꿉니다.
+
+공용 계정 주소를 바꾸려면 `config.js`의 `CBCS_LOGIN_EMAIL`과 `firestore.rules`의 `isGyojeok()`을 함께 바꿉니다. 반드시 교회가 가진 도메인의 주소를 씁니다.
+
+## 로그인과 보안
+
+- 구글 로그인 없이 비밀번호 하나로 들어갑니다. "이 컴퓨터에서 로그인 유지"를 고르지 않으면 창을 닫을 때 로그아웃됩니다. 한 시간 동안 쓰지 않으면 자동으로 로그아웃됩니다.
+- 여럿이 동시에 쓸 수 있습니다. 다른 사람이 고친 것은 내 화면에 바로 나타나고, 같은 카드를 동시에 고쳤으면 저장할 때 묻습니다.
+- 공용 계정이라 **누가 고쳤는지는 남지 않습니다.**
+- 서버에 저장이 안 되면(인터넷 끊김 · 권한 없음) "저장했습니다" 대신 빨간 알림이 뜹니다. 그때는 창을 닫지 마세요.
+- **한 달에 한 번은 자료 → 백업 파일 받기**로 받아 교회 컴퓨터나 시놀로지에 두세요. 백업 파일에는 교인 정보가 모두 들어 있으니 메신저 · 메일로 보내지 않습니다.
+
+## 자료 짜임 (Firestore)
+
+```
+gyojeok/main                    고르는 목록(소속 · 신급 · 직분 · 관계), 마지막 백업 날짜
+gyojeok/main/houses/{가정}      가정 한 집이 문서 하나
+    address, tel, housing, updated
+    people[]   번호 no, 작성일 made, 관계 rel, 이름 name, 한문 hanja, 성별 sex, 생년월일 birth, 음력 lunar, 휴대폰 phone, email,
+               소속 dept, 교구 parish, 구역(속) group, 신급 faith, 직분 office, 봉사기관 service, 신앙경력 career,
+               직장 job, 직장 전화 jobTel, 취미 hobby, 학력 edu, 인도자 guide, 종교 religion,
+               상태 status(재적 · 이명 · 별세 · 제적 · 비교인), 변동일 statusDate, 사유 statusNote, 기타 note
+    visits[]   심방년월일 date, 심방자 by, 성경 bible, 찬송 hymn, 심방소견 text, 기도요청제목 pray
+```
+
+종이 카드에 있지만 넣지 않은 것: 사진, 약도(주소 옆 "지도"로 대신합니다).
 
 ## 파일
 
-| 파일 | 역할 |
+| 파일 | 내용 |
 |---|---|
-| `index.html` `style.css` `app.js` | 앱 전체 (설치 없음, 빌드 없음) |
-| `config.js` | Firebase 설정 키, 계정 이메일 도메인, 기준 연도 |
-| `patches.js` | 패치 현황 — 메인 화면 전광판에 나오는 목록. **패치할 때마다 맨 위에 한 줄 추가** |
-| `tour.js` `demo-data.js` | 튜토리얼과 체험 모드(`?demo=1`). 가상 자료는 `tools/make_demo.py`로 생성 — 실제 교인 자료 없음 |
-| `firestore.rules` | Firestore 보안 규칙 — Firebase 콘솔 → Firestore → 규칙 탭에 붙여넣고 게시 |
-| `manifest.webmanifest` `icon-*.png` | 홈 화면 추가(PWA) |
-| `tools/` | HWP·HWPX 텍스트·표 추출기와 데이터 규격(SCHEMA.md). 실제 변환 스크립트는 실명이 들어 있어 교육위원회가 따로 보관 |
+| `index.html`, `style.css` | 화면 틀과 모양(색은 종이 교적부의 초록) |
+| `config.js` | Firebase 설정, 공용 계정 주소 |
+| `js/core.js` | 공통 도구, 자료 짜임, 창 · 알림 · 인쇄 |
+| `js/store.js` | 로그인, 서버 저장(달라진 가정만 올림), 체험판 저장 |
+| `js/card.js` | 교적 카드 화면 |
+| `js/roster.js` | 명단, 현황 |
+| `js/data.js` | 백업, 가져오기(엑셀 · 청지기 · 교육부 명단) |
+| `js/demo.js` | 체험판의 가상 자료 |
+| `firestore.rules` | 서버 접근 규칙(콘솔에 직접 붙여 넣어 게시) |
+| `tests/regress.py`, `tests/fake/` | 자동 시험 |
+| `planner/`, `demo-data.js` | 교육부 수첩(예전 그대로 둠 — 아래 참고) |
 
-**이 저장소는 공개입니다. 학생 명단·보고서·회계 등 데이터 파일(JSON, HWP, 엑셀)은 절대 올리지 마세요.** 데이터는 Firestore에만 있고, 2025년 원본 파일은 시놀로지 드라이브에 둡니다.
+빌드 과정이 없습니다. 파일을 고쳐 `main`에 올리면 GitHub Pages가 바로 내보냅니다. 화면 파일을 고치면 `index.html`의 `?v=` 숫자를 바꿔 주세요(브라우저가 옛 파일을 붙들지 않게).
 
-## 처음 설정 (한 번만)
-
-1. Firebase 콘솔 → Authentication → 이메일/비밀번호 사용 설정 → 사용자 5명 추가:
-   `kid@cbcs.app`(영유치부) `youth@cbcs.app`(초등부) `teen@cbcs.app`(중고등부) `flame@cbcs.app`(청년부) `minist@cbcs.app`(교육위원회). 비밀번호가 곧 "부서 비밀번호".
-   계정 이름을 바꾸면 `config.js`의 `CBCS_ACCOUNTS`와 `firestore.rules`의 `deptEmail()`도 같이 바꿉니다.
-2. Authentication → 설정 → 승인된 도메인에 `aqedah.github.io` 추가.
-3. Firestore → 규칙 탭에 `firestore.rules` 내용을 붙여넣고 게시.
-4. 앱에 `교육위원회`로 로그인 → **데이터 가져오기** → 변환된 `import_data.json` 올리기.
-5. 저장소 Settings → Pages → Branch `main` / `(root)`.
-
-## 데이터 구조 (Firestore)
+## 시험
 
 ```
-depts/{kinder|elem|youth|young}            부서 문서: name, classLabel, classes[], staff[], ledgers[], budgetPlan[], monthlyPlans{}, monthlyTexts{}, notes{}
-depts/{d}/students/{id}                    학생: name, sex, birth, classId, status(active|newcomer|longabsent|left), leftDate·leftKind·leftReason·statusLog[](제적·복적 기록), faith, phone, guardianPhone, address, history[], scholarship[], flags[]
-depts/{d}/reports/{YYYY-MM-DD}             주일 보고서: 예배 정보, counts{}, att{studentId: P|O}, absent{}, newcomers[], offering{}, teachersPresent[], teachersAbsent{}, activity, meeting, special, status, imported
-depts/{d}/expenses/{id} · incomes/{id}     회계: ledgerId, date, category, desc, amount, requester, receipt
-depts/{d}/events/{id} · notices/{id}       연간 행사 · 부서 공지
-depts/young/bylaws/{id}                   청년부 회칙 판(kind 없음) · 한국성서선교회 헌장 판(kind: 'charter', 판정에는 안 씀)
-depts/{d}/timeline/{id}                    교회생활(제적·팸·수련회·교육·직접 적은 기록) · depts/young/officers · depts/young/retreats
-depts/{d}/care/{studentId}                 심방 카드 — 부서 관리자 비밀번호로 암호화(AES-GCM) 저장, `_verify`는 비밀번호 확인용
-depts/{d}/plans/{year}                     연간계획서: status(draft|confirmed), slogan, verse, goals[], methods, ministry, worship, budget[], notes
-depts/young/bylaws/{id}                    청년부 회칙 판: title, revision, date, status(current|draft|old), text(본문), params(판정 기준값), summary[]
-depts/young/assemblies/{date}              총회: kind, title, place, overrides{학생: 선거권 직접 지정}, candidates[], minutes{순서·안건·선거 결과·성원}
-depts/{d}/assets/{id}                      물품대장: no, name, category, spec, qty, unit, price, total, purchaseDate, vendor, location, manager, status, expenseId, source(auto|manual)
-depts/{d}/receipts/{id}                    영수증 사진의 읽은 값: at, date, amount, vendor, memo (지출의 receiptId가 가리킴)
-depts/{d}/receiptImgs/{id}                 영수증 사진 한 장(줄인 JPEG). 볼 때만 읽고, 연말 결산 뒤 교육위원회가 일괄 삭제
-vehicles/{id}                              차량 신청(전 부서 공유): dept, date, dateEnd, start, end, vehicle, dest, purpose, driver, status
-siblings/{부서}                            형제자매 색인: 형제자매가 적힌 학생의 이름·반·형제 이름만 (다른 부서와 이어 보기용)
-committee/main (+ notices, events)         교육위원회 임원 · 공지 · 공통 일정
-scholarship/{id}                           장학(교육위원회 전용, 계좌 포함)
-archive/{id}                               2025년 이전 파일 색인(파일은 시놀로지)
-promotions/{year_studentId}                다음 해 진급 예정자(보내는 부서가 자동 기록, 받는 부서가 "출석부에 받기")
-meta/import                                가져오기 기록
-meta/backup                                마지막 전체 자료 내려받기 날짜
+python -m http.server 8765 &
+python tests/regress.py http://localhost:8765
 ```
 
-## 교회생활 · 심방 카드 · 관리자 모드
+브라우저를 띄워 실제로 눌러 봅니다(카드 적기 · 중복 알림 · 가정 정리 · 명단 · 현황 · 백업 · 예전 엑셀/청지기/교육부 명단 가져오기 · 로그인 · 서버 저장 · 동시 수정 · 저장 거절). 로그인과 서버 저장은 `tests/fake/`의 가짜 Firebase로 보며 실제 서버에는 닿지 않습니다. 올릴 때마다 GitHub Actions가 같은 시험을 돌립니다.
 
-- **교회생활**(모든 부서): 학생 카드 아래에 과거 자료에서 모은 제적 사유·팸 소속·임원 이력·수련회 참가·새가족교육·장학과 올해 출석 요약이 시간순으로 보입니다. 군 입대·복학 같은 일은 직접 적습니다(청년부 계정 모두 봄).
+## 예전 교육부 화면 · 교육부 수첩
 
-## 모든 부서: 심방 카드와 관리자 모드
-
-- 부서 화면 왼쪽 **🔒 관리자 모드** → 부서 관리자 비밀번호(처음 여는 교역자·부장이 정함, 부서 비밀번호와 별개) → **심방 카드**가 열립니다. 학생마다 직장·취미·가족·상담내용과 날짜별 심방 기록을 적고, 교회생활과 함께 출력합니다.
-- 심방 기록은 브라우저에서 그 비밀번호로 **암호화되어(PBKDF2 → AES-GCM)** 저장되므로 부서 비밀번호만으로는 읽을 수 없고, 다른 부서·교육위원회는 Firestore 규칙으로 접근 자체가 막힙니다. 계정은 더 만들지 않습니다.
-- 비밀번호를 잊으면 복구할 수 없습니다. 담당자가 바뀔 때는 심방 카드 화면의 "관리자 비밀번호 바꾸기"로 넘겨 주세요(모든 카드를 새 비밀번호로 다시 암호화).
-- 교회생활(학생 카드 아래)은 모든 부서에서 보이고, 부서 계정 누구나 적을 수 있는 일반 기록입니다. 민감한 내용은 심방 카드에만 적습니다.
-- 청년부 임원 이력(`depts/young/officers`)·수련회(`depts/young/retreats`)도 같은 변환기로 들어갑니다.
-- 과거 자료 넣기: `python3 -I tools/young_history.py <청년부 원본 폴더> <GPT 텍스트 폴더> > data/young_history.json` → 청년부 관리자 모드의 심방 카드 화면 "과거 자료 가져오기" (명부는 암호화되어 들어가므로 관리자 모드에서만).
-
-## 청년부 출석부 연도별 보기 · 라피끄
-
-- 출석부 위의 연도 버튼(2021~)으로 그해 소속 명단·팸·주별 출석 띠를 봅니다. 2021~2024년은 과거 출석부·주일보고서 엑셀을 변환해 넣은 것입니다(`young_attendance.py` → `young_attendance.json` → 출석부의 "과거 출석부 가져오기"; 같은 이름·생일은 소속 이력만 보태고, 없는 사람은 제적·졸업 상태로 추가).
-- **라피끄**(2청년)는 출석부 안의 구분 버튼(청년/라피끄)으로 따로 봅니다. 학생 카드의 "구분"을 라피끄로 두면 되고, 총회 결의권·후보 판정에서는 제외됩니다.
-
-## 교육부 수첩 (planner/) — 관리자 개인 다이어리 + 요람
-
-왼쪽 아래 **교육부 수첩** 배너(또는 `https://aqedah.github.io/CBCS/planner/`)로 엽니다. 교육위원회(또는 부서) 계정으로 로그인하며, **CBCS 자료는 읽기만** 하고 개인 기록(일정·할 일·일지)은 Firestore `planner/{uid}` 영역에만 저장됩니다(그 계정만 읽고 씀 — `firestore.rules`의 planner 규칙).
-
-- **오늘**: 이번 주 일정·할 일·챙길 사람(7일 안 생일 · 마지막 출석 뒤 3주 넘게 결석 · 새친구)·오늘 기록·최근 일지
-- **달력**: 월/주 보기. 교회 절기(계산) · 교육위원회·부서 행사(CBCS) · 내 일정 · 할 일 기한
-- **요람**: 조직(교육위원회·네 부서 교사·청년부 임원) · 연락처 · 반·목장 · 생일(월별) · 절기 — 전부 CBCS 교적부·조직에서 자동
-- **일지**: 메모·심방·회의·통화 기록. 사람을 붙이면 그 사람의 기록과 CBCS 교회생활이 함께 보이고, "본문에서 할 일 뽑기 / 일정으로"로 날짜가 들어간 줄을 할 일·일정으로 만듭니다.
-- **한 줄 입력**(모든 화면 위, PC는 Ctrl+K): "주일 1시 교육위원회 회의", "11/12 7시 중고등부 월례회", "청년부 회칙 올리기 금요일까지"(할 일), "…메모"(기록). 오늘·내일·모레·이번/다음 주 ○요일·주일·N월 첫째 주·오전/오후 N시 반을 알아듣습니다.
-- **휴대폰 공유**: 홈 화면에 추가하면 안드로이드 공유 메뉴에 "교육부 수첩"이 생깁니다. 갤럭시 통화 녹음의 요약·원문을 텍스트로 공유하면 새 기록으로 열립니다(파일(PDF) 공유는 아직 안 됨 — 텍스트로 공유).
-- 체험: `planner/?demo=1` (가상 자료, 이 브라우저에만 저장).
-
-## 운영
-
-- 비밀번호 변경: Firebase 콘솔 → Authentication → 사용자 → 비밀번호 재설정.
-- 담당자 교체: 부서 비밀번호만 새로 알려주면 됨. 교회 계정이 생기면 Firebase "사용자 및 권한"과 GitHub 저장소 소유권을 그 계정으로 이전.
-- 연도 바뀔 때: 각 부서 출석부의 "진급자 명단 출력"으로 확인 → 받는 부서가 "출석부에 받기" → 보내는 부서는 졸업자를 제적·졸업으로 → `config.js`의 `CBCS_YEAR`를 바꾸고 연간 계획 입력.
-- 월 1회: 교육위원회로 로그인 → **자료 내려받기** → 받은 파일(`CBCS-backup-날짜.json`)을 시놀로지 교육위원회 폴더로 옮김. 되돌릴 때는 "데이터 가져오기"에 그 파일을 올림. 심방 카드(care)는 부서 관리자만 읽을 수 있어 이 파일에 들어가지 않음.
-- 연말 결산 뒤: **자료 내려받기 → 영수증 사진 정리**에서 그 해 사진을 일괄 삭제(증빙은 실물 영수증).
-- `firestore.rules`가 바뀌면(차량 신청·형제자매 색인이 추가됨) Firebase 콘솔 → Firestore → 규칙에 다시 붙여넣고 게시해야 그 기능이 켜짐.
-- 영수증 글자 인식은 브라우저 안에서 돌아가며(Tesseract.js, jsDelivr에서 처음 한 번 약 9MB 내려받음) 사진을 외부 서버로 보내지 않음.
-- 학생의 `watch`(관심 학생)·`settled`(새친구 재적 전환일)는 앱이 적는 표시.
-- 로컬 시험: `python3 -m http.server` 후 `index.html?mock=1` (브라우저 저장소만 사용, `data/import_data.json`이 있으면 자동 적재).
-
-## 자료 보관
-
-모든 자료는 교육부 전용 Firebase 데이터베이스에만 보관되며, 부서 비밀번호로 로그인한 사람만 볼 수 있습니다(보안 규칙으로 부서별 분리, 장학·계좌는 교육위원회 전용). 외부에 공개하거나 제공하지 않습니다.
-
-제작자: 이삭 목사 · 중앙성서교회
+- 이 주소에 있던 **교육부 화면(출결 · 보고서 · 회계)은 내렸습니다.** 마지막 모습은 git 꼬리표 `cbcs-edu-final`에 남아 있어 언제든 되돌릴 수 있습니다. 서버의 예전 자료(`depts/…` 등)는 지우지 않았습니다.
+- **교육부 수첩**(`planner/`)은 그대로 두었습니다. 예전 부서 계정으로 로그인하고 예전 자료를 읽기만 합니다. `config.js` 아래쪽의 예전 설정, `demo-data.js`, `firestore.rules` 아래쪽의 예전 규칙은 수첩 때문에 남겨 둔 것이니, 수첩을 정리할 때 함께 지웁니다.
