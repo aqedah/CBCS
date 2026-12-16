@@ -1,26 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 계정 이메일 ↔ 부서 (Authentication 사용자와 config.js의 CBCS_ACCOUNTS와 같아야 함)
     function email() { return request.auth != null ? request.auth.token.email : ''; }
-    // 교육부 계정 5개(영유치·초등·중고등·청년·교육위원회)만 "로그인한 사람"으로 본다.
-    // 다른 계정이 어떻게든 만들어져 로그인해도 아무것도 읽지 못한다(새 가입 차단과 이중 잠금).
-    function signedIn() { return request.auth != null && email() in ['kid@cbcs.app', 'youth@cbcs.app', 'teen@cbcs.app', 'flame@cbcs.app', 'minist@cbcs.app']; }
-    function isCommittee() { return email() == 'minist@cbcs.app'; }
-    function deptEmail(d) {
-      return d == 'kinder' ? 'kid@cbcs.app'
-           : d == 'elem'   ? 'youth@cbcs.app'
-           : d == 'youth'  ? 'teen@cbcs.app'
-           : d == 'young'  ? 'flame@cbcs.app'
-           : '';
-    }
-    function isDept(d) { return signedIn() && email() == deptEmail(d); }
 
-    // ── 교적부(맨 위 화면) ──
+    // ── 교적부 ──
     // 계정: 이 주소들은 config.js의 CBCS_LOGINS와 같아야 하고, 부서 이름은 교적부의 "소속" 이름과 글자까지 같아야 한다.
     //   전체 계정 = 장년부까지 전부.   부서 계정 = 자기 부서 사람만(다른 부서 · 장년 · 심방카드는 서버가 내주지 않는다).
-    // 순서: Authentication에 이 주소들로 사용자를 먼저 만든 다음에 이 규칙을 올린다(주소 하나에는 계정이 하나만 생긴다).
-    function gAll() { return email() == 'gyojeok@centralbible.net'; }
+    // Authentication에서 "가입(새 계정 만들기)"은 꺼 둔다. 아래 주소의 계정은 관리자가 콘솔에서 직접 만든 것만 있어야 한다.
+    function gAll() { return email() == 'bible@centralbible.net'; }
     function gDept() {
       return email() == 'kid@centralbible.net'   ? '영유치부'
            : email() == 'youth@centralbible.net' ? '초등부'
@@ -29,62 +16,33 @@ service cloud.firestore {
            : '';
     }
     // 고르는 목록 · 마지막 백업 날짜: 교적부 계정이면 읽고, 전체 계정만 고친다
-    match /gyojeok/main { allow read: if gAll() || gDept() != ''; allow write: if gAll(); }
+    match /member/main { allow read: if gAll() || gDept() != ''; allow write: if gAll(); }
     // 사람(교인기록카드): 부서 계정은 자기 부서 사람만 읽고 · 자기 부서 사람으로만 새로 만들고 · 자기 부서 사람만 고친다. 지우기는 전체 계정만
-    match /gyojeok/main/people/{id} {
+    match /member/main/people/{id} {
       allow read:   if gAll() || (gDept() != '' && resource.data.dept == gDept());
       allow create: if gAll() || (gDept() != '' && request.resource.data.dept == gDept());
       allow update: if gAll() || (gDept() != '' && resource.data.dept == gDept());
       allow delete: if gAll();
     }
     // 가정(주소 · 전화 · 가족 요약): 부서 계정은 자기 부서 사람이 있는 집만. 지우기는 전체 계정만
-    match /gyojeok/main/houses/{id} {
+    match /member/main/houses/{id} {
       allow read:   if gAll() || (gDept() != '' && gDept() in resource.data.depts);
       allow create: if gAll() || (gDept() != '' && gDept() in request.resource.data.depts);
       allow update: if gAll() || (gDept() != '' && gDept() in resource.data.depts);
       allow delete: if gAll();
     }
     // 심방카드: 전체 계정만
-    match /gyojeok/main/visits/{id} { allow read, write: if gAll(); }
+    match /member/main/visits/{id} { allow read, write: if gAll(); }
     // 사진: 사람과 같다(자기 부서 사람의 사진은 지울 수 있다)
-    match /gyojeok/main/photos/{id} {
+    match /member/main/photos/{id} {
       allow read, delete: if gAll() || (gDept() != '' && resource.data.dept == gDept());
       allow create: if gAll() || (gDept() != '' && request.resource.data.dept == gDept());
       allow update: if gAll() || (gDept() != '' && resource.data.dept == gDept());
     }
-    // 예전 교육부 학생 명단을 교적부로 옮겨 올 때: 전체 계정이 읽기만 (심방 카드 care는 읽지 못한다)
+
+    // ── 예전 교육부 자료(depts/… 등) ──
+    // 예전 계정(…@cbcs.app)을 지웠으므로 예전 규칙도 뺐다. 전체 계정이 예전 학생 명단을 교적부로 옮겨 올 때 읽는 것만 남긴다.
+    // 그 밖의 예전 자료는 여기 적히지 않았으므로 아무도 읽거나 쓸 수 없다(자료 자체는 서버에 그대로 있다).
     match /depts/{d}/students/{docId} { allow read: if gAll(); }
-
-    // ── 아래는 예전 교육부 화면 · 교육부 수첩(planner/)의 규칙. 수첩을 정리할 때 함께 정리한다 ──
-
-    // 부서 자료: 그 부서 계정과 교육위원회(minist)만 읽고 씀
-    match /depts/{d} { allow read, write: if isDept(d) || isCommittee(); }
-    // 심방 카드(care)는 부서 관리자 비밀번호로 암호화되어 저장됨 — 그 부서 계정만 접근 (교육위원회도 읽지 못함)
-    match /depts/{d}/care/{docId} { allow read, write: if isDept(d); }
-    match /depts/{d}/{sub}/{docId} { allow read, write: if sub != 'care' && (isDept(d) || isCommittee()); }
-
-    // 교육위원회 공지·공통 일정: 로그인한 모두 읽기, 교육위원회만 쓰기
-    match /committee/{docId} { allow read: if signedIn(); allow write: if isCommittee(); }
-    match /committee/{docId}/{sub}/{subId} { allow read: if signedIn(); allow write: if isCommittee(); }
-
-    // 진급 예정자 공유 목록: 로그인한 부서 모두 읽고 씀 (보내는 부서가 적고, 받는 부서가 명단에 받음)
-    match /promotions/{docId} { allow read, write: if signedIn(); }
-
-    // 차량 신청: 로그인한 부서 모두 읽고 씀 (같은 차량·시간이 겹치는지 서로 봐야 함)
-    match /vehicles/{docId} { allow read, write: if signedIn(); }
-
-    // 형제자매 색인(이름·반·형제 이름만, 연락처 없음): 로그인한 모두 읽기, 자기 부서 문서만 쓰기
-    match /siblings/{d} { allow read: if signedIn(); allow write: if isDept(d) || isCommittee(); }
-
-    // 장학: 교육위원회 전용
-    match /scholarship/{docId} { allow read, write: if isCommittee(); }
-
-    // 교육부 수첩(planner/): 로그인한 계정의 개인 기록(일정·할 일·일지) — 그 계정(uid)만 읽고 씀. 다른 계정·다른 부서는 접근 불가
-    match /planner/{u} { allow read, write: if signedIn() && request.auth.uid == u; }
-    match /planner/{u}/{sub}/{docId} { allow read, write: if signedIn() && request.auth.uid == u; }
-
-    // 보관 색인·가져오기 기록: 로그인한 모두 읽기, 교육위원회만 쓰기
-    match /archive/{docId} { allow read: if signedIn(); allow write: if isCommittee(); }
-    match /meta/{docId} { allow read: if signedIn(); allow write: if isCommittee(); }
   }
 }

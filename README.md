@@ -18,7 +18,7 @@
 
 | ID | 보는 범위 |
 |---|---|
-| `gyojeok` | 전체 — 장년부까지 모두, 심방카드, 백업 · 가져오기 |
+| `bible` | 전체 — 장년부까지 모두, 심방카드, 백업 · 가져오기 |
 | `kid` | 영유치부 사람만 |
 | `youth` | 초등부 사람만 |
 | `teen` | 중고등부 사람만 |
@@ -30,11 +30,11 @@
 
 ### 처음 설정 (한 번만, Firebase 콘솔에서)
 
-1. **계정 만들기** — Authentication → 사용자 → 사용자 추가를 다섯 번. 이메일은 `gyojeok@centralbible.net`, `kid@centralbible.net`, `youth@centralbible.net`, `teen@centralbible.net`, `flame@centralbible.net`. 비밀번호는 계정마다 다르게, 길고 짐작하기 어렵게. 실제로 메일을 받는 주소가 아니어도 됩니다.
+1. **계정 만들기** — Authentication → 사용자 → 사용자 추가를 다섯 번. 이메일은 `bible@centralbible.net`, `kid@centralbible.net`, `youth@centralbible.net`, `teen@centralbible.net`, `flame@centralbible.net`. 비밀번호는 계정마다 다르게, 길고 짐작하기 어렵게. 실제로 메일을 받는 주소가 아니어도 됩니다.
 2. **규칙 올리기** — Firestore Database → 규칙에 이 저장소의 `firestore.rules`를 통째로 붙여 넣고 게시. 반드시 1번을 먼저 합니다.
-3. 새 가입이 막혀 있는지 확인 — Authentication → 설정 → 사용자 작업에서 아무나 새 계정을 만드는 것(가입)이 꺼져 있어야 합니다.
+3. **새 가입이 막혀 있는지 확인** — Authentication → 설정 → 사용자 작업에서 아무나 새 계정을 만드는 것(가입)이 꺼져 있어야 합니다. 규칙은 주소로 사람을 가리므로, 가입이 열려 있으면 아직 만들지 않은 주소를 남이 먼저 만들 수 있습니다.
 
-- 반드시 **교회가 가진 도메인(centralbible.net)** 의 주소를 씁니다. 예전 교육부 계정(`…@cbcs.app`)은 교회가 가진 주소가 아니어서, 누가 그 도메인을 갖게 되면 비밀번호 재설정 메일로 계정을 빼앗을 수 있습니다. 그래서 교적부에는 쓰지 않습니다.
+- 반드시 **교회가 가진 도메인(centralbible.net)** 의 주소를 씁니다. 예전 교육부 계정(`…@cbcs.app`)은 교회가 가진 주소가 아니어서 쓰지 않고, 2026-12-16에 모두 지웠습니다.
 - 비밀번호를 바꿀 때: Authentication → 사용자 → 그 계정 → 비밀번호 재설정. 교역자가 바뀌면 그 부서 비밀번호를 바꿉니다.
 - ID · 주소 · 부서를 바꾸려면 `config.js`의 `CBCS_LOGINS`와 `firestore.rules`의 `gAll()` · `gDept()`를 함께 바꿉니다. 부서 이름은 교적부의 "소속" 이름과 글자까지 같아야 합니다(소속 이름을 바꾸면 규칙도 바꿉니다).
 - 한 시간 동안 쓰지 않으면 자동으로 로그아웃됩니다. 계정을 여럿이 함께 쓰므로 **누가 고쳤는지는 남지 않습니다.**
@@ -74,17 +74,17 @@
 ## 자료 짜임 (Firestore)
 
 ```
-gyojeok/main                 고르는 목록(소속 · 신급 · 직분 · 관계), 마지막 백업 날짜
-gyojeok/main/people/{사람}   사람 한 명. 가정 hid · 순서 ord + 교인기록카드의 칸
+member/main                 고르는 목록(소속 · 신급 · 직분 · 관계), 마지막 백업 날짜
+member/main/people/{사람}   사람 한 명. 가정 hid · 순서 ord + 교인기록카드의 칸
     번호 no, 작성일 made, 관계 rel, 이름 name, 한문 hanja, 성별 sex, 생년월일 birth, 음력 lunar, 휴대폰 phone, email,
     소속 dept, 교구 칸 parish(장년의 목장), 구역 칸 group(장년의 셀 · 교회학교의 목장), 신급 faith, 직분 office, 봉사기관 service, 신앙경력 career,
     직장 job, 직위 pos, 직장 전화 jobTel, 취미 hobby, 학력 edu, 인도자 guide, 종교 religion,
     상태 status(재적 · 이명 · 별세 · 제적 · 비교인), 변동일 statusDate, 사유 statusNote, 기타 note, 사진 판 번호 photo
-gyojeok/main/houses/{가정}   주소 address, 전화(집) tel, 주거환경 housing, 고친 때 updated
+member/main/houses/{가정}   주소 address, 전화(집) tel, 주거환경 housing, 고친 때 updated
     depts[]   그 집 사람들의 소속(부서 계정이 "내 부서 사람이 있는 집"을 찾는 데 쓴다)
     fam[]     가족 요약: id, 순서, 이름, 관계, 휴대폰, 소속, 상태 (부서 계정에게 부모는 이것만 보인다)
-gyojeok/main/visits/{가정}   심방카드 items[]: 심방년월일 date, 심방자 by, 성경 bible, 찬송 hymn, 심방소견 text, 기도요청제목 pray
-gyojeok/main/photos/{사람}   사진 한 장(3:4로 자른 360×480 JPEG) data, 소속 dept
+member/main/visits/{가정}   심방카드 items[]: 심방년월일 date, 심방자 by, 성경 bible, 찬송 hymn, 심방소견 text, 기도요청제목 pray
+member/main/photos/{사람}   사진 한 장(3:4로 자른 360×480 JPEG) data, 소속 dept
 ```
 
 - 저장할 때 **달라진 문서만** 올립니다. 다른 사람이 고친 것은 내 화면에 바로 나타나고, 같은 카드를 동시에 고쳤으면 저장할 때 묻습니다.
@@ -123,5 +123,6 @@ python tests/regress.py http://localhost:8765
 
 ## 예전 교육부 화면 · 교육부 수첩
 
-- 이 주소에 있던 **교육부 화면(출결 · 보고서 · 회계)은 내렸습니다.** 마지막 모습은 git 기록의 커밋 `31362fd`에 남아 있어 언제든 되돌릴 수 있습니다. 서버의 예전 자료(`depts/…` 등)는 지우지 않았습니다.
-- **교육부 수첩**(`planner/`)은 그대로 두었습니다. 예전 부서 계정(`…@cbcs.app`)으로 로그인하고 예전 자료를 읽기만 합니다. `config.js` 아래쪽의 예전 설정, `demo-data.js`, `firestore.rules` 아래쪽의 예전 규칙은 수첩 때문에 남겨 둔 것이니, 수첩을 정리할 때 함께 지웁니다(예전 계정도 그때 지웁니다).
+- 이 주소에 있던 **교육부 화면(출결 · 보고서 · 회계)은 내렸습니다.** 마지막 모습은 git 기록의 커밋 `31362fd`에 남아 있습니다. 서버의 예전 자료(`depts/…` 등)는 지우지 않았습니다.
+- 예전 계정(`…@cbcs.app`)을 지웠고, 규칙에서도 예전 부분을 뺐습니다. 그래서 예전 자료는 전체 계정이 학생 명단을 교적부로 옮겨 올 때 읽는 것 말고는 아무도 읽거나 쓸 수 없습니다.
+- **교육부 수첩**(`planner/`)은 파일만 남아 있고, 예전 계정이 없어 로그인할 수 없습니다. `config.js` 아래쪽의 예전 설정과 `demo-data.js`도 수첩 때문에 남아 있던 것입니다. 수첩을 다시 쓰지 않는다면 함께 지웁니다.

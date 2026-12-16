@@ -4,7 +4,7 @@ const KEY = 'fake-fs', clone = o => JSON.parse(JSON.stringify(o));
 const F = window.__fake || (window.__fake = { docs: new Map(Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))), ls: new Set(), deny: false, writes: 0, batches: 0, served: new Set() });
 const save = () => localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(F.docs)));
 const user = () => (window.__fakeAuthState || {}).user;
-const ROLES = { 'gyojeok@centralbible.net': { all: true }, 'kid@centralbible.net': { dept: '영유치부' }, 'youth@centralbible.net': { dept: '초등부' }, 'teen@centralbible.net': { dept: '중고등부' }, 'flame@centralbible.net': { dept: '청년부' } };
+const ROLES = { 'bible@centralbible.net': { all: true }, 'kid@centralbible.net': { dept: '영유치부' }, 'youth@centralbible.net': { dept: '초등부' }, 'teen@centralbible.net': { dept: '중고등부' }, 'flame@centralbible.net': { dept: '청년부' } };
 const role = () => { const u = user(); return (u && ROLES[u.email]) || null; };
 const denied = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; };
 const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/').pop();
@@ -12,8 +12,8 @@ const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/'
 function allow(path, op, old, neu) {
   const r = role(); if (!r || F.deny) return false;
   if (/^depts\/\w+\/students\/[^/]+$/.test(path)) return !!r.all && op === 'get';
-  if (path === 'gyojeok/main') return op === 'get' || !!r.all;
-  const m = /^gyojeok\/main\/(people|houses|visits|photos)\/[^/]+$/.exec(path); if (!m) return false;
+  if (path === 'member/main') return op === 'get' || !!r.all;
+  const m = /^member\/main\/(people|houses|visits|photos)\/[^/]+$/.exec(path); if (!m) return false;
   if (r.all) return true;
   const col = m[1], mine = d => !!d && (col === 'houses' ? (d.depts || []).includes(r.dept) : d.dept === r.dept);
   if (col === 'visits') return false;
@@ -25,7 +25,7 @@ function allow(path, op, old, neu) {
 function allowList(q) {
   const r = role(); if (!r || F.deny) return false;
   if (/^depts\/\w+\/students$/.test(q.path)) return !!r.all;
-  const m = /^gyojeok\/main\/(people|houses|visits|photos)$/.exec(q.path); if (!m) return false;
+  const m = /^member\/main\/(people|houses|visits|photos)$/.exec(q.path); if (!m) return false;
   if (r.all) return true;
   const col = m[1], w = q.where; if (!w || col === 'visits') return false;
   return col === 'houses' ? w[0] === 'depts' && w[1] === 'array-contains' && w[2] === r.dept : w[0] === 'dept' && w[1] === '==' && w[2] === r.dept;

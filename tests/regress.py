@@ -724,14 +724,14 @@ def run(pw):
     section('로그인 · 서버 저장 (가짜 Firebase)')
     ctx = new_ctx()
     ctx.route('https://www.gstatic.com/firebasejs/**', lambda r: r.fulfill(path=str(HERE / 'fake' / r.request.url.rsplit('/', 1)[1].split('?')[0]), content_type='text/javascript', headers={'access-control-allow-origin': '*'}))
-    seed = {'gyojeok/main/houses/oldh': {'address': '가상시 옛구 첫판로 3', 'tel': '', 'housing': '', 'updated': '2026-12-16T08:00:00.000Z', 'people': [{'id': 'oldp', 'name': '첫판사람', 'rel': '세대주', 'dept': '장년부', 'status': '재적', 'phone': '010-0000-3333'}], 'visits': [{'id': 'oldv', 'date': '2026-12-01', 'text': '첫판 심방'}]},
+    seed = {'member/main/houses/oldh': {'address': '가상시 옛구 첫판로 3', 'tel': '', 'housing': '', 'updated': '2026-12-16T08:00:00.000Z', 'people': [{'id': 'oldp', 'name': '첫판사람', 'rel': '세대주', 'dept': '장년부', 'status': '재적', 'phone': '010-0000-3333'}], 'visits': [{'id': 'oldv', 'date': '2026-12-01', 'text': '첫판 심방'}]},
             'depts/kinder/students/s1': {'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'},
             'depts/elem/students/s2': {'name': '서버첫째', 'sex': '남', 'birth': '2015-06-07', 'classId': '4학년', 'siblings': ['서버막내']}}
     ctx.add_init_script("if (!localStorage.getItem('fake-fs')) localStorage.setItem('fake-fs', %s);" % json.dumps(json.dumps(seed, ensure_ascii=False)))
     page = ctx.new_page()
     watch(page)
     ev = page.evaluate
-    P, H, V, PH = 'gyojeok/main/people/', 'gyojeok/main/houses/', 'gyojeok/main/visits/', 'gyojeok/main/photos/'
+    P, H, V, PH = 'member/main/people/', 'member/main/houses/', 'member/main/visits/', 'member/main/photos/'
     paths = lambda pre: ev("p => __fake.paths(p)", pre)
     get = lambda path: ev("p => __fake.get(p)", path)
     pid_of = lambda name: ev("n => (DB.people.find(p => p.name === n) || {}).id", name)
@@ -766,19 +766,19 @@ def run(pw):
     login('nobody', 'x')
     page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('없는 ID')")
     ok('없는 ID', page.inner_text('#login-msg') == '없는 ID입니다.')
-    login('gyojeok', 'wrong-password')
+    login('bible', 'wrong-password')
     page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('맞지 않습니다')")
     ok('틀린 비밀번호', page.inner_text('#login-msg') == 'ID나 비밀번호가 맞지 않습니다.' and not page.is_visible('#app'))
     ev('__fake.deny = true')
-    login('gyojeok')
+    login('bible')
     page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('권한')")
     ok('규칙을 아직 올리지 않았으면 그렇다고 알려 준다', '자료를 읽을 권한이 없습니다' in page.inner_text('#login-msg') and not page.is_visible('#app') and ev('!__fakeAuthState.user'))
     ev('__fake.deny = false')
-    login('gyojeok')
+    login('bible')
     page.wait_for_selector('#app:not([hidden])')
-    ok('ID와 비밀번호로 들어간다(전체 계정)', ev("__fakeAuthState.user.email") == 'gyojeok@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar') and page.inner_text('#who') == '전체')
+    ok('ID와 비밀번호로 들어간다(전체 계정)', ev("__fakeAuthState.user.email") == 'bible@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar') and page.inner_text('#who') == '전체')
     ok('로그인 유지를 고르지 않으면 이 창에서만', ev("!!sessionStorage.getItem('fake-auth') && !localStorage.getItem('fake-auth')"))
-    page.wait_for_function("() => !!__fake.get('gyojeok/main/people/oldp')")
+    page.wait_for_function("() => !!__fake.get('member/main/people/oldp')")
     oh = get(H + 'oldh')
     ok('첫 판의 짜임으로 저장돼 있던 가정은 들어올 때 새 짜임으로 옮겨진다', page.inner_text('#top-info') == '재적 1명 · 1가정' and get(P + 'oldp')['name'] == '첫판사람' and get(P + 'oldp')['hid'] == 'oldh' and 'people' not in oh and 'visits' not in oh and oh['depts'] == ['장년부'] and get(V + 'oldh')['items'][0]['text'] == '첫판 심방', oh)
     ev("id => openHouse(id)", 'oldh')
@@ -793,7 +793,7 @@ def run(pw):
     pd, hd = get(P + pid1), get(H + hid1)
     ok('사람 한 명이 문서 하나', [pd['name'], pd['birth'], pd['hid'], pd['dept'], pd['rel']] == ['서버하나', '1970-01-01', hid1, '장년부', '세대주'] and 'id' not in pd and 'shadow' not in pd, pd)
     ok('가정 문서: 주소 + 가족 요약(이름 · 관계 · 휴대폰 · 소속) + 그 집의 소속', hd['address'] == '가상시 서버구 서버로 1' and hd['depts'] == ['장년부'] and [(f['id'], f['name'], f['rel'], f['dept']) for f in hd['fam']] == [(pid1, '서버하나', '세대주', '장년부')] and 'birth' not in hd['fam'][0], hd)
-    ok('고르는 목록은 gyojeok/main에', ev("__fake.get('gyojeok/main').lists.depts.length") == 5)
+    ok('고르는 목록은 member/main에', ev("__fake.get('member/main').lists.depts.length") == 5)
     ok('둘째 카드', card('2', '서버두리', '750202'))
     w0 = ev('__fake.writes')
     ev("id => openHouse(id)", hid1)
@@ -803,14 +803,14 @@ def run(pw):
     page.keyboard.press('Control+s')
     ok('한 사람을 고치면 그 사람 문서와 그 집 문서만 다시 올린다', toast('저장했습니다.') and ev('__fake.writes') == w0 + 2 and get(P + pid1)['hobby'] == '바둑', ev('__fake.writes') - w0)
 
-    remote = """([pid, k, v]) => { const pp = 'gyojeok/main/people/' + pid, d = __fake.get(pp); d[k] = v; __fake.remoteSet(pp, d);
-        const hp = 'gyojeok/main/houses/' + d.hid, h = __fake.get(hp); h.updated = new Date(Date.now() + 1000).toISOString(); h.fam.forEach(f => { if (f.id === pid && k in f) f[k] = v; }); __fake.remoteSet(hp, h); }"""
+    remote = """([pid, k, v]) => { const pp = 'member/main/people/' + pid, d = __fake.get(pp); d[k] = v; __fake.remoteSet(pp, d);
+        const hp = 'member/main/houses/' + d.hid, h = __fake.get(hp); h.updated = new Date(Date.now() + 1000).toISOString(); h.fam.forEach(f => { if (f.id === pid && k in f) f[k] = v; }); __fake.remoteSet(hp, h); }"""
     ev(remote, [pid1, 'phone', '010-0000-9999'])
     page.wait_for_function("() => document.querySelector('#pane-card .tel') && document.querySelector('#pane-card .tel').textContent === '010-0000-9999'")
     ok('다른 사람이 고치면 내 화면도 바로 바뀐다', ev("DB.people.find(p => p.name === '서버하나').phone") == '010-0000-9999')
-    ev("""() => { __fake.remoteSet('gyojeok/main/houses/remote1', {address: '가상시 먼구 먼길 9', tel: '', housing: '', updated: '2026-12-16T00:00:00.000Z', depts: ['장년부'], fam: [{id: 'rp1', ord: 0, name: '먼데서온', rel: '세대주', phone: '', dept: '장년부', status: '재적'}]});
-        __fake.remoteSet('gyojeok/main/people/rp1', {hid: 'remote1', ord: 0, name: '먼데서온', rel: '세대주', status: '재적', sex: '여', birth: '1988-08-08', dept: '장년부'});
-        __fake.remoteSet('gyojeok/main/visits/remote1', {items: [{id: 'rv1', date: '2026-01-02', text: '원격 심방'}]}); }""")
+    ev("""() => { __fake.remoteSet('member/main/houses/remote1', {address: '가상시 먼구 먼길 9', tel: '', housing: '', updated: '2026-12-16T00:00:00.000Z', depts: ['장년부'], fam: [{id: 'rp1', ord: 0, name: '먼데서온', rel: '세대주', phone: '', dept: '장년부', status: '재적'}]});
+        __fake.remoteSet('member/main/people/rp1', {hid: 'remote1', ord: 0, name: '먼데서온', rel: '세대주', status: '재적', sex: '여', birth: '1988-08-08', dept: '장년부'});
+        __fake.remoteSet('member/main/visits/remote1', {items: [{id: 'rv1', date: '2026-01-02', text: '원격 심방'}]}); }""")
     page.wait_for_function("() => document.querySelector('#list-body').textContent.includes('먼데서온') && (IDX.vis.get('remote1') || []).length === 1")
     ok('다른 사람이 만든 카드가 목록에 나타난다(빠진 칸은 기본값으로)', page.inner_text('#top-info') == '재적 3명 · 3가정' and ev("(p => p.pos === '' && p.lunar === false && p.hid === 'remote1' && p.photo === '')(IDX.person.get('rp1')) && IDX.vis.get('remote1')[0].by === ''"))
 
@@ -904,7 +904,7 @@ def run(pw):
         page.click('[data-act="d-backup"]')
     d.value.save_as(str(TMP / 'server-backup.json'))
     sb = json.loads((TMP / 'server-backup.json').read_text(encoding='utf-8'))
-    ok('백업: 날짜가 서버에 적히고, 사진까지 들어 있다', toast('백업 파일을 받았습니다') and get('gyojeok/main')['backupAt'][:10] == ev('today()') and set(sb['photos']) == {ids['부서아빠'], ids['부서초등']} and len(sb['db']['people']) == len(paths(P)))
+    ok('백업: 날짜가 서버에 적히고, 사진까지 들어 있다', toast('백업 파일을 받았습니다') and get('member/main')['backupAt'][:10] == ev('today()') and set(sb['photos']) == {ids['부서아빠'], ids['부서초등']} and len(sb['db']['people']) == len(paths(P)))
     page.reload()
     page.wait_for_selector('#app:not([hidden])')
     ok('새로고침하면 서버에서 다시 받아 그대로', page.inner_text('#top-info') == '재적 661명 · 657가정' and ev("DB.people.find(p => p.name === '서버하나').hobby") == '로컬', page.inner_text('#top-info'))
@@ -958,7 +958,7 @@ def run(pw):
         await t('예전 명단', () => f.getDocs(f.collection(FireStore.db, 'depts', 'elem', 'students')));
         await t('장년 사람 고치기', () => { const b = f.writeBatch(FireStore.db); b.set(FireStore.ref('people', ids.dad), {name: 'x', dept: '초등부'}); return b.commit(); });
         await t('사람 지우기', () => { const b = f.writeBatch(FireStore.db); b.delete(FireStore.ref('people', ids.kid)); return b.commit(); });
-        await t('목록 고치기', () => { const b = f.writeBatch(FireStore.db); b.set(f.doc(FireStore.db, 'gyojeok', 'main'), {lists: {}}); return b.commit(); });
+        await t('목록 고치기', () => { const b = f.writeBatch(FireStore.db); b.set(f.doc(FireStore.db, 'member', 'main'), {lists: {}}); return b.commit(); });
         return out; }""", {'dad': ids['부서아빠'], 'teen': ids['부서중등'], 'kid': ids['부서초등'], 'hid': fam_hid})
     ok('화면을 거치지 않고 직접 달라고 해도 서버가 거절한다', set(tries.values()) == {'permission-denied'}, tries)
     page.wait_for_timeout(120)
@@ -1010,7 +1010,7 @@ def run(pw):
     ok('진급해 온 학생의 사진이 보인다', (photo_state() or {}).get('w') == 360)
     page.click('#logout')
     page.wait_for_selector('#login:not([hidden])')
-    login('gyojeok', keep=True)
+    login('bible', keep=True)
     page.wait_for_selector('#app:not([hidden])')
     ok('"이 컴퓨터에서 로그인 유지"를 고르면 창을 닫아도 남는다', ev("!!localStorage.getItem('fake-auth')"))
     ok('전체 계정은 부서 계정이 고친 것까지 모두 본다', page.inner_text('#top-info') == '재적 663명 · 658가정' and ev("DB.people.find(p => p.name === '부서초등').phone") == '010-0000-1212' and ev("(IDX.vis.get('%s') || []).length" % fam_hid) == 1 and ev('DB.shadows.length') == 0, page.inner_text('#top-info'))

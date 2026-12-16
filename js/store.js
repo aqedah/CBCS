@@ -1,15 +1,16 @@
 'use strict';
 /* ---------- 저장소와 로그인 ----------
    실제: Firebase 로그인(ID + 비밀번호) + Firestore.  누가 무엇을 보는지는 서버 규칙(firestore.rules)이 막는다 — 화면에서만 가리는 것이 아니다.
-         gyojeok/main                 고르는 목록 · 마지막 백업 날짜
-         gyojeok/main/people/{사람}   사람 한 명(교인기록카드의 칸 + 가정 hid · 순서 ord).  부서 계정은 자기 부서(dept) 사람만 읽는다
-         gyojeok/main/houses/{가정}   주소 · 전화(집) · 주거환경 + 가족 요약 fam[](이름 · 관계 · 휴대폰 · 소속) + 그 집에 있는 소속 depts[].
+         member/main                 고르는 목록 · 마지막 백업 날짜
+         member/main/people/{사람}   사람 한 명(교인기록카드의 칸 + 가정 hid · 순서 ord).  부서 계정은 자기 부서(dept) 사람만 읽는다
+         member/main/houses/{가정}   주소 · 전화(집) · 주거환경 + 가족 요약 fam[](이름 · 관계 · 휴대폰 · 소속) + 그 집에 있는 소속 depts[].
                                       부서 계정은 자기 부서 사람이 있는 집만 읽는다(부모는 요약으로만 보인다)
-         gyojeok/main/visits/{가정}   심방카드 items[].  전체 계정만
-         gyojeok/main/photos/{사람}   사진 한 장(줄인 JPEG) + 소속.  카드를 열 때만 읽는다
+         member/main/visits/{가정}   심방카드 items[].  전체 계정만
+         member/main/photos/{사람}   사진 한 장(줄인 JPEG) + 소속.  카드를 열 때만 읽는다
    체험(?demo=1 또는 파일을 직접 연 경우): 가상 자료, 이 브라우저에만 저장 */
 const DEMO = new URLSearchParams(location.search).has('demo') || location.protocol === 'file:';
 const LOGINS = window.CBCS_LOGINS || {};
+const ROOT = 'member';   // 서버에서 교적부가 놓인 자리(member/main/…). firestore.rules의 match /member/… 와 같아야 한다
 /* 지금 들어온 계정: all = 전체(장년 포함), dept = 그 부서만 */
 let ME = { id: 'demo', all: true, dept: '', label: '체험' };
 const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) return { id, all: !!r.all, dept: r.all ? '' : r.dept || '', label: r.all ? '전체' : r.dept || id }; } return null; };
@@ -48,7 +49,7 @@ const FireStore = {
     if (this.f) return;
     const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
     const [a, b, c] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
-    const app = a.initializeApp(window.CBCS_FIREBASE, 'gyojeok');   // 교육부 수첩 등 다른 화면의 로그인과 섞이지 않게 이름을 따로 둔다
+    const app = a.initializeApp(window.CBCS_FIREBASE, 'member');   // 교육부 수첩 등 다른 화면의 로그인과 섞이지 않게 이름을 따로 둔다
     this.f = Object.assign({}, b, c); this.auth = b.getAuth(app); this.db = c.getFirestore(app);
     if (this.auth.authStateReady) await this.auth.authStateReady(); else await new Promise(ok => { const off = b.onAuthStateChanged(this.auth, () => { off(); ok(); }); });
   },
@@ -64,8 +65,8 @@ const FireStore = {
     clearTimeout(this.timer); this.unsub.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsub = []; this.rawM = null;
     [this.rawP, this.rawH, this.rawV, this.syncP, this.syncH, this.syncV, this.pq, this.photoDept].forEach(m => m.clear()); this.meta = '';
   },
-  col(name) { return this.f.collection(this.db, 'gyojeok', 'main', name); },
-  ref(name, id) { return this.f.doc(this.db, 'gyojeok', 'main', name, id); },
+  col(name) { return this.f.collection(this.db, ROOT, 'main', name); },
+  ref(name, id) { return this.f.doc(this.db, ROOT, 'main', name, id); },
   /* 서버 자료를 듣기 시작한다. 처음 한 번 다 받으면 끝나고, 그 뒤로는 누가 고칠 때마다 화면이 따라 바뀐다.
      부서 계정은 자기 부서 사람 · 자기 부서 사람이 있는 집만 달라고 한다(그 밖의 것은 서버가 내주지 않는다) */
   start() {
@@ -77,7 +78,7 @@ const FireStore = {
       const got = k => { if (done) return this.soon(); need.delete(k); if (!need.size) { done = true; this.rebuild(); res(); } };
       const fail = e => { if (!done) { done = true; rej(e); } else this.lost(e); };
       const listen = (k, q, raw) => this.unsub.push(f.onSnapshot(q, snap => { snap.docChanges().forEach(ch => { if (ch.type === 'removed') raw.delete(ch.doc.id); else raw.set(ch.doc.id, ch.doc.data()); }); got(k); }, fail));
-      this.unsub.push(f.onSnapshot(f.doc(this.db, 'gyojeok', 'main'), s => { this.rawM = s.exists() ? s.data() : null; got('meta'); }, fail));
+      this.unsub.push(f.onSnapshot(f.doc(this.db, ROOT, 'main'), s => { this.rawM = s.exists() ? s.data() : null; got('meta'); }, fail));
       listen('people', qP, this.rawP); listen('houses', qH, this.rawH); if (ME.all) listen('visits', this.col('visits'), this.rawV);
     });
   },
@@ -139,7 +140,7 @@ const FireStore = {
     for (const [col, id, d, size, merge] of ops) {
       if (b && (n >= 200 || bytes + size > 2500000)) flush();
       if (!b) b = f.writeBatch(this.db);
-      const ref = col === '@meta' ? f.doc(this.db, 'gyojeok', 'main') : this.ref(col, id);
+      const ref = col === '@meta' ? f.doc(this.db, ROOT, 'main') : this.ref(col, id);
       if (!d) b.delete(ref); else if (merge) b.set(ref, d, { merge: true }); else b.set(ref, d);
       n++; bytes += size;
     }
