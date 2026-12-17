@@ -190,7 +190,7 @@ async function enter() {
     showLogin(c === 'permission-denied' ? '로그인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 Firebase에 새 규칙(firestore.rules)을 올려야 합니다.' : '자료를 불러오지 못했습니다. 인터넷을 확인해 주세요. ' + c);
   }
 }
-async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 한 시간 동안 아무것도 누르지 않으면 로그아웃한다(적던 것이 있으면 기다린다) */
 let idleT = 0;
 function idleWatch() {

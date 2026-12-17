@@ -40,9 +40,9 @@ async () => {
   };
   R.v82 = [run82('칠가', T + '7711', false), run82('칠나', T + '7712', true), run82('칠다', '', false)];
 
-  /* 83 — 부모와 함께 사는 아들의 가족(생년월일 없음): 며느리 · 손자 · 손녀로 들어가고, 다시 가져와도 늘지 않는다 */
-  applyBundle(fam('', [{ name: '칠아버', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }, { name: '칠아들', rel: '아들', sex: '남', birth: '1990-01-01', dept: '장년부' }]));
-  const b83 = () => fam('', [{ name: '칠아들', rel: '세대주', sex: '남', birth: '1990-01-01' }, { name: '칠며늘', rel: '배우자', sex: '여', phone: T + '8301' }, { name: '칠손이', rel: '아들', sex: '남', phone: T + '8302' }, { name: '칠손녀', rel: '딸', sex: '여', phone: T + '8303' }]);
+  /* 83 — 부모와 함께 사는(주소가 같은) 아들의 가족(생년월일 없음): 며느리 · 손자 · 손녀로 들어가고, 다시 가져와도 늘지 않는다 */
+  applyBundle(fam('가상시 검토로 783', [{ name: '칠아버', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }, { name: '칠아들', rel: '아들', sex: '남', birth: '1990-01-01', dept: '장년부' }]));
+  const b83 = () => fam('가상시 검토로 783', [{ name: '칠아들', rel: '세대주', sex: '남', birth: '1990-01-01' }, { name: '칠며늘', rel: '배우자', sex: '여', phone: T + '8301' }, { name: '칠손이', rel: '아들', sex: '남', phone: T + '8302' }, { name: '칠손녀', rel: '딸', sex: '여', phone: T + '8303' }]);
   applyBundle(b83()); const n83 = [who(/^칠(아버|아들|며늘|손이|손녀)$/).length]; applyBundle(b83()); n83.push(who(/^칠(아버|아들|며늘|손이|손녀)$/).length); const r83 = applyBundle(b83()); n83.push(who(/^칠(아버|아들|며늘|손이|손녀)$/).length, r83.people);
   R.v83 = [n83, ['칠며늘', '칠손이', '칠손녀'].map(n => one(n)[0].rel)];
 
@@ -206,5 +206,51 @@ async () => {
   reindex(); R.kinSug = kinSuggest().filter(x => /^찾기/.test(x.p.name)).map(x => x.p.name + ':' + x.k + ':' + x.parent.name).sort();
   /* 분가하면 부모 카드가 저절로 이어진다(82번 자료: 칠가분가는 칠가부모의 집에서 나왔다) */
   R.kinSplit = [one('칠가분가')[0].pa === one('칠가부모')[0].id, kinOf(one('칠가부모')[0].id).some(x => x.p.name === '칠가분가' && x.term === '아들' && x.far)];
+
+  /* ── 분가한 자녀: 사람 · 지금 가정 · 가족 관계를 따로 본다(9차). 가족마다 이름의 앞 두 글자를 달리해 서로 섞이지 않게 한다 ──
+     옛 교적: 아버지(세대주, 장로) + 아들 둘. 최근 교적: 큰아들 가정(본인 · 배우자 · 아들), 작은아들 가정(본인 · 배우자 · 아들). 아홉 줄 → 일곱 명 · 세 가정이어야 한다 */
+  const FH = ['이름', '성별', '생년월일', '교회직분', '신앙세대주', '세대주와의관계', '핸드폰', '지번 주소'];
+  const famSet = pre => { const N = { A: pre + '부', L: pre + '형', M: pre + '제', Y: pre + '형처', P: pre + '형손', W: pre + '제처', O: pre + '제손' }, X = n => `가상시 ${pre}로 ${n}`, r = (n, sex, y, head, rel, a, office) => [n, sex, y + '-01-01', office || '', head, rel, '', X(a)];
+    return { N, X, old: [r(N.A, '남', 1953, N.A, '본인', 1, '장로'), r(N.L, '남', 1981, N.A, '아들', 1), r(N.M, '남', 1983, N.A, '아들', 1)],
+      now: [r(N.L, '남', 1981, N.L, '본인', 2), r(N.Y, '여', 1985, N.L, '배우자', 2), r(N.P, '남', 2012, N.L, '아들', 2), r(N.M, '남', 1983, N.M, '본인', 3), r(N.W, '여', 1984, N.M, '배우자', 3), r(N.O, '남', 2014, N.M, '아들', 3)] }; };
+  /* 미리 보기에서 사람이 하듯: 묻는 줄(같은 이름이 이미 있음)은 모두 "기존 카드에 연결"로 켜고 넣는다. asked: 물은 줄의 수 */
+  const putAll = mk => { const b0 = mk(); b0.fix = new Map(); const { trace } = dryRun(b0), b = mk(); b.fix = new Map(); let asked = 0; b0.people.forEach((p, i) => { const t = trace.get(p.id); if (t && t.ask && t.ask.eid) { b.fix.set(b.people[i].id, { eid: t.ask.eid, on: true, why: t.ask.why || '' }); asked++; } }); const r = applyBundle(b); reindex(); return { r, asked }; };
+  const famSee = F => { reindex(); const N = F.N, all = Object.values(N), ps = DB.people.filter(p => all.includes(p.name)), L = ps.filter(p => p.name === N.L), P = ps.filter(p => p.name === N.P), key = Object.fromEntries(Object.entries(N).map(([k, v]) => [v, k]));
+    const kin = q => Object.fromEntries(kinOf(q.id).filter(x => key[x.p.name]).map(x => [key[x.p.name], x.term.replace(/\(.*\)/, '')]));
+    return [ps.length, new Set(ps.map(p => p.hid)).size, L.length === 1 ? kin(L[0]) : 'L×' + L.length, P.length === 1 ? kin(P[0]).O : 'P×' + P.length, ps.filter(p => p.status !== '재적').length]; };
+  const visitTo = (name, text) => { const p = one(name)[0]; DB.visits.push(Object.assign(V0(p.hid), { id: uid(), date: '2026-11-11', text })); reindex(); }, visOf = F => Object.fromEntries(['A', 'L', 'M'].map(k => [k, one(F.N[k]).length === 1 ? vis(one(F.N[k])[0].hid).map(v => v.text).join('+') : '?']));
+  const sheet = (rows, lite) => () => buildSheet([FH, ...rows], lite);
+  R.fam = {};
+  { const F = famSet('일가'); putAll(sheet([...F.old, ...F.now], true)); R.fam.one = famSee(F); }                                   // 아홉 줄을 한 번에
+  { const F = famSet('이가'); putAll(sheet([...F.old, ...F.now].reverse(), true)); R.fam.rev = famSee(F); }                         // 거꾸로
+  { const F = famSet('삼가'), all = [...F.old, ...F.now], mix = [4, 0, 7, 2, 8, 1, 5, 3, 6].map(i => all[i]); putAll(sheet(mix, true)); R.fam.mix = famSee(F); }   // 섞어서
+  { const F = famSet('사가'); putAll(sheet(F.old, true)); visitTo(F.N.A, '사가 아버지 집'); putAll(sheet(F.now, true)); R.fam.oldNew = [famSee(F), visOf(F)]; }   // 옛 것 먼저(오래된 명단 방식)
+  { const F = famSet('오가'); putAll(sheet(F.now, true)); visitTo(F.N.L, '오가 형 집'); visitTo(F.N.M, '오가 동생 집'); const a = putAll(sheet(F.old, true)); R.fam.newOld = [famSee(F), visOf(F), a.asked, a.r.kin]; }   // 최근 것 먼저
+  { const F = famSet('육가'); putAll(sheet(F.old, false)); putAll(sheet(F.now, false)); const x = famSee(F); putAll(sheet(F.now, false)); putAll(sheet(F.old, false)); R.fam.full = [x, famSee(F)]; }   // 모든 칸 가져오기
+  { const F = famSet('칠가'), seq = [F.old, F.now, F.old, F.now, [...F.now].reverse(), [...F.old, ...F.now]]; putAll(sheet(F.now, true)); visitTo(F.N.L, '칠가 형 집'); visitTo(F.N.M, '칠가 동생 집'); putAll(sheet(F.old, true)); visitTo(F.N.A, '칠가 아버지 집');
+    const news = seq.map(rows => putAll(sheet(rows, true)).r.people); R.fam.repeat = [famSee(F), visOf(F), news]; }                 // 두세 번 되풀이
+  /* 섞인 출처: 예전 CBCS 명단(초등부 학생 + 부모 이름) · 주일학교 한글 파일(학생 표) · 옛 엑셀 · 최근 엑셀을 정순과 역순으로 */
+  { const runMix = (pre, order) => { const F = famSet(pre), N = F.N, keep = window.hwpStudents;
+      const src = { cbcs: () => buildCBCS([{ d: 'elem', s: { name: N.P, sex: '남', birth: '2012-01-01', father: N.L, mother: N.Y, address: F.X(2) } }]),
+        hwp: () => { window.hwpStudents = d => ({ students: JSON.parse(JSON.stringify(d.students)), blank: 0, noPic: 0 }); try { return buildHwp([{ name: '가상 명단', students: [{ name: N.O, sex: '남', birth: '2014-01-01', phone: '', hobby: '', school: '', faith: '', address: F.X(3), memo: '', fam: [{ name: N.M, rel: '부', birth: '1983-01-01', church: '', etc: '' }, { name: N.W, rel: '모', birth: '1984-01-01', church: '', etc: '' }] }] }], '초등부'); } finally { window.hwpStudents = keep; } },
+        old: sheet(F.old, false), now: sheet(F.now, false) };
+      const asked = order.map(k => putAll(src[k]).asked); order.forEach(k => putAll(src[k])); return [famSee(F), asked.reduce((a, c) => a + c, 0)]; };
+    R.fam.srcA = runMix('팔가', ['cbcs', 'hwp', 'old', 'now']); R.fam.srcB = runMix('구가', ['now', 'old', 'hwp', 'cbcs']); R.fam.srcC = runMix('십가', ['old', 'cbcs', 'now', 'hwp']); }
+  /* 근거 없이 정하지 않는다: 아들 둘 + 손자 둘만 있는 집 — 손자끼리는 형제인지 사촌인지, 아들과 손자는 부자인지 삼촌 · 조카인지 정하지 않는다 */
+  applyBundle(fam('', [{ name: '손가부', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }, { name: '손가형', rel: '아들', sex: '남', birth: '1978-01-01', dept: '장년부' }, { name: '손가제', rel: '아들', sex: '남', birth: '1980-01-01', dept: '장년부' }, { name: '손가일', rel: '손자', sex: '남', birth: '2008-01-01', dept: '중고등부' }, { name: '손가이', rel: '손자', sex: '남', birth: '2010-01-01', dept: '초등부' }]));
+  reindex(); { const k = (n, m) => { const x = kinOf(one(n)[0].id).find(y => y.p.name === m); return x ? x.term + '/' + x.sure : ''; }; R.grandAsk = [k('손가일', '손가이'), k('손가일', '손가형'), k('손가형', '손가일'), k('손가일', '손가부'), k('손가부', '손가일'), k('손가형', '손가제')]; }
+  /* 부모 카드는 고른 분만 잇는다 — 그분의 지금 배우자를 다른 쪽 부모로 정하지 않는다(재혼일 수 있다). 그 배우자는 "확인 필요"로 보인다 */
+  applyBundle(fam('', [{ name: '재혼부', rel: '세대주', sex: '남', birth: '1955-01-01', dept: '장년부' }, { name: '재혼처', rel: '배우자', sex: '여', birth: '1965-01-01', dept: '장년부' }])); applyBundle(fam('', [{ name: '재혼자', rel: '세대주', sex: '남', birth: '1982-01-01', dept: '장년부' }]));
+  reindex(); { const c = one('재혼자')[0], a = one('재혼부')[0], r = linkParent(c, 'pa', a, true); reindex(); const m = kinOf(c.id).find(x => x.p.name === '재혼처'); R.noAuto = [c.pa === a.id, c.ma, !!r.also, m ? m.term + '/' + m.sure : '', kinWhy(c.id, m)]; }
+  /* 이미 들어와 있는 카드 두 장: 찾아내기만 하고 저절로 합치지 않는다. "다른 사람"으로 정한 짝은 다시 내지 않는다 */
+  applyBundle(fam('', [{ name: '두장부', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }, { name: '두장형', rel: '아들', sex: '남', birth: '1980-02-02', dept: '장년부', note: '옛 메모' }, { name: '두장딴', rel: '아들', sex: '남', birth: '1985-03-03', dept: '장년부' }]));
+  { const mk = (n, by) => { const h = newHouse(); DB.houses.push(h); DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, name: n, rel: '세대주', sex: '남', birth: by, dept: '장년부', status: '재적' }), Object.assign(P0(), { id: uid(), hid: h.id, ord: 1, name: n + '처', rel: '배우자', sex: '여', dept: '장년부', status: '재적' })); DB.visits.push(Object.assign(V0(h.id), { id: uid(), date: '2026-10-10', text: n + ' 집 심방' })); };
+    mk('두장형', '1980-02-02'); mk('두장딴', '1985'); reindex();
+    const d0 = kinDupes().filter(x => /^두장/.test(x.c.name)).map(x => [x.c.name, x.head.name, x.o.rel, x.strong]), n0 = who(/^두장/).length;
+    const x = kinDupes().find(y => y.c.name === '두장형'); await kinJoin(x.c.id, x.o.id); reindex();
+    const o = one('두장형'), y = kinDupes().find(z => z.c.name === '두장딴'); y.c.links = ['x' + y.o.id]; y.o.links = ['x' + y.c.id];
+    R.dupes = [d0, n0, o.length, o[0].rel, o[0].pa === one('두장부')[0].id, o[0].note, famOf(o[0].hid).map(p => p.name), vis(o[0].hid).map(v => v.text), kinDupes().filter(z => /^두장/.test(z.c.name)).length, who(/^두장/).length]; }
+  /* 서버에 올리는 사람 문서와 백업 되살리기에도 부모 카드(pa · ma)가 남는다 */
+  { const F = famSet('일가'), L = one(F.N.L)[0], A = one(F.N.A)[0], back = fixDB(JSON.parse(JSON.stringify({ v: 2, church: DB.church, lists: DB.lists, houses: DB.houses, people: DB.people, visits: DB.visits }))); R.keepPa = [personDoc(L).pa === A.id, (back.people.find(p => p.id === L.id) || {}).pa === A.id]; }
   return R;
 }
