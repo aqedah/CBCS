@@ -111,6 +111,12 @@ const normTrain = v => String(v || '').split(/\s*[,，\n]\s*/).map(t => {
 const societyOf = p => (p.society ? p.society : String(p.service || '').split(/\s*[,/·]\s*/).map(t => t.trim()).filter(t => /전도회|선교회/.test(t)).join(', '));
 const H0 = () => ({ id: uid(), address: '', tel: '', housing: '', updated: nowISO() });
 const V0 = hid => ({ id: uid(), hid, date: '', by: '', bible: '', hymn: '', text: '', pray: '' });
+/* 같은 심방 기록인가: 날짜 · 심방자 · 성경 · 찬송 · 소견 · 기도제목이 모두 같아야 같다(날짜와 소견만 같고 기도제목이 다른 것은 서로 다른 기록 — 지우지 않는다).
+   coversVisit: 가져오는 줄(inc)에 적힌 칸이 이미 있는 기록(ex)과 모두 같다 — 같은 파일을 다시 가져올 때만 쓴다(손으로 기도제목을 덧붙인 기록이 있어도 또 넣지 않게) */
+const VKEYS = ['date', 'by', 'bible', 'hymn', 'text', 'pray'], vv = (v, k) => String((v && v[k]) || '').trim();
+const sameVisit = (a, b) => VKEYS.every(k => vv(a, k) === vv(b, k)), coversVisit = (ex, inc) => VKEYS.every(k => !vv(inc, k) || vv(inc, k) === vv(ex, k));
+/* 가정이 합쳐질 때 심방 기록을 옮긴다. 모든 칸이 같은 기록이 이미 있을 때만 하나로 본다 */
+function moveVisitsTo(from, to) { DB.visits = DB.visits.filter(v => { if (v.hid !== from) return true; if (DB.visits.some(o => o !== v && o.hid === to && sameVisit(o, v))) return false; v.hid = to; return true; }); }
 function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], backupAt: '', cal: '', changed: '' }; }
 function fixDB(d) {
   d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회'; d.cal = typeof d.cal === 'string' ? d.cal : '';
@@ -194,7 +200,10 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
   const r = p.rel || '', others = (fam || []).filter(x => x !== p && x.id !== p.id && x.name).map(x => x.rel || '');
   if (REL_SPOUSE.includes(r) || REL_ELDER.includes(r) || r === '며느리' || r === '사위') return true;
   if (r === '세대주' || !r) return others.some(o => REL_SPOUSE.includes(o) || REL_CHILD.includes(o));
-  return (r === '아들' && others.includes('며느리')) || (r === '딸' && others.includes('사위'));
+  /* 그 집에 며느리(사위)가 있어도 어느 아들(딸)의 배우자인지 알 수 있을 때만: 기타에 "미혼"이라 적힌 사람은 아니고, 며느리 수가 (미혼이라 적히지 않은) 아들 수보다 적으면 가릴 수 없어 짐작하지 않는다 */
+  const single = x => /(^|[\s/,;(])(미혼|비혼|독신)/.test(String(x.note || '')); if (single(p)) return false;
+  const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !(skip && single(x))).length;
+  return (r === '아들' && n('며느리') > 0 && n('며느리') >= n('아들', true) + 1) || (r === '딸' && n('사위') > 0 && n('사위') >= n('딸', true) + 1);
 };
 const ageYear = p => { const y = +String(p.birth).slice(0, 4); return y ? YEAR() - y : null; };   // 올해 되는 나이
 const youthAge = p => { const a = ageYear(p); return a != null && a >= 19 && a <= 39; };            // 미혼이면 청년부인 나이

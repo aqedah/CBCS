@@ -54,10 +54,11 @@ function hwp5Doc(files, C) {
     if (r.tag !== 18) return; const d = r.data, type = hwpU16(d, 0) & 15;
     if (type === 1 && d.length >= 6) { const n = hwpU16(d, 4); let ext = ''; for (let i = 0; i < n && 7 + i * 2 < d.length; i++) ext += String.fromCharCode(hwpU16(d, 6 + i * 2)); bins.push({ id: hwpU16(d, 2), ext: ext.toLowerCase() }); } else bins.push(null);
   });
-  const keys = [...files.keys()];
-  const image = n => {
+  const keys = [...files.keys()], imgs = new Map();   // imgs: 한 번 푼 사진(같은 사진을 여러 표가 가리켜도 다시 풀지 않는다)
+  const image = n => { if (!imgs.has(n)) imgs.set(n, image1(n)); return imgs.get(n); };
+  const image1 = n => {
     const b = bins[n - 1], want = b ? `bindata/bin${('000' + b.id.toString(16)).slice(-4)}.` : `bindata/bin${('000' + n.toString(16)).slice(-4)}.`, k = keys.find(x => x.toLowerCase().startsWith(want)); if (!k) return null;
-    let bytes = files.get(k); if (!hwpImgKind(bytes)) { try { bytes = inflate(bytes); } catch (e) { return null; } }   // 사진도 눌러 담겨 있다
+    let bytes = files.get(k); if (!hwpImgKind(bytes)) { try { bytes.l = 0; bytes = inflate(bytes); } catch (e) { return null; } }   // 사진도 눌러 담겨 있다
     return hwpImgKind(bytes) ? { bytes, ext: hwpImgKind(bytes) } : null;
   };
   const tables = [], loose = [];
@@ -182,8 +183,13 @@ function buildHwp(docs, pick) {
   const okAddr = (a, b) => !aK(a.address) || !aK(b.address) || aK(a.address) === aK(b.address);
   const clash = (a, b) => !okAddr(a, b) || pClash(a, b, 'F') || pClash(a, b, 'M');
   const same = (a, b) => !clash(a, b) && (pSame(a, b, 'F') || pSame(a, b, 'M') || (sibs(a).includes(b.name) && sibs(b).includes(a.name)));
-  const groups = [];
-  [...studs.filter(s => aK(s.address)), ...studs.filter(s => !aK(s.address))].forEach(s => {
+  const groups = [], par = studs.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+  studs.forEach((a, i) => studs.forEach((c, j) => { if (j > i && same(a, c)) par[find(i)] = find(j); }));
+  const comps = new Map(); studs.forEach((s, i) => { const r = find(i); if (!comps.has(r)) comps.set(r, []); comps.get(r).push(s); });
+  /* 덩어리 안에 어긋나는 것(다른 주소 · 다른 아버지 · 다른 어머니)이 없으면 그대로 한 집(아버지만 적은 표 + 어머니만 적은 표 + 둘 다 적은 표 → 어느 순서로 넣어도 한 집).
+     어긋나는 것이 있으면 예전처럼 주소가 적힌 학생부터 하나씩 묶는다 */
+  const rest = []; comps.forEach(g => { if (g.length > 1 && !g.some((a, i) => g.some((c, j) => j > i && clash(a, c)))) groups.push(g); else rest.push(...g); });
+  [...rest.filter(s => aK(s.address)), ...rest.filter(s => !aK(s.address))].forEach(s => {
     const fit = groups.filter(g => !g.some(o => clash(o, s)) && g.some(o => same(o, s)));
     if (fit.length === 1) fit[0].push(s); else { groups.push([s]); if (fit.length > 1) notes.push(`${s.name}: 주소가 없고 맞는 가정이 둘 이상이라 따로 두었습니다. 가져온 뒤 카드의 "정리"로 가정에 옮겨 주세요.`); }
   });
@@ -216,7 +222,7 @@ function buildHwp(docs, pick) {
     b.people.push(...mem);
   });
   if (nPar) notes.push('가족사항의 부모 · 형제자매는 직분이 적힌 분만 교인(장년부 · 재적)으로, 나머지는 비교인으로 넣습니다(숫자에 세지 않습니다). 형제자매는 자기 부서의 명단을 가져오면 재적으로 바뀌고, 그 밖에는 카드에서 바꿉니다.');
-  if (photos.size) notes.push(`사진 ${photos.size}장을 함께 가져옵니다(세로 3:4로 가운데를 잘라 넣습니다. 이미 사진이 있는 카드에는 넣지 않습니다).`);
+  if (photos.size) notes.push('사진은 세로 3:4로 가운데를 잘라 넣습니다. 이미 사진이 있는 카드에는 넣지 않습니다.');
   return b;
 }
 

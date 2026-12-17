@@ -150,8 +150,14 @@ Object.assign(ACT, {
     if (!keep) return;
     /* 사진이 지워지거나 가족이 옮겨 가면, 무엇이 일어나는지 그대로 보여 주고 한 번 더 묻는다(mergePlan — 실제로 합칠 때와 같은 계산) */
     const plan = mergePlan(keep, ps.filter(p => p.id !== keep).map(p => p.id)), say = [];
-    if (plan.lost || plan.give) say.push(plan.give ? `남기는 카드에 사진이 없어 <b>${esc(line(plan.give).split(' · ')[0])}</b> 카드의 사진을 가져옵니다.${plan.lost ? ` 다른 카드의 사진 ${plan.lost}장은 지워집니다.` : ''}` : `남기는 카드의 사진이 남고, 다른 카드의 사진 ${plan.lost}장은 지워집니다.`);
-    plan.moves.forEach(m => say.push(m.how === 'in' ? `지우는 카드의 가족 <b>${esc(m.names.join(' · '))}</b>은(는) 남기는 카드의 가정으로 옮깁니다.` : `남기는 카드가 지우는 카드의 가족(<b>${esc(m.names.join(' · '))}</b>)의 가정으로 들어갑니다.`));
+    /* 어느 카드인지: 생년월일만으로는 가릴 수 없을 때가 있어 번호 · 휴대폰 끝자리 · 소속을 함께 적는다 */
+    const tagOf = p => [p.birth || '생년월일 없음', p.no && `번호 ${p.no}`, p.phone && `휴대폰 끝 ${p.phone.replace(/\D/g, '').slice(-4)}`, p.dept, famOf(p.hid).length > 1 && `${houseName(p.hid)} 가정`].filter(Boolean).join(' · ');
+    if (plan.lost || plan.give) say.push(plan.give ? `남기는 카드에 사진이 없어 <b>${esc(tagOf(plan.give))}</b> 카드의 사진을 가져옵니다.${plan.lost ? ` 다른 카드의 사진 ${plan.lost}장은 지워집니다.` : ''}` : `남기는 카드의 사진이 남고, 다른 카드의 사진 ${plan.lost}장은 지워집니다.`);
+    /* 가족: 옮겨 다니는 과정이 아니라 합친 뒤의 모습을 보여 준다(남기는 카드의 마지막 가정과 가족, 따로 남는 가정) */
+    if (plan.moved || plan.heads.length > 1 || plan.spouses.length > 1) say.push(`합친 뒤 <b>${esc(plan.A.name)}</b>의 가정: ${plan.fin.map(p => `${esc(p.rel || '관계 없음')} <b>${esc(p.name)}</b>`).join(' · ')}`);
+    if (plan.moved && plan.left.length) say.push(`따로 남는 가정: ${plan.left.map(f => `${esc(f.head)} 가정 ${f.n}명`).join(', ')}`);
+    if (plan.spouses.length > 1) say.push(`<b>이 가정에 배우자가 ${plan.spouses.length}명이 됩니다</b>(${esc(plan.spouses.join(' · '))}). 어느 줄이 맞는지는 프로그램이 정하지 않습니다 — 합친 뒤 가족사항에서 직접 고쳐 주세요. 같은 사람이 아닐 수도 있으니 다시 확인해 주세요.`);
+    if (plan.heads.length > 1) say.push(`<b>이 가정에 세대주가 ${plan.heads.length}명이 됩니다</b>(${esc(plan.heads.join(' · '))}) — 합친 뒤 가족사항에서 직접 고쳐 주세요.`);
     if (say.length && !(await ask('이렇게 합칩니다', say.map(t => `<p>${t}</p>`).join(''), [{ label: '합치기', cls: 'primary', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return;
     const done = await mergePeople(keep, ps.filter(p => p.id !== keep).map(p => p.id)); S.r.picked.clear(); renderRoster(); if (done) toast(`${ps.length}장을 한 장으로 합쳤습니다.`);
   },

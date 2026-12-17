@@ -217,6 +217,9 @@ select.f{appearance:none;-webkit-appearance:none}
 .kv .sub.wide{flex:1.5 1 0}
 .kv a.addr{display:flex;align-items:center;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kv a.addr:hover{color:var(--accent);text-decoration:underline}
+/* 인도자: 볼 때는 이름을 누르면 그분의 카드로 간다(칸의 모양 · 높이는 그대로) */
+.kv button.lkf{display:block;width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv button.lkf:hover,.kv button.lkf:focus-visible{color:var(--accent);text-decoration:underline}
 /* 위: 번호 · 작성일(왼쪽 두 줄) / 제목 / 목장 · 셀(오른쪽 아래, 본표에 붙는다) */
 /* 표 위의 줄: 번호 · 작성일(왼쪽) / 제목 / 목장 · 셀(오른쪽). 표의 칸이 아니라 밑줄 그은 빈칸으로 둔다 — 표는 반듯한 네모 */
 .khead{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;column-gap:16px;margin:2px 2px 11px}
@@ -504,3 +507,8 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 
 /* 자료 화면의 고르는 표시 한 줄 */
 .panel .chk{display:flex;gap:7px;align-items:baseline;margin:0 0 10px;font-size:13.5px;cursor:pointer}
+
+/* 가져오기 미리 보기의 확인 줄: 무엇을 하는지(기존 카드에 연결 · 새 카드 만들기), 어느 줄인지(원본 줄 번호 · 주소 · 메모) */
+.pv-near .tg{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:999px;border:1px solid var(--line);margin-right:2px}
+.pv-near .tg.new{background:#fff;color:#8a4a00;border-color:#e2c9a8}
+.pv-near small.src{display:block;margin:1px 0 3px 22px;color:var(--muted);font-size:12px}

@@ -209,7 +209,7 @@ function cardHTML(vm) {
       ${L('교육내용')}${V(3, area(b('training'), p.training, '교육내용', { n: 'train', ph: '예: 성경공부반 수료(26-2)' }))}
       ${L('직장')}${V(3, inp(b('job'), p.job, { label: '직장' }))}
       ${L('취미')}${V(3, inp(b('hobby'), p.hobby, { label: '취미' }))}
-      ${L('인도자')}${V(1, inp(b('guide'), p.guide, { label: '인도자' }))}
+      ${L('인도자')}${V(1, !ed && p.guide ? `<button type="button" class="f lkf" data-act="open-guide" data-name="${esc(p.guide)}" title="${esc(p.guide)}의 카드 열기">${esc(p.guide)}</button>` : inp(b('guide'), p.guide, { label: '인도자' }))}
     </div>
     <div class="kgrid kfam"><div class="kl k-vert">가족사항</div>
       <div class="tw"><table class="fam"><colgroup><col style="width:9%"><col style="width:7.5%"><col style="width:4%"><col style="width:11%"><col style="width:3.5%"><col style="width:10%"><col style="width:7.5%"><col style="width:9%"><col style="width:6%"><col><col style="width:13.5%"><col style="width:4.5%"></colgroup>
@@ -329,8 +329,8 @@ async function saveCard2(d, next) {
     if (ot) {
       const a = await ask('이미 있는 분입니다', `<p><b>${esc(owner.name)}</b>(${esc(owner.birth)})님은 이미 <b>${esc(houseName(ot.hid))} 가정</b>에 들어 있습니다.</p>`, [{ label: '그 카드에 이어 적기', cls: 'primary', val: 'open' }, { label: '따로 새로 저장', val: 'new' }, { label: '취소', cls: 'ghost', val: null }]);
       if (a === 'open') { ACT['dup-open'](null, null, ot.id); return false; } if (!a) return false;
-    } else if (isNewP(owner) && owner.name && owner.birth.length < 10) {   // 생년월일을 다 적지 않은 새 카드: 이름이 같고 생년월일이 어긋나지 않는 카드가 이미 있으면 한 번 묻는다
-      const nb = DB.people.filter(x => x.name === owner.name && x.id !== owner.id && x.hid !== d.h.id && !adopted.has(x.id) && (!owner.birth || !x.birth || x.birth.startsWith(owner.birth)));
+    } else if (isNewP(owner) && owner.name) {   // 새 카드: 이름이 같고 생년월일이 어긋나지 않는 카드(한쪽이 비었거나 연도만 적힌 것 — 어느 쪽이든)가 이미 있으면 한 번 묻는다. 둘 다 일까지 적혀 있고 같으면 위에서 이미 물었다
+      const nb = DB.people.filter(x => x.name === owner.name && x.id !== owner.id && x.hid !== d.h.id && !adopted.has(x.id) && !(owner.birth.length === 10 && x.birth === owner.birth) && (!owner.birth || !x.birth || x.birth.startsWith(owner.birth) || owner.birth.startsWith(x.birth)));
       if (nb.length) {
         const a = await ask('같은 이름의 카드가 이미 있습니다', `<p>${nb.slice(0, 5).map(x => `<b>${esc(x.name)}</b> ${esc([x.birth || '생년월일 없음', x.dept, x.status !== '재적' && x.status].filter(Boolean).join(' · '))}`).join('<br>')}${nb.length > 5 ? `<br>… 그 밖에 ${nb.length - 5}명` : ''}</p><p>같은 분이면 새로 만들지 말고 그 카드에 이어 적으세요.</p>`, [...(nb.length === 1 ? [{ label: '그 카드에 이어 적기', cls: 'primary', val: 'open' }] : []), { label: '따로 새로 저장', val: 'new' }, { label: '취소', cls: 'ghost', val: null }]);
         if (a === 'open') { ACT['dup-open'](null, null, nb[0].id); return false; } if (!a) return false;
@@ -466,7 +466,12 @@ function mergePlan(keep, others) {
     if (alone || (B.rel === '세대주' && !lead)) { moves.push({ B, how: 'out', names: rest.map(p => p.name) }); home = B.hid; alone = false; lead = B.rel === '세대주' || REL_SPOUSE.includes(B.rel); }
     else if (B.rel === '세대주') moves.push({ B, how: 'in', names: rest.map(p => p.name) });
   });
-  return { A, Bs, give, lost, moves };
+  /* 합친 뒤의 모습: 남기는 카드가 마지막에 있게 되는 가정(home)과 그 가족, 따로 남는 가정. 알릴 때는 중간에 옮겨 다니는 과정이 아니라 이것을 보여 준다 */
+  const ins = moves.filter(m => m.how === 'in'), outs = moves.filter(m => m.how === 'out'), relA = outs.length && outs[outs.length - 1].B.rel ? outs[outs.length - 1].B.rel : A.rel;
+  const fin = [{ name: A.name, rel: relA }].concat(famOf(home).filter(p => p !== A && !gone.has(p)).map(p => ({ name: p.name, rel: p.rel })), ...ins.map(m => famOf(m.B.hid).filter(p => p !== m.B && p !== A && !gone.has(p)).map(p => ({ name: p.name, rel: p.rel }))));
+  const inH = new Set(ins.map(m => m.B.hid)), left = [...new Set([A.hid, ...Bs.map(B => B.hid)])].filter(hid => hid !== home && !inH.has(hid)).map(hid => famOf(hid).filter(p => p !== A && !gone.has(p))).filter(f => f.length).map(f => ({ head: (f.find(p => p.rel === '세대주') || f[0]).name, n: f.length }));
+  const many = rel => fin.filter(p => (rel === '세대주' ? p.rel === '세대주' : REL_SPOUSE.includes(p.rel))).map(p => p.name);
+  return { A, Bs, give, lost, moves, home, moved: home !== A.hid || ins.length > 0, fin, left, heads: many('세대주'), spouses: many('배우자') };
 }
 async function mergePeople(keep, others) {
   const A = IDX.person.get(keep); if (!A) return false; const plan = mergePlan(keep, others);
@@ -481,7 +486,7 @@ async function mergePeople(keep, others) {
     A.note = tidyNote([A.note, B.note, diff.length && `합친 카드: ${diff.join(', ')}`].filter(Boolean).join(' / '));
     if (B === plan.give) { let data = null; try { data = await Store.photoGet(B.id); } catch (e) { data = null; } if (data) { A.photo = B.photo; Store.photoQueue(A.id, data); PHOTO.put(A.id, A.photo, data); } }
     const oh = B.hid, mv = plan.moves.find(m => m.B === B), ha = IDX.house.get(A.hid), hb = IDX.house.get(oh);
-    const visits = (from, to) => { DB.visits = DB.visits.filter(v => { if (v.hid !== from) return true; if (DB.visits.some(o => o !== v && o.hid === to && o.date === v.date && o.text === v.text)) return false; v.hid = to; return true; }); };
+    const visits = moveVisitsTo;   // 모든 칸이 같은 기록만 하나로 본다
     const fillH = (to, from) => { if (to && from) ['address', 'tel', 'housing'].forEach(f => { if (!to[f]) to[f] = from[f]; }); };
     DB.people = DB.people.filter(x => x !== B); reindex();
     if (oh !== A.hid && !famOf(oh).length) { visits(oh, A.hid); fillH(ha, hb); }   // 혼자 있던 가정: 심방 기록은 남기는 쪽으로
@@ -521,6 +526,14 @@ const ACT = {
     $('#pane-card').scrollTop = 0; focusSel(`[data-b="p|${p.id}|no"]`);
   },
   edit: () => startEdit(),
+  /* 인도자 이름을 누르면 그분의 카드로. 이름 뒤에 붙은 직분("김인도 집사")은 떼고 찾는다. 같은 이름이 여럿이면 왼쪽 목록에 추려 보여 주고 고르게 한다 */
+  'open-guide': el => {
+    const raw = String(el.dataset.name || '').trim(), sq = v => String(v || '').replace(/\s/g, ''), who = sq(raw).replace(/(원로목사|담임목사|부목사|목사|전도사|장로|안수집사|권사|집사|성도|사모|청년|형제|자매)님?$/, '') || sq(raw);
+    const L = DB.people.filter(q => !q.shadow && q.name && (sq(q.name) === sq(raw) || sq(q.name) === who));
+    if (L.length === 1) return openHouse(L[0].hid, L[0].id);
+    if (!L.length) return toast(ME.all ? `교적부에 "${who}" 카드가 없습니다.` : `이 계정에서 볼 수 있는 카드에는 "${who}"이(가) 없습니다.`);
+    S.q = who; const q = $('#q'); if (q) q.value = who; renderList(); toast(`"${who}" — 같은 이름이 ${L.length}명입니다. 왼쪽에서 고르세요.`);
+  },
   cancel: () => { cancelEdit(); },
   save: () => { saveCard(); },
   'save-next': () => { saveCard(true); },
