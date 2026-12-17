@@ -566,6 +566,24 @@ def run(pw):
     prv = page.inner_text('#mcal h2')
     page.click('#mcal [data-cal="0"]')
     ok('지난달 · 다음 달 · 이번 달로 넘겨 본다', [nxt, prv, page.inner_text('#mcal h2')] == ['%d월 월간 계획' % (mon % 12 + 1), '%d월 월간 계획' % ((mon - 2) % 12 + 1), '%d월 월간 계획' % mon], [nxt, prv])
+    # 장년부 | 교육부: 쪽마다 다른 달력(체험판은 둘 다 지어낸 것). 쪽을 바꿔도 같은 달
+    CALSEE = "() => { const m = document.querySelector('#mcal'); return { side: m.dataset.side, title: m.querySelector('h2').textContent, hint: m.querySelector('.hint').textContent, text: m.innerText }; }"
+    for _ in range((1 - mon) % 12):   # 1월로 넘긴다(교육부의 지어낸 계획에 사흘짜리 겨울성경학교가 있다)
+        page.click('#mcal [data-cal="1"]')
+    adult = ev(CALSEE)
+    page.click('#side [data-side="e"]')
+    page.wait_for_function("(document.querySelector('#mcal') || {dataset: {}}).dataset.side === 'e' && !!document.querySelector('#mcal .mcal-t')")
+    edu = ev(CALSEE)
+    ok('체험판: 교육부 쪽으로 바꾸면 교육부의 지어낸 계획만 보인다(같은 달 그대로, 장년부 일정은 섞이지 않는다)', adult['side'] == 'a' and '장년부' in adult['hint'] and '주일 1부 예배' in adult['text'] and '교사 기도회' not in adult['text']
+       and edu['title'] == adult['title'] == '1월 월간 계획' and '교육부' in edu['hint'] and '교사 기도회' in edu['text'] and '주일 1부 예배' not in edu['text'] and '수요예배' not in edu['text'], (adult['hint'], edu['hint']))
+    days = ev("() => [...document.querySelectorAll('#mcal td')].filter(td => td.textContent.includes('겨울성경학교')).map(td => [td.dataset.d, [...td.querySelectorAll('.ev')].find(e => e.textContent.includes('겨울성경학교')).className])")
+    d0 = datetime.date.fromisoformat(days[0][0]) if days else None
+    ok('여러 날 일정(사흘짜리 겨울성경학교)은 날마다 적고, 둘째 날부터는 이어지는 표시를 한다', len(days) == 3 and [d[0] for d in days] == [(d0 + datetime.timedelta(days=i)).isoformat() for i in range(3)] and [d[1] for d in days] == ['ev all', 'ev all cont', 'ev all cont'], days)
+    page.click('#side [data-side="a"]')
+    page.wait_for_function("(document.querySelector('#mcal') || {dataset: {}}).dataset.side === 'a' && !!document.querySelector('#mcal .mcal-t')")
+    back = ev(CALSEE)
+    ok('… 장년부로 돌아와도 같은 달이고, 교육부 일정이 남아 있지 않다', back['title'] == '1월 월간 계획' and '겨울성경학교' not in back['text'] and '주일 1부 예배' in back['text'])
+    page.click('#mcal [data-cal="0"]')
     open_person(ev("DB.people.find(p => p.name === '가나다').id"))   # 다음 시험은 이 카드에서 이어진다
 
     section('청년부: 만 19세가 되는 해부터 만 39세가 되는 해까지의 미혼')
@@ -2341,16 +2359,37 @@ def run(pw):
     page.click('#rs-go')
     modal('그냥 바꾸기')
     ok('백업으로 되돌리면 서버의 사람 · 심방 · 사진이 백업 때로 돌아간다', toast('백업 내용으로 바꿨습니다') and len(paths(P)) == len(sb['db']['people']) and get(P + ids['부서초등'])['phone'] == '' and get(V + fam_hid)['items'][0]['text'] == '부서 가정 심방' and sorted(paths(PH)) == sorted(PH + ids[n] for n in ('부서아빠', '부서초등')) and not get(P + nid), (len(paths(P)), paths(PH)))
-    section('월간 계획: 구글 캘린더 연결 (전체 계정이 주소를 적고, 모든 계정의 처음 화면에 보인다)')
+    section('월간 계획: 구글 캘린더 연결 (장년부 화면에는 장년부 캘린더, 교육부 화면과 교육부서 계정에는 교육부 캘린더만)')
     import re
     import urllib.parse
     CAL, LONG = 'https://script.google.com/macros/s/TEST_id-123/exec', '아주 긴 제목의 일정 — 교육부서 연합 겨울 성경학교 준비 모임과 교사 기도회를 함께 갖습니다'
-    cal_mode, cal_calls = ['ok'], []
+    CALE = 'https://script.google.com/macros/s/TEST_edu-456/exec'   # 교육부 캘린더만 내주는 새 웹 앱(지어낸 주소)
+    cal_mode, cal_calls, edu_mode, edu_calls = ['ok'], [], ['ok'], []
 
     def cal_route(route):   # 구글의 웹 앱 흉내: 물어 온 달의 15일에 일정 여덟 건, 사흘짜리 일정, 휴일, 못 쓸 것 둘
         q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(route.request.url).query))
-        cal_calls.append(q)
         send = lambda body, ct='application/json': route.fulfill(status=200, content_type=ct, headers={'access-control-allow-origin': '*'}, body=body)
+        js = lambda o: send(json.dumps(o, ensure_ascii=False))
+        if 'TEST_edu-456' in route.request.url:   # 새 코드의 웹 앱: CALENDARS = [], EDU_CALENDARS = ['가상 교육부 캘린더']
+            edu_calls.append(q)
+            d = datetime.date.fromisoformat(q['from'])
+            while d.day != 1:
+                d += datetime.timedelta(days=1)
+            day = lambda n: (d + datetime.timedelta(days=n - 1)).isoformat()
+            if edu_mode[0] == 'bad':
+                return send('{"ok":false,"error":"x"}')
+            if edu_mode[0] == 'old':     # 예전 코드처럼: cal=edu를 모르고 장년부 일정을 표시 없이 내준다
+                return js({'ok': True, 'events': [{'d': day(15), 'e': day(15), 't': '09:00', 'title': '장년부 일정이 새어 나옴', 'c': '교회'}], 'missing': []})
+            if q.get('cal') != 'edu' or edu_mode[0] == 'none':
+                return js({'ok': False, 'error': 'none', 'cal': 'edu' if q.get('cal') == 'edu' else 'main'})
+            if edu_mode[0] == 'missing':
+                return js({'ok': True, 'cal': 'edu', 'events': [], 'missing': ['가상 교육부 캘린더']})
+            if edu_mode[0] == 'empty':
+                return js({'ok': True, 'cal': 'edu', 'events': [], 'missing': []})
+            return js({'ok': True, 'cal': 'edu', 'missing': [], 'events': [
+                {'d': day(15), 'e': day(15), 't': '10:00', 'title': '교육부 교사 모임', 'c': '가상 교육부 캘린더'}, {'d': day(15), 'e': day(15), 't': '', 'title': '교육부 종일 일정', 'c': '가상 교육부 캘린더'},
+                {'d': day(8), 'e': day(10), 't': '', 'title': '교육부 사흘 수련회', 'c': '가상 교육부 캘린더'}]})
+        cal_calls.append(q)
         if cal_mode[0] == 'html':
             return send('<html><body>로그인이 필요합니다</body></html>', 'text/html')
         if cal_mode[0] == 'bad':
@@ -2369,6 +2408,7 @@ def run(pw):
     ctx.route('https://script.google.com/**', cal_route)
     META = 'member/main'
     page.click('.tab[data-view="card"]')
+    page.click('#side [data-side="a"]')
     page.wait_for_selector('.empty-card')
     ok('연결하기 전에는 달력이 없고, 전체 계정에게 어디서 연결하는지 알려 준다', not page.query_selector('#mcal') and '설정 → 월간 계획' in page.inner_text('.home-calhint'))
     page.click('.tab[data-view="set"]')
@@ -2403,26 +2443,131 @@ def run(pw):
     ok('하루에 여덟 건이어도 모두 보인다: 종일 일정 먼저, 그다음 시각 순서', got['texts'] == ['종일 <b>굵게</b>', '종일 둘', '07:00 모임 7시', '09:00 모임 9시', '11:00 모임 11시', '14:00 모임 14시', '16:00 모임 16시', '19:30 ' + LONG] and not got['clipped'], got)
     ok('긴 제목은 자르지 않고 줄을 바꾼다(칸의 너비는 그대로), 제목은 글자로만 넣는다', got['lines'] >= 3 and abs(got['tdw']) < 1.5 and got['tags'] == 6, got)
     ok('여러 날 일정은 날마다, 휴일 캘린더는 붉게, 못 쓸 것은 버린다', got['days3'] == '20,21,22' and 'sun' in got['hol'] and 'hol' in got['hol'] and got['junk'] == 0 and got['odd'] == 'ev all', got)
+    # ── 교육부 캘린더: 교육부 화면과 교육부서 계정에는 이것만 ──
+    SEE = "() => { const m = document.querySelector('#mcal'); return { side: m.dataset.side, off: m.classList.contains('mcal-off'), grid: !!m.querySelector('.mcal-t'), err: (m.querySelector('.mcal-err') || {dataset: {}}).dataset.kind || '', empty: !!m.querySelector('.mcal-empty'), title: m.querySelector('h2').textContent, hint: (m.querySelector('.hint') || {textContent: ''}).textContent, text: m.innerText, evs: [...new Set([...m.querySelectorAll('.ev')].map(e => e.textContent.trim()))] }; }"
+    side_is = lambda sd, grid=True: page.wait_for_function("([sd, grid]) => { const m = document.querySelector('#mcal'); return !!m && m.dataset.side === sd && (!grid || !!m.querySelector('.mcal-t')) && !document.querySelector('#home-cal.busy'); }", arg=[sd, grid])
+    opn = "document.querySelector('#p-cal .how').open = true"
+    no_edu = lambda v: not any(x in v['text'] for x in ('교육부 교사 모임', '교육부 사흘 수련회', '교육부 종일 일정'))   # 장년부 화면에 교육부 캘린더의 일정이 없다
+    page.click('#side [data-side="e"]')
+    side_is('e', False)
+    off = ev(SEE)
+    ok('미연결: 장년부만 연결돼 있으면 교육부 화면에는 "아직 연결되지 않았습니다"만 보인다 — 장년부 일정을 대신 보여 주지 않고, 구글에 묻지도 않는다', off['off'] and not off['grid'] and '교육부 월간 계획은 아직 연결되지 않았습니다' in off['text'] and '설정 → 월간 계획' in off['text'] and '모임' not in off['text'] and not edu_calls and all('cal' not in q for q in cal_calls), off['text'])
+    page.click('.tab[data-view="set"]')
+    ok('설정: 장년부 · 교육부를 따로 보여 준다(장년부는 연결됨, 교육부는 연결 안 됨)', page.inner_text('#cal-state') == '연결됨' and page.inner_text('#cal-state-e') == '연결 안 됨' and page.input_value('#cal-url') == CAL and page.input_value('#cal-url-e') == '')
+    page.evaluate(opn)
+    page.fill('#cal-url-e', CAL)   # 전에 장년부로 연결해 둔 예전 웹 앱의 주소를 교육부 칸에
+    page.click('[data-act="d-cal-save"][data-side="e"]')
+    page.wait_for_function("() => /교육부 캘린더를 내주지 않습니다/.test(document.querySelector('#pv-cal').textContent)")
+    ok('예전 코드의 웹 앱(교육부 것을 물어도 장년부 일정을 내줌)은 교육부 칸에 연결되지 않는다', get(META)['cal'] == CAL and page.inner_text('#cal-state-e') == '연결 안 됨' and cal_calls[-1].get('cal') == 'edu', page.inner_text('#pv-cal'))
+    page.evaluate(opn)
+    page.fill('#cal-url-e', CALE)
+    edu_mode[0] = 'missing'
+    page.click('[data-act="d-cal-save"][data-side="e"]')
+    page.wait_for_function("() => /찾지 못했습니다/.test(document.querySelector('#pv-cal').textContent)")
+    t1 = page.inner_text('#pv-cal')
+    edu_mode[0] = 'none'
+    page.evaluate(opn)
+    page.click('[data-act="d-cal-save"][data-side="e"]')
+    page.wait_for_function("() => /내주지 않습니다/.test(document.querySelector('#pv-cal').textContent)")
+    ok('권한 오류(그 구글 계정에서 교육부 캘린더가 보이지 않음)와 "교육부 묶음이 비어 있음"을 따로 알리고, 저장하지 않는다', '가상 교육부 캘린더' in t1 and '공유되어 있는지' in t1 and 'EDU_CALENDARS' in page.inner_text('#pv-cal') and get(META)['cal'] == CAL, (t1, page.inner_text('#pv-cal')))
+    edu_mode[0] = 'ok'
+    page.evaluate(opn)
+    page.click('[data-act="d-cal-save"][data-side="e"]')
+    ok('교육부 캘린더가 읽히면 저장한다 — 장년부 주소는 그대로 맨 앞에, 교육부 주소는 그 뒤에(예전 화면은 앞의 장년부 주소만 읽는다)', toast('교육부 월간 계획을 연결했습니다') and get(META)['cal'] == CAL + '#edu=' + CALE and ev('calAddr(DB.cal)') == CAL and page.inner_text('#cal-state') == '연결됨' and page.inner_text('#cal-state-e') == '연결됨' and '일정 3건' in page.inner_text('#pv-cal'), get(META)['cal'])
+    ok('교육부 것을 물을 때는 날짜 두 개와 "교육부 것"이라는 표시만 보낸다(캘린더 이름 · 교인 자료는 보내지 않는다)', all(sorted(q) == ['cal', 'from', 'to'] and q['cal'] == 'edu' for q in edu_calls) and len(edu_calls) >= 3, edu_calls[-1:])
+    page.click('.tab[data-view="card"]')
+    side_is('e')
+    e1 = ev(SEE)
+    ok('교육부 화면에는 교육부 캘린더의 일정만 보인다', e1['evs'] == ['교육부 사흘 수련회', '교육부 종일 일정', '10:00 교육부 교사 모임'] and '교육부' in e1['hint'] and '일정 3건' in e1['hint'], e1['evs'])
+    d3 = ev("() => [...document.querySelectorAll('#mcal td')].filter(td => td.textContent.includes('교육부 사흘 수련회')).map(td => td.dataset.d.slice(8) + ':' + [...td.querySelectorAll('.ev')].find(e => e.textContent.includes('수련회')).className)")
+    ok('여러 날 일정은 날마다, 둘째 날부터는 이어지는 표시', d3 == ['08:ev all', '09:ev all cont', '10:ev all cont'], d3)
+    page.click('#mcal [data-cal="1"]')
+    side_is('e')
+    nxt_e = ev(SEE)
+    page.click('#side [data-side="a"]')
+    side_is('a')
+    nxt_a = ev(SEE)
+    ok('쪽을 바꿔도 같은 달이다(다음 달로 넘긴 채 장년부로) — 장년부에는 전에 연결한 캘린더가 그대로, 교육부 일정은 없다', nxt_a['title'] == nxt_e['title'] != e1['title'] and '모임 9시' in nxt_a['text'] and no_edu(nxt_a) and '장년부' in nxt_a['hint'] and '교육부 사흘 수련회' in nxt_e['evs'], (nxt_a['title'], nxt_a['evs'][:3]))
+    page.click('#mcal [data-cal="0"]')
+    side_is('a')
+    # 빠른 전환: 읽어 둔 것을 비우고, 구글의 답이 늦게 오게 한 다음 장년부 → 교육부 → 장년부로 잇달아 누른다
+    ev("""() => { window.__calDelay = { a: 0, e: 0 }; if (!window.__calFetch0) { window.__calFetch0 = window.fetch; window.fetch = (u, o) => { const s = String(u); if (!s.startsWith('https://script.google.com/')) return window.__calFetch0(u, o); const ms = /[?&]cal=edu/.test(s) ? window.__calDelay.e : window.__calDelay.a; return new Promise(r => setTimeout(r, ms)).then(() => window.__calFetch0(u, o)); }; } }""")
+    ev("() => { Cal.reset(); window.__calDelay = { a: 900, e: 300 }; }")
+    n_a, n_e = len(cal_calls), len(edu_calls)
+    page.click('#side [data-side="e"]')
+    page.click('#side [data-side="a"]')
+    page.click('#side [data-side="e"]')
+    page.click('#side [data-side="a"]')
+    mid = ev("() => { const m = document.querySelector('#home-cal .mcal'); return [m.dataset.side, !!m.querySelector('.mcal-t'), m.innerText.includes('교육부 교사 모임')]; }")
+    page.wait_for_timeout(600)    # 교육부의 답(0.3초)은 이미 왔다 — 지금 보는 쪽은 장년부
+    half = ev("() => { const m = document.querySelector('#home-cal .mcal'); return [m.dataset.side, m.innerText.includes('교육부 교사 모임'), m.innerText.includes('교육부 사흘 수련회')]; }")
+    side_is('a')
+    fin = ev(SEE)
+    ok('빠른 전환(장년부 → 교육부 → 장년부 → 교육부 → 장년부): 먼저 온 교육부의 답을 장년부 화면에 그리지 않는다', mid[0] == 'a' and not mid[2] and half == ['a', False, False] and fin['side'] == 'a' and '모임 9시' in fin['text'] and no_edu(fin), (mid, half, fin['evs'][:3]))
+    ok('… 같은 달을 여러 번 묻지 않는다(쪽마다 한 번씩)', len(cal_calls) - n_a == 1 and len(edu_calls) - n_e == 1, (len(cal_calls) - n_a, len(edu_calls) - n_e))
+    ev("() => { Cal.reset(); window.__calDelay = { a: 900, e: 200 }; }")
+    page.click('#side [data-side="e"]')
+    page.click('#side [data-side="a"]')
+    page.click('#side [data-side="e"]')
+    side_is('e')
+    page.wait_for_timeout(1100)   # 늦게 오는 장년부의 답(0.9초)을 기다린다
+    late = ev(SEE)
+    ok('늦은 응답: 교육부 화면이 그려진 뒤에 도착한 장년부의 답이 교육부 화면을 덮지 않는다', late['side'] == 'e' and late['evs'] == ['교육부 사흘 수련회', '교육부 종일 일정', '10:00 교육부 교사 모임'], late['evs'])
+    page.click('#side [data-side="a"]')
+    side_is('a')
+    ok('… 그 답은 장년부 것으로 읽어 두어, 장년부로 돌아가면 다시 묻지 않고 바로 보인다', '모임 9시' in ev(SEE)['text'] and len(cal_calls) - n_a == 2, len(cal_calls) - n_a)
+    ev("() => { window.__calDelay = { a: 0, e: 0 }; }")
+    # 부서 계정: 교육부 캘린더만
     page.click('#logout')
     page.wait_for_selector('#login:not([hidden])')
+    n_a = len(cal_calls)
     login('youth')
-    page.wait_for_selector('#mcal .mcal-t')
-    ok('부서 계정의 처음 화면에도 같은 달력이 보인다(연결 칸이 있는 "자료"는 보이지 않는다)', ev(look, d15)['texts'] == got['texts'] and page.is_hidden('.tab[data-view="data"]') and page.is_hidden('.tab[data-view="set"]') and page.inner_text('#who') == '초등부')
-    cal_mode[0] = 'bad'
-    page.click('#mcal [data-cal="r"]')
-    page.wait_for_selector('#mcal .mcal-err')
+    side_is('e')
+    dv = ev(SEE)
+    ok('교육부서 계정의 처음 화면에는 교육부 캘린더만 보인다(장년부 캘린더에는 묻지도 않는다. "장년부 · 교육부"라는 말도 없다)', dv['evs'] == ['교육부 사흘 수련회', '교육부 종일 일정', '10:00 교육부 교사 모임'] and len(cal_calls) == n_a and '교육부' not in dv['hint'] and '장년부' not in dv['hint'] and page.is_hidden('.tab[data-view="data"]') and page.is_hidden('.tab[data-view="set"]') and page.inner_text('#who') == '초등부', (dv['evs'], dv['hint']))
+    seen = {}
+    for mode in ('missing', 'bad', 'old', 'empty'):
+        edu_mode[0] = mode
+        page.click('#mcal [data-cal="r"]')
+        page.wait_for_function("k => { const m = document.querySelector('#mcal'); return !document.querySelector('#home-cal.busy') && (k === 'empty' ? !!m.querySelector('.mcal-empty') : (m.querySelector('.mcal-err') || {dataset: {}}).dataset.kind === k); }", arg={'missing': 'perm', 'bad': 'net', 'old': 'old', 'empty': 'empty'}[mode])
+        seen[mode] = ev(SEE)
     rows = page.locator('#list-body [data-hid]').count()
-    cal_mode[0] = 'ok'
+    ok('권한 오류 · 읽지 못함 · 예전 연결 · 빈 달을 서로 다르게 알린다', '볼 수 없습니다' in seen['missing']['text'] and '가상 교육부 캘린더' in seen['missing']['text'] and '읽어 오지 못했습니다' in seen['bad']['text'] and '내주지 않습니다' in seen['old']['text']
+       and seen['empty']['grid'] and seen['empty']['empty'] and not seen['empty']['evs'] and '이 달에는 캘린더에 적힌 일정이 없습니다' in seen['empty']['text'] and not any(seen[m]['grid'] for m in ('missing', 'bad', 'old')), {m: seen[m]['text'][-80:] for m in seen})
+    ok('예전 연결(교육부 것을 물었는데 표시 없는 답)이 내준 장년부 일정은 화면에 그리지 않는다', '새어 나옴' not in seen['old']['text'] and not seen['old']['evs'])
+    edu_mode[0] = 'ok'
     page.click('#mcal [data-cal="r"]')
-    page.wait_for_selector('#mcal .mcal-t')
-    ok('일정을 읽지 못하면 그 자리에만 알리고(교적부는 그대로 쓴다), "다시 읽기"로 되살린다', rows > 0 and ev(look, d15)['texts'] == got['texts'])
+    side_is('e')
+    ok('일정을 읽지 못하면 그 자리에만 알리고(교적부는 그대로 쓴다), "다시 읽기"로 되살린다', rows > 0 and ev(SEE)['evs'] == dv['evs'])
     page.click('#logout')
     page.wait_for_selector('#login:not([hidden])')
     login('bible')
-    page.wait_for_selector('#mcal .mcal-t')
+    page.wait_for_selector('#mcal')
     page.click('.tab[data-view="set"]')
-    ok('연결한 주소는 연결 칸에 남아 있다', page.input_value('#cal-url') == CAL)
-    page.click('[data-act="d-cal-off"]')
+    ok('연결한 주소는 연결 칸에 남아 있다(장년부 · 교육부 따로)', page.input_value('#cal-url') == CAL and page.input_value('#cal-url-e') == CALE)
+    page.click('[data-act="d-cal-off"][data-side="a"]')
+    ok('장년부만 끊으면 교육부 연결은 그대로 남는다', toast('장년부 월간 계획 연결을 끊었습니다') and get(META)['cal'] == '#edu=' + CALE and page.inner_text('#cal-state') == '연결 안 됨' and page.inner_text('#cal-state-e') == '연결됨', get(META)['cal'])
+    page.click('.tab[data-view="card"]')
+    page.click('#side [data-side="a"]')
+    side_is('a', False)
+    a_off = ev(SEE)
+    page.click('#side [data-side="e"]')
+    side_is('e')
+    ok('… 장년부 화면에는 "장년부 월간 계획은 아직 연결되지 않았습니다", 교육부 화면에는 교육부 달력', a_off['off'] and '장년부 월간 계획은 아직 연결되지 않았습니다' in a_off['text'] and '교육부 교사 모임' not in a_off['text'] and ev(SEE)['evs'] == dv['evs'], a_off['text'])
+    page.click('#side [data-side="a"]')
+    page.click('.tab[data-view="set"]')
+    page.evaluate(opn)
+    page.fill('#cal-url', CALE)   # 교육부만 내주는 웹 앱을 장년부 칸에
+    page.click('[data-act="d-cal-save"][data-side="a"]')
+    page.wait_for_function("() => /장년부 캘린더를 내주지 않습니다/.test(document.querySelector('#pv-cal').textContent)")
+    ok('교육부만 내주는 웹 앱은 장년부 칸에 연결되지 않는다', get(META)['cal'] == '#edu=' + CALE)
+    page.evaluate(opn)
+    page.fill('#cal-url', CAL)
+    page.click('[data-act="d-cal-save"][data-side="a"]')
+    ok('장년부를 다시 연결해도 교육부 연결은 그대로', toast('장년부 월간 계획을 연결했습니다') and get(META)['cal'] == CAL + '#edu=' + CALE)
+    page.click('[data-act="d-cal-off"][data-side="e"]')
+    ok('교육부만 끊으면 장년부 연결은 예전 그대로(주소 하나)', toast('교육부 월간 계획 연결을 끊었습니다') and get(META)['cal'] == CAL and page.inner_text('#cal-state') == '연결됨' and page.inner_text('#cal-state-e') == '연결 안 됨')
+    page.click('[data-act="d-cal-off"][data-side="a"]')
     ok('연결 끊기', toast('월간 계획 연결을 끊었습니다') and get(META)['cal'] == '' and page.inner_text('#cal-state') == '연결 안 됨')
     page.click('.tab[data-view="card"]')
     page.wait_for_selector('.empty-card')
@@ -2431,7 +2576,21 @@ def run(pw):
     page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.click('[data-act="d-cal-code"]')
     page.wait_for_selector('#cal-code')
-    ok('붙여넣을 코드를 화면에서 바로 볼 수 있다', 'function doGet' in page.input_value('#cal-code') and 'CALENDARS' in page.input_value('#cal-code'))
+    ok('붙여넣을 코드를 화면에서 바로 볼 수 있다', 'function doGet' in page.input_value('#cal-code') and 'CALENDARS' in page.input_value('#cal-code') and 'EDU_CALENDARS' in page.input_value('#cal-code'))
+    import subprocess
+    try:   # 웹 앱 코드는 구글에서 도는 것이라 화면에서 돌리지 않고, node로 따로 돌려 본다(tests/bridge_check.js — 지어낸 캘린더)
+        gs = json.loads(subprocess.run(['node', str(HERE / 'bridge_check.js')], capture_output=True, text=True, timeout=60).stdout)
+    except Exception as e:
+        gs = {k: [{'ok': False, 'error': str(e), 'events': [], 'missing': []}, []] for k in ('main', 'edu', 'other', 'none', 'hidden')}
+        gs['changed'] = False
+    ok('웹 앱 코드(지어낸 캘린더로 돌려 봄): 표시 없이 물으면 장년부 묶음만, cal=edu로 물으면 교육부 묶음만 읽어서 어느 묶음인지 적어 준다',
+       gs['main'][0]['ok'] and gs['main'][0].get('cal') == 'main' and [e['title'] for e in gs['main'][0]['events']] == ['장년부 가상 일정'] and gs['main'][1] == ['중앙성서교회']
+       and gs['edu'][0]['ok'] and gs['edu'][0].get('cal') == 'edu' and sorted(e['title'] for e in gs['edu'][0]['events']) == ['교육부 가상 모임', '교육부 가상 사흘'] and gs['edu'][1] == ['중앙성서교회 교육부'], (gs['main'], gs['edu']))
+    ev3 = [e for e in gs['edu'][0]['events'] if e['title'] == '교육부 가상 사흘']
+    ok('… 사흘짜리 종일 일정은 첫날과 마지막 날로 내준다(14일 ~ 16일)', ev3 and [ev3[0]['d'], ev3[0]['e'], ev3[0]['t']] == ['2027-01-14', '2027-01-16', ''], ev3)
+    ok('… 캘린더 이름을 밖에서 정할 수 없다(다른 값으로 물으면 아무 캘린더도 읽지 않는다). 교육부 묶음이 비어 있으면 "내주지 않음", 그 계정에서 안 보이면 "찾지 못함"으로 답한다',
+       gs['other'][0] == {'ok': False, 'error': 'cal'} and gs['other'][1] == [] and gs['changed'] and gs['none'][0] == {'ok': False, 'error': 'none', 'cal': 'edu'} and gs['none'][1] == []
+       and gs['hidden'][0]['ok'] and gs['hidden'][0]['events'] == [] and gs['hidden'][0]['missing'] == ['중앙성서교회 교육부'], (gs['other'], gs['none'], gs['hidden']))
     ctx.close()
     browser.close()
 

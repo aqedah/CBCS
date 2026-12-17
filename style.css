@@ -552,3 +552,9 @@ button.kchip:hover{border-color:var(--accent)}
 .pv ul.scroll{max-height:220px;overflow:auto}
 .ftimg{width:30px;height:40px;object-fit:cover;border-radius:4px;margin-bottom:2px;background:var(--line-soft)}
 #print .pft h1{font-size:15pt;margin:0 0 8px}#print .pft .ft{display:block;margin-bottom:10px}#print .pft .ftp{background:none;border:0}#print .pft .ftp.me{background:none;color:#000;font-weight:700;text-decoration:underline}#print .pft .ftp.me small{color:#444}
+
+/* 설정 → 월간 계획: 장년부 · 교육부 두 줄 / 처음 화면: 이쪽 캘린더가 연결되지 않았을 때 */
+.calrow{display:flex;align-items:center;gap:10px;font-size:13px;min-height:32px}.calrow span{width:52px;color:var(--muted)}.calrow b{width:76px}
+.callab{display:block;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.calin{display:flex;gap:8px;align-items:center}.calin .addr{margin-top:4px;flex:1;min-width:0}.calin .btn{margin-top:4px;white-space:nowrap}
+.mcal-off .mcal-head{margin-bottom:6px}.mcal-note{margin-top:0}

@@ -46,12 +46,12 @@ function renderSettings() {
   $('#main').innerHTML = `<div class="page">
   <header class="page-head"><h1>설정</h1></header>
   <div class="panels">
-    <div class="panel" id="p-cal"><h2>월간 계획 (구글 캘린더)</h2><p>처음 화면에 이번 달 계획을 달력으로 보여 줍니다. 지금: <b id="cal-state">${calAddr(DB.cal) ? '연결됨' : '연결 안 됨'}</b></p>
-      ${calAddr(DB.cal) ? '<div class="row"><button class="btn" data-act="d-cal-off">연결 끊기</button></div>' : ''}
-      <details class="how"><summary>${calAddr(DB.cal) ? '연결 주소 바꾸기' : '연결하기'} <span class="hint">— 처음 한 번, 구글 캘린더를 관리하는 분이 합니다</span></summary>
-      <input id="cal-url" class="addr" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(DB.cal || '')}" autocomplete="off" spellcheck="false" aria-label="웹 앱 주소">
-      <div class="row" style="margin-top:8px"><button class="btn primary" data-act="d-cal-save">연결</button><button class="btn ghost" data-act="d-cal-code">넣을 코드 보기</button></div>
-      <ol class="steps"><li>캘린더를 볼 수 있는 구글 계정으로 <b>script.google.com</b>에 들어가 <b>새 프로젝트</b>를 만듭니다.</li><li><b>넣을 코드 보기</b>의 코드를 복사해, 원래 있던 내용을 지우고 붙여넣습니다. 맨 위 <b>CALENDARS</b>에 보여 줄 캘린더 이름을 적습니다.</li><li><b>배포 → 새 배포 → 유형: 웹 앱</b>에서 실행은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 배포합니다(구글 화면에 적힌 이름입니다. 달력의 일정을 읽어 오는 설정일 뿐, 교적부의 로그인과는 상관없습니다).</li><li>나온 <b>웹 앱 주소</b>(…/exec로 끝남)를 위 칸에 붙여넣고 <b>연결</b>을 누릅니다.</li></ol></details>
+    <div class="panel" id="p-cal"><h2>월간 계획 (구글 캘린더)</h2><p>처음 화면에 이번 달 계획을 달력으로 보여 줍니다. 장년부 화면에는 장년부 캘린더가, 교육부 화면과 교육부서 계정에는 교육부 캘린더만 보입니다.</p>
+      ${(c => ['a', 'e'].map(k => `<div class="calrow"><span>${calSideName(k)}</span><b id="cal-state${k === 'e' ? '-e' : ''}">${c[k] ? '연결됨' : '연결 안 됨'}</b>${c[k] ? `<button class="btn sm" data-act="d-cal-off" data-side="${k}">연결 끊기</button>` : ''}</div>`).join(''))(calParts(DB.cal))}
+      <details class="how"><summary>연결하기 · 주소 바꾸기 <span class="hint">— 처음 한 번, 구글 캘린더를 관리하는 분이 합니다</span></summary>
+      ${(c => ['a', 'e'].map(k => `<label class="callab" for="cal-url${k === 'e' ? '-e' : ''}">${calSideName(k)} 캘린더를 읽는 웹 앱 주소</label><div class="calin"><input id="cal-url${k === 'e' ? '-e' : ''}" class="addr" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c[k])}" autocomplete="off" spellcheck="false"><button class="btn primary" data-act="d-cal-save" data-side="${k}">연결</button></div>`).join(''))(calParts(DB.cal))}
+      <div class="row" style="margin-top:8px"><button class="btn ghost" data-act="d-cal-code">넣을 코드 보기</button></div>
+      <ol class="steps"><li>그 캘린더를 볼 수 있는 구글 계정으로 <b>script.google.com</b>에 들어가 <b>새 프로젝트</b>를 만듭니다.</li><li><b>넣을 코드 보기</b>의 코드를 복사해, 원래 있던 내용을 지우고 붙여넣습니다. 맨 위 <b>CALENDARS</b>(장년부) · <b>EDU_CALENDARS</b>(교육부)에 캘린더 이름을 적습니다. 그 계정으로 내주지 않을 쪽은 <b>[]</b>로 비웁니다.</li><li><b>배포 → 새 배포 → 유형: 웹 앱</b>에서 실행은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 배포합니다(구글 화면에 적힌 이름입니다. 달력의 일정을 읽어 오는 설정일 뿐, 교적부의 로그인과는 상관없습니다).</li><li>나온 <b>웹 앱 주소</b>(…/exec로 끝남)를 위의 맞는 칸에 붙여넣고 <b>연결</b>을 누릅니다. 한 계정에서 두 캘린더를 다 볼 수 있으면 같은 주소를 두 칸에 적어도 됩니다.</li><li>전에 연결해 둔 장년부 웹 앱은 그대로 두어도 됩니다. 그 웹 앱으로 교육부 캘린더도 내주려면 코드를 새로 붙여넣고 <b>배포 관리 → 수정 → 새 버전</b>으로 다시 배포합니다(주소는 그대로).</li></ol></details>
       <div id="pv-cal"></div></div>
     <div class="pstack">
     <div class="panel"><h2>고르는 목록</h2><p>쉼표로 나눠 적습니다. 적은 순서대로 화면에 나옵니다.</p>
@@ -888,21 +888,25 @@ Object.assign(ACT, {
   'd-tidy-left': async () => { const on = new Set($$('#pv-tidy [data-fix]').filter(c => c.checked).map(c => c.dataset.fix)), L = tidyFixes().filter(x => on.has(x.p.id)); if (!L.length) return toast('바로잡을 분을 고르세요.', 'bad'); L.forEach(tidyFix); const ok = await commit(); renderData(); if (ok) toast(`${L.length}명의 소속 · 상태를 바로잡았습니다.`); },
   'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); mergeHouses(x.to, x.from); drawCands(); toast('합쳤습니다.'); },
   'd-lists': async () => { Object.keys(LIST_LABEL).forEach(k => { const v = $('#ls-' + k).value.split(',').map(s => s.trim()).filter(Boolean); if (v.length) DB.lists[k] = [...new Set(v)]; }); const ok = await commit(); render(); if (ok) toast('목록을 저장했습니다.'); },
-  /* 월간 계획: 주소를 적으면 먼저 이번 달 일정을 읽어 보고, 읽히면 저장한다 */
+  /* 월간 계획: 주소를 적으면 먼저 그쪽 캘린더의 이번 달 일정을 읽어 보고, 읽히면 저장한다(data-side: a 장년부 · e 교육부). 다른 쪽 주소는 그대로 둔다 */
   'd-cal-save': async el => {
-    const box = $('#pv-cal'), u = calAddr($('#cal-url').value);
+    const side = el.dataset.side === 'e' ? 'e' : 'a', nm = calSideName(side), box = $('#pv-cal'), u = calAddr($(side === 'e' ? '#cal-url-e' : '#cal-url').value);
     if (!u) { box.innerHTML = '<div class="pv w">구글 Apps Script의 웹 앱 주소가 아닙니다. <b>https://script.google.com/macros/s/…/exec</b> 꼴의 주소를 붙여넣어 주세요.</div>'; return; }
     el.disabled = true; box.innerHTML = '<div class="pv">일정을 읽어 보는 중…</div>';
-    const n = Cal.now(), [a, b] = Cal.range(n.y, n.m); let got = null;
-    try { got = await calFetch(u, iso(a), iso(b)); } catch (e) { got = null; }
+    const n = Cal.now(), [a, b] = Cal.range(n.y, n.m); let got = null, err = null;
+    try { got = await calFetch(u, iso(a), iso(b), side); } catch (e) { err = e; }
     if (S.view !== 'set' || !$('#pv-cal')) return;
-    if (!got) { el.disabled = false; $('#pv-cal').innerHTML = '<div class="pv w">이 주소에서 일정을 읽지 못했습니다. 배포할 때 <b>액세스 권한: 모든 사용자</b>로 했는지, 주소가 <b>/exec</b>로 끝나는지 확인해 주세요. 코드를 고친 뒤에는 <b>배포 관리 → 수정 → 새 버전</b>으로 다시 배포해야 바뀝니다.</div>'; return; }
-    if (got.missing.length) { el.disabled = false; $('#pv-cal').innerHTML = `<div class="pv w">캘린더 <b>${got.missing.map(esc).join(', ')}</b>을(를) 찾지 못했습니다. 코드 맨 위 CALENDARS의 이름을 구글 캘린더 왼쪽에 보이는 이름과 똑같이 적고, <b>배포 관리 → 수정 → 새 버전</b>으로 다시 배포한 뒤 연결을 눌러 주세요.</div>`; return; }
-    const was = DB.cal; DB.cal = u; Cal.cache.clear(); const ok = await commit(); if (!ok) DB.cal = was;
+    const stop = html => { el.disabled = false; $('#pv-cal').innerHTML = `<div class="pv w">${html}</div>`; };
+    const again = '<b>배포 관리 → 수정 → 새 버전</b>으로 다시 배포한 뒤 연결을 눌러 주세요.', list = side === 'e' ? 'EDU_CALENDARS' : 'CALENDARS';
+    if (err && err.kind === 'old') return stop(side === 'e' ? `이 웹 앱은 교육부 캘린더를 내주지 않습니다(예전 코드이거나 EDU_CALENDARS가 비어 있음). <b>넣을 코드 보기</b>의 코드로 바꾸고 EDU_CALENDARS에 교육부 캘린더 이름을 적은 다음, ${again}` : `이 웹 앱은 장년부 캘린더를 내주지 않습니다(CALENDARS가 비어 있음). 교육부 캘린더만 내주는 웹 앱이면 교육부 칸에 적어 주세요.`);
+    if (err && err.kind === 'perm') return stop(`이 웹 앱의 구글 계정에서 캘린더 <b>${err.names.map(esc).join(', ')}</b>을(를) 찾지 못했습니다. 그 계정에 ${nm} 캘린더가 공유되어 있는지, 코드 맨 위 ${list}의 이름이 구글 캘린더 왼쪽에 보이는 이름과 똑같은지 확인하고, ${again}`);
+    if (!got) return stop('이 주소에서 일정을 읽지 못했습니다. 배포할 때 <b>액세스 권한: 모든 사용자</b>로 했는지, 주소가 <b>/exec</b>로 끝나는지 확인해 주세요. 코드를 고친 뒤에는 <b>배포 관리 → 수정 → 새 버전</b>으로 다시 배포해야 바뀝니다.');
+    if (got.missing.length) return stop(`캘린더 <b>${got.missing.map(esc).join(', ')}</b>을(를) 찾지 못했습니다. 코드 맨 위 ${list}의 이름을 구글 캘린더 왼쪽에 보이는 이름과 똑같이 적고, ${again}`);
+    const was = DB.cal, c = calParts(DB.cal); DB.cal = side === 'e' ? calJoin(c.a, u) : calJoin(u, c.e); Cal.reset(); const ok = await commit(); if (!ok) DB.cal = was;
     render(); if (!ok) return;
-    $('#pv-cal').innerHTML = `<div class="pv">연결했습니다. 이번 달 달력에 들어가는 일정 <b>${got.events.length}건</b>을 읽었습니다. 교적 카드의 처음 화면에서 확인하세요.</div>`; toast('월간 계획을 연결했습니다.');
+    $('#pv-cal').innerHTML = `<div class="pv">${nm} 캘린더를 연결했습니다. 이번 달 달력에 들어가는 일정 <b>${got.events.length}건</b>을 읽었습니다. 교적 카드의 처음 화면에서 확인하세요.</div>`; toast(`${nm} 월간 계획을 연결했습니다.`);
   },
-  'd-cal-off': async () => { const was = DB.cal; DB.cal = ''; Cal.cache.clear(); const ok = await commit(); if (!ok) DB.cal = was; render(); if (ok) toast('월간 계획 연결을 끊었습니다.'); },
+  'd-cal-off': async el => { const side = el.dataset.side === 'e' ? 'e' : 'a', was = DB.cal, c = calParts(DB.cal); DB.cal = side === 'e' ? calJoin(c.a, '') : calJoin('', c.e); Cal.reset(); const ok = await commit(); if (!ok) DB.cal = was; render(); if (ok) toast(`${calSideName(side)} 월간 계획 연결을 끊었습니다.`); },
   'd-cal-code': async () => {
     const box = $('#pv-cal');
     try {
