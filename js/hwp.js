@@ -216,7 +216,7 @@ function buildHwp(docs, pick) {
     g.forEach(s => s.fam.forEach(f => { if (s.hold && s.hold.includes(f)) return; const role = hwpRole(f.rel), k = (role === 'F' || role === 'M' ? role : 'K') + '|' + f.name, o = kin.get(k); if (!o) kin.set(k, Object.assign({ role }, f)); else { if (!o.birth) o.birth = f.birth; ['church', 'etc'].forEach(x => { if (!o[x]) o[x] = f[x]; else if (f[x] && N(f[x]) !== N(o[x]) && !o[x].split(' / ').some(v => N(v) === N(f[x]))) { o[x] = [...o[x].split(' / '), f[x]].sort().join(' / '); if (x === 'church') { o.clash = o[x]; notes.push(`${f.name}: 두 표에 교회 · 직분이 다르게 적혀 있습니다(${o[x]}). 아래 "우리 교회 교인인지"에서 골라 주세요.`); } } }); } }));
     const kinP = f => {
       const office = (/목사|전도사|장로|권사|안수집사|집사|성도/.exec(N(f.church)) || [''])[0], rest = N(f.church) === office ? '' : f.church, here = !!office && !HWP_NOT_HERE.test(f.church + ' ' + f.etc);
-      return Object.assign({ name: f.name, birth: f.birth, office, status: here && !f.clash ? '재적' : '비교인', dept: here && !f.clash ? ADULT : '', note: [rest && (office ? rest : `교회: ${rest}`), f.etc].filter(Boolean).join(' / ') }, f.clash ? { _mem: f.clash } : null);   // _mem: 표마다 다르게 적혀 있어 사람이 고를 것(9차 발견 142)
+      return Object.assign({ name: f.name, birth: f.birth, office, status: here && !f.clash ? '재적' : '비교인', dept: here && !f.clash ? ADULT : '', note: [rest && (office ? rest : `교회: ${rest}`), f.etc].filter(Boolean).join(' / '), _fam: 1 }, f.clash ? { _mem: f.clash } : null);   // _fam: 학생 표의 가족 줄 — 교적부에 이미 있는 분의 상태를 이 줄로 바꾸지 않는다(11차 발견 260)   // _mem: 표마다 다르게 적혀 있어 사람이 고를 것(9차 발견 142)
     };
     const F = [...kin.values()].find(f => f.role === 'F'), M = [...kin.values()].find(f => f.role === 'M');
     if (F) { add(Object.assign(kinP(F), { rel: '세대주', sex: '남' })); nPar++; }

@@ -546,6 +546,7 @@ button.kchip:hover{border-color:var(--accent)}
 .ftp b{font-size:13px}.ftp small{font-size:10.5px;color:var(--muted);min-height:13px}
 .ftp.mate{background:none}.ftp.off{opacity:.5}.ftp.me{background:var(--accent);color:#fff}.ftp.me small{color:#fff}.ftp.none{cursor:default;background:none;color:var(--muted)}
 .ftmore{font-size:11px;color:var(--muted);margin-top:3px}
+.ftop{font-size:11px;color:var(--muted);margin-top:3px;display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap}.ftop .ftp{padding:2px 6px}
 
 /* 가져오기 미리 보기: 보류 · 다른 카드 찾기 / 다듬기의 긴 목록 / 가계도의 사진과 인쇄 */
 .pv-near .pick{display:inline-flex;gap:6px;align-items:center;margin-left:8px}.pv-near .pick select{font:inherit;font-size:12px;padding:1px 4px}
