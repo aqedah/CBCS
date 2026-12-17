@@ -63,6 +63,12 @@ const LIST_LABEL = { depts: '소속', faiths: '신급', offices: '직분', rels:
 const STATUSES = ['재적', '이명', '별세', '제적', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
 const GONE = ['이명', '별세', '제적'];
 const BAPTIZED = ['세례', '입교'];
+/* 신급 칸은 "신급(연도)"로 적는다 — 세례(2019). "세례 2019" · "세례2019" · "세례(2019년)" · "세례 2019-04-06"처럼 적어도 그 꼴로 맞춘다.
+   세는 일(현황 · 추리기 · 세례교인 · 고르는 목록)에는 연도를 뗀 신급(faithKind)을 쓴다 */
+const normFaith = v => { const s = String(v || '').trim(), m = /^([^\d(（]+?)\s*[(（]?\s*((?:19|20)\d{2})(?:\s*년|\s*[-./]\s*\d{1,2}(?:\s*[-./]\s*\d{1,2})?\.?)?\s*[)）]?$/.exec(s); return m ? `${m[1].trim()}(${m[2]})` : s; };
+const faithKind = v => String(v || '').replace(/\s*[(（].*$/, '').trim(), faithYear = v => (/[(（]\s*((?:19|20)\d{2})/.exec(String(v || '')) || [])[1] || '';
+const withYear = (faith, date) => { const f = normFaith(faith), y = (/^(?:19|20)\d{2}/.exec(String(date || '')) || [])[0]; return f && y && !faithYear(f) ? `${faithKind(f)}(${y})` : f; };   // 연도가 없는 신급에 그 날짜의 연도를 붙인다
+const isBap = p => BAPTIZED.includes(faithKind(p.faith));
 const HOUSING = ['자가', '전세', '월세', '사택'], RELIGIONS = ['기독교', '천주교', '불교', '무교'];
 let DB = null;
 let IDX = { fam: new Map(), house: new Map(), person: new Map(), vis: new Map() };

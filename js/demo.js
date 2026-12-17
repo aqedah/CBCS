@@ -15,7 +15,8 @@ function makeDemo() {
   const MOK = ['믿음 목장', '소망 목장', '사랑 목장', '은혜 목장'], CELLS = ['다윗 목장', '요셉 목장', '에스더 목장'], KID = ['사랑반', '기쁨반', '소망반'], TEEN = ['중1', '중2', '중3', '고1', '고2', '고3'];
   let no = 0;
   const house = () => { const h = { id: uid(), address: addr(), tel: chance(.2) ? `02-000-${pad(int(0, 9999), 4)}` : '', housing: pick(['자가', '자가', '전세', '월세']), updated: now, mok: pick(MOK), cell: `${int(1, 3)}셀` }; db.houses.push(h); return h; };
-  const add = (h, o) => { const p = Object.assign(P0(), o); p.hid = h.id; p.ord = db.people.filter(x => x.hid === h.id).length; db.people.push(p); return p; };
+  const add = (h, o) => { const p = Object.assign(P0(), o), bm = /(?:^| \/ )세례 (\d{4})$/.exec(p.note); if (bm && p.faith === '세례') { p.faith = `세례(${bm[1]})`; p.note = p.note.slice(0, bm.index); }   // 세례 연도는 신급 칸에
+    p.hid = h.id; p.ord = db.people.filter(x => x.hid === h.id).length; db.people.push(p); return p; };
   const grown = (h, sur, sex, age, rel, o = {}) => {
     const by = Y - age, reg = int(Math.max(by + 16, 1978), Y), bap = chance(.88), own = chance(.6);
     const office = age >= 62 ? (sex === '남' ? pick(['장로', '안수집사', '집사']) : pick(['권사', '권사', '집사'])) : age >= 36 ? pick(['집사', '집사', '성도']) : '성도';
@@ -30,12 +31,12 @@ function makeDemo() {
     const dept = age <= 6 ? '영유치부' : age <= 12 ? '초등부' : age <= 18 ? '중고등부' : '청년부';
     const group = age <= 6 ? pick(KID) : age <= 12 ? `${age - 6}학년` : age <= 18 ? TEEN[age - 13] : pick(CELLS);
     const faith = age < 14 ? (chance(.6) ? '유아세례' : '') : age < 17 ? pick(['유아세례', '유아세례', '입교', '']) : pick(['세례', '입교', '세례', '']);
-    return add(h, Object.assign({ rel: sex === '남' ? '아들' : '딸', name: sur + given(), sex, birth: date(by), phone: age >= 12 ? phone() : '', dept, group, faith,
+    return add(h, Object.assign({ rel: sex === '남' ? '아들' : '딸', name: sur + given(), sex, birth: date(by), phone: age >= 12 ? phone() : '', dept, group, faith: faith ? `${faith}(${Math.min(Y, faith === '유아세례' ? by + 1 : by + 15)})` : '',
       job: age >= 7 && age <= 18 ? pick(['새봄', '한빛', '푸른']) + (age <= 12 ? '초등학교' : age <= 15 ? '중학교' : '고등학교') : age > 18 ? pick(['대학생', '회사원', '취업 준비']) : '' }, o));
   };
   for (let i = 0; i < 34; i++) {            // 부부와 자녀
     const h = house(), sur = pick(SUR), age = int(31, 58), dad = grown(h, sur, '남', age, '세대주'), mom = grown(h, pick(SUR), '여', age - int(0, 5), '배우자');
-    if (i % 9 === 4) { Object.assign(dad, { status: '비교인', religion: pick(['무교', '불교']), rel: '배우자', no: '', made: '', dept: '', parish: '', group: '', office: '', service: '', faith: '', career: '', guide: '' }); mom.rel = '세대주'; }
+    if (i % 9 === 4) { Object.assign(dad, { status: '비교인', religion: pick(['무교', '불교']), rel: '배우자', no: '', made: '', dept: '', parish: '', group: '', office: '', service: '', faith: '', career: '', note: '', guide: '' }); mom.rel = '세대주'; }
     const kids = int(0, 3); let ka = age - int(26, 32); for (let k = 0; k < kids && ka >= 0; k++) { child(h, sur, ka); ka -= int(2, 4); }
   }
   for (let i = 0; i < 12; i++) {            // 어르신 가정

@@ -204,7 +204,7 @@ function buildHwp(docs, pick) {
     if (M) { add(Object.assign(kinP(M), { rel: F ? '배우자' : '세대주', sex: '여' })); nPar++; }
     /* 학생 */
     g.forEach(s => {
-      const p = add({ name: s.name, sex: s.sex, birth: s.birth, phone: s.phone, hobby: s.hobby, job: s.school, faith: s.faith, note: s.memo, rel: s.sex === '여' ? '딸' : s.sex === '남' ? '아들' : '자녀', status: '재적', dept: s.dept });
+      const p = add({ name: s.name, sex: s.sex, birth: s.birth, phone: s.phone, hobby: s.hobby, job: s.school, faith: normFaith(s.faith), note: s.memo, rel: s.sex === '여' ? '딸' : s.sex === '남' ? '아들' : '자녀', status: '재적', dept: s.dept });
       if (!p.dept) p.dept = guessDept(p, mem, false) || '';
       if (s.img) photos.set(p.id, s.img);
     });

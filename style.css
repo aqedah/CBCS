@@ -270,6 +270,11 @@ td{padding:1px 2px;border-bottom:1px solid var(--line-soft);height:36px;vertical
 .fam td{vertical-align:middle;padding:0}
 .fam td.c{text-align:center}
 .fam .f{padding:5px 5px;font-size:13px;font-variant-numeric:tabular-nums;border-radius:0;height:34px}
+/* 신급 칸에는 "유아세례(2015)"처럼 연도까지 적는다 — 칸 너비는 그대로 두고 글자 사이를 조금 좁힌다 */
+.kv .f.fy{letter-spacing:-.03em;padding-right:2px}
+.kv .f.fy.long{font-size:13px;padding-left:5px;padding-right:0}
+.fam .f.fy{letter-spacing:-.03em;padding-left:4px;padding-right:1px}
+.fam .f.fy.long{font-size:11.5px}
 .card.edit .fam .f{border-color:transparent;background:#fffef4}
 .card.edit .fam .f:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--accent)}
 .card.ro .fam tr[data-mid]{cursor:pointer}

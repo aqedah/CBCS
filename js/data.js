@@ -18,7 +18,7 @@ function renderData() {
       <div class="row"><label class="btn">청지기 파일 고르기<input type="file" id="d-cc4" multiple hidden></label></div><div id="pv-cc4"></div></div>
     <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
-    <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>수상경력 칸에 들어가 있는 세례 · 전 교회 기록</b>을 기타 칸으로 옮기기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
+    <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기(기타 · 수상경력 칸에 들어가 있는 것). 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
       <div class="row"><button class="btn" data-act="d-tidy">손볼 것 찾기</button></div><div id="pv-tidy"></div></div>
     <div class="panel"><h2>모두 지우기</h2><p>교적부를 통째로 비웁니다. 되돌릴 수 없으니 먼저 백업을 받으세요.</p>
       <div class="row"><button class="btn danger" data-act="d-wipe">모두 지우기</button></div></div>
@@ -75,9 +75,9 @@ function upgradeV1(o) {
   db.houses = (o.houses || []).map(h => ({ id: h.id, address: h.address || '', tel: h.tel || '', housing: h.housing || '', updated: h.updated || nowISO() }));
   db.people = (o.people || []).map(p => Object.assign(P0(), {
     id: p.id, hid: p.hid, ord: p.ord || 0, rel: p.rel || '', name: p.name || '', hanja: p.hanja || '', sex: p.sex || '', birth: p.birth || '', lunar: !!p.lunar, phone: p.phone || '', email: p.email || '', dept: p.dept || '', parish: p.parish || '', group: p.group || '',
-    faith: p.faith || '', office: p.office || '', service: p.service || '', job: p.job || '', jobTel: p.jobTel || '', hobby: p.hobby || '', edu: p.edu || '', guide: p.guide || '', religion: p.religion || '', made: p.regDate || '',
+    faith: BAPTIZED.includes(faithKind(p.faith)) ? withYear(p.faith, p.bapDate) : normFaith(p.faith), office: p.office || '', service: p.service || '', job: p.job || '', jobTel: p.jobTel || '', hobby: p.hobby || '', edu: p.edu || '', guide: p.guide || '', religion: p.religion || '', made: p.regDate || '',
     career: '',   // 수상경력(첫 시제품에는 없던 칸). 시제품의 신앙 기록은 기타 칸으로
-    status: STATUSES.includes(p.status) ? p.status : '재적', statusDate: p.statusDate || '', statusNote: p.statusNote || '', note: join([p.note, p.married && '결혼: ' + p.married + (p.wedDate ? ' ' + p.wedDate : ''), p.guardian && '보호자 ' + p.guardian, p.career, p.regKind && p.regKind + ' 등록', p.prevChurch && '전 교회 ' + p.prevChurch, (p.bapDate || p.bapChurch || p.bapBy) && '세례 ' + [p.bapDate, p.bapChurch, p.bapBy].filter(Boolean).join(' '), p.officeDate && (p.office || '직분') + ' ' + p.officeDate]),
+    status: STATUSES.includes(p.status) ? p.status : '재적', statusDate: p.statusDate || '', statusNote: p.statusNote || '', note: join([p.note, p.married && '결혼: ' + p.married + (p.wedDate ? ' ' + p.wedDate : ''), p.guardian && '보호자 ' + p.guardian, p.career, p.regKind && p.regKind + ' 등록', p.prevChurch && '전 교회 ' + p.prevChurch, (p.bapChurch || p.bapBy || (p.bapDate && !BAPTIZED.includes(faithKind(p.faith)))) && '세례 ' + [p.bapDate, p.bapChurch, p.bapBy].filter(Boolean).join(' '), p.officeDate && (p.office || '직분') + ' ' + p.officeDate]),
   }));
   (o.houses || []).forEach(h => { const f = db.people.filter(p => p.hid === h.id).sort((a, b) => a.ord - b.ord), head = f.find(p => p.rel === '세대주') || f[0]; if (!head) return; if (h.no) head.no = String(h.no); if (h.made && !head.made) head.made = h.made; if (h.note) head.note = join([head.note, h.note]); });
   db.visits = (o.visits || []).map(v => ({ id: v.id, hid: v.hid, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: [v.kind && '[' + v.kind + ']', v.text].filter(Boolean).join(' '), pray: v.pray || '' }));
@@ -214,6 +214,7 @@ function applyBundle(b, trace) {
     if (!hadBirth && e.birth) e.lunar = !!p.lunar;   // 생년월일을 채웠으면 음 · 양도 함께
     if (p.no && !e.no && !usedNo.has(noKey(p.no))) { e.no = p.no; usedNo.add(noKey(p.no)); ch = true; }
     if (p.birth && e.birth && p.birth.length > e.birth.length && p.birth.startsWith(e.birth)) { e.birth = p.birth; ch = true; }
+    if (e.faith && !faithYear(e.faith) && faithYear(p.faith) && faithKind(e.faith) === faithKind(p.faith)) { e.faith = p.faith; ch = true; }   // 같은 신급인데 연도가 없었으면 연도를 채운다
     if (e.status === '비교인' && p.status === '재적') { e.status = '재적'; ch = true; }   // 가족 줄로만 적혀 있던 사람(비교인)이 명단에 교인으로 들어오면 재적으로
     if ((b.addNote || many.get(e) > 1) && p.note && e.note) { const t = tidyNote(e.note + ' / ' + p.note); if (t !== e.note) { e.note = t; ch = true; } }   // 기타는 없는 내용만 덧붙인다(상담내용 · 둘째 줄의 메모가 사라지지 않게)
     ids.set(p.id, e.id); x.ch[i] = ch; if (ch) { filled.add(e.id); touch(e.hid); }
@@ -287,7 +288,7 @@ function applyBundle(b, trace) {
   twins.forEach((t, id) => { ids.set(id, ids.get(t.own.id)); if (trace) trace.set(id, { how: 'twin', house: t.house }); });
   res.filled = filled.size;   // 빈 칸을 채운 "사람" 수(채운 횟수가 아니라, 가정만 옮긴 사람도 아니다)
   if (trace) asks.forEach((a, id) => { const t = trace.get(id) || {}; t.ask = a; trace.set(id, t); });
-  [['depts', 'dept'], ['offices', 'office'], ['faiths', 'faith']].forEach(([lk, pk]) => { new Set(DB.people.map(p => p[pk]).filter(Boolean)).forEach(v => { if (!DB.lists[lk].includes(v)) DB.lists[lk].push(v); }); });
+  [['depts', 'dept'], ['offices', 'office'], ['faiths', 'faith']].forEach(([lk, pk]) => { new Set(DB.people.map(p => (pk === 'faith' ? faithKind(p.faith) : p[pk])).filter(Boolean)).forEach(v => { if (!DB.lists[lk].includes(v)) DB.lists[lk].push(v); }); });
   return res;
 }
 /* 미리 보기는 실제로 가져올 때와 똑같은 계산을 교적부의 사본에 해 본 결과다 — 미리 보기와 저장한 결과가 달라지지 않게 */
@@ -344,9 +345,17 @@ function previewBundle(sel, b) {
 /* 이미 들어와 있는 카드 가운데, 지금 새로 가져오면 다르게 들어갈 사람(가져올 때와 같은 기준):
    left = 결혼 · 직분 · 졸업 · 진급으로 부서를 떠났는데 제적 → 지금 소속의 재적 / out = "타 교회"로 떠났는데 제적 → 이명 / adult = 청년부 재적인데 기혼이거나 집사 임명을 받음 → 장년부 */
 const leftKind = p => /^(결혼|직분|졸업|상급 부서 진급)(?: · (.*))?$/.exec(p.statusNote || '');
-/* 종이 카드의 그 칸은 "수상경력"이다. 예전에는 "신앙경력"으로 알고 가져올 때 세례 · 학습 · 전 교회 · 등록 · 이명 기록을 그 칸에 넣었다 → 그런 토막만 기타 칸으로 옮긴다(그 밖의 글은 수상경력에 그대로) */
+/* 예전에 가져올 때 수상경력 칸(그때는 "신앙경력"으로 잘못 알았다)이나 기타 칸에 넣은 신앙 기록을 제자리로:
+   · "세례 2019" · "세례 2019-04-06"처럼 날짜뿐인 토막이 그 사람의 신급과 같은 것이고 신급 칸에 연도가 없으면 → 신급 칸에 "세례(2019)"로 적고 그 토막은 지운다.
+   · 수상경력 칸의 그 밖의 신앙 기록(전 교회 · 등록 · 이명 · 교회나 집례자가 붙은 세례 기록 · 다른 신급의 날짜)은 기타 칸으로 옮긴다. 수상경력으로 적은 글은 그대로 둔다 */
 const faithTok = t => /^(세례|입교|유아세례|학습)(\s|$)|^전 교회\s|\s등록$|에서 이명$|^(목사|장로|권사|안수집사|집사|직분)\s\d{4}/.test(t);
-const careerMove = p => { const ts = String(p.career || '').split(' / ').map(t => t.trim()).filter(Boolean), mv = ts.filter(faithTok); return mv.length ? { career: ts.filter(t => !faithTok(t)).join(' / '), note: tidyNote([p.note, ...mv].filter(Boolean).join(' / ')) } : null; };
+const faithMove = p => {
+  const sp = v => String(v || '').split(' / ').map(t => t.trim()).filter(Boolean), kind = faithKind(p.faith); let faith = p.faith, hit = false;
+  const eat = t => { const m = /^(세례|입교|유아세례|학습)\s+((?:19|20)\d{2})(?:-\d{2}(?:-\d{2})?)?$/.exec(t); if (!m || !kind || faithYear(faith) || !(m[1] === kind || (m[1] === '세례' && kind === '입교'))) return false; faith = `${kind}(${m[2]})`; hit = true; return true; };
+  const keep = [], toNote = []; sp(p.career).forEach(t => { if (!eat(t)) (faithTok(t) ? toNote : keep).push(t); });
+  const note = sp(p.note).filter(t => !eat(t));
+  return hit || toNote.length ? { faith, career: keep.join(' / '), note: tidyNote([...note, ...toNote].join(' / ')) } : null;
+};
 /* 혼인한(했던) 분으로 보는 까닭: 기타 칸의 표시, 또는 가족사항(배우자로 적혀 있거나 세대주인데 배우자 · 자녀가 있음) — 새로 가져올 때와 같은 기준(seemsMarried) */
 const wedWhy = p => (marriedNote(p) ? '기혼' : seemsMarried(p, famOf(p.hid)) ? '가족사항에 배우자 · 자녀' : '');
 function tidyFixes() {
@@ -391,9 +400,9 @@ function buildCBCS(studs) {
     if (!h.address && s.address) h.address = s.address;
     const parents = [s.father && '부: ' + s.father, s.mother && '모: ' + s.mother].filter(Boolean).join(' / ');
     const p = P0(); p.hid = h.id; p.name = cleanName(s.name); p.sex = s.sex || ''; p.birth = normDate(s.birth); p.phone = normPhone(s.phone); p.dept = DN[x.d] || ''; p.group = s.classId || '';
-    p.faith = ['모름', '미정'].includes(s.faith) ? '' : (s.faith || ''); p.job = s.school || '';
+    p.faith = withYear(['모름', '미정'].includes(s.faith) ? '' : s.faith, s.faithYear); p.job = s.school || '';   // 신급 칸에 "세례(2019)"로
     p.made = normDate(s.churchJoin || s.joinDate || '', true); p.guide = s.evangelist || ''; p.office = s.churchRole || '';
-    p.note = [s.note, parents, s.guardianPhone && `보호자 ${normPhone(s.guardianPhone)}${s.guardianRel ? ' (' + s.guardianRel + ')' : ''}`, s.married === true && '기혼', p.faith && s.faithYear && `${p.faith} ${s.faithYear}`].filter(Boolean).join(' / ');
+    p.note = [s.note, parents, s.guardianPhone && `보호자 ${normPhone(s.guardianPhone)}${s.guardianRel ? ' (' + s.guardianRel + ')' : ''}`, s.married === true && '기혼'].filter(Boolean).join(' / ');
     const a = ageOf(p.birth); p.rel = (a !== '' && a < 20) || parents ? (s.sex === '남' ? '아들' : s.sex === '여' ? '딸' : '') : '세대주';
     if (s.status === 'left') leftToChurch(p, s.leftKind || '', s.leftReason || '', normDate(s.leftDate || '', true));   // 결혼 · 직분 · 진급으로 부서를 떠난 분은 제적이 아니다
     else if (p.dept === '청년부' && (s.married === true || isDeacon(p.office))) { p.dept = ADULT; p.group = ''; p.note = tidyNote([p.note, `청년부 명단에서 옴(${[s.married === true ? '기혼' : p.office, s.classId && '팸 ' + s.classId].filter(Boolean).join(', ')})`].filter(Boolean).join(' / ')); }   // 혼인했거나 집사 임명을 받은 분은 장년부
@@ -495,8 +504,11 @@ function buildSheet(aoa) {
     const headN = cleanName(get(r, 'head')), self = /^(본인|세대주)$/.test(p.rel) || (!p.rel && !!headN && headN === name); if (self) p.rel = '세대주';
     const rite = date1(get(r, 'x_bap')), bap = [rite, get(r, 'x_bapCh'), get(r, 'x_bapBy')].filter(Boolean).join(' ');
     const riteName = riteCol ? (/입교/.test(p.faith) ? '입교' : /유아/.test(p.faith) ? '유아세례' : /학습/.test(p.faith) ? '학습' : '세례') : '세례';
-    p.career = get(r, 'career');   // 수상경력. 세례 · 전 교회 · 등록 구분 · 신앙경력 칸은 카드에 자리가 없으므로 기타 칸으로
-    const faithNote = [get(r, 'x_faith'), get(r, 'x_regKind') && get(r, 'x_regKind') + ' 등록', get(r, 'x_prev') && '전 교회 ' + get(r, 'x_prev'), bap && riteName + ' ' + bap];
+    p.career = get(r, 'career');   // 수상경력
+    /* 집례일은 그 신급의 날짜다 → 신급 칸에 "세례(1980)"처럼 연도로 적는다. 신급이 비었거나 다른 신급의 날짜이거나 교회 · 집례자가 함께 적혀 있으면 기타 칸에도 남긴다.
+       전 교회 · 등록 구분 · "신앙경력" 칸은 카드에 자리가 없으므로 기타 칸으로 */
+    p.faith = normFaith(p.faith); const fits = !!rite && !!p.faith && (faithKind(p.faith) === riteName || (riteName === '세례' && faithKind(p.faith) === '입교')); if (fits) p.faith = withYear(p.faith, rite);
+    const faithNote = [get(r, 'x_faith'), get(r, 'x_regKind') && get(r, 'x_regKind') + ' 등록', get(r, 'x_prev') && '전 교회 ' + get(r, 'x_prev'), bap && (!fits || get(r, 'x_bapCh') || get(r, 'x_bapBy')) && riteName + ' ' + bap];
     const dad = nameTel(get(r, 'x_dad')), mom = nameTel(get(r, 'x_mom')), sp = { name: cleanName(get(r, 'x_sp')), tel: tel0(get(r, 'x_spTel')), office: get(r, 'x_spOffice'), kind: get(r, 'x_spKind') };
     p.note = join([get(r, 'note'), /윤/.test(lun) && '윤달', mob.length > 1 && '다른 번호 ' + mob.slice(1).join(', '), get(r, 'x_married') && '결혼: ' + get(r, 'x_married'), get(r, 'x_guard') && '보호자 ' + tel0(get(r, 'x_guard')), get(r, 'x_fam') && '가족관계: ' + get(r, 'x_fam'), ...faithNote]);
     if (mob.length > 1) extraTel.push(name);
@@ -686,7 +698,9 @@ function buildCC4(T) {
     const org = r.GIGOAN || '', hit = DEPT.find(([re]) => re.test(org));
     if (hit) { p.dept = hit[1]; if (hit[1] === '장년부' && org !== '장년부') p.service = [org, p.service].filter(Boolean).join(', '); } else if (org) p.dept = org; else needDept.push([p, !!(wed || r.BAI || /기혼|사별|이혼|재혼/.test(r.WEDD || ''))]);   // 가족이 다 모인 뒤에 정한다
     const bap = [bapDate, r.S_CH, r.SMAN].filter(Boolean).join(' '), study = [cc4Date(r.SDAY2), r.S_CH2, r.SMAN2].filter(Boolean).join(' ');
-    p.note = join([r.M1, (r.WEDD || wed) && '결혼: ' + [r.WEDD, wed].filter(Boolean).join(' '), r.XX_CH && '사유: ' + r.XX_CH, r.DOQGI && '미등록: ' + r.DOQGI, r.BAI && '배우자 ' + r.BAI, ...['SIN04', 'SIN05', 'SIN06', 'SIN07'].map(x => r[x]), r.D_MEMO && r.D_MEMO + ' 등록', r.JCH && '전 교회 ' + r.JCH, study && '학습 ' + study, bap && '세례 ' + bap]);
+    /* 세례일 · 학습일은 지금 신급의 것이면 신급 칸에 연도로("세례(1980)"). 교회 · 집례자가 함께 있거나 다른 신급의 날짜이면 기타에도 남긴다 */
+    const fitB = !!bapDate && BAPTIZED.includes(faithKind(p.faith)), fitS = !fitB && !!cc4Date(r.SDAY2) && faithKind(p.faith) === '학습'; p.faith = withYear(p.faith, fitB ? bapDate : fitS ? cc4Date(r.SDAY2) : '');
+    p.note = join([r.M1, (r.WEDD || wed) && '결혼: ' + [r.WEDD, wed].filter(Boolean).join(' '), r.XX_CH && '사유: ' + r.XX_CH, r.DOQGI && '미등록: ' + r.DOQGI, r.BAI && '배우자 ' + r.BAI, ...['SIN04', 'SIN05', 'SIN06', 'SIN07'].map(x => r[x]), r.D_MEMO && r.D_MEMO + ' 등록', r.JCH && '전 교회 ' + r.JCH, study && (!fitS || r.S_CH2 || r.SMAN2) && '학습 ' + study, bap && (!fitB || r.S_CH || r.SMAN) && '세례 ' + bap]);
     if (arch) { p.status = '제적'; p.statusNote = '청지기 삭제 보관함'; }
     people.push(schoolUnit(p));
   });
@@ -735,12 +749,12 @@ Object.assign(ACT, {
   'd-cands': () => drawCands(),
   /* 가져온 자료 다듬기: 찾아서 보여 주고(d-tidy), 누르면 고친다(d-tidy-note · d-tidy-left) */
   'd-tidy': () => {
-    const notes = DB.people.filter(p => p.note && tidyNote(p.note) !== p.note), fix = tidyFixes(), car = DB.people.filter(careerMove);
+    const notes = DB.people.filter(p => p.note && tidyNote(p.note) !== p.note), fix = tidyFixes(), car = DB.people.filter(faithMove);
     const eg = notes.slice(0, 5).map(p => `<li><b>${esc(p.name)}</b> — ${esc(p.note)} → <b>${esc(tidyNote(p.note)) || '(비움)'}</b></li>`).join('');
     $('#pv-tidy').innerHTML = `<div class="pv">${notes.length ? `<b>기타 칸에 되풀이된 내용이 있는 카드 ${notes.length}장</b><ul>${eg}${notes.length > 5 ? `<li>… 그 밖에 ${notes.length - 5}장</li>` : ''}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-note">기타 칸 정리하기 (${notes.length}장)</button></div>` : '기타 칸에 되풀이된 내용은 없습니다.'}</div>
-      <div class="pv">${fix.length ? `<b>소속 · 상태를 바로잡을 분 ${fix.length}명</b> — 지금 새로 가져오면 이렇게 들어갑니다: 결혼 · 직분으로 떠난 분은 장년부 재적, 졸업 · 진급은 윗부서 재적, 타 교회는 이명, 청년부에 있는 기혼(기타 칸의 표시나 가족사항의 배우자 · 자녀) · 집사는 장년부. 떠난 날과 까닭은 기타 칸에 남깁니다. 그대로 둘 분은 표시를 끄세요.<ul class="fixes">${fix.map(x => `<li><label><input type="checkbox" data-fix="${x.p.id}" checked> <b>${esc(x.p.name)}</b> ${esc(x.was)} → <b>${esc(x.to)}</b></label></li>`).join('')}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-left">소속 · 상태 바로잡기</button></div>` : '소속 · 상태를 바로잡을 분은 없습니다.'}</div>${car.length ? `<div class="pv"><b>수상경력 칸에 세례 · 전 교회 기록이 들어 있는 카드 ${car.length}장</b> — 종이 카드의 이 칸은 "수상경력"입니다. 예전에 가져올 때 이 칸에 넣은 세례 · 학습 · 전 교회 · 등록 기록을 기타 칸으로 옮깁니다(그 밖의 글은 그대로 둡니다).<ul>${car.slice(0, 5).map(p => `<li><b>${esc(p.name)}</b> — ${esc(p.career)} → 기타: <b>${esc(careerMove(p).note)}</b></li>`).join('')}${car.length > 5 ? `<li>… 그 밖에 ${car.length - 5}장</li>` : ''}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-career">기타 칸으로 옮기기 (${car.length}장)</button></div></div>` : ''}`;
+      <div class="pv">${fix.length ? `<b>소속 · 상태를 바로잡을 분 ${fix.length}명</b> — 지금 새로 가져오면 이렇게 들어갑니다: 결혼 · 직분으로 떠난 분은 장년부 재적, 졸업 · 진급은 윗부서 재적, 타 교회는 이명, 청년부에 있는 기혼(기타 칸의 표시나 가족사항의 배우자 · 자녀) · 집사는 장년부. 떠난 날과 까닭은 기타 칸에 남깁니다. 그대로 둘 분은 표시를 끄세요.<ul class="fixes">${fix.map(x => `<li><label><input type="checkbox" data-fix="${x.p.id}" checked> <b>${esc(x.p.name)}</b> ${esc(x.was)} → <b>${esc(x.to)}</b></label></li>`).join('')}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-left">소속 · 상태 바로잡기</button></div>` : '소속 · 상태를 바로잡을 분은 없습니다.'}</div>${car.length ? `<div class="pv"><b>신급 칸에 연도를 옮겨 적을 카드 ${car.length}장</b> — 예전에 가져올 때 기타 칸이나 수상경력 칸에 넣은 "세례 2019" 같은 기록을 신급 칸에 <b>세례(2019)</b>로 적습니다. 수상경력 칸에 들어가 있는 전 교회 · 등록 기록은 기타 칸으로 옮깁니다(수상경력으로 적은 글은 그대로 둡니다).<ul>${car.slice(0, 5).map(p => { const m = faithMove(p); return `<li><b>${esc(p.name)}</b> — ${m.faith !== p.faith ? `신급: ${esc(p.faith)} → <b>${esc(m.faith)}</b>` : ''}${m.faith !== p.faith && m.career !== p.career ? ', ' : ''}${m.career !== p.career ? `수상경력: ${esc(p.career)} → <b>${esc(m.career) || '(비움)'}</b>, 기타: <b>${esc(m.note)}</b>` : ''}</li>`; }).join('')}${car.length > 5 ? `<li>… 그 밖에 ${car.length - 5}장</li>` : ''}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-faith">옮겨 적기 (${car.length}장)</button></div></div>` : ''}`;
   },
-  'd-tidy-career': async () => { let n = 0; DB.people.forEach(p => { const m = careerMove(p); if (m) { p.career = m.career; p.note = m.note; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`${n}장의 세례 · 전 교회 기록을 기타 칸으로 옮겼습니다.`); },
+  'd-tidy-faith': async () => { let n = 0; DB.people.forEach(p => { const m = faithMove(p); if (m) { p.faith = m.faith; p.career = m.career; p.note = m.note; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`${n}장을 옮겨 적었습니다.`); },
   'd-tidy-note': async () => { let n = 0; DB.people.forEach(p => { const t = tidyNote(p.note); if (p.note && t !== p.note) { p.note = t; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`기타 칸 ${n}장을 정리했습니다.`); },
   'd-tidy-left': async () => { const on = new Set($$('#pv-tidy [data-fix]').filter(c => c.checked).map(c => c.dataset.fix)), L = tidyFixes().filter(x => on.has(x.p.id)); if (!L.length) return toast('바로잡을 분을 고르세요.', 'bad'); L.forEach(tidyFix); const ok = await commit(); renderData(); if (ok) toast(`${L.length}명의 소속 · 상태를 바로잡았습니다.`); },
   'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); mergeHouses(x.to, x.from); drawCands(); toast('합쳤습니다.'); },
