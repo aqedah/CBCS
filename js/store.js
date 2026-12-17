@@ -15,7 +15,7 @@ const ROOT = 'member';   // 서버에서 교적부가 놓인 자리(member/main/
 let ME = { id: 'demo', all: true, dept: '', label: '체험' };
 const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) return { id, all: !!r.all, dept: r.all ? '' : r.dept || '', label: r.all ? '전체' : r.dept || id }; } return null; };
 
-const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; return o; };
+const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; if (Array.isArray(p.links) && p.links.length) o.links = p.links.slice(-12); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => ({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' });
 const houseDoc = hid => {
   const h = IDX.house.get(hid), f = famOf(hid);

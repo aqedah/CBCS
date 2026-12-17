@@ -90,5 +90,28 @@ async () => {
   /* 90 — 같은 학생이 한 묶음에 두 번(같은 명단의 원본과 수정본을 함께 고름): 한 사람으로 */
   { const mk = () => fam('가상시 배움로 901', [{ name: '칠학부', rel: '세대주', sex: '남' }, { name: '칠학생', rel: '아들', sex: '남', birth: '2014-04-04', phone: T + '9001', dept: '초등부' }, { name: '칠학생', rel: '아들', sex: '남', birth: '2014-04-04', phone: T + '9001', dept: '초등부', note: '수정본' }]);
     const b = mk(), d = dryRun(b), r = applyBundle(mk()); R.v90 = [one('칠학생').length, r.people, d.trace.get(b.people[2].id).how, one('칠학생')[0].note]; }
+
+  /* ── 8차 바깥 검토(요약으로 받은 것) ── */
+  /* 98 — 오래된 명단(주소를 카드에 넣지 않고 근거로만 씀)에서도, 이름 · 생년월일이 같은 세대주 두 집(배우자가 다름)을 한 집으로 합치지 않는다. 다시 가져와도 그대로 */
+  const lite = (addr, rows) => { const b = fam('', rows); b.houses[0]._addr = addr; return b; };
+  const two98 = () => join(lite('가상시 배움로 981', [{ name: '팔한부', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }, { name: '팔한모', rel: '배우자', sex: '여', dept: '장년부' }]), lite('가상시 배움로 982', [{ name: '팔한부', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }, { name: '팔딴모', rel: '배우자', sex: '여', dept: '장년부' }]));
+  applyBundle(two98()); R.v98 = [homes(/^팔(한부|한모|딴모)$/), who(/^팔(한부|한모|딴모)$/).length, DB.houses.some(h => '_addr' in h)];
+  { const r2 = applyBundle(two98()); R.v98again = [r2.people, r2.houses, homes(/^팔(한부|한모|딴모)$/), who(/^팔(한부|한모|딴모)$/).length]; }
+
+  /* 103 — 사람이 켠 줄의 표시는 그 가정의 줄에만 통한다: 다른 가정의 같은 이름 자녀(생년월일 · 전화 없음)에게 메모가 들어가지 않는다 */
+  applyBundle(fam('', [{ name: '팔가장', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }, { name: '팔민수', rel: '아들', sex: '남', dept: '초등부' }]));
+  applyBundle(fam('', [{ name: '팔나장', rel: '세대주', sex: '남', birth: '1961-01-01', dept: '장년부' }, { name: '팔민수', rel: '아들', sex: '남', dept: '초등부' }]));
+  { const kid = head => DB.people.find(p => p.name === '팔민수' && p.hid === one(head)[0].hid);
+    const a = fam('', [{ name: '팔가장', rel: '세대주', sex: '남', birth: '1960-01-01' }, { name: '팔민수', rel: '아들', sex: '남', note: '가집메모' }]); a.fix = new Map([[a.people[1].id, { eid: kid('팔가장').id, on: true, why: '' }]]); applyBundle(a);
+    applyBundle(fam('', [{ name: '팔나장', rel: '세대주', sex: '남', birth: '1961-01-01' }, { name: '팔민수', rel: '아들', sex: '남', note: '나집메모' }]));
+    R.v103 = [kid('팔가장').note, kid('팔나장').note, one('팔민수').length, (kid('팔가장').links || []).length]; }
+
+  /* 104 — 그 표시는 서버에 올리는 사람 문서에도 들어간다(없으면 칸을 만들지 않는다) */
+  R.v104 = [personDoc(Object.assign(P0(), { name: '팔표시', links: ['a1', 'b2'] })).links, 'links' in personDoc(Object.assign(P0(), { name: '팔없음' }))];
+
+  /* 126 — 조부모와 사는 진짜 손녀(세대주와 마흔 살 넘게 차이)는 "딸로 바꾸기"에 나오지 않는다. 세대주의 생년월일을 모르면 나오되 꺼 둔 채로 */
+  applyBundle(fam('', [{ name: '팔조모', rel: '세대주', sex: '여', birth: '1950-01-01', dept: '장년부' }, { name: '팔이모', rel: '딸', sex: '여', birth: '1995-01-01', dept: '청년부' }, { name: '팔진손', rel: '손녀', sex: '여', birth: '2005-01-01', dept: '청년부' }]));
+  applyBundle(fam('', [{ name: '팔할매', rel: '세대주', sex: '여', dept: '장년부' }, { name: '팔언니', rel: '딸', sex: '여', birth: '2006-06-18', dept: '청년부' }, { name: '팔동생', rel: '손녀', sex: '여', birth: '2008-04-27', dept: '중고등부' }]));
+  reindex(); R.v126 = tidyFixes().filter(x => x.kind === 'rel' && /^팔/.test(x.p.name)).map(x => x.p.name);
   return R;
 }

@@ -173,6 +173,13 @@ function buildHwp(docs, pick) {
     if (r.noPic) notes.push(`${doc.name || '파일'}: 읽지 못한 사진 ${r.noPic}장(jpg · png · gif · bmp만 읽습니다).`);
     if (r.students.length && !d) notes.push(`${doc.name || '파일'}: 제목에서 부서를 알 수 없어 나이로 소속을 정했습니다. 위에서 부서를 고르면 그 부서로 넣습니다.`);
   });
+  /* 같은 학생이 두 번(같은 명단의 원본과 수정본을 함께 고른 경우): 이름 · 생년월일(적힌 대로) · 성별이 같고 전화 · 주소가 어긋나지 않으면 한 번으로 본다.
+     빈 칸은 서로 채우고 가족 줄은 합치며, 사진은 먼저 나온 것 한 장만 쓴다. 부모를 적지 않은 학생 · 생년월일이 연도뿐인 학생도 두 명이 되지 않게(8차: 발견 90 미해결) */
+  { const seen = new Map(), twice = [], okv = (x, y) => !N(x) || !N(y) || N(x) === N(y);
+    for (let i = 0; i < studs.length; i++) { const s = studs[i], k = [N(s.name), s.birth || '', s.sex || ''].join('|'), o = seen.get(k);
+      if (o && s.birth && okv(o.phone, s.phone) && okv(aK(o.address), aK(s.address))) { ['phone', 'hobby', 'school', 'faith', 'address', 'memo', 'img'].forEach(f => { if (!o[f] && s[f]) o[f] = s[f]; }); if (s.memo && o.memo !== s.memo && !String(o.memo).includes(s.memo)) o.memo = [o.memo, s.memo].filter(Boolean).join(' / '); o.fam = o.fam.concat(s.fam); twice.push(s.name); studs.splice(i--, 1); }
+      else if (!o) seen.set(k, s); }
+    if (twice.length) notes.push(`같은 학생이 두 번 들어 있어 한 번만 넣습니다(사진은 먼저 나온 것): ${[...new Set(twice)].slice(0, 12).join(', ')}${twice.length > 12 ? ' …' : ''}`); }
   /* 한 집 묶기 */
   /* 한 집인가: 부모(이름이 같고 생년월일이 어긋나지 않는 아버지나 어머니)가 같거나 서로를 형제자매로 적었고, 어긋나는 것(다른 주소 · 다른 아버지 · 다른 어머니)이 없다.
      묶음에 넣을 때는 그 묶음의 "모든" 학생과 어긋나지 않아야 한다 — 주소가 빈 학생 하나가 아버지 이름만 같은 다른 두 집을 이어 붙이지 않게.
