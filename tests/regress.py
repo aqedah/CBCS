@@ -1495,6 +1495,18 @@ def run(pw):
         back = page.locator('#pv-xls [data-go]').count()
         page.click('#d-xls-lite')
         ok('가져온 뒤에는 "오래된 명단" 표시를 바꿔도 이미 가져온 파일의 미리 보기 · 가져오기 단추가 다시 나오지 않는다', back == 0 and page.locator('#pv-xls [data-go]').count() == 0, back)
+        # 후속 검증 미해결 4: 먼저 고른 파일이 늦게 읽혀도 나중에 고른 파일의 미리 보기를 덮지 않는다
+        b2 = ev("""async () => { const X = await loadXLSX(), wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['이름', '성별', '생년월일', '신앙세대주', '세대주와의관계'], ['겹침나중', '남', '1970-01-01', '겹침나중', '본인']]), '전체'); return X.write(wb, {bookType: 'xlsx', type: 'base64'}); }""")
+        (TMP / 'late.xlsx').write_bytes(base64.b64decode(b2))
+        ev("(() => { window.__rsf = window.readSheetFile; let n = 0; window.readSheetFile = async f => { const first = !n++, r = await window.__rsf(f); if (first) await new Promise(res => setTimeout(res, 1000)); return r; }; })()")
+        page.set_input_files('#d-xls', str(TMP / 'old.xlsx'))     # 먼저 고른 파일(늦게 읽힌다)
+        page.set_input_files('#d-xls', str(TMP / 'late.xlsx'))    # 그 사이에 고른 파일
+        page.wait_for_selector('#pv-xls [data-go]')
+        seen1 = page.inner_text('#pv-xls .pv-from')
+        page.wait_for_timeout(1400)
+        seen2 = page.inner_text('#pv-xls .pv-from')
+        ev("(() => { window.readSheetFile = window.__rsf; S.data.xls = null; document.querySelector('#pv-xls').innerHTML = ''; })()")
+        ok('후속 검증 미해결 4: 파일을 읽는 사이에 다른 파일을 고르면 나중에 고른 파일의 미리 보기만 남는다 — 먼저 고른 파일이 늦게 읽혀도 덮지 않는다', seen1.startswith('late.xlsx · 사람 1줄') and seen2 == seen1, (seen1, seen2))
         a = ev("(() => { const p = DB.people.find(p => p.name === '파일하나'); return {p, tel: IDX.house.get(p.hid).tel, vis: (IDX.vis.get(p.hid) || []).map(v => v.date)}; })()")
         ok('숫자 · 날짜로 들어 있는 칸도 맞게 읽는다', [a['p']['birth'], a['p']['phone'], a['tel'], a['p']['faith'], a['p']['career'], a['p']['made'], a['vis']] == ['1960-03-05', '010-0000-1234', '02-0000-1111', '세례(1980)', '', '2015-01-02', ['2021-05-06']], a)
         with page.expect_download() as d:
@@ -2001,6 +2013,55 @@ def run(pw):
     ok('발견 146: 기타에 적힌 부모 이름의 카드가 둘 이상이면 나이로 한 사람만 남아도 권하지 않는다(하나뿐일 때만 권한다)', N['s146'] == ['넘초자식→넘초아비'], N['s146'])
     ok('발견 162: 이어 둔 아버지 카드가 서로 다른 두 장을 합칠 때 그 차이를 알리고, 남기는 카드의 아버지가 남으며 다른 쪽은 기타에 적어 둔다', N['s162'] == [[['아버지', '넘코부일(1950)', '넘코부이(1952)']], 1, '넘코부일', True], N['s162'])
     ok('발견 177 · 178: 받은 일정 가운데 날짜가 없는 줄을 센다. 체험판은 주소가 적혀 있어도 지어낸 일정만 쓴다', N['s177'] == [1, 2, ['demo', 'demo']] and N['s144'] == [True, False, False, True], (N['s177'], N['s144']))
+    section('후속 독립 검증(316ca10 기준): 정정이 먼저 · 순서를 바꿔도 같은 판정 · 한쪽 부모만 이은 단계')
+    JSV = (HERE / 'verify2.js').read_text(encoding='utf-8')
+    FV = ev(JSV[JSV.index('async () =>'):])
+    HOLD3 = '새 가정 0 · 새로 넣는 사람 0명 · 보류 3줄(이번에는 넣지 않음)'
+    q = FV['u1']
+    ok('미해결 1: 옛집을 먼저 넣고 현재 집을 따로 넣어도 한 파일일 때와 같은 판정 — ① 이름만 같고 번호를 함께 쓰면 "새 카드"(6명 · 2가정, 현재 세대주에게 옛 메모 · 아버지가 넘어가지 않는다). 다시 넣으면 0명', q[0] == [[['새 카드 만들기'], '새 가정 1 · 새로 넣는 사람 3명 · 심방 기록 1건', 6, 2], [[], 0, 6], ['형:세대주 형처:배우자 형손:아들']], q[0])
+    ok('… ② 이름 · 생일은 같은데 전화가 다르면, ③ 생일이 다르고 함께 쓰는 번호만 같으면 기본은 보류(그 가정 세 줄을 넣지 않는다). 다시 넣어도 보류', all(x == [[['이번에는 보류'], HOLD3, 3, 1], [['이번에는 보류'], 0, 3], []] for x in q[1:]), q[1:])
+    q = FV['u1on']
+    ok('… ②에서 사람이 "같은 사람"으로 켜면 그때 분가하고(옛 메모 · 아버지 카드가 따라간다) 다시 넣으면 0명', '분가해 따로 서는 가정 1' in q[0] and q[1:5] == [5, 2, 0, []] and q[5] == ['부:세대주 제:아들', '형:세대주(부=부)[동명별도성도] 형처:배우자 형손:아들'], q)
+    q = FV['u2']
+    ok('미해결 2: "다른 카드 찾기"로 이름이 다른 카드를 직접 고른 결정을 기억한다 — 같은 파일을 두 번 더 넣어도 6명 그대로이고, 고른 카드에 켜 둔 채("전에 같은 사람으로 정한 줄") 나온다. 메모는 고른 카드에만', q[0] == [6, 6, 6, ['기존 카드에 연결'], True, [0, 0], True, ''] and q[1] == [6, 6, 6, ['같은 사람 · 분가 유지'], True, [0, 0], True, ''], q)
+    ok('미해결 3: 옛집(아버지 · 그 배우자 · 아들)부터 넣어도 분가하면서 이은 부모 카드가 미리 보기에 나온다. 아버지의 지금 배우자는 어머니로 저장하지 않는다', FV['u3'] == [True, 1, '뒤라부', ''], FV['u3'])
+    q = FV['n1']; SEP = ['부:세대주 제:아들 형:아들[다른사람추가상담]', '형:세대주[동명별도성도] 형처:배우자 형손:아들']
+    ok('새 발견 1: 같은 사람으로 이어 둔 줄을 다음 파일에서 "다른 사람"으로 풀면 새 카드가 생기고(행 안내와 합계가 같다) 새 메모는 그 카드에만 — 현재 세대주에게 가지 않는다. 전에 이어 둔 표시와 아버지 카드도 물린다', all(x[:4] == [5, ['다른 사람 · 새 카드'], True, 6] and x[5] == SEP for x in q), q)
+    ok('… 그 뒤 두 번 더 넣어도 그 줄은 다시 켜져 나오지 않고 0명(6명 그대로)', all(x[4] == [0, 0, 0, 6] for x in q), [x[4] for x in q])
+    q = FV['n2']
+    ok('새 발견 2: 처음에 따로 넣어 두 장이 된 줄을 다음에 "같은 사람"으로 켜면 — 미리 보기에 따로 만들어 둔 카드가 있다고 알리고, 그 카드를 한 장으로 합친다(6명 → 5명, 부자 관계도 하나). 다시 넣으면 0명', q == [6, True, True, 5, [['같은 사람 · 분가 유지'], 0, 5], ['부:세대주 제:아들', '형:세대주(부=부)[동명별도성도] 형처:배우자 형손:아들']], q)
+    q = FV['n3']
+    ok('새 발견 3: 다듬기에서 정리한 7명 — 같은 옛 파일은 두 줄이 켜진 채 0명. 한 줄을 "다른 사람"으로 풀면 8명이고, 그 뒤 두 번 더 넣어도 그 줄은 다시 켜지지 않아 0명(7→8→9→10으로 늘지 않는다)', q[:4] == [9, 7, ['같은 사람 · 분가 유지'] * 2, 0] and q[4:7] == [[2, 1, 8], [1, 0, 8], [1, 0, 8]], q[:7])
+    ok('… 풀어 둔 뒤 옛 줄에 새 메모를 적어 넣으면 따로 둔 카드에만 들어가고, 세대주 카드의 아버지 연결은 끊긴 그대로다', q[7] == ['부:세대주 형:아들[분리뒤새메모]', '제:세대주(부=부) 제처:배우자 제손:아들', '형:세대주 형처:배우자 형손:아들'], q[7])
+    ok('새 발견 4: 정리한 뒤 옛집에서 형제 한 줄을 빼고 현재 집과 한 파일(5줄)로 넣어도 이어 둔 부모 카드로 알아본다 — 0명 · 7명 · 3가정. 2줄 · 9줄도 0명', FV['n4'] == [['같은 사람 · 분가 유지'], True, 0, 7, 0, 0, 7, 3], FV['n4'])
+    q = FV['n5']
+    ok('새 발견 5: 같은 사람으로 정한 뒤 현재 집을 이름 · 생일만 같은 다른 가정(전화 · 주소 · 배우자가 다름)으로 바꿔 넣으면 — 예전 결정은 원래 카드에만 쓰이고, 새 가정의 세대주에게 옛 메모 · 아버지가 붙지 않는다', q == [['같은 사람 · 분가 유지', '새 카드 만들기'], 3, 8, ['형:세대주 딴처:배우자 딴손:아들', '형:세대주(부=부)[동명별도성도] 형처:배우자 형손:아들']], q)
+    q = FV['n6']
+    ok('새 발견 6: 다른 아버지의 아들이 이름 · 생일까지 같아도 그분의 카드에 다른 분이 아버지로 이어져 있으면 기본은 보류 — 메모가 넘어가지 않고 아버지도 그대로', q == [['이번에는 보류'], True, 1, 8, ['형:세대주(부=부) 형처:배우자 형손:아들']], q)
+    q = FV['n7']
+    ok('새 발견 7: 손자에게 며느리만 어머니로 먼저 이어도 조부와 다른 손주가 가족 관계에 남는다(아버지는 "아버지 또는 삼촌 · 확인 필요"). 조부 쪽에서도 손주 둘, 가계도도 같다', q[0] == ['부:할아버지/ok', '며:어머니/ok', '자:아버지 또는 삼촌/ask', '이:형제자매 또는 사촌/ask'] and q[1] == ['일:손자/ok', '이:손자/ok'] and q[2] == ['친가:부[자+며[일],(미상)[이]]'] and q[3] == ['-:부[자+며[일],(미상)[이]]'], q[:4])
+    ok('… 근거 글도 "어머니 카드만 이어져 있다"고 적고, 아버지까지 이으면 아버지 · 어머니로 확정된다', '어머니(뒤칠며) 카드만 이어져 있고' in q[4] and q[5][:3] == ['부:할아버지/ok', '자:아버지/ok', '며:어머니/ok'], q[4:])
+    q = FV['n8']
+    ok('새 발견 8: 한 손주에게는 부 · 모, 다른 손주에게는 부만 이어 둔 형제 — 어느 쪽에서 읽어도 근거에는 둘 다에게 이어진 아버지만 적는다(어머니는 한쪽에서 "확인 필요")', q == ['남동생/calc', '뒤칠일 · 뒤칠이 두 분은 뒤칠자의 아들입니다', '형/calc', '뒤칠이 · 뒤칠일 두 분은 뒤칠자의 아들입니다', '어머니/ask'], q)
+    ok('새 발견 9: 외손자로 적힌 손주는 부모 카드가 없어도 외할아버지 — 그 집의 아들은 외삼촌, 딸은 "어머니 또는 이모", 사위는 "아버지 또는 이모부"', FV['n9'] == ['조:외할아버지/ok', '남:외삼촌/ask', '딸:어머니 또는 이모/ask', '서:아버지 또는 이모부/ask', '이:형제자매 또는 사촌/ask'], FV['n9'])
+    # 새 발견 10: "○○○ 처부모"로 찾아도 그분에게 맞는 말(여자이면 시부모)로 적는다
+    page.click('.tab[data-view="card"]')
+    ev("(() => { setSide('a'); render(); })()")
+    page.fill('#q', '뒤칠며 처부모')
+    page.wait_for_selector('#list-body .xside.kq')
+    kq = ' '.join(page.inner_text('#list-body').split())
+    ok('새 발견 10: "○○○ 처부모"로 찾아도 결과의 제목은 그분에게 맞는 말로 적는다(여자이면 "시부모") — 제목과 줄의 호칭(시아버지)이 어긋나지 않는다', '의 시부모 · 1명' in kq and '처부모 ·' not in kq and '시아버지' in kq, kq[:200])
+    page.fill('#q', '')
+    # 새 발견 11: 기타에 적힌 부모 이름과 "같은 집의 아들 · 며느리"가 같은 분이면 단추도, 다듬기의 줄도 한 번만
+    ev("(p => { setSide('e'); render(); return openHouse(p.hid, p.id); })(DB.people.find(p => p.name === '뒤십일'))")
+    page.wait_for_function("() => IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '뒤십일' && !!document.querySelector('.kinblk')")
+    sugs = ev("[...document.querySelectorAll('.kinblk [data-act=\"kin-sug\"]')].map(b => b.textContent.trim())")
+    ok('새 발견 11: 카드의 부모 카드 잇기 단추는 부 · 모 하나씩(같은 분을 가리키는 두 근거를 두 번 내지 않는다)', FV['n11'] == [['pa:뒤십자', 'ma:뒤십며']] * 2 and sugs == ['기타의 부 뒤십자 카드 잇기', '기타의 모 뒤십며 카드 잇기'], (FV['n11'], sugs))
+    page.click('.tab[data-view="data"]')
+    page.click('[data-act="d-tidy"]')
+    page.wait_for_selector('#pv-tidy [data-kin]')
+    td = ev("(() => { const t = document.querySelector('#pv-tidy'), kin = [...t.querySelectorAll('[data-kin]')].map(c => c.closest('li').textContent.replace(/\\s+/g, ' ').trim()).filter(v => v.includes('뒤십일')), gue = [...t.querySelectorAll('[data-gue]')].map(c => c.closest('li').textContent).filter(v => v.includes('뒤십일')).length, head = [...t.querySelectorAll('.pv > b')].map(b => b.textContent).find(v => v.includes('부모 카드를 이을 수 있는')) || ''; return { kin, gue, head }; })()")
+    ok('… 다듬기에서도 한 줄씩만 나오고(손주의 부모 확인 목록에 되풀이하지 않는다) 근거 두 가지를 함께 적는다. 제목은 사람 수와 카드 수를 따로 센다', len(td['kin']) == 2 and td['gue'] == 0 and all('같은 집의' in v for v in td['kin']) and RX.search(r'\d+명 · 이을 부모 카드 \d+장', td['head']), td)
     # 발견 144: 제적 창에 없는 날짜를 적으면 오늘 날짜로 바꿔 적지 않고 창을 그대로 둔다
     page.click('.tab[data-view="card"]')
     ev("(p => { setSide('a'); render(); return openHouse(p.hid, p.id); })(DB.people.find(p => p.name === '넘터심방'))")
