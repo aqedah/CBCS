@@ -540,8 +540,15 @@ button.kchip:hover{border-color:var(--accent)}
 .ft li:last-child::before{border-right:1px solid var(--line)}.ft li:last-child::after{border-left:0}
 .ft ul ul::before{content:'';position:absolute;top:0;left:50%;height:16px;border-left:1px solid var(--line)}
 .ft>ul{padding-top:0}.ft>ul>li{padding-top:0}.ft>ul>li::before,.ft>ul>li::after{display:none}
-.ftn{display:inline-flex;gap:3px;border:1px solid var(--line);border-radius:8px;padding:3px;background:var(--panel);white-space:nowrap}
+.ftn{display:inline-flex;align-items:flex-end;gap:3px;border:1px solid var(--line);border-radius:8px;padding:3px;background:var(--panel);white-space:nowrap}
 .ftp{display:flex;flex-direction:column;align-items:center;border:0;background:var(--line-soft);border-radius:6px;padding:3px 9px;font:inherit;color:var(--ink);cursor:pointer;line-height:1.3}
 .ftp b{font-size:13px}.ftp small{font-size:10.5px;color:var(--muted);min-height:13px}
 .ftp.mate{background:none}.ftp.off{opacity:.5}.ftp.me{background:var(--accent);color:#fff}.ftp.me small{color:#fff}.ftp.none{cursor:default;background:none;color:var(--muted)}
 .ftmore{font-size:11px;color:var(--muted);margin-top:3px}
+
+/* 가져오기 미리 보기: 보류 · 다른 카드 찾기 / 다듬기의 긴 목록 / 가계도의 사진과 인쇄 */
+.pv-near .pick{display:inline-flex;gap:6px;align-items:center;margin-left:8px}.pv-near .pick select{font:inherit;font-size:12px;padding:1px 4px}
+.pv-near .lnk{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
+.pv ul.scroll{max-height:220px;overflow:auto}
+.ftimg{width:30px;height:40px;object-fit:cover;border-radius:4px;margin-bottom:2px;background:var(--line-soft)}
+#print .pft h1{font-size:15pt;margin:0 0 8px}#print .pft .ft{display:block;margin-bottom:10px}#print .pft .ftp{background:none;border:0}#print .pft .ftp.me{background:none;color:#000;font-weight:700;text-decoration:underline}#print .pft .ftp.me small{color:#444}

@@ -196,9 +196,15 @@ function buildHwp(docs, pick) {
   /* 덩어리 안에 어긋나는 것(다른 주소 · 다른 아버지 · 다른 어머니)이 없으면 그대로 한 집(아버지만 적은 표 + 어머니만 적은 표 + 둘 다 적은 표 → 어느 순서로 넣어도 한 집).
      어긋나는 것이 있으면 예전처럼 주소가 적힌 학생부터 하나씩 묶는다 */
   const rest = []; comps.forEach(g => { if (g.length > 1 && !g.some((a, i) => g.some((c, j) => j > i && clash(a, c)))) groups.push(g); else rest.push(...g); });
-  [...rest.filter(s => aK(s.address)), ...rest.filter(s => !aK(s.address))].forEach(s => {
+  /* 부모의 생년월일이 비어 있는데, 같은 이름의 부모가 다른 표들에 서로 다른 생년월일로 적혀 있는 학생: 어느 집인지 가릴 수 없다 → 맨 나중에 보고, 맞는 집이 둘이면 따로 둔다(표의 순서와 상관없이 — 8차 발견 109) */
+  const ambOf = s => ['F', 'M'].flatMap(role => kinOf(s, role).filter(f => !f.birth).map(f => ({ f, role, births: [...new Set(rest.flatMap(o => kinOf(o, role)).filter(g => N(g.name) === N(f.name) && g.birth).map(g => g.birth))].sort() })).filter(x => x.births.length >= 2)), amb = s => ambOf(s).length > 0;
+  [...rest.filter(s => !amb(s) && aK(s.address)), ...rest.filter(s => !amb(s) && !aK(s.address)), ...rest.filter(amb)].forEach(s => {
     const fit = groups.filter(g => !g.some(o => clash(o, s)) && g.some(o => same(o, s)));
-    if (fit.length === 1) fit[0].push(s); else { groups.push([s]); if (fit.length > 1) notes.push(`${s.name}: 주소가 없고 맞는 가정이 둘 이상이라 따로 두었습니다. 가져온 뒤 카드의 "정리"로 가정에 옮겨 주세요.`); }
+    if (fit.length === 1) fit[0].push(s); else { groups.push([s]); if (fit.length > 1) {
+      /* 가릴 수 없는 부모는 카드를 만들지 않는다(같은 이름의 카드가 셋이 되지 않게) — 학생의 기타 칸에 이름만 적어 두고 사람이 정한다 */
+      if (amb(s)) { const a = ambOf(s); s.hold = a.map(x => x.f); s.memo = [s.memo, ...a.map(x => `${x.role === 'F' ? '부' : '모'}: ${x.f.name}(생년월일 없음 — 확인 필요)`)].filter(Boolean).join(' / ');
+        notes.push(`${s.name}: ${a.map(x => `${x.role === 'F' ? '아버지' : '어머니'} ${x.f.name}의 생년월일이 적혀 있지 않은데 같은 이름의 분이 둘(${x.births.join(', ')})`).join(', ')}이라 어느 가정인지 가릴 수 없어 따로 두었습니다(그 부모의 카드는 만들지 않고 기타 칸에 적어 둠). 가져온 뒤 카드의 "정리"로 가정에 옮겨 주세요.`); }
+      else notes.push(`${s.name}: 주소가 없고 맞는 가정이 둘 이상이라 따로 두었습니다. 가져온 뒤 카드의 "정리"로 가정에 옮겨 주세요.`); } }
   });
   const b = { houses: [], people: [], visits: [], notes, photos, addNote: true, roster: true };
   let nPar = 0;
@@ -207,7 +213,7 @@ function buildHwp(docs, pick) {
     const mem = [], add = o => { const p = Object.assign(P0(), o, { hid: h.id, ord: mem.length }); mem.push(p); return p; };
     /* 가족 줄의 사람(여러 학생의 표에 겹쳐 나오면 한 번만, 빈 칸은 서로 채운다) */
     const kin = new Map();
-    g.forEach(s => s.fam.forEach(f => { const role = hwpRole(f.rel), k = (role === 'F' || role === 'M' ? role : 'K') + '|' + f.name, o = kin.get(k); if (!o) kin.set(k, Object.assign({ role }, f)); else ['birth', 'church', 'etc'].forEach(x => { if (!o[x]) o[x] = f[x]; }); }));
+    g.forEach(s => s.fam.forEach(f => { if (s.hold && s.hold.includes(f)) return; const role = hwpRole(f.rel), k = (role === 'F' || role === 'M' ? role : 'K') + '|' + f.name, o = kin.get(k); if (!o) kin.set(k, Object.assign({ role }, f)); else { if (!o.birth) o.birth = f.birth; ['church', 'etc'].forEach(x => { if (!o[x]) o[x] = f[x]; else if (f[x] && N(f[x]) !== N(o[x]) && !o[x].split(' / ').some(v => N(v) === N(f[x]))) { o[x] = [...o[x].split(' / '), f[x]].sort().join(' / '); if (x === 'church') notes.push(`${f.name}: 두 표에 교회 · 직분이 다르게 적혀 있습니다(${o[x]}). 교인인지 확인해 주세요.`); } }); } }));
     const kinP = f => {
       const office = (/목사|전도사|장로|권사|안수집사|집사|성도/.exec(N(f.church)) || [''])[0], rest = N(f.church) === office ? '' : f.church, here = !!office && !HWP_NOT_HERE.test(f.church + ' ' + f.etc);
       return { name: f.name, birth: f.birth, office, status: here ? '재적' : '비교인', dept: here ? ADULT : '', note: [rest && (office ? rest : `교회: ${rest}`), f.etc].filter(Boolean).join(' / ') };

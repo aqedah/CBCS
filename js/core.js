@@ -406,3 +406,25 @@ function kinTrees(pid) {
   if (mo) { const t2 = kinTop(mo.id, G, true); if (t2 !== mo.id && t2 !== t1 && !(fa && G.mate.get(t2) === t1)) { const tr = kinTree(t2, G, 0); if (tr) out.push({ title: '외가', root: tr }); } }
   return out.filter(x => x.root);
 }
+
+/* 기타 칸의 "부: 이름 / 모: 이름"으로 부모 카드를 찾는다 — 그 이름의 카드가 하나뿐이고, 성별이 어긋나지 않고, (둘 다 생년을 알면) 열다섯 살 넘게 위일 때만.
+   only를 주면 그 사람 것만. 이미 부모를 알고 있는 쪽(같은 집의 세대주 부부, 이어 둔 카드)은 빼고 찾는다 */
+function kinSuggest(only) {
+  const G = kinGraph(), by = new Map(), yr = q => (/^(19|20)\d{2}/.test(q.birth || '') ? +q.birth.slice(0, 4) : 0), out = [];
+  DB.people.forEach(q => { if (!q.shadow && q.name) { const k = q.name.replace(/\s/g, ''); if (!by.has(k)) by.set(k, []); by.get(k).push(q); } });
+  (only ? [only] : DB.people).forEach(p => { if (p.shadow || !p.note) return; const mine = [...(G.par.get(p.id) || [])].map(x => G.P.get(x)).filter(Boolean);
+    [['pa', /(?:^|\/)\s*부\s*[:：]\s*([가-힣]{2,5})/, '남', '여'], ['ma', /(?:^|\/)\s*모\s*[:：]\s*([가-힣]{2,5})/, '여', '남']].forEach(([k, re, sex, not]) => { if (p[k] || mine.some(q => q.sex === sex)) return; const m = re.exec(p.note); if (!m) return;
+      const c = (by.get(m[1]) || []).filter(q => q.id !== p.id && q.sex !== not && (!yr(q) || !yr(p) || yr(p) - yr(q) >= 15)); if (c.length === 1) out.push({ p, k, parent: c[0] }); }); });
+  return out;
+}
+/* 부모 카드를 잇는다(k: 'pa' 아버지 · 'ma' 어머니). 자녀 · 손주로 이어진 사람은 부모로 잇지 않는다({ bad }).
+   alone이 아니면, 그분의 배우자가 같은 집에 있을 때 다른 쪽 부모로 함께 잇는다({ also, o }) */
+function linkParent(p, k, q, alone) {
+  const G = kinGraph(), down = new Set([p.id]); let fr = [p.id]; while (fr.length) { const nx = []; fr.forEach(x => (G.kids.get(x) || []).forEach(c => { if (!down.has(c)) { down.add(c); nx.push(c); } })); fr = nx; }
+  if (down.has(q.id)) return { bad: true };
+  p[k] = q.id; const o = k === 'pa' ? 'ma' : 'pa', sp = G.mate.get(q.id), also = !alone && !p[o] && sp && G.P.get(sp) && !down.has(sp) ? G.P.get(sp) : null; if (also) p[o] = also.id;
+  const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); KINC.key = '';
+  return { also, o };
+}
+/* 달력에 없는 날짜(2026-02-30) */
+const badDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '')); if (!m) return false; const t = new Date(+m[1], +m[2] - 1, +m[3]); return t.getFullYear() !== +m[1] || t.getMonth() !== +m[2] - 1 || t.getDate() !== +m[3]; };

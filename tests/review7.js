@@ -186,6 +186,24 @@ async () => {
     link('친조부', 'pa', '친증조'); link('친종조', 'pa', '친증조'); link('친당숙', 'pa', '친종조'); link('친삼촌', 'pa', '친조부'); link('친삼촌', 'ma', '친조모'); link('친아빠', 'pa', '친조부'); link('친엄마', 'ma', '친외모'); link('친이모', 'ma', '친외모'); reindex();
     const K = n => Object.fromEntries(kinOf(id(n)).map(x => [x.p.name, x.term.replace(/\(.*\)/, '') + ':' + x.chon + (x.far ? '*' : '')]));
     R.kin = [K('친나'), kinGens(id('친나')), K('친조부')['친나'], K('친엄마')['친조부'], K('친숙모')['친나']]; }
+  /* ── 미뤄 두었던 것: 이번에는 보류 · 다른 카드 · 99 · 111 · 133 · 135 · 부모 카드 찾기 ── */
+  applyBundle(fam('', [{ name: '보류가장', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }]));
+  { const b = fam('', [{ name: '보류가장', rel: '세대주', sex: '남', birth: '1970-01-01' }, { name: '보류새댁', rel: '배우자', sex: '여' }, { name: '보류아이', rel: '아들', sex: '남' }]); b.fix = new Map([[b.people[1].id, { skip: true }]]); const r1 = applyBundle(b);
+    const b2 = fam('', [{ name: '보류둘째', rel: '세대주', sex: '남', birth: '1971-01-01' }, { name: '보류딸', rel: '딸', sex: '여' }]); b2.fix = new Map([[b2.people[0].id, { skip: true }]]); const r2 = applyBundle(b2);
+    R.hold = [r1.skip, one('보류새댁').length, one('보류아이').length, r2.skip, one('보류둘째').length, one('보류딸').length]; }
+  applyBundle(fam('', [{ name: '다른하나', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }]));
+  { const b = fam('', [{ name: '다른이름', rel: '세대주', sex: '남', note: '직접고름' }]); b.fix = new Map([[b.people[0].id, { eid: one('다른하나')[0].id, on: true, why: '직접 고른 카드' }]]); const r = applyBundle(b); R.other = [r.people, one('다른하나')[0].note, one('다른이름').length]; }
+  { const H = ['이름', '성별', '생년월일', '신앙세대주', '세대주와의관계', '핸드폰', '지번 주소'], rows = [['구구하늘', '남', '1990-01-01', '구구하늘', '본인', '', '가상시 검토로 771'], ['구구바다', '여', '', '구구하늘', '배우자', '', '가상시 검토로 771'], ['구구하늘', '남', '1990-01-01', '구구하늘', '본인', '', '가상시 검토로 772'], ['구구보라', '여', '', '구구하늘', '배우자', '', '가상시 검토로 772']];
+    const snap = () => DB.people.filter(q => /^구구(바다|보라)$/.test(q.name)).map(q => q.name + '@' + DB.people.filter(o => o.hid === q.hid).map(o => o.name).sort().join('+')).sort();
+    applyBundle(buildSheet([H, ...rows], false)); const a = [one('구구하늘').length, snap()], r = applyBundle(buildSheet([H, ...rows.slice().reverse()], false)); R.v99 = [a, [r.people, one('구구하늘').length, snap()]]; }
+  applyBundle(fam('', [{ name: '심방순서', rel: '세대주', sex: '남', birth: '1966-01-01', dept: '장년부' }]));
+  { const mk = o => { const b = fam('', [{ name: '심방순서', rel: '세대주', sex: '남', birth: '1966-01-01' }]); b.visits = o.map(x => V(b.houses[0].id, x)); return b; }, S1 = { date: '2026-11-01', text: '정기심방' }, D1 = { date: '2026-11-01', text: '정기심방', by: '구목사', bible: '시 23편' }, S2 = { date: '2026-11-02', text: '정기심방' }, D2 = { date: '2026-11-02', text: '정기심방', by: '구목사' };
+    applyBundle(mk([S1, D1])); applyBundle(mk([D2, S2])); applyBundle(mk([S1, D1, D2, S2])); const hv = vis(one('심방순서')[0].hid); R.v111 = [hv.length, hv.map(x => x.by).sort()]; }
+  R.v133 = [badDate('2026-02-30'), badDate('2026-02-28'), badDate('2024-02-29'), badDate('2026-12')];
+  { const q = Object.assign(P0(), { name: '옮김', faith: '세례', note: '세례 2019-04-06 / 가기록', career: '' }), m = faithMove(q); R.v135 = [m.faith, m.note]; }
+  applyBundle(fam('', [{ name: '찾기아빠', rel: '세대주', sex: '남', birth: '1975-01-01', dept: '장년부' }, { name: '찾기엄마', rel: '배우자', sex: '여', birth: '1977-01-01', dept: '장년부' }]));
+  applyBundle(fam('', [{ name: '찾기학생', rel: '아들', sex: '남', birth: '2010-01-01', dept: '초등부', note: '부: 찾기아빠 / 모: 찾기엄마 집사' }])); applyBundle(fam('', [{ name: '찾기둘', rel: '아들', sex: '남', birth: '2011-01-01', dept: '초등부', note: '부: 친삼촌' }])); applyBundle(fam('', [{ name: '찾기셋', rel: '아들', sex: '남', birth: '2012-01-01', dept: '초등부', note: '부: 구구하늘 / 모: 찾기아빠' }]));
+  reindex(); R.kinSug = kinSuggest().filter(x => /^찾기/.test(x.p.name)).map(x => x.p.name + ':' + x.k + ':' + x.parent.name).sort();
   /* 분가하면 부모 카드가 저절로 이어진다(82번 자료: 칠가분가는 칠가부모의 집에서 나왔다) */
   R.kinSplit = [one('칠가분가')[0].pa === one('칠가부모')[0].id, kinOf(one('칠가부모')[0].id).some(x => x.p.name === '칠가분가' && x.term === '아들' && x.far)];
   return R;
