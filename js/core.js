@@ -70,8 +70,8 @@ function setStanding(ps, op, date, why) {
   const now = nowISO(), day = today();
   ps.forEach(p => {
     if (op === 'out') { p.status = '제적'; p.statusDate = date || day; if (why) p.statusNote = why; }
-    else if (op === 'keep') { p.status = '보관'; if (!p.statusDate) p.statusDate = day; }
-    else if (op === 'back') { p.status = '제적'; if (!p.statusDate) p.statusDate = day; }
+    else if (op === 'keep') p.status = '보관';   // 제적한 날 · 까닭은 그대로(날짜를 모르면 모르는 채로 — 보관한 날을 제적일로 적지 않는다)
+    else if (op === 'back') p.status = '제적';
     else if (op === 'in') { const was = [p.status, p.statusDate].filter(Boolean).join(' '), n = p.statusNote; p.status = '재적'; p.statusDate = ''; p.statusNote = ''; p.note = tidyNote([p.note, `복적 ${day}(${was}${n ? ', ' + n : ''})`].filter(Boolean).join(' / ')); }
     const h = IDX.house.get(p.hid); if (h) h.updated = now;
   });
@@ -82,9 +82,11 @@ const askOut = (title, who) => ask(title, `<p>${who} <b>제적</b>으로 바꿉�
 const BAPTIZED = ['세례', '입교'];
 /* 신급 칸은 "신급(연도)"로 적는다 — 세례(2019). "세례 2019" · "세례2019" · "세례(2019년)" · "세례 2019-04-06"처럼 적어도 그 꼴로 맞춘다.
    세는 일(현황 · 추리기 · 세례교인 · 고르는 목록)에는 연도를 뗀 신급(faithKind)을 쓴다 */
-const normFaith = v => { const s = String(v || '').trim(), m = /^([^\d(（]+?)\s*[(（]?\s*((?:19|20)\d{2})(?:\s*년|\s*[-./]\s*\d{1,2}(?:\s*[-./]\s*\d{1,2})?\.?)?\s*[)）]?$/.exec(s); if (m) return `${m[1].trim()}(${m[2]})`;
+const normFaith = v => { const s = String(v || '').trim(), m = /^([^\d(（]+?)\s*[(（]?\s*((?:19|20)\d{2})(?:\s*년(?:\s*(\d{1,2})\s*월(?:\s*(\d{1,2})\s*일)?)?|\s*[-./]\s*(\d{1,2})(?:\s*[-./]\s*(\d{1,2}))?\.?)?\s*[)）]?$/.exec(s);
+  if (m) { const mo = +(m[3] || m[5] || 1), d = +(m[4] || m[6] || 1); return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${m[1].trim()}(${m[2]})` : s; }   // "세례 2019년 4월 6일"도 읽는다. 없는 달 · 날(2019-45-54)은 고치지 않고 적은 대로 둔다
   const r = /^((?:19|20)\d{2})(?:\s*년|(?:\s*[-./]\s*\d{1,2}){0,2})?\s*\.?\s*[(（]?\s*([^\d()（）.\s][^\d()（）]*?)\s*[)）]?$/.exec(s); return r ? `${r[2].trim()}(${r[1]})` : s; };   // "2024.(입교)"처럼 연도를 앞에 적은 것도 같은 모양으로
-const faithKind = v => String(v || '').replace(/\s*[(（].*$/, '').trim(), faithYear = v => (/[(（]\s*((?:19|20)\d{2})/.exec(String(v || '')) || [])[1] || '';
+const faithKind = v => String(v || '').replace(/\s*[(（]\s*(?:19|20)\d{2}\s*[)）]\s*$/, '').trim(),   // 연도 괄호만 뗀다 — "세례(예정)" · "입교(취소)"는 세례 · 입교로 세지 않는다
+   faithYear = v => (/[(（]\s*((?:19|20)\d{2})/.exec(String(v || '')) || [])[1] || '';
 const withYear = (faith, date) => { const f = normFaith(faith), y = (/^(?:19|20)\d{2}/.exec(String(date || '')) || [])[0]; return f && y && !faithYear(f) ? `${faithKind(f)}(${y})` : f; };   // 연도가 없는 신급에 그 날짜의 연도를 붙인다
 const isBap = p => BAPTIZED.includes(faithKind(p.faith));
 const RELIGIONS = ['기독교', '천주교', '불교', '무교'];
@@ -101,14 +103,16 @@ const DROPPED = ['email', 'service', 'career', 'pos', 'jobTel', 'edu'];
 /* 교육내용은 "내용(수료연도)" 또는 "내용(수료연도-학기)"로 적는다 — 새가족 수료(26), 성경공부반 수료(26-2). 연도는 두 자리, 여러 개는 쉼표로.
    "새가족 수료 2026" · "성경공부반 수료 26년 2학기" · "… 2026-2"처럼 적어도 같은 모양으로 바꾼다. 알아볼 수 없는 것("제자훈련 1기")은 적은 대로 둔다 */
 const normTrain = v => String(v || '').split(/\s*[,，\n]\s*/).map(t => {
-  const s = t.trim(), C = '^(.*?[^\\d\\s(（.\\-/])', T = '(?:\\s*년\\s*(?:(\\d)\\s*학기)?|\\s*[-./]\\s*(\\d)(?:\\s*학기)?|\\s+(\\d)\\s*학기)?';
+  const s = t.trim(), C = '^(.*?[^\\d\\s(（.\\-/])', T = '(?:\\s*년\\s*(?:([1-4])\\s*학기)?|\\s*-\\s*([1-4])(?:\\s*학기)?|\\s+([1-4])\\s*학기)?';   // 학기는 1~4만. 점(2026.5)은 달일 수 있어 바꾸지 않는다
   const m = new RegExp(C + '\\s*[(（]\\s*(?:19|20)?(\\d{2})' + T + '\\s*[)）]$').exec(s)   // 괄호 안: (26) · (2026) · (26-2) · (2026년 2학기)
     || new RegExp(C + '\\s+(?:19|20)(\\d{2})' + T + '$').exec(s)                           // 괄호 없이 네 자리 연도: 2026 · 2026-2 · 2026년 2학기
-    || new RegExp(C + '\\s+(\\d{2})(?:\\s*년\\s*(?:(\\d)\\s*학기)?|\\s*-\\s*(\\d)(?:\\s*학기)?)$').exec(s);   // 괄호 없이 두 자리: 26년 · 26년 2학기 · 26-2("12"만 적은 것은 기수일 수 있어 그대로 둔다)
+    || new RegExp('^(.*(?:수료|이수|졸업|마침|완료))\\s+(\\d{2})(?:\\s*년\\s*(?:([1-4])\\s*학기)?|\\s*-\\s*([1-4])(?:\\s*학기)?)$').exec(s)   // 괄호 없이 두 자리: "… 수료 26년 2학기" · "… 수료 26-2"처럼 수료했다는 말이 있을 때만("창세기 12-3"은 성경 범위다)
+    || new RegExp(C + '\\s+(\\d{2})\\s*년(?:\\s*([1-4])\\s*학기)?$').exec(s);
   if (!m) return s; const term = m[3] || m[4] || m[5]; return `${m[1].trim()}(${m[2]}${term ? '-' + term : ''})`;
 }).filter(Boolean).join(', ');
 /* 봉사기관 칸에 적혀 있던 전도회(남전도회 · 여전도회 · 선교회)는 버리지 않고 전도회 칸으로 옮긴다 */
-const societyOf = p => (p.society ? p.society : String(p.service || '').split(/\s*[,/·]\s*/).map(t => t.trim()).filter(t => /전도회|선교회/.test(t)).join(', '));
+const socTok = p => String(p.service || '').split(/\s*[,/·]\s*/).map(t => t.trim()).filter(t => /전도회|선교회/.test(t) && !/미가입|탈퇴|없음|아님|안\s*함|해당\s*없/.test(t));
+const societyOf = p => (p.society ? p.society : socTok(p).join(', ')), societyLeft = p => (p.society ? socTok(p).filter(t => !p.society.includes(t)).join(', ') : '');   // societyLeft: 이미 적힌 전도회와 다른, 봉사기관의 전도회
 const H0 = () => ({ id: uid(), address: '', tel: '', housing: '', updated: nowISO() });
 const V0 = hid => ({ id: uid(), hid, date: '', by: '', bible: '', hymn: '', text: '', pray: '' });
 /* 같은 심방 기록인가: 날짜 · 심방자 · 성경 · 찬송 · 소견 · 기도제목이 모두 같아야 같다(날짜와 소견만 같고 기도제목이 다른 것은 서로 다른 기록 — 지우지 않는다).
@@ -199,7 +203,7 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
   if (marriedNote(p)) return true;
   const r = p.rel || '', others = (fam || []).filter(x => x !== p && x.id !== p.id && x.name).map(x => x.rel || '');
   if (REL_SPOUSE.includes(r) || REL_ELDER.includes(r) || r === '며느리' || r === '사위') return true;
-  if (r === '세대주' || !r) return others.some(o => REL_SPOUSE.includes(o) || REL_CHILD.includes(o));
+  if (r === '세대주' || (!r && !others.includes('세대주'))) return others.some(o => REL_SPOUSE.includes(o) || REL_CHILD.includes(o));
   /* 그 집에 며느리(사위)가 있어도 어느 아들(딸)의 배우자인지 알 수 있을 때만: 기타에 "미혼"이라 적힌 사람은 아니고, 며느리 수가 (미혼이라 적히지 않은) 아들 수보다 적으면 가릴 수 없어 짐작하지 않는다 */
   const single = x => /(^|[\s/,;(])(미혼|비혼|독신)/.test(String(x.note || '')); if (single(p)) return false;
   const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !(skip && single(x))).length;

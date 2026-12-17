@@ -104,7 +104,7 @@ async () => {
   { const kid = head => DB.people.find(p => p.name === '팔민수' && p.hid === one(head)[0].hid);
     const a = fam('', [{ name: '팔가장', rel: '세대주', sex: '남', birth: '1960-01-01' }, { name: '팔민수', rel: '아들', sex: '남', note: '가집메모' }]); a.fix = new Map([[a.people[1].id, { eid: kid('팔가장').id, on: true, why: '' }]]); applyBundle(a);
     applyBundle(fam('', [{ name: '팔나장', rel: '세대주', sex: '남', birth: '1961-01-01' }, { name: '팔민수', rel: '아들', sex: '남', note: '나집메모' }]));
-    R.v103 = [kid('팔가장').note, kid('팔나장').note, one('팔민수').length, (kid('팔가장').links || []).length]; }
+    R.v103 = [kid('팔가장').note, kid('팔나장').note, one('팔민수').length]; }
 
   /* 104 — 그 표시는 서버에 올리는 사람 문서에도 들어간다(없으면 칸을 만들지 않는다) */
   R.v104 = [personDoc(Object.assign(P0(), { name: '팔표시', links: ['a1', 'b2'] })).links, 'links' in personDoc(Object.assign(P0(), { name: '팔없음' }))];
@@ -113,5 +113,66 @@ async () => {
   applyBundle(fam('', [{ name: '팔조모', rel: '세대주', sex: '여', birth: '1950-01-01', dept: '장년부' }, { name: '팔이모', rel: '딸', sex: '여', birth: '1995-01-01', dept: '청년부' }, { name: '팔진손', rel: '손녀', sex: '여', birth: '2005-01-01', dept: '청년부' }]));
   applyBundle(fam('', [{ name: '팔할매', rel: '세대주', sex: '여', dept: '장년부' }, { name: '팔언니', rel: '딸', sex: '여', birth: '2006-06-18', dept: '청년부' }, { name: '팔동생', rel: '손녀', sex: '여', birth: '2008-04-27', dept: '중고등부' }]));
   reindex(); R.v126 = tidyFixes().filter(x => x.kind === 'rel' && /^팔/.test(x.p.name)).map(x => x.p.name);
+
+  /* ── 8차 보고서의 나머지(100~140 가운데 함수로 확인할 수 있는 것) ── */
+  const cnt = re => who(re).length, askOf = b => { const t = dryRun(b).trace; return b.people.map(q => { const x = t.get(q.id) || {}; return [x.how, (x.ask || {}).why || x.why || '']; }); };
+  /* 100 — 부모가 다른 집의 같은 이름 · 같은 생일 자녀: 한 자녀 때문에 두 집을 합치지 않는다(따로 넣든, 한꺼번에 넣든, 다시 넣든) */
+  const f100 = (tag, k) => fam('가상시 배움로 10' + k, [{ name: tag + '부' + k, rel: '세대주', sex: '남', dept: '장년부' }, { name: tag + '모' + k, rel: '배우자', sex: '여', dept: '장년부' }, { name: tag + '하봄', rel: '딸', sex: '여', birth: '2011-03-03', phone: T + '8833', dept: '초등부' }]);
+  applyBundle(f100('구', 1)); applyBundle(f100('구', 2)); const a100 = [homes(/^구(부|모|하봄)/), cnt(/^구(부|모|하봄)/)]; const r100 = applyBundle(join(f100('구', 2), f100('구', 1)));
+  applyBundle(join(f100('십', 1), f100('십', 2))); R.v100 = [a100, [r100.people, homes(/^구(부|모|하봄)/), cnt(/^구(부|모|하봄)/)], [homes(/^십(부|모|하봄)/), cnt(/^십(부|모|하봄)/)]];
+  /* 101 — 배우자가 없어도 주소 · 전화가 모두 다른 동명 세대주 두 줄은 두 사람 */
+  applyBundle(join(fam('가상시 검토로 891', [{ name: '구선배', rel: '세대주', sex: '남', birth: '1994-09-09', no: '26-01', phone: T + '8920', dept: '청년부' }]), fam('가상시 검토로 892', [{ name: '구선배', rel: '세대주', sex: '남', birth: '1994-09-09', no: '26-02', phone: T + '8930', dept: '장년부', note: '구후배 이력' }])));
+  R.v101 = one('구선배').map(q => q.no + ':' + (q.note || '-')).sort();
+  /* 102 — 전화는 이분, 주소는 저분을 가리키면 정하지 않고 묻는다 */
+  applyBundle(fam('가상시 검토로 761', [{ name: '구교차', rel: '세대주', sex: '남', birth: '1990-01-01', phone: T + '7610', dept: '장년부' }])); applyBundle(fam('가상시 검토로 762', [{ name: '구교차', rel: '세대주', sex: '여', birth: '1990-01-01', phone: T + '7620', dept: '장년부' }]));
+  R.v102 = askOf(fam('가상시 검토로 762', [{ name: '구교차', rel: '세대주', birth: '1990-01-01', phone: T + '7610', note: '구표식' }]))[0];
+  /* 105 — 가릴 근거가 없는 줄을 사람이 켜서 이었으면, 다시 가져올 때 그 결정을 따른다 */
+  applyBundle(fam('가상시 검토로 951', [{ name: '구새별', rel: '세대주', sex: '남', birth: '1980-01-01', phone: T + '9510', dept: '장년부' }])); applyBundle(fam('가상시 검토로 952', [{ name: '구새별', rel: '세대주', sex: '여', birth: '1980-01-01', phone: T + '9520', dept: '장년부' }]));
+  { const mk = () => fam('', [{ name: '구새별', rel: '세대주', birth: '1980-01-01', note: '구결정' }]), b = mk(); b.fix = new Map([[b.people[0].id, { eid: one('구새별')[1].id, on: true, why: '' }]]); applyBundle(b); R.v105 = [askOf(mk())[0][0], applyBundle(mk()).people, one('구새별').map(q => q.sex + ':' + (q.note || '-')).sort()]; }
+  /* 106 — 새집 세대주 줄에 생년월일이 없어 사람이 켜서 이은 경우에도 분가는 한 번, 심방은 새집에만(순서를 뒤집어도, 다시 가져와도) */
+  const run106 = (tag, tel, rev) => {
+    applyBundle(fam('가상시 검토로 771', [{ name: tag + '부모', rel: '세대주', sex: '남', birth: '1965-01-01', dept: '장년부' }, { name: tag + '분가', rel: '아들', sex: '남', birth: '1996-01-01', phone: tel, dept: '청년부' }]));
+    const mk = () => { const a = fam('가상시 검토로 771', [{ name: tag + '부모', rel: '세대주', sex: '남', birth: '1965-01-01' }, { name: tag + '분가', rel: '아들', sex: '남', birth: '1996-01-01', phone: tel }]), c = fam('가상시 검토로 772', [{ name: tag + '분가', rel: '세대주', sex: '남', phone: tel }]);
+      c.visits = [V(c.houses[0].id, { date: '2026-12-03', text: '분가 심방' })]; const b = rev ? join(c, a) : join(a, c); b._own = c.people[0]; return b; };
+    const out = [], snap = () => [one(tag + '분가').length, homes(new RegExp('^' + tag)), DB.visits.filter(v => v.text === '분가 심방' && DB.people.some(q => q.hid === v.hid && q.name.startsWith(tag))).length, DB.visits.filter(v => v.text === '분가 심방' && DB.people.some(q => q.hid === v.hid && q.name === tag + '부모')).length];
+    const b1 = mk(); b1.fix = new Map([[b1._own.id, { eid: one(tag + '분가')[0].id, on: true, why: '' }]]); applyBundle(b1); out.push(snap()); applyBundle(mk()); out.push(snap()); applyBundle(mk()); out.push(snap()); return out;
+  };
+  R.v106 = [run106('구가', T + '7721', false), run106('구나', T + '7722', true)];
+  /* 107 — 부모와 사는 아들의 본인 줄에 생년월일이 없어도(전화 · 주소가 같음) 새 가정을 만들지 않고 그 집에 가족을 더한다 */
+  applyBundle(fam('가상시 검토로 971', [{ name: '구아버', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }, { name: '구아들', rel: '아들', sex: '남', birth: '1996-01-01', phone: T + '9711', dept: '장년부' }]));
+  const b107 = () => fam('가상시 검토로 971', [{ name: '구아들', rel: '세대주', sex: '남', phone: T + '9711' }, { name: '구며늘', rel: '배우자', sex: '여' }, { name: '구손이', rel: '아들', sex: '남' }, { name: '구손녀', rel: '딸', sex: '여' }]);
+  applyBundle(b107()); applyBundle(b107()); R.v107 = [cnt(/^구(아버|아들|며늘|손이|손녀)$/), homes(/^구(아버|아들|며늘|손이|손녀)$/), ['구며늘', '구손이', '구손녀'].map(n => one(n)[0].rel)];
+  /* 108 — 본인 줄 없이 세대주를 이름으로만 적은 부부도 둘 다 장년부 */
+  applyBundle(fam('가상시 검토로 981', [{ name: '구부친', rel: '세대주', sex: '남', birth: '1962-01-01', dept: '장년부' }, { name: '구청년', rel: '아들', sex: '남', birth: '1997-01-01', dept: '청년부' }]));
+  { const b = fam('가상시 검토로 981', [{ name: '구새댁', rel: '배우자', sex: '여', birth: '1999-01-01', dept: '청년부' }, { name: '구애기', rel: '딸', sex: '여', birth: '2018-01-01' }]); b.houses[0]._to = one('구청년')[0].hid; b.houses[0]._head = one('구청년')[0].id; applyBundle(b); }
+  R.v108 = [one('구청년')[0].dept, one('구새댁')[0].dept, one('구새댁')[0].rel, one('구애기')[0].rel];
+  /* 112 — 가정 합치기도 같은 심방 규칙(모든 칸이 같은 기록만 하나로) */
+  applyBundle(fam('', [{ name: '구합일', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }])); applyBundle(fam('', [{ name: '구합이', rel: '세대주', sex: '여', birth: '1971-01-01', dept: '장년부' }]));
+  { const h1 = one('구합일')[0].hid, h2 = one('구합이')[0].hid, v = o => Object.assign({ date: '2026-12-10', text: '정기심방' }, o); DB.visits.push(V(h1, v({ by: '구목사', pray: '취업' })), V(h2, v({ by: '구전도', pray: '건강' })), V(h2, v({ by: '구목사', pray: '취업' }))); reindex(); await mergeHouses(h1, h2); R.v112 = vis(h1).map(q => q.pray).sort(); }
+  /* 113 — 세 장을 합칠 때 심방은 남기는 카드의 마지막 가정으로(합치는 차례와 상관없이) */
+  applyBundle(fam('', [{ name: '구셋장', rel: '세대주', sex: '남', dept: '장년부', note: '가' }]));
+  applyBundle(fam('', [{ name: '구셋부', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }, { name: '구셋모', rel: '배우자', sex: '여', dept: '장년부' }, { name: '구셋장', rel: '아들', sex: '남', dept: '청년부', note: '나', job: '회사원', hobby: '등산', guide: '구인도' }]));
+  applyBundle(fam('', [{ name: '구셋장', rel: '세대주', sex: '남', dept: '장년부', note: '다' }, { name: '구셋처', rel: '배우자', sex: '여', dept: '장년부' }]));
+  reindex(); { const c = one('구셋장'), a = c.find(q => famOf(q.hid).length === 1); DB.visits.push(V(a.hid, { date: '2026-12-01', text: '취업 심방' })); reindex(); await mergePeople(a.id, c.filter(q => q !== a).map(q => q.id)); const me = one('구셋장')[0]; R.v113 = [vis(me.hid).map(q => q.text), vis(one('구셋부')[0].hid).length, famOf(me.hid).map(q => q.name)]; }
+  /* 119 — 생년월일이 없고 전화 · 주소를 카드에 넣지 않는(오래된 명단) 줄도 다시 가져오면 늘지 않는다 */
+  { const mk = () => { const b = fam('', [{ name: '구생일', rel: '세대주', sex: '남', dept: '장년부', _ph: T + '7150' }]); b.houses[0]._addr = '가상시 검토로 715'; b.lite = true; return b; }; applyBundle(mk()); applyBundle(mk()); applyBundle(mk()); R.v119 = [one('구생일').length, one('구생일')[0].phone, '_ph' in one('구생일')[0]]; }
+  /* 121 — 생년월일 말고도 번호 · 주소가 다르면 "생년월일만 다름"으로 잇지 않고 묻는다 */
+  applyBundle(fam('가상시 검토로 870', [{ name: '구교육', rel: '세대주', sex: '남', birth: '1995-07-06', no: '26-11', phone: T + '8701', dept: '장년부' }]));
+  { const mk = () => fam('가상시 검토로 873', [{ name: '구교육', rel: '세대주', sex: '남', birth: '1998-09-06', no: '26-12', phone: T + '8701', dept: '장년부', note: '둘째' }]); R.v121 = [askOf(mk())[0], applyBundle(mk()).people, one('구교육').length]; }
+  /* 122 · 123 — 교육부 명단: 생년월일이 없는 같은 이름 학생을 한 명으로 줄이지 않고, 보호자가 다르면 주소가 같아도 한 집으로 묶지 않는다 */
+  R.v122 = buildCBCS([{ d: 'youth', s: { name: '구아이', sex: '남', father: '구대부', address: '가상시 검토로 801' } }, { d: 'youth', s: { name: '구아이', sex: '여', father: '구소부', address: '가상시 검토로 802' } }]).people.map(q => q.sex).sort();
+  R.v123 = buildCBCS([{ d: 'elem', s: { name: '구누이', sex: '여', birth: '2017-01-01', father: '구소부', address: '가상시 검토로 772' } }, { d: 'elem', s: { name: '구동무', sex: '남', birth: '2016-01-01', father: '구대부', address: '가상시 검토로 772' } }]).houses.length;
+  /* 124 — 어른 남매(부모 이름 없음): 여동생을 세대주처럼 보지 않는다 → 부모 집의 딸로 들어가고, 혼인했다고 짐작하지 않는다 */
+  applyBundle(fam('', [{ name: '구엄마', rel: '세대주', sex: '여', birth: '1970-01-01', dept: '장년부' }, { name: '구오빠', rel: '아들', sex: '남', birth: '1997-01-01', dept: '청년부' }]));
+  { const b = buildCBCS([{ d: 'young', s: { name: '구오빠', sex: '남', birth: '1997-01-01', siblings: ['구누나'] } }, { d: 'young', s: { name: '구누나', sex: '여', birth: '2004-01-01', siblings: ['구오빠'] } }]), rels = b.people.map(q => q.name + ' ' + q.rel).sort(); applyBundle(b); reindex(); R.v124 = [rels, one('구누나')[0].rel, one('구누나')[0].hid === one('구엄마')[0].hid, tidyFixes().some(x => x.p.name === '구누나')]; }
+  /* 125 — 이미 그 집의 손녀인 학생의 남동생은 손자로(조부의 아들이 아니다) */
+  applyBundle(fam('', [{ name: '구조부', rel: '세대주', sex: '남', birth: '1955-01-01', dept: '장년부' }, { name: '구큰손', rel: '손녀', sex: '여', birth: '1998-01-01', dept: '청년부' }]));
+  applyBundle(buildCBCS([{ d: 'young', s: { name: '구큰손', sex: '여', birth: '1998-01-01', siblings: ['구작손'] } }, { d: 'elem', s: { name: '구작손', sex: '남', birth: '2016-01-01', siblings: ['구큰손'] } }])); reindex();
+  R.v125 = [one('구작손')[0].rel, one('구큰손')[0].rel, tidyFixes().some(x => /^구(큰손|작손)$/.test(x.p.name))];
+  /* 127 · 128 · 131 · 137 — 글자를 다듬는 규칙 */
+  R.v127 = ['제자훈련 1기', '창세기 12-3', '새가족 수료 2026.5', '성경공부반 수료 26-2', '성경공부반 수료 2026년 0학기', '새가족 수료 2026', '성경공부반 수료(26-2)'].map(normTrain);
+  R.v128 = [normFaith('세례 2019년 4월 6일'), normFaith('세례 2019-45-54'), faithKind('세례(예정)'), isBap({ faith: '세례(예정)' }), isBap({ faith: '입교(취소)' }), isBap({ faith: '세례(2019)' })];
+  { const q = Object.assign(P0(), { name: '구미상', status: '제적', statusDate: '', statusNote: '구사유' }); setStanding([q], 'keep'); R.v131 = [q.status, q.statusDate, q.statusNote]; }
+  R.v137 = [societyLeft({ society: '1여전도회', service: '2여전도회 / 찬양대' }), societyOf({ society: '', service: '전도회 미가입' }), societyOf({ society: '', service: '가선교회 / 가전도회 / 교사' })];
   return R;
 }

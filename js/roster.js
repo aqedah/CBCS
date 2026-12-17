@@ -109,7 +109,7 @@ function drawRoster() {
 const canMerge = () => { const ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean); return ME.all && ps.length > 1 && new Set(ps.map(nameKey)).size === 1; };
 const BULK = { dept: '소속', mok: '목장', cell: '셀', office: '직분', faith: '신급', status: '상태' };
 /* 제적한 지 오래된 분(보관으로 옮길 만한 분): 제적한 날이 두 해 넘게 지났거나 적혀 있지 않다 */
-const oldLeft = p => p.status === '제적' && (!p.statusDate || p.statusDate < `${YEAR() - 2}-${today().slice(5)}`);
+const oldLeft = p => { if (p.status !== '제적') return false; const d = p.statusDate || ''; return !d || (d.length === 4 ? d + '-12-31' : d.length === 7 ? d + '-31' : d) < `${YEAR() - 2}-${today().slice(5)}`; };   // 연 · 월만 적힌 날짜는 그 기간의 마지막 날로 견준다
 function drawBulk() {
   const el = $('#r-bulk'), n = S.r.picked.size, olds = S.r.preset === 'left' ? rosterRows().filter(oldLeft) : [];
   el.hidden = !n && !olds.length; if (el.hidden) return;
@@ -145,7 +145,7 @@ Object.assign(ACT, {
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },
   'r-merge': async () => {
     if (!canMerge()) return; const ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean);
-    const line = p => [p.birth || '생년월일 없음', [p.dept, mokOf(p)].filter(Boolean).join(' '), p.status + (p.statusDate ? ' ' + p.statusDate : ''), p.phone, p.photo && '사진 있음', famOf(p.hid).length > 1 && `가족 ${famOf(p.hid).length - 1}명`].filter(Boolean).join(' · '), nph = ps.filter(p => p.photo).length;
+    const line = p => [p.birth || '생년월일 없음', p.no && `번호 ${p.no}`, `${houseName(p.hid)} 가정${p.rel && p.rel !== '세대주' ? '의 ' + p.rel : ''}`, [p.dept, mokOf(p)].filter(Boolean).join(' '), p.status + (p.statusDate ? ' ' + p.statusDate : ''), p.phone, p.photo && '사진 있음', famOf(p.hid).length > 1 && `가족 ${famOf(p.hid).length - 1}명`].filter(Boolean).join(' · '), nph = ps.filter(p => p.photo).length;
     const keep = await ask(`${ps[0].name} — 어느 카드를 남길까요?`, `<p>고른 ${ps.length}장을 한 장으로 합칩니다. <b>남기는 카드에 적힌 것이 우선</b>이고, 그 카드의 빈 칸만 다른 카드에서 채웁니다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둡니다. 나머지 카드는 지워집니다(가족과 심방 기록은 남습니다).</p>${nph > 1 ? '<p><b>사진은 한 장만 남습니다.</b> 어느 사진이 남는지는 남길 카드를 고르면 알려 드립니다.</p>' : ''}`, [...ps.map(p => ({ label: line(p), val: p.id })), { label: '취소', cls: 'ghost', val: null }]);
     if (!keep) return;
     /* 사진이 지워지거나 가족이 옮겨 가면, 무엇이 일어나는지 그대로 보여 주고 한 번 더 묻는다(mergePlan — 실제로 합칠 때와 같은 계산) */
@@ -187,9 +187,12 @@ Object.assign(ACT, {
     const k = $('#bk-key').value, v = $('#bk-val').value.trim(), ids = [...S.r.picked]; if (!ids.length) return;
     if (!(await confirmBox(`${ids.length}명의 ${BULK[k]}을(를) 바꿀까요?`, `<p>고른 ${ids.length}명의 <b>${BULK[k]}</b> 칸을 <b>${v ? esc(v) : '빈 칸'}</b>(으)로 바꿉니다.</p>`, '바꾸기'))) return;
     const now = nowISO(); let toAdult = 0;
-    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); } else p[k] = v;
+    ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); }
+      else if (k === 'faith') { const nv = normFaith(v); if (faithKind(p.faith) !== faithKind(nv) || faithYear(nv)) { if (p.faith && faithKind(p.faith) !== faithKind(nv)) p.note = tidyNote([p.note, `이전 신급 ${p.faith}`].filter(Boolean).join(' / ')); p.faith = nv; } }   // 이미 그 신급인 사람의 연도는 지우지 않는다
+      else if (k === 'status') { const was = p.status; if (v === '재적' && GONE.includes(was)) setStanding([p], 'in'); else if (v !== was) { p.status = v; if (GONE.includes(v)) { if (!GONE.includes(was)) { p.statusDate = today(); p.statusNote = ''; } } else p.statusDate = ''; } }   // 재적으로 돌리면 복적과 같은 기록을 남긴다. 새로 떠난 사람만 오늘 날짜
+      else p[k] = v;
       if (k === 'office' && isDeacon(v) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); toAdult++; }   // 집사 임명을 받으면 장년부
-      if (k === 'status') { if (!GONE.includes(v)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today(); } const h = IDX.house.get(p.hid); if (h) h.updated = now; });
+      const h = IDX.house.get(p.hid); if (h) h.updated = now; });
     const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast(`${ids.length}명을 바꿨습니다.` + (toAdult ? ` 청년부였던 ${toAdult}명은 집사 임명을 받은 분이라 장년부로 옮겼습니다.` : ''), '', toAdult ? 8000 : 0);
   },
 });

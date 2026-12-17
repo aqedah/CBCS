@@ -356,7 +356,9 @@ async function saveCard2(d, next) {
     if (!STATUSES.includes(p.status)) p.status = '재적';
     if (!ME.all && isNewP(p)) { p.dept = ME.dept; if (p.status === '비교인') p.status = '재적'; }   // 부서 계정이 새로 적는 사람은 그 부서 사람이다
     else if (p !== owner && isNewP(p) && !adopted.has(p.id) && p.status === '재적' && p.religion && p.religion !== '기독교') p.status = '비교인';   // 가족사항 종교 칸에 다른 종교를 적은 사람
-    if (!GONE.includes(p.status)) p.statusDate = ''; else if (!p.statusDate) p.statusDate = today();
+    { const was = IDX.person.get(p.id);   // 저장하기 전의 모습
+      if (GONE.includes(p.status)) { if (!p.statusDate && !(was && was.status === p.status)) p.statusDate = today(); }   // 이번에 제적 · 이명 … 이 된 사람만 오늘 날짜. 전부터 그 상태이고 날짜를 모르면 모르는 채로
+      else { if (was && GONE.includes(was.status) && p.status === '재적') p.note = tidyNote([p.note, `복적 ${today()}(${[was.status, was.statusDate].filter(Boolean).join(' ')}${was.statusNote ? ', ' + was.statusNote : ''})`].filter(Boolean).join(' / ')); p.statusDate = ''; p.statusNote = ''; } }   // 재적으로 돌리면 정리 ▾ 의 복적과 같게: 떠났던 날 · 까닭은 기타에, 사유 칸은 비운다
     if (!p.dept && DB.lists.depts.includes(p.parish)) { p.dept = p.parish; p.parish = ''; }   // 종이의 교구 칸에 부서 이름이 적힌 카드(교회학교 · 청년부)
     if (!p.dept && p.status !== '비교인') {
       p.dept = guessDept(p, real());
@@ -441,7 +443,7 @@ function mergeHouses(keep, other) {
   [...famOf(keep), ...famOf(other)].forEach(dropHouseNote);
   let ord = famOf(keep).length; const hasHead = famOf(keep).some(p => p.rel === '세대주');
   famOf(other).forEach(p => { p.hid = keep; p.ord = ord++; if (hasHead && p.rel === '세대주') p.rel = ''; });
-  DB.visits.forEach(v => { if (v.hid === other) v.hid = keep; });
+  moveVisitsTo(other, keep);   // 모든 칸이 같은 기록만 하나로(카드 합치기 · 가져오기와 같은 규칙)
   ['address', 'tel', 'housing'].forEach(f => { if (!k[f]) k[f] = o[f]; });
   k.updated = nowISO(); DB.houses = DB.houses.filter(h => h.id !== other); return commit();
 }
@@ -473,8 +475,9 @@ function mergePlan(keep, others) {
   const many = rel => fin.filter(p => (rel === '세대주' ? p.rel === '세대주' : REL_SPOUSE.includes(p.rel))).map(p => p.name);
   return { A, Bs, give, lost, moves, home, moved: home !== A.hid || ins.length > 0, fin, left, heads: many('세대주'), spouses: many('배우자') };
 }
-async function mergePeople(keep, others) {
-  const A = IDX.person.get(keep); if (!A) return false; const plan = mergePlan(keep, others);
+async function mergePeople(keep, others, opt) {
+  const A = IDX.person.get(keep); if (!A) return false; const plan = mergePlan(keep, others), homes = [...new Set([A.hid, ...plan.Bs.map(B => B.hid)])];
+  let gift = null; if (plan.give) { try { gift = await Store.photoGet(plan.give.id); } catch (e) { gift = null; } if (!gift && !(opt && opt.lostPhotoOk) && !(await ask('가져올 사진을 읽지 못했습니다', '<p>남기는 카드에 넣을 사진을 읽어 오지 못했습니다. 지금은 합치지 않고 잠시 뒤에 다시 하는 것이 안전합니다.</p><p><b>사진 없이 합치면</b> 그 사진은 지우는 카드와 함께 없어집니다.</p>', [{ label: '합치지 않기', cls: 'primary', val: null }, { label: '사진 없이 합치기', val: 1 }]))) return false; }   // 사진을 읽지 못하면 묻는다 — 모르는 사이에 사진이 없어지지 않게(8차 발견 114)
   for (const B of plan.Bs) {
     const diff = [B.birth && A.birth && B.birth !== A.birth && `생년월일 ${B.birth}`, B.phone && A.phone && B.phone !== A.phone && `휴대폰 ${B.phone}`].filter(Boolean);
     const hadBirth = !!A.birth;
@@ -484,16 +487,17 @@ async function mergePeople(keep, others) {
     if (!hadBirth && A.birth) A.lunar = !!B.lunar;
     if (A.faith && !faithYear(A.faith) && faithYear(B.faith) && faithKind(A.faith) === faithKind(B.faith)) A.faith = B.faith;   // 같은 신급이면 연도가 적힌 쪽으로
     A.note = tidyNote([A.note, B.note, diff.length && `합친 카드: ${diff.join(', ')}`].filter(Boolean).join(' / '));
-    if (B === plan.give) { let data = null; try { data = await Store.photoGet(B.id); } catch (e) { data = null; } if (data) { A.photo = B.photo; Store.photoQueue(A.id, data); PHOTO.put(A.id, A.photo, data); } }
+    if (B === plan.give && gift) { A.photo = B.photo; Store.photoQueue(A.id, gift); PHOTO.put(A.id, A.photo, gift); }
     const oh = B.hid, mv = plan.moves.find(m => m.B === B), ha = IDX.house.get(A.hid), hb = IDX.house.get(oh);
-    const visits = moveVisitsTo;   // 모든 칸이 같은 기록만 하나로 본다
     const fillH = (to, from) => { if (to && from) ['address', 'tel', 'housing'].forEach(f => { if (!to[f]) to[f] = from[f]; }); };
     DB.people = DB.people.filter(x => x !== B); reindex();
-    if (oh !== A.hid && !famOf(oh).length) { visits(oh, A.hid); fillH(ha, hb); }   // 혼자 있던 가정: 심방 기록은 남기는 쪽으로
-    else if (mv && mv.how === 'out') { const ah = A.hid; A.hid = oh; A.ord = B.ord; if (B.rel) A.rel = B.rel; reindex(); if (!famOf(ah).length) { visits(ah, oh); fillH(hb, ha); } }   // 남기는 카드가 지운 카드의 가족에게로
-    else if (mv && mv.how === 'in') { let ord = famOf(A.hid).length; famOf(oh).forEach(p => { p.hid = A.hid; p.ord = ord++; }); visits(oh, A.hid); fillH(ha, hb); reindex(); }   // 지운 카드의 가족이 남기는 카드의 가정으로
+    if (oh !== A.hid && !famOf(oh).length) fillH(ha, hb);   // 혼자 있던 가정
+    else if (mv && mv.how === 'out') { const ah = A.hid; A.hid = oh; A.ord = B.ord; if (B.rel) A.rel = B.rel; reindex(); if (!famOf(ah).length) fillH(hb, ha); }   // 남기는 카드가 지운 카드의 가족에게로
+    else if (mv && mv.how === 'in') { let ord = famOf(A.hid).length; famOf(oh).forEach(p => { p.hid = A.hid; p.ord = ord++; }); fillH(ha, hb); reindex(); }   // 지운 카드의 가족이 남기는 카드의 가정으로
     if (ha) ha.updated = nowISO(); if (hb) hb.updated = nowISO();
   }
+  /* 심방: 합치는 중간에 옮기면 사진이 어느 카드에 있었는지(합치는 차례)에 따라 다른 집에 남는다 → 다 합친 뒤, 아무도 남지 않은 가정의 기록만 남기는 카드의 마지막 가정으로 한 번 옮긴다 */
+  homes.forEach(hid => { if (hid !== A.hid && !famOf(hid).length) moveVisitsTo(hid, A.hid); });
   return commit();
 }
 function splitPerson(mid) {
@@ -527,12 +531,16 @@ const ACT = {
   },
   edit: () => startEdit(),
   /* 인도자 이름을 누르면 그분의 카드로. 이름 뒤에 붙은 직분("김인도 집사")은 떼고 찾는다. 같은 이름이 여럿이면 왼쪽 목록에 추려 보여 주고 고르게 한다 */
-  'open-guide': el => {
-    const raw = String(el.dataset.name || '').trim(), sq = v => String(v || '').replace(/\s/g, ''), who = sq(raw).replace(/(원로목사|담임목사|부목사|목사|전도사|장로|안수집사|권사|집사|성도|사모|청년|형제|자매)님?$/, '') || sq(raw);
-    const L = DB.people.filter(q => !q.shadow && q.name && (sq(q.name) === sq(raw) || sq(q.name) === who));
+  'open-guide': async el => {
+    const raw = String(el.dataset.name || '').trim(), sq = v => String(v || '').replace(/\s/g, ''), bare = sq(raw.replace(/[(（][^)）]*[)）]/g, ''));   // "가도움(집사)"의 괄호는 뗀다
+    const who = bare.replace(/(원로|은퇴|명예|시무|담임|부)?(목사|전도사|강도사|장로|안수집사|권사|집사|성도|사모|청년|형제|자매|선생|교사)님?$/, '') || bare;
+    /* 이름이 인도자 칸의 글과 같거나, 그 글이 "이름 + 직분"인 사람(가장 긴 이름부터). 지금 계정이 볼 수 있는 카드만 */
+    let L = DB.people.filter(q => !q.shadow && q.name && (sq(q.name) === bare || sq(q.name) === who));
+    if (!L.length) { const pre = DB.people.filter(q => !q.shadow && sq(q.name).length >= 2 && bare.startsWith(sq(q.name)) && bare.length - sq(q.name).length <= 5), n = Math.max(0, ...pre.map(q => sq(q.name).length)); L = pre.filter(q => sq(q.name).length === n); }
     if (L.length === 1) return openHouse(L[0].hid, L[0].id);
     if (!L.length) return toast(ME.all ? `교적부에 "${who}" 카드가 없습니다.` : `이 계정에서 볼 수 있는 카드에는 "${who}"이(가) 없습니다.`);
-    S.q = who; const q = $('#q'); if (q) q.value = who; renderList(); toast(`"${who}" — 같은 이름이 ${L.length}명입니다. 왼쪽에서 고르세요.`);
+    const pick = await ask(`"${who}" — 같은 이름이 ${L.length}명입니다`, '<p>어느 분의 카드를 열까요?</p>', [...L.slice(0, 12).map(q => ({ label: [q.birth || '생년월일 없음', q.no && `번호 ${q.no}`, q.dept, q.status !== '재적' && q.status, `${houseName(q.hid)} 가정${q.rel ? '의 ' + q.rel : ''}`].filter(Boolean).join(' · '), val: q.id })), { label: '취소', cls: 'ghost', val: null }]);
+    const q = pick && IDX.person.get(pick); if (q) openHouse(q.hid, q.id);
   },
   cancel: () => { cancelEdit(); },
   save: () => { saveCard(); },
