@@ -174,5 +174,19 @@ async () => {
   R.v128 = [normFaith('세례 2019년 4월 6일'), normFaith('세례 2019-45-54'), faithKind('세례(예정)'), isBap({ faith: '세례(예정)' }), isBap({ faith: '입교(취소)' }), isBap({ faith: '세례(2019)' })];
   { const q = Object.assign(P0(), { name: '구미상', status: '제적', statusDate: '', statusNote: '구사유' }); setStanding([q], 'keep'); R.v131 = [q.status, q.statusDate, q.statusNote]; }
   R.v137 = [societyLeft({ society: '1여전도회', service: '2여전도회 / 찬양대' }), societyOf({ society: '', service: '전도회 미가입' }), societyOf({ society: '', service: '가선교회 / 가전도회 / 교사' })];
+
+  /* ── 가족 관계(친척): 다른 가정의 조부모 · 삼촌 · 사촌 · 당숙 · 외가까지 찾는다 ── */
+  { const mkf = (rows) => { applyBundle(fam('', rows)); }, id = n => one(n)[0].id, link = (c, k, a) => { one(c)[0][k] = id(a); };
+    mkf([{ name: '친증조', rel: '세대주', sex: '남', birth: '1925-01-01', dept: '장년부', status: '별세' }]);
+    mkf([{ name: '친조부', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }, { name: '친조모', rel: '배우자', sex: '여', birth: '1952-01-01', dept: '장년부' }]);
+    mkf([{ name: '친종조', rel: '세대주', sex: '남', birth: '1953-01-01', dept: '장년부' }]); mkf([{ name: '친당숙', rel: '세대주', sex: '남', birth: '1980-01-01', dept: '장년부' }]);
+    mkf([{ name: '친삼촌', rel: '세대주', sex: '남', birth: '1975-01-01', dept: '장년부' }, { name: '친숙모', rel: '배우자', sex: '여', birth: '1977-01-01', dept: '장년부' }, { name: '친사촌', rel: '아들', sex: '남', birth: '2005-01-01', dept: '청년부' }]);
+    mkf([{ name: '친아빠', rel: '세대주', sex: '남', birth: '1978-01-01', dept: '장년부' }, { name: '친엄마', rel: '배우자', sex: '여', birth: '1980-01-01', dept: '장년부' }, { name: '친나', rel: '아들', sex: '남', birth: '2008-01-01', dept: '중고등부' }, { name: '친누이', rel: '딸', sex: '여', birth: '2010-01-01', dept: '중고등부' }]);
+    mkf([{ name: '친외모', rel: '세대주', sex: '여', birth: '1952-06-06', dept: '장년부' }]); mkf([{ name: '친이모', rel: '세대주', sex: '여', birth: '1982-01-01', dept: '장년부' }]);
+    link('친조부', 'pa', '친증조'); link('친종조', 'pa', '친증조'); link('친당숙', 'pa', '친종조'); link('친삼촌', 'pa', '친조부'); link('친삼촌', 'ma', '친조모'); link('친아빠', 'pa', '친조부'); link('친엄마', 'ma', '친외모'); link('친이모', 'ma', '친외모'); reindex();
+    const K = n => Object.fromEntries(kinOf(id(n)).map(x => [x.p.name, x.term.replace(/\(.*\)/, '') + ':' + x.chon + (x.far ? '*' : '')]));
+    R.kin = [K('친나'), kinGens(id('친나')), K('친조부')['친나'], K('친엄마')['친조부'], K('친숙모')['친나']]; }
+  /* 분가하면 부모 카드가 저절로 이어진다(82번 자료: 칠가분가는 칠가부모의 집에서 나왔다) */
+  R.kinSplit = [one('칠가분가')[0].pa === one('칠가부모')[0].id, kinOf(one('칠가부모')[0].id).some(x => x.p.name === '칠가분가' && x.term === '아들' && x.far)];
   return R;
 }

@@ -286,7 +286,7 @@ function applyBundle(b, trace) {
   const many = new Map(), apart = new Set();   // apart: 이름 · 생년월일이 같은 분이 이 명단의 다른 가정에도 있지만 주소 · 배우자가 달라 따로 둔 줄
   const fillOne = (x, i) => {
     const p = x.inc[i], e = x.dup[i]; let ch = false; const hadBirth = !!e.birth;
-    for (const k in p) { if (k[0] === '_' || ['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'no', 'links'].includes(k)) continue; if (p[k] && !e[k]) { e[k] = p[k]; ch = true; } }
+    for (const k in p) { if (k[0] === '_' || ['id', 'hid', 'ord', 'status', 'lunar', 'rel', 'no', 'links', 'pa', 'ma'].includes(k)) continue; if (p[k] && !e[k]) { e[k] = p[k]; ch = true; } }
     if (!hadBirth && e.birth) e.lunar = !!p.lunar;   // 생년월일을 채웠으면 음 · 양도 함께
     if (p.no && !e.no && !usedNo.has(noKey(p.no))) { e.no = p.no; usedNo.add(noKey(p.no)); ch = true; }
     if (p.birth && e.birth && p.birth.length > e.birth.length && p.birth.startsWith(e.birth)) { e.birth = p.birth; ch = true; }
@@ -316,7 +316,7 @@ function applyBundle(b, trace) {
        새 가정을 만들어 그 사람(과 함께 온, 그 집에 있던 가족)을 옮긴다 */
     if (T && he && REL_CHILD.includes(he.rel) && x.real && addrOf(he) && x.real !== addrOf(he) && DB.people.some(o => o.hid === T && o.rel === '세대주' && o.status === '재적' && !dup.includes(o))) {
       split = { from: headName(T), old: T }; h.updated = now; DB.houses.push(h); res.houses++; res.split++;
-      inc.forEach((p, i) => { const e = dup[i]; if (e && e.hid === split.old) { e.hid = h.id; e.ord = p.ord; if (p.rel) e.rel = p.rel; } });
+      inc.forEach((p, i) => { const e = dup[i]; if (e && e.hid === split.old) { keepParents(e); e.hid = h.id; e.ord = p.ord; if (p.rel) e.rel = p.rel; } });   // 분가해도 부모와의 선(pa · ma)은 남긴다
       touch(split.old); T = h.id; const t = trace && trace.get(inc[hi].id); if (t) t.split = split;
     }
     /* 분가하지 않고 그 집에 그대로 있는 경우: 가져온 세대주가 그 집에서는 아들(딸)이면, 함께 온 가족의 관계를 그 집의 세대주 기준으로 바꿔 적는다
@@ -354,7 +354,7 @@ function applyBundle(b, trace) {
     /* 혼인: 가져온 가족의 배우자가 교적부에서는 다른 집의 자녀(아들 · 딸)로 있으면 이 가정으로 옮긴다(부부가 각각 부모 집에 적혀 있던 경우) */
     if (H) inc.forEach((p, i) => {
       const e = dup[i]; if (!e || !REL_SPOUSE.includes(p.rel) || e.hid === H || !KID.includes(e.rel)) return;
-      const oh = e.hid, from = headName(oh); e.hid = H; e.ord = H === h.id ? p.ord : 1000 + p.ord; e.rel = relAs(p); touch(oh); touch(H); res.joined++;
+      const oh = e.hid, from = headName(oh); keepParents(e); e.hid = H; e.ord = H === h.id ? p.ord : 1000 + p.ord; e.rel = relAs(p); touch(oh); touch(H); res.joined++;
       if (!DB.people.some(o => o.hid === oh)) { fill(houseOf(H), houseOf(oh) || {}); moveVisits(oh, H); DB.houses = DB.houses.filter(o => o.id !== oh); res.merged++; }
       const t = trace && trace.get(p.id); if (t) t.moved = { from, to: headName(H) };
     });

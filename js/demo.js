@@ -64,6 +64,10 @@ function makeDemo() {
   db.people.filter(p => p.dept === '장년부' && p.status === '재적').slice(0, 7).forEach(p => { p.made = past(Y, int(1, 11)); });
   { const k = act.filter(x => x.status === '재적' && x.rel === '세대주' && db.people.filter(o => o.hid === x.hid).length === 1)[3]; if (k) { k.status = '보관'; k.statusDate = `${Y - 4}-12-31`; k.statusNote = '오래 출석하지 않음'; } }   // 보관해 둔 분 한 명(난수를 쓰지 않는다)
   db.houses.forEach(h => { h.housing = ''; });   // 주거환경은 카드에서 뺀 칸
+  /* 친척 본보기(난수를 쓰지 않는다): 예순이 넘은 세대주의 집에, 성이 같고 스무 살 넘게 아래인 세대주 두 집을 아들 집으로 잇는다(세 집안까지) → 삼촌 · 사촌 · 조부모가 보인다 */
+  { const age = p => YEAR() - +p.birth.slice(0, 4), heads = db.people.filter(p => p.rel === '세대주' && p.status === '재적' && p.dept === '장년부' && p.sex === '남' && /^\d{4}/.test(p.birth)), used = new Set(); let n = 0;
+    heads.filter(a => age(a) >= 62).forEach(a => { if (n >= 3 || used.has(a.id)) return; const sons = heads.filter(b => b !== a && !used.has(b.id) && b.name[0] === a.name[0] && age(a) - age(b) >= 20 && age(a) - age(b) <= 40).slice(0, 2); if (sons.length < 2) return;   // 아들 집이 둘이어야 삼촌 · 사촌이 보인다
+      const mom = db.people.find(q => q.hid === a.hid && q.rel === '배우자'); sons.forEach(b => { b.pa = a.id; if (mom) b.ma = mom.id; used.add(b.id); }); used.add(a.id); n++; }); }
   const TXT = ['가정 예배를 드림. 자녀 진학을 위해 함께 기도함.', '이사 뒤 첫 심방. 새 집을 위해 기도함.', '수술 뒤 회복 중. 다음 주 다시 찾아뵙기로 함.', '새가족 등록 심방. 구역 모임을 안내함.', '직장 문제로 상담. 주일 예배 뒤 다시 만나기로 함.', '전화로 안부를 물음. 건강은 좋아지는 중.'];
   db.houses.filter((_, i) => i % 3 === 0).forEach((h, i) => {
     for (let k = 0; k <= i % 2; k++) db.visits.push({ id: uid(), hid: h.id, date: past(Y - k, int(1, 11)), by: pick(['담임목사', '교구 목사', '청년부 전도사']), bible: pick(['시 23:1-6', '요 15:1-8', '빌 4:6-7', '롬 8:28', '수 1:9']), hymn: String(int(20, 580)), text: pick(TXT), pray: pick(['자녀의 진학과 믿음', '가족 구원', '건강 회복', '직장과 사업', '새 집에서의 신앙생활', '']) });

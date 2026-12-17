@@ -96,7 +96,7 @@ let IDX = { fam: new Map(), house: new Map(), person: new Map(), vis: new Map() 
 /* 사람: 종이 카드 칸(번호 · 작성일 · 교구 · 구역 · 이름 … 인도자, 가족사항의 종교 · 기타) + 교적 관리 칸(소속 · 세대주와의 관계 · 상태 · 변동일 · 사유)
    종이의 교구 칸 = parish, 구역(속) 칸 = group. 화면에서는 장년은 "목장 · 셀", 교회학교는 "부서(= 소속 dept) · 목장(= group)"이라고 부른다.
    photo = 사진이 있으면 그 사진의 판 번호(사진 자체는 따로 저장하고 카드를 열 때만 읽는다). pos = 직위 */
-const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', photo: '' });
+const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', photo: '', pa: '', ma: '' });   // pa · ma: 아버지 · 어머니의 카드(다른 가정에 있어도 이어 둔다 — 친척을 찾는 데 쓴다)
 /* 2026-12-17 교역자: 카드에서 뺀 칸(주거환경 · E-mail · 봉사기관 · 수상경력 · 직장의 직위와 전화 · 학력). 화면 · 인쇄 · 명단 · 가져오기에서 쓰지 않는다.
    이미 저장된 값은 그대로 두고(열쇠 이름도 남긴다), 자료 → 가져온 자료 다듬기에서 확인하고 비운다. 새로 생긴 칸: society(전도회) · training(교육내용) */
 const DROPPED = ['email', 'service', 'career', 'pos', 'jobTel', 'edu'];
@@ -133,6 +133,7 @@ function fixDB(d) {
   return d;
 }
 function reindex() {
+  KINC.key = '';   // 가족 관계는 다시 계산한다
   const fam = new Map(), house = new Map(), person = new Map(), vis = new Map();
   DB.houses.forEach(h => { house.set(h.id, h); fam.set(h.id, []); });
   DB.people.forEach(p => { person.set(p.id, p); if (!fam.has(p.hid)) fam.set(p.hid, []); fam.get(p.hid).push(p); });
@@ -316,3 +317,92 @@ window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 �
 });
 window.addEventListener('afterprint', () => { $('#print').innerHTML = ''; });
 window.addEventListener('beforeunload', e => { if (S.editing && S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ───────── 가족 관계(친척) ─────────
+   심방 전도사의 요청(2026-12-17): 가족관계를 쉽게 파악하게 — 몇 세대가 함께 신앙생활하는지, 다른 가정에 있는 일가친척(조모 · 삼촌 · 조카 · 사촌 · 당숙 …)까지.
+   자료 ① 가정 안의 관계(세대주 · 배우자 · 아들 · 딸 · 부 · 모 · 손자 · 며느리 …)에서 읽어 낸 부모 · 부부 ② 카드에 이어 둔 부모(pa · ma — 다른 가정의 카드).
+   계산: 부모 → 자녀 선을 위로 u번, 아래로 d번 걸어 닿는 사람이 (u + d)촌. 호칭은 kinTerm이 붙인다. */
+const KINC = { key: '', g: null };
+function kinGraph() {
+  const key = DB.changed + '|' + DB.people.length; if (KINC.g && KINC.key === key) return KINC.g;
+  const P = new Map(DB.people.map(p => [p.id, p])), par = new Map(), mate = new Map(), byH = new Map();
+  const add = (c, a) => { if (!a || a === c) return; if (!par.has(c)) par.set(c, new Set()); par.get(c).add(a); }, wed = (a, b) => { if (a && b && a !== b && !mate.has(a) && !mate.has(b)) { mate.set(a, b); mate.set(b, a); } };
+  const yr = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0), is = (p, re) => re.test(p.rel || '');
+  DB.people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
+  byH.forEach((f, hid) => {
+    const head = f.find(p => p.rel === '세대주'), sp = f.find(p => REL_SPOUSE.includes(p.rel)), kids = f.filter(p => is(p, /^(아들|딸|자녀|장남|차남|장녀|차녀)$/)); wed(head && head.id, sp && sp.id);
+    kids.forEach(k => { if (head) add(k.id, head.id); if (sp) add(k.id, sp.id); });
+    const hf = f.find(p => is(p, /^(부|아버지)$/)), hm = f.find(p => is(p, /^(모|어머니)$/)), up = hf || hm ? [hf, hm].filter(Boolean).map(x => x.id) : head ? ['?p:' + head.id] : [];   // 세대주의 부모(그 집에 없으면 "부모 미상" 자리)
+    if (head && (hf || hm)) up.forEach(a => add(head.id, a)); wed(hf && hf.id, hm && hm.id);
+    const sf = f.find(p => is(p, /^(장인|시부|시아버지)$/)), sm = f.find(p => is(p, /^(장모|시모|시어머니)$/)); if (sp) { if (sf) add(sp.id, sf.id); if (sm) add(sp.id, sm.id); } wed(sf && sf.id, sm && sm.id);
+    const sibs = f.filter(p => is(p, /^(형제|자매|형|오빠|누나|언니|동생|남동생|여동생)$/)); if (head && sibs.length) { up.forEach(a => add(head.id, a)); sibs.forEach(x => up.forEach(a => add(x.id, a))); }   // 세대주의 형제자매: 같은 부모
+    f.filter(p => is(p, /^(조부|조모|할아버지|할머니)$/)).forEach(g => { if (head) up.forEach(a => { add(head.id, a); add(a, g.id); }); });
+    /* 며느리 · 사위: 그 집 아들(딸) 가운데 한 사람으로 정해질 때만 부부로 본다 */
+    f.filter(p => p.rel === '며느리' || p.rel === '사위').forEach(w => { const cs = kids.filter(k => (w.rel === '며느리' ? k.sex !== '여' && k.rel !== '딸' : k.sex !== '남' && k.rel !== '아들') && !mate.has(k.id)), near = cs.filter(k => yr(k) && yr(w) && Math.abs(yr(k) - yr(w)) <= 12), one = cs.length === 1 ? cs[0] : near.length === 1 ? near[0] : null; if (one) wed(one.id, w.id); });
+    /* 손자 · 손녀: 부모가 그 집의 아들 · 딸 한 사람으로 정해지면 그 부부의 자녀, 아니면 "부모 미상" 자리를 두고 세대주 부부의 손주로 잇는다 */
+    f.filter(p => is(p, /^(손자|손녀|손주|외손자|외손녀)$/)).forEach(g => { const cs = kids.filter(k => !yr(k) || !yr(g) || yr(g) - yr(k) >= 15), wk = cs.filter(k => mate.has(k.id)), one = cs.length === 1 ? cs[0] : wk.length === 1 ? wk[0] : null;
+      if (one) { add(g.id, one.id); if (mate.has(one.id)) add(g.id, mate.get(one.id)); } else { const v = '?c:' + hid; add(g.id, v); if (head) add(v, head.id); if (sp) add(v, sp.id); } });
+  });
+  DB.people.forEach(p => { [p.pa, p.ma].forEach(a => { if (a && P.has(a)) add(p.id, a); }); if (P.has(p.pa) && P.has(p.ma)) wed(p.pa, p.ma); });   // 카드에 이어 둔 부모
+  const kids = new Map(); par.forEach((S, c) => S.forEach(a => { if (!kids.has(a)) kids.set(a, new Set()); kids.get(a).add(c); }));
+  KINC.key = key; KINC.g = { P, par, kids, mate }; return KINC.g;
+}
+/* 위로 u번 · 아래로 d번 걸어 닿는 피붙이. first: 위로 가는 첫걸음(아버지 쪽인지 어머니 쪽인지), last: 그 사람에게 내려가는 마지막 부모 */
+function kinWalk(pid, G) {
+  const up = new Map([[pid, { u: 0, first: null }]]), out = new Map(); let fr = [pid];
+  for (let u = 1; u <= 4; u++) { const nx = []; fr.forEach(c => (G.par.get(c) || []).forEach(a => { if (!up.has(a)) { up.set(a, { u, first: u === 1 ? a : up.get(c).first }); nx.push(a); } })); fr = nx; }
+  up.forEach((info, a) => { let cur = [[a, null]]; const seen = new Set([a]);
+    for (let d = 0; d <= 4; d++) { if (d) { const nx = []; cur.forEach(([x]) => (G.kids.get(x) || []).forEach(c => { if (!seen.has(c)) { seen.add(c); nx.push([c, x]); } })); cur = nx; }
+      cur.forEach(([x, via]) => { if (x === pid) return; const o = out.get(x); if (!o || info.u + d < o.u + o.d) out.set(x, { u: info.u, d, first: info.first, via, anc: a }); }); } });
+  return out;
+}
+/* 호칭. me: 기준이 되는 사람, x: 친척, w: { u, d, first, via } */
+function kinTerm(me, x, w, G) {
+  const m = x.sex === '남', f = x.sex === '여', by = (a, b, c) => (m ? a : f ? b : c), fp = w.first && G.P.get(w.first), mat = !!fp && fp.sex === '여', ex = mat ? '외' : '', yr = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0);
+  const k = w.u + ',' + w.d;
+  if (k === '1,0') return by('아버지', '어머니', '부모'); if (k === '2,0') return ex + by('할아버지', '할머니', '조부모'); if (k === '3,0') return ex + by('증조할아버지', '증조할머니', '증조부모'); if (k === '4,0') return ex + '고조부모';
+  if (k === '0,1') return by('아들', '딸', '자녀'); if (k === '0,2') return by('손자', '손녀', '손주'); if (k === '0,3') return by('증손자', '증손녀', '증손'); if (k === '0,4') return '고손';
+  if (k === '1,1') { const older = yr(x) && yr(me) ? (yr(x) < yr(me) ? 1 : yr(x) > yr(me) ? -1 : 0) : 0, mm = me.sex === '남', mf = me.sex === '여'; return older > 0 ? (m ? (mf ? '오빠' : mm ? '형' : '형 · 오빠') : f ? (mf ? '언니' : mm ? '누나' : '누나 · 언니') : '손위 형제자매') : older < 0 ? by('남동생', '여동생', '동생') : by('형제', '자매', '형제자매'); }
+  if (k === '2,1') return mat ? by('외삼촌', '이모', '외삼촌 · 이모') : by('삼촌(큰아버지 · 작은아버지)', '고모', '삼촌 · 고모');
+  if (k === '1,2') return '조카'; if (k === '1,3') return '조카손주'; if (k === '2,2') return ex + '사촌'; if (k === '3,1') return ex + by('종조부(작은할아버지)', '대고모(고모할머니)', '종조부모'); if (k === '3,2') return ex + by('당숙', '당고모', '당숙 · 당고모'); if (k === '2,3') return '당질(사촌의 자녀)'; if (k === '3,3') return '육촌'; if (k === '4,1') return ex + '증조부모의 형제자매';
+  return `${w.u + w.d}촌`;
+}
+/* 한 사람의 친척 목록: [{ p, term, chon, gen(나보다 윗대 +, 아랫대 −), kind: 'blood' | 'mate' | 'inlaw' | 'side', far(다른 가정) }] — 가까운 순서 */
+function kinOf(pid) {
+  const G = kinGraph(), me = G.P.get(pid); if (!me) return []; const W = kinWalk(pid, G), out = [], seen = new Set([pid]);
+  const push = (id, term, chon, gen, kind) => { const p = G.P.get(id); if (!p || seen.has(id)) return; seen.add(id); out.push({ p, term, chon, gen, kind, far: p.hid !== me.hid }); };
+  const myMate = G.mate.get(pid); if (myMate) push(myMate, '배우자', 0, 0, 'mate');
+  W.forEach((w, id) => { const p = G.P.get(id); if (p) push(id, kinTerm(me, p, w, G), w.u + w.d, w.u - w.d, 'blood'); });
+  /* 피붙이의 배우자(며느리 · 사위 · 숙모 · 고모부 …) */
+  W.forEach((w, id) => { const sp = G.mate.get(id), x = G.P.get(id), q = sp && G.P.get(sp); if (!x || !q || seen.has(sp) || W.has(sp)) return; const k = w.u + ',' + w.d, t = kinTerm(me, x, w, G);
+    const term = k === '0,1' ? (q.sex === '남' ? '사위' : '며느리') : k === '1,0' ? (q.sex === '남' ? '아버지' : '어머니') : k === '2,0' ? t.replace(/할아버지|할머니|조부모/, q.sex === '남' ? '할아버지' : '할머니') : k === '3,0' ? t.replace(/증조할아버지|증조할머니|증조부모/, q.sex === '남' ? '증조할아버지' : '증조할머니') :   /* 부모 · 조부모의 배우자는 부모 · 조부모로 부른다(한쪽만 이어 둔 경우가 많다) */ k === '2,1' ? ({ '외삼촌': '외숙모', '이모': '이모부', '고모': '고모부' }[t] || '숙모') : k === '0,2' ? (q.sex === '남' ? '손녀사위' : '손자며느리') : k === '1,2' ? (q.sex === '남' ? '조카사위' : '조카며느리') : `${t.replace(/\(.*\)/, '')}의 배우자`;
+    push(sp, term, w.u + w.d, w.u - w.d, 'inlaw'); });
+  /* 배우자의 피붙이(시가 · 처가): 부모 · 조부모 · 형제자매 · 조카까지 */
+  if (myMate && G.P.get(myMate)) { const sm = G.P.get(myMate), wife = me.sex === '남'; kinWalk(myMate, G).forEach((w, id) => { const x = G.P.get(id); if (!x || seen.has(id)) return; const k = w.u + ',' + w.d, t = kinTerm(sm, x, w, G);
+    const term = k === '1,0' ? (wife ? (x.sex === '남' ? '장인' : '장모') : me.sex === '여' ? (x.sex === '남' ? '시아버지' : '시어머니') : '배우자의 ' + t) : ['2,0', '1,1', '1,2', '2,1'].includes(k) ? '배우자의 ' + t.replace(/\(.*\)/, '') : '';
+    if (term) push(id, term, w.u + w.d, w.u - w.d, 'side'); }); }
+  const rank = { mate: 0, blood: 1, inlaw: 2, side: 3 };
+  const sx = x => (x.p.sex === '남' ? 0 : x.p.sex === '여' ? 1 : 2);
+  return out.sort((a, b) => b.gen - a.gen || a.chon - b.chon || rank[a.kind] - rank[b.kind] || (a.gen > 0 ? sx(a) - sx(b) : 0) || ko(a.p.birth || '9', b.p.birth || '9'));   // 윗대부터, 가까운 촌수부터, 윗대는 남자 먼저
+}
+/* 몇 대가 함께: 본인과 피붙이(재적 교인)가 걸쳐 있는 세대 수 */
+const kinGens = (pid, L) => { const me = IDX.person.get(pid), gs = new Set((L || kinOf(pid)).filter(x => x.kind === 'blood' && x.p.status === '재적').map(x => x.gen)); if (me && me.status === '재적') gs.add(0); return gs.size ? Math.max(...gs) - Math.min(...gs) + 1 : 0; };
+/* 아들 · 딸로 있던 집을 떠날 때(분가 · 혼인 · 다른 가정으로 옮기기) 그 집의 세대주 부부를 부모 카드로 남겨 둔다 — 가정이 갈라져도 친척 관계가 끊기지 않게 */
+function keepParents(p) { if (!/^(아들|딸|자녀)$/.test(p.rel || '')) return; const f = DB.people.filter(q => q.hid === p.hid && q !== p), head = f.find(q => q.rel === '세대주'), sp = f.find(q => REL_SPOUSE.includes(q.rel)); [head, sp].forEach(a => { if (!a) return; const k = a.sex === '여' ? 'ma' : a.sex === '남' ? 'pa' : a === head ? 'pa' : 'ma'; if (!p[k]) p[k] = a.id; }); }
+
+/* 가계도: 이 사람의 맨 윗대 어른(아버지 쪽 · 어머니 쪽)에서 아래로 다섯 대까지. 한 마디 = 부부(또는 한 사람), 그 아래에 자녀들.
+   부모가 누구인지 정해지지 않은 손주는 "(부모 미상)" 마디 아래에 둔다 */
+function kinTop(id, G, preferMale) { let cur = id; for (let n = 0; n < 5; n++) { const ps = [...(G.par.get(cur) || [])]; if (!ps.length) break; const real = ps.filter(x => G.P.has(x)), pick = real.find(x => (G.P.get(x).sex === '남') === preferMale) || real[0] || ps[0]; cur = pick; } return cur; }
+function kinTree(id, G, depth, seen) {
+  seen = seen || new Set(); if (seen.has(id)) return null; seen.add(id); const p = G.P.get(id) || null, mate = p && G.mate.get(id) && G.P.get(G.mate.get(id)) ? G.P.get(G.mate.get(id)) : null; if (mate) seen.add(mate.id);
+  const kidIds = new Set([...(G.kids.get(id) || []), ...(mate ? G.kids.get(mate.id) || [] : [])]), yr = x => { const q = G.P.get(x); return q && q.birth ? q.birth : '9'; };
+  const kids = depth >= 4 ? [] : [...kidIds].sort((a, b) => ko(yr(a), yr(b))).map(k => kinTree(k, G, depth + 1, seen)).filter(Boolean);
+  return { p, mate, kids, more: depth >= 4 && kidIds.size > 0 };
+}
+/* 이 사람의 가계도들: 아버지 쪽(친가) 하나, 어머니 쪽(외가)이 따로 이어져 있으면 하나 더 */
+function kinTrees(pid) {
+  const G = kinGraph(), me = G.P.get(pid); if (!me) return []; const ps = [...(G.par.get(pid) || [])].map(x => G.P.get(x)).filter(Boolean), fa = ps.find(x => x.sex === '남'), mo = ps.find(x => x.sex === '여');
+  const t1 = kinTop(fa ? fa.id : pid, G, true), out = [{ title: fa ? '친가' : '', root: kinTree(t1, G, 0) }];
+  if (mo) { const t2 = kinTop(mo.id, G, true); if (t2 !== mo.id && t2 !== t1 && !(fa && G.mate.get(t2) === t1)) { const tr = kinTree(t2, G, 0); if (tr) out.push({ title: '외가', root: tr }); } }
+  return out.filter(x => x.root);
+}
