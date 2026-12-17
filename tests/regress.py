@@ -107,6 +107,7 @@ def run(pw):
     def new_ctx():
         ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
         ctx.add_init_script('window.print = () => { window.__printed = (window.__printed || 0) + 1; };')
+        ctx.add_init_script("try { if (!localStorage.getItem('cbcs-xls')) localStorage.setItem('cbcs-xls', 'all'); } catch (e) {}")   # 엑셀 시험은 모든 칸을 가져오는 쪽으로(기본은 "오래된 명단" — 따로 시험한다)
         ctx.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         ctx.route('**/fonts.gstatic.com/**', lambda r: r.abort())
         return ctx
@@ -1290,6 +1291,21 @@ def run(pw):
     pr = page.inner_text('#pv-xls .pv-res'); page.click('#pv-xls [data-x]')
     ok('… 위의 줄을 모두 한 명단으로 다시 가져와도 사람 · 가정이 늘지 않는다', '새 가정 0 · 새로 넣는 사람 0명' in pr, pr)
 
+    section('예전 교적 엑셀 — 오래된 명단: 몇 칸만 가져오기')
+    ok('엑셀 가져오기의 기본은 "오래된 명단"(이름 · 성별 · 생년월일 · 직분 · 세대주 · 가족관계만)', ev("(() => { const v = localStorage.getItem('cbcs-xls'); localStorage.removeItem('cbcs-xls'); delete S.data.lite; const r = xlsLite(); localStorage.setItem('cbcs-xls', v); return r; })()") is True)
+    paste([Q('검얇기', 771, '1975', tel='0771', memo='예전부터 있던 분')])
+    page.check('#d-xls-lite')
+    L = [QO('집사', '검얇부', 772, '1966', tel='0772', memo='옛메모'), QF('검얇모', 772, '1968', rel='배우자', head='검얇부', tel='0773'), Q('검얇기', 779, tel='0771', memo='옛메모둘')]
+    L[0][0] = '3구역'
+    pv = paste(L, go=False)
+    page.click('#pv-xls [data-go]')
+    toast('가져왔습니다')
+    r = ev("['검얇부', '검얇모', '검얇기'].map(n => DB.people.filter(p => p.name === n).map(p => [p.sex, p.birth, p.office, p.rel, p.dept, p.phone, p.note, p.group, p.parish, (IDX.house.get(p.hid) || {}).address, '_ph' in p]))")
+    ok('오래된 명단: 이름 · 성별 · 생년월일 · 직분 · 세대주 · 가족관계만 들어간다(전화 · 주소 · 그룹 · 메모는 넣지 않는다)', '직분 · 세대주 · 가족관계만 가져옵니다' in pv and r[0] == [['남', '1966-01-01', '집사', '세대주', '장년부', '', '', '', '', '', False]] and r[1] == [['여', '1968-01-01', '', '배우자', '장년부', '', '', '', '', '', False]] and ev("famOf(DB.people.find(p => p.name === '검얇부').hid).length") == 2, (pv[:200], r))
+    ok('… 전화는 이미 있는 분을 알아보는 데에만 쓴다: 같은 전화의 같은 이름은 새로 만들지 않고, 그분의 카드도 그대로 둔다', len(r[2]) == 1 and r[2][0][5:7] == ['010-0000-0771', '예전부터 있던 분'] and V(771) in r[2][0][9], r[2])
+    page.uncheck('#d-xls-lite')
+    ok('… 표시를 끄면 모든 칸을 가져오고, 고른 대로 기억한다', ev("[localStorage.getItem('cbcs-xls'), xlsLite()]") == ['all', False])
+
     section('예전 교적 엑셀 — 6차 검토: 분가 · 혼인 · 가족 자리')
     H4 = HEAD3 + ['최근심방일']
     def paste4(rows, go=True):
@@ -1737,6 +1753,7 @@ def run(pw):
             'depts/kinder/students/s1': {'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'},
             'depts/elem/students/s2': {'name': '서버첫째', 'sex': '남', 'birth': '2015-06-07', 'classId': '4학년', 'siblings': ['서버막내']}}
     ctx.add_init_script("if (!localStorage.getItem('fake-fs')) localStorage.setItem('fake-fs', %s);" % json.dumps(json.dumps(seed, ensure_ascii=False)))
+    ctx.add_init_script("try { if (!localStorage.getItem('cbcs-xls')) localStorage.setItem('cbcs-xls', 'all'); } catch (e) {}")
     page = ctx.new_page()
     watch(page)
     ev = page.evaluate

@@ -501,3 +501,6 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .form2{display:grid;gap:8px;margin-top:10px}
 .form2 label{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:8px;font-size:13.5px;color:var(--label2,#555)}
 .form2 .f{border:1px solid var(--rule,#d9d4c7);border-radius:6px;padding:7px 9px;font-size:14.5px;background:#fff;height:auto}
+
+/* 자료 화면의 고르는 표시 한 줄 */
+.panel .chk{display:flex;gap:7px;align-items:baseline;margin:0 0 10px;font-size:13.5px;cursor:pointer}
