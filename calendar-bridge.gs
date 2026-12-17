@@ -8,11 +8,13 @@
      · 교적부는 "장년부 것"(아무 표시 없음) 또는 "교육부 것"(cal=edu)이라고만 묻는다. 캘린더 이름은 밖에서 정할 수 없다 — 여기 적은 것만 내준다.
      · 답에는 어느 묶음인지 적는다(cal: 'main' · 'edu'). 교적부는 물은 쪽의 답일 때만 쓴다.
      · 이 구글 계정으로 내주지 않을 쪽은 [] 로 비워 둔다(예: 교육부 캘린더만 내주는 웹 앱이면 CALENDARS = []).
+     · 같은 이름의 캘린더가 이 계정에 둘 이상 보이면 일정을 섞지 않고 멈춘다(error: 'dup'). 그때는 이름을 서로 다르게 바꾸거나,
+       이름 대신 캘린더 ID(구글 캘린더 → 설정 → 캘린더 통합의 "캘린더 ID", …@group.calendar.google.com)를 적는다. ID는 답에 넣지 않는다.
 
    주의: 배포한 웹 앱의 주소를 아는 사람은 로그인 없이 일정 제목을 읽을 수 있다. 주소는 교적부의 "설정 → 월간 계획"에만 적고,
         다른 곳(문자 · 게시판 · 공개 저장소)에 올리지 않는다. 그만 쓰려면 Apps Script의 "배포 관리"에서 배포를 보관(삭제)하면 주소가 죽는다. */
 
-// 캘린더 이름 — 구글 캘린더 왼쪽 "내 캘린더 / 다른 캘린더"에 보이는 이름 그대로. 여러 개면 ['이름1', '이름2'], 내주지 않으면 []
+// 캘린더 이름 — 구글 캘린더 왼쪽 "내 캘린더 / 다른 캘린더"에 보이는 이름 그대로(또는 캘린더 ID). 여러 개면 ['이름1', '이름2'], 내주지 않으면 []
 const CALENDARS = ['중앙성서교회'];              // 장년부 화면
 const EDU_CALENDARS = ['중앙성서교회 교육부'];   // 교육부 화면 · 교육부서 계정
 
@@ -34,11 +36,16 @@ function doGet(e) {
 
   const stz = Session.getScriptTimeZone();
   const fmt = (d, zone, f) => Utilities.formatDate(d, zone, f);
-  const events = [], missing = [];
+  const events = [], missing = [], dup = [];
 
-  names.forEach(function (name) {
-    const cals = CalendarApp.getCalendarsByName(name);
-    if (!cals.length) { missing.push(name); return; }   // 이 계정에서 그 이름의 캘린더가 보이지 않는다(공유되지 않았거나 이름이 다름)
+  names.forEach(function (entry, i) {
+    const byId = String(entry).indexOf('@') > 0;                       // 캘린더 ID로 적은 것
+    const shown = byId ? (i + 1) + '번째 캘린더(ID)' : String(entry);    // 답 · 안내에 쓰는 이름(ID는 내보내지 않는다)
+    let cals = [];
+    if (byId) { const one = CalendarApp.getCalendarById(String(entry)); if (one) cals = [one]; } else cals = CalendarApp.getCalendarsByName(String(entry));
+    if (!cals.length) { missing.push(shown); return; }   // 이 계정에서 그 캘린더가 보이지 않는다(공유되지 않았거나 이름이 다름)
+    if (cals.length > 1) { dup.push(shown); return; }    // 같은 이름의 캘린더가 둘 이상 — 어느 것인지 알 수 없으므로 읽지 않는다
+    const name = byId ? String(cals[0].getName() || '') : shown;
     cals.forEach(function (cal) {
       cal.getEvents(from, to).forEach(function (ev) {
         if (ev.isAllDayEvent()) {
@@ -53,6 +60,7 @@ function doGet(e) {
       });
     });
   });
+  if (dup.length) return out({ ok: false, error: 'dup', dup: dup, cal: set });   // 섞인 일정을 내주지 않는다
   return out({ ok: true, cal: set, events: events, missing: missing });
 }
 

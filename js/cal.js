@@ -28,9 +28,9 @@ const calJoin = (a, e) => (a || '') + (e ? '#edu=' + e : '');
 const calSideName = side => (side === 'e' ? '교육부' : '장년부');
 const CAL_DAY = /^\d{4}-\d{2}-\d{2}$/;
 function calClean(list) {
-  const out = [];
+  const out = []; out.bad = 0;   // bad: 날짜가 없어 쓰지 못한 줄의 수(빈 달과 가려 알리기 위해 센다)
   for (const x of (Array.isArray(list) ? list : []).slice(0, 3000)) {
-    if (!x || !CAL_DAY.test(x.d)) continue;
+    if (!x || !CAL_DAY.test(x.d)) { out.bad++; continue; }
     const e = CAL_DAY.test(x.e) && x.e >= x.d ? x.e : x.d;
     out.push({ d: x.d, e, t: /^\d{2}:\d{2}$/.test(x.t) ? x.t : '', title: String(x.title == null ? '' : x.title).trim().slice(0, 200) || '(제목 없음)', c: String(x.c == null ? '' : x.c).slice(0, 60) });
   }
@@ -39,6 +39,8 @@ function calClean(list) {
 /* 읽지 못한 까닭(kind):
    'old'  이 웹 앱은 이쪽 캘린더를 내주지 않는다 — 교육부 것을 물었는데 예전 코드라 모르거나, 그 묶음이 비어 있거나, 다른 쪽 것만 내주는 웹 앱
    'perm' 웹 앱의 구글 계정에서 그 캘린더가 보이지 않는다(공유되지 않았거나 이름이 다름) — names: 찾지 못한 캘린더 이름
+   'dup'  같은 이름의 캘린더가 그 계정에 둘 이상 있어 웹 앱이 읽기를 멈췄다 — names: 그 이름들
+   'data' 답은 왔지만 일정이 모두 깨져 있다(날짜가 없음) — 빈 달이 아니다
    'net'  그 밖(인터넷 · 주소 · 배포) */
 const calErr = (kind, names) => Object.assign(new Error('cal:' + kind), { kind, names: names || [] });
 /* 웹 앱에서 from ~ to(그날까지)의 일정을 읽는다 → { events, missing: 찾지 못한 캘린더 이름들 }. side: 'a' 장년부(예전 그대로 날짜만 보냄) · 'e' 교육부(cal=edu) */
@@ -52,11 +54,13 @@ async function calFetch(url, from, to, side) {
       j = await r.json();
     } catch (e) { throw calErr('net'); }
     if (j && j.ok === false && j.error === 'none') throw calErr('old');            // 그 묶음에 적어 둔 캘린더가 없다
+    if (j && j.ok === false && j.error === 'dup') throw calErr('dup', (Array.isArray(j.dup) ? j.dup : []).map(s => String(s).slice(0, 60)).slice(0, 10));   // 같은 이름의 캘린더가 둘 이상
     if (!j || j.ok !== true || !Array.isArray(j.events)) throw calErr('net');
     if (edu ? j.cal !== 'edu' : (j.cal != null && j.cal !== 'main')) throw calErr('old');   // 물은 쪽의 답이 아니다 → 쓰지 않는다(섞이지 않게)
     const events = calClean(j.events), missing = (Array.isArray(j.missing) ? j.missing : []).map(s => String(s).slice(0, 60)).slice(0, 10);
     if (missing.length && !events.length) throw calErr('perm', missing);          // 적어 둔 캘린더를 하나도 볼 수 없다
-    return { events, missing };
+    if (events.bad && !events.length) throw calErr('data');                       // 받은 일정이 모두 깨져 있다 → 빈 달로 보이지 않게 읽기 오류로 알린다
+    return { events, missing, bad: events.bad };
   } finally { clearTimeout(timer); }
 }
 
@@ -68,7 +72,7 @@ const Cal = {
   gen: 0,              // 연결이 바뀐 차례 — 바뀌기 전에 묻던 답은 읽어 둔 것에 넣지 않는다
   side() { return ME.all ? (S.side === 'e' ? 'e' : 'a') : (ME.dept === ADULT ? 'a' : 'e'); },   // 지금 보는 쪽
   addr(side) { const p = calParts(DB && DB.cal); return side === 'e' ? p.e : p.a; },
-  source(side) { return this.addr(side || this.side()) || (DEMO ? 'demo' : ''); },
+  source(side) { return DEMO ? 'demo' : this.addr(side || this.side()); },   // 체험판은 늘 지어낸 일정만 쓴다(주소가 적혀 있어도 읽지 않는다)
   on() { return DEMO || !!(this.addr('a') || this.addr('e')); },   // 어느 한쪽이라도 연결돼 있으면 달력 자리를 둔다(이쪽이 비었으면 "연결되지 않았다"고 알린다)
   key(side, y, m) { return `${side}|${this.source(side)}|${y}-${m}`; },
   reset() { this.cache.clear(); this.pend.clear(); this.gen++; this.seq++; },   // 연결을 바꾸거나 끊었을 때 · 로그아웃할 때
@@ -82,9 +86,9 @@ const Cal = {
     if (this.pend.has(k)) return this.pend.get(k);
     const [a, b] = this.range(y, m);
     const job = (async () => {
-      const r = src === 'demo' ? { events: side === 'e' ? demoPlanEdu(a, b) : demoPlan(a, b), missing: [] } : await calFetch(src, iso(a), iso(b), side);
+      const r = src === 'demo' ? { events: side === 'e' ? demoPlanEdu(a, b) : demoPlan(a, b), missing: [], bad: 0 } : await calFetch(src, iso(a), iso(b), side);
       r.events.sort((p, q) => (p.d < q.d ? -1 : p.d > q.d ? 1 : p.t < q.t ? -1 : p.t > q.t ? 1 : 0));
-      const got = { at: Date.now(), ev: r.events, missing: r.missing };
+      const got = { at: Date.now(), ev: r.events, missing: r.missing, bad: r.bad || 0 };
       if (gen === this.gen) this.cache.set(k, got);
       return got;
     })();
@@ -98,7 +102,7 @@ const Cal = {
       <button type="button" class="btn sm" data-cal="-1" aria-label="지난달">◀</button><button type="button" class="btn sm" data-cal="0">이번 달</button><button type="button" class="btn sm" data-cal="1" aria-label="다음 달">▶</button><button type="button" class="btn sm" data-cal="r" title="구글 캘린더에서 다시 읽기">다시 읽기</button></div>`;
   },
   /* 달력 표. 하루의 일정은 종일 일정 먼저, 그다음 시각 순으로 "모두" 적는다 */
-  html(y, m, ev, side, missing) {
+  html(y, m, ev, side, missing, bad) {
     const [a, b] = this.range(y, m), td = today(), weeks = [], WD = ['주일', '월', '화', '수', '목', '금', '토'];
     for (let d = new Date(a); d <= b;) { const w = []; for (let i = 0; i < 7; i++) { w.push(new Date(d)); d.setDate(d.getDate() + 1); } weeks.push(w); }
     const of = ds => ev.filter(x => x.d <= ds && ds <= x.e).sort((p, q) => (!p.t === !q.t ? 0 : p.t ? 1 : -1));
@@ -110,7 +114,7 @@ const Cal = {
     return `<section class="mcal" id="mcal" data-side="${side}" aria-label="월간 계획">${this.head(y, m, `일정 ${n}건 · 하루의 일정을 접지 않고 모두 보여 줍니다`, side)}
       <table class="mcal-t"><thead><tr>${WD.map((w, i) => `<th${i ? '' : ' class="sun"'}>${w}</th>`).join('')}</tr></thead>
         <tbody>${weeks.map(w => `<tr>${w.map(cell).join('')}</tr>`).join('')}</tbody></table>
-      ${n ? '' : '<div class="hint mcal-foot mcal-empty">이 달에는 캘린더에 적힌 일정이 없습니다.</div>'}${missing && missing.length ? `<div class="hint mcal-foot">읽지 못한 캘린더: ${missing.map(esc).join(', ')}</div>` : ''}${this.source(side) === 'demo' ? '<div class="hint mcal-foot">체험판의 계획은 지어낸 것입니다. 실제로는 교회의 구글 캘린더에서 읽어 옵니다(설정 → 월간 계획).</div>' : ''}</section>`;
+      ${n ? '' : '<div class="hint mcal-foot mcal-empty">이 달에는 캘린더에 적힌 일정이 없습니다.</div>'}${missing && missing.length ? `<div class="hint mcal-foot">읽지 못한 캘린더: ${missing.map(esc).join(', ')}</div>` : ''}${bad ? `<div class="hint mcal-foot mcal-bad">날짜를 알 수 없어 보여 주지 못한 일정이 ${bad}건 있습니다. "다시 읽기"를 눌러 보세요.</div>` : ''}${this.source(side) === 'demo' ? '<div class="hint mcal-foot">체험판의 계획은 지어낸 것입니다. 실제로는 교회의 구글 캘린더에서 읽어 옵니다(설정 → 월간 계획).</div>' : ''}</section>`;
   },
   /* 이쪽 캘린더가 연결되지 않았다(다른 쪽만 연결됨) — 다른 쪽 일정을 대신 보여 주지 않는다 */
   offHTML(side) {
@@ -120,8 +124,10 @@ const Cal = {
     const kind = e && e.kind, set = ME.all ? ' <b>설정 → 월간 계획</b>에서 다시 연결해 주세요.' : '';
     const msg = kind === 'perm' ? `연결한 구글 계정에서 ${ME.all ? calSideName(side) + ' ' : ''}캘린더${e.names && e.names.length ? `(${e.names.map(esc).join(', ')})` : ''}를 볼 수 없습니다. 그 계정에 캘린더가 공유되어 있는지 확인해 주세요.`
       : kind === 'old' ? `연결된 웹 앱이 ${calSideName(side)} 캘린더를 내주지 않습니다.${set}`
+        : kind === 'dup' ? `연결한 구글 계정에 같은 이름의 캘린더${e.names && e.names.length ? `(${e.names.map(esc).join(', ')})` : ''}가 둘 이상 있어 일정을 읽지 않았습니다.${ME.all ? ' 캘린더 이름을 서로 다르게 바꿔 주세요.' : ''}`
+        : kind === 'data' ? '월간 계획을 읽었지만 일정의 날짜를 알 수 없어 보여 주지 못했습니다. "다시 읽기"를 눌러 보세요.'
         : `월간 계획을 읽어 오지 못했습니다. 인터넷을 확인하고 "다시 읽기"를 눌러 주세요.${ME.all ? ' 계속 안 되면 설정 → 월간 계획에서 주소를 다시 확인해 주세요.' : ''}`;
-    return `<section class="mcal" id="mcal" data-side="${side}" aria-label="월간 계획">${this.head(y, m, '', side)}<div class="pv w mcal-err" data-kind="${kind === 'perm' || kind === 'old' ? kind : 'net'}">${msg}</div></section>`;
+    return `<section class="mcal" id="mcal" data-side="${side}" aria-label="월간 계획">${this.head(y, m, '', side)}<div class="pv w mcal-err" data-kind="${['perm', 'old', 'dup', 'data'].includes(kind) ? kind : 'net'}">${msg}</div></section>`;
   },
   wire(box) {
     box.querySelectorAll('[data-cal]').forEach(bt => {
@@ -139,11 +145,11 @@ const Cal = {
     const side = this.side(), { y, m } = this.ym, turn = ++this.seq, mine = () => box.isConnected && turn === this.seq;   // 이 뒤에 다시 그리기로 했으면(쪽 · 달이 바뀜) 이 답은 그리지 않는다
     if (!this.source(side)) { box.innerHTML = this.offHTML(side); box.classList.remove('busy'); return; }
     const hit = this.cache.get(this.key(side, y, m));
-    if (!again && this.fresh(hit)) { box.innerHTML = this.html(y, m, hit.ev, side, hit.missing); box.classList.remove('busy'); this.wire(box); return; }   // 읽어 둔 달: 화면이 깜박이지 않게 바로
+    if (!again && this.fresh(hit)) { box.innerHTML = this.html(y, m, hit.ev, side, hit.missing, hit.bad); box.classList.remove('busy'); this.wire(box); return; }   // 읽어 둔 달: 화면이 깜박이지 않게 바로
     const shown = box.querySelector('.mcal');
     if (!shown || shown.dataset.side !== side) box.innerHTML = `<section class="mcal" data-side="${side}" aria-label="월간 계획">${this.head(y, m, '읽는 중…', side)}</section>`;   // 다른 쪽 달력이 남아 있으면 지우고 읽는다
     box.classList.add('busy');
-    try { const got = await this.load(side, y, m, again); if (!mine()) return; box.innerHTML = this.html(y, m, got.ev, side, got.missing); }
+    try { const got = await this.load(side, y, m, again); if (!mine()) return; box.innerHTML = this.html(y, m, got.ev, side, got.missing, got.bad); }
     catch (e) { if (!mine()) return; box.innerHTML = this.errHTML(y, m, side, e); }
     box.classList.remove('busy'); this.wire(box);
   },

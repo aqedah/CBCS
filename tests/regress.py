@@ -1123,7 +1123,13 @@ def run(pw):
         Q('검두집', 161, '1972'), Q('검같자', 161, rel='아들', head='검두집', tel='0162'),
         Q('검단독', 171, '1975'), Q('검오타', 181, '1975'),
     ], go=False)
-    plan = ev("(() => { const m = /가져오면 새 가정 (\\d+) · 새로 넣는 사람 (\\d+)명/.exec(document.querySelector('#pv-xls .pv-res').textContent); return [+m[1], +m[2]]; })()")
+    PLAN = "(() => { const m = /가져오면 새 가정 (\\d+) · 새로 넣는 사람 (\\d+)명/.exec(document.querySelector('#pv-xls .pv-res').textContent); return [+m[1], +m[2]]; })()"
+    # 9차 발견 141: 어느 세대주의 가족인지 가릴 수 없는 줄은 기본이 보류(넣지 않음)이고, 미리 보기에서 가정을 고르거나 따로 둔다
+    amb0 = [ev(PLAN), page.locator('#pv-xls .pv-amb .lv').count(), ev("document.querySelector('#pv-xls [data-amb]').value"), '보류 1줄' in page.inner_text('#pv-xls .pv-res'), ev("[...document.querySelectorAll('#pv-xls [data-amb] option')].map(o => o.textContent.slice(0, 16))")]
+    ok('가릴 수 없는 가족은 기본이 보류다 — 어느 세대주의 가족인지 후보(생년월일 · 주소로 가려 적음)에서 고르거나 따로 둘 수 있다', amb0[:4] == [[17, 23], 1, 'skip', True] and len(amb0[4]) == 5 and amb0[4][1].startswith('검세집 가정 — 1950') and amb0[4][3].startswith('검세집 가정 — 1970'), amb0)
+    page.select_option('#pv-xls [data-amb]', 'alone')
+    page.wait_for_function("() => /새 가정 18 · 새로 넣는 사람 24명/.test(document.querySelector('#pv-xls .pv-res').textContent)")
+    plan = ev(PLAN)
     before = ev("({h: DB.houses.length, p: DB.people.length})")
     page.click('#pv-xls [data-go]')
     toast('가져왔습니다')
@@ -1135,7 +1141,7 @@ def run(pw):
     ok('아들의 생일 · 전화가 아버지 카드에 섞이지 않는다', r == [['세대주', '', '0141', '부표식', ''], ['아들', '1992-01-01', '0142', '자표식', '청년부']], r)
     ok('주소가 다른 동명이인은 전화가 같아도 한 파일 안에서는 합치지 않는다', [len(fam3('검공유')), len(fam3('검공폰')), ev("new Set(DB.people.filter(p => p.name === '검공유' || p.name === '검공폰').map(p => p.hid)).size")] == [2, 2, 4])
     r = ev("(() => { const P = n => DB.people.find(p => p.name === n), f = p => famOf(p.hid).map(x => x.name).join(' '); return [DB.people.filter(p => p.name === '검세집').map(p => p.birth.slice(0, 4) + ':' + f(p)).sort(), f(P('검세딸')), P('검세딸').note]; })()")
-    ok('어느 세대주의 가족인지 가릴 수 없으면 아무 가정에도 넣지 않고 따로 두며 알려 준다', r[0] == ['1950:검세집', '1960:검세집', '1970:검세집 검확딸'] and r[1] == '검세딸' and '확인 필요' in r[2] and '따로 둔 사람 1명: 검세딸' in pv, (r, pv[:300]))
+    ok('어느 세대주의 가족인지 가릴 수 없는 줄을 "따로 둠"으로 고르면 아무 가정에도 넣지 않고 따로 두며 기타에 적어 둔다', r[0] == ['1950:검세집', '1960:검세집', '1970:검세집 검확딸'] and r[1] == '검세딸' and '확인 필요' in r[2] and '가릴 수 없는 사람 1명: 검세딸' in pv, (r, pv[:300]))
     r = ev("['검혼인', '검사별', '검미혼'].map(n => DB.people.find(p => p.name === n).dept)")
     ok('결혼 칸: 혼인 · 사별은 장년부, "미혼"은 청년부', r == ['장년부', '장년부', '청년부'], r)
     ok('세대주가 다른 두 가정은 주소와 자녀 이름이 같아도 합쳐지지 않는다', fam3('검같자') == [['', '아들', '0162', '검두집:세대주 검같자:아들'], ['2003-01-01', '아들', '0161', '검하나:세대주 검같자:아들']], fam3('검같자'))
@@ -1626,7 +1632,8 @@ def run(pw):
     ok('… 켜고 누르면 딸로 바로잡는다', toast('1명의 소속 · 상태를 바로잡았습니다') and ev("['다듬동생', '다듬손녀', '다듬홀손'].map(n => DB.people.find(p => p.name === n).rel)") == ['딸', '손녀', '손자'])
     page.click('[data-act="d-tidy"]')
     t = page.inner_text('#pv-tidy')
-    ok('다듬기: 카드에서 뺀 칸에 남은 내용을 보여 준다', '카드에서 뺀 칸에 내용이 남아 있는 카드' in t and '다듬할매 — E-mail: old@example.com / 봉사기관: 2여전도회, 재정부' in t, t[-700:])
+    t = ' '.join(t.split())
+    ok('다듬기: 카드에서 뺀 칸에 남은 내용을 사람마다 보여 준다 — 옮기는 것(전도회 칸으로)과 지우는 것을 가려서', '카드에서 뺀 칸에 내용이 남아 있는 카드' in t and '다듬할매 전도회 칸으로 2여전도회 지움 E-mail: old@example.com / 봉사기관: 2여전도회, 재정부' in t, t[-700:])
     page.click('[data-act="d-tidy-old"]')
     modal('지우기')
     ok('… 지우면 뺀 칸이 모두 비고, 봉사기관에 적힌 전도회 이름은 전도회 칸으로 옮겨진다', toast('곳의 내용을 지웠습니다') and ev("DB.people.every(p => DROPPED.every(k => !p[k])) && DB.houses.every(h => !h.housing)") and ev("DB.people.find(p => p.name === '다듬할매').society") == '2여전도회')
@@ -1942,13 +1949,95 @@ def run(pw):
     ok('… 손으로 적은 카드(명단의 표시가 없음)를 합친 경우에도, 그분의 카드에 이어진 부모 카드로 알아본다', G['parlink'][:5] == [2, 0, ['같은 사람 · 분가 유지', '같은 사람 · 분가 유지'], True, 7], G['parlink'])
     ok('… 정한 것을 이름만 같은 다른 사람에게 쓰지 않는다: 다른 아버지의 아들 줄(같은 이름 · 생년월일 없음)은 풀어 둔 채 묻고, 기본값으로는 새 카드', G['parlink'][5] == [['다른 사람 · 새 카드'], 2, 2], G['parlink'][5])
     ok('한 파일에 아홉 줄: 두 아들의 줄은 "이 명단의 다른 줄과 같은 사람"으로 켜 둔 채 보이고 풀 수 있다. 한 줄을 풀면 여덟 명 — 다시(거꾸로도) 넣어도 여덟 명이고 그 줄은 다시 묻지 않는다', G['twin'] == [['다른 사람 · 새 카드(명단)', '같은 사람 · 분가 유지(명단)'], 8, [1, 1], [0, ['같은 사람 · 분가 유지(명단)']], [0, 8], 0], G['twin'])
-    ok('한 자녀에게 다른 집의 부모 두 분을 이으면 "사람 1명 · 잇는 부모 카드 2장"으로 센다', G['kin2'] == [1, 2, True, 4], G['kin2'])
+    ok('다른 집 부모 가정에 딸로 적힌 분은 세대주(아버지) 카드만 잇는다 — 그 배우자는 어머니로 저장하지 않고 "확인 필요"로 보여 준다(9차 발견 155). "사람 1명"으로 센다', G['kin2'] == [1, 1, True, 4, '독자부', '', 'ask'], G['kin2'])
     ok('우선 3: 손주의 부모는 적힌 근거가 있을 때만 — 조부와 손자 둘만 있으면 "형제자매 또는 사촌"이고 가계도에는 손주마다 "부모 미상" 가지(2개)', G['grand'][0] == ['형제자매 또는 사촌/ask', 2], G['grand'][0])
     ok('… 그 집에 아들 부부가 한 쌍뿐이어도 정하지 않는다: 손자끼리 "형제자매 또는 사촌", 아들은 "아버지 또는 삼촌", 며느리는 "어머니 또는 숙모"(모두 확인 필요). 할아버지는 적힌 관계', G['grand'][1] == ['형제자매 또는 사촌/ask', '아버지 또는 삼촌/ask', '어머니 또는 숙모/ask', '아들 또는 조카/ask', '할아버지/ok', 3], G['grand'][1])
     ok('… 그 아들 부부를 부모로 권하기만 한다. 사람이 이으면 아버지 · 어머니(적힌 관계) · 형제(셈한 호칭)로 정해지고 확인 필요가 없어진다', G['grand'][2] == ['독카이:ma:독카며', '독카이:pa:독카자', '독카일:ma:독카며', '독카일:pa:독카자'] and G['grand'][3] == ['남동생/calc', '아버지/ok', '어머니/ok', '할아버지/ok', 0, 0], G['grand'][2:])
-    ok('3대가 한 집: 아들 가족이 부모 집에 며느리 · 손주로 들어갈 때는 명단에 적힌 부모를 손주의 부모 카드로 남긴다(확인 필요가 아니다)', G['three'] == [4, 1, '손자', '독타형', '독타형처', '아버지/ok', '어머니/ok', '할아버지/ok'], G['three'])
+    ok('3대가 한 집: 아들 가족이 부모 집에 며느리 · 손주로 들어갈 때는 명단에 적힌 세대주(아버지)를 손주의 부모 카드로 남긴다. 그 배우자는 어머니로 저장하지 않고 "확인 필요"(9차 발견 155)', G['three'] == [4, 1, '손자', '독타형', None, '아버지/ok', '어머니/ask', '할아버지/ok'], G['three'])
     ok('(시험 정리) 기본값으로 따로 둔 줄은 다듬기의 "카드 두 장"에 남아 있다 — 사람이 정할 때까지 감추지 않는다', G['left'] == ['독가동명', '독나동명', '독하형'], G['left'])
     ev('reindex()')
+
+    section('9차 바깥 검토(발견 141–179): 분가와 가정 배정 · 가릴 수 없는 가족 · 부모 연결 · 옛 명단 · 청지기 · 다듬기')
+    JS9 = (HERE / 'review9.js').read_text(encoding='utf-8')
+    N = ev(JS9[JS9.index('async () =>'):])
+    W3 = ['부:세대주 | 심방 10-01 | 101', '제:세대주(부=부) 제처:배우자 제손:아들 | 심방 10-03 | 303', '형:세대주(부=부) 형처:배우자 형손:아들 | 심방 10-02 | 202']
+    q = N['s148']
+    ok('발견 148: 아들을 "장남 · 차남"으로 적어도 아들과 같다 — 옛 명단 → 최근 명단을 세 번 넣어도 7명 · 3가정, 집마다 심방 1건, 형의 배우자 · 아들 · 동생 호칭이 맞다', q[0] == ['7·3'] * 3 and q[1] == W3 and q[2:5] == ['배우자/ok', '아들/ok', '남동생/calc'], q[:5])
+    ok('… 최근 명단부터 넣어도, 한 묶음으로 넣어도 같다', q[5] == ['7·3'] * 3 and q[6] == W3 and q[7] == '7·3' and q[8] == W3, q[5:])
+    q = N['s150']; ONE = ['부:세대주 형:아들 형처:며느리 형손:손자(부=형) | 심방  |  77']; TWO = ['부:세대주 | 심방  |  77', '형:세대주(부=부) 형처:배우자 형손:아들 | 심방  |  77']
+    ok('발견 150: 주소가 같은 3대는 부모 먼저 · 최근 먼저 · 한 파일 어느 순서로 넣어도 4명 · 1가정(아들의 가족은 며느리 · 손자로)', q[0] == [['4·1'] * 2, ONE] and q[1][:2] == [['4·1'] * 2, ONE] and q[2] == [['4·1'] * 2, ONE], q[:3])
+    ok('… 미리 보기에 "같은 사람 · 한 가정으로"와 "주소가 같아 한 가정으로 묶는 가정 1"이 보이고, "따로 두 가정"을 고르면 4명 · 2가정으로 남는다(다시 넣어도 그대로, 한 파일이어도)', q[1][2][0] == ['같은 사람 · 한 가정으로'] and '주소가 같아 한 가정으로 묶는 가정 1' in q[1][2][1] and q[3] == [['같은 사람 · 분가 유지'], TWO, '새 가정 0 · 새로 넣는 사람 0명'] and q[4] == [['같은 사람 · 분가 유지'], TWO], q[1:])
+    q = N['s151']
+    ok('발견 151: 옛 명단(주소 없음)의 아들이 혼자 세대주로 오면 기본은 보류 — 아버지 집의 주소 · 심방에 손대지 않는다(다시 넣어도 보류)', q['hold'] == [['skip'], '새 가정 0 · 새로 넣는 사람 0명 · 보류 1줄(이번에는 넣지 않음)', '새 가정 0 · 새로 넣는 사람 0명 · 보류 1줄(이번에는 넣지 않음)', ['부:세대주 형:아들 제:아들 | 심방  | ']], q['hold'])
+    ok('… "분가"를 고르면 혼자 서고 주소 · 심방이 그 집에(아버지 카드를 잇는다), "함께 삶"을 고르면 아버지 집에 — 다시 넣으면 더 바뀌지 않는다', q['two'][0] == ['two'] and '분가해 따로 서는 가정 1' in q['two'][1] and q['two'][2:] == ['새 가정 0 · 새로 넣는 사람 0명', ['부:세대주 제:아들 | 심방  | ', '형:세대주(부=부) | 심방 10-02 | 202']]
+       and q['one'][0] == ['one'] and q['one'][2:] == ['새 가정 0 · 새로 넣는 사람 0명', ['부:세대주 형:아들 제:아들 | 심방 10-02 | 202']], (q['two'], q['one']))
+    ok('발견 152: 열다섯 살 경계 — 14년 · 꼭 15년 차이는 부모 · 자녀로 보지 않고(2명 · 1가정), 16년 · 15년 하루 차이는 분가(3명 · 2가정)', N['s152'] == ['2·1', '2·1', '3·2', '3·2'], N['s152'])
+    AL = ['부:세대주 | 심방 10-01 | 101', '형:세대주 형처:배우자 형손:아들 | 심방 10-02 | 202']; ALP = [AL[0], '형:세대주(부=부) 형처:배우자 형손:아들 | 심방 10-02 | 202']
+    ok('발견 153: "보호자"로 적힌 분이 자기 가정의 세대주로도 오면 두 순서 모두 4명 · 2가정(부모 · 자녀로 잇지 않는다)', N['s153'] == [[['4·2'] * 2, AL]] * 2, N['s153'])
+    q = N['s154']
+    ok('발견 154: 옛집에 며느리로 있던 분이 아들 집의 배우자로 오면 두 순서 모두 4명 · 2가정 — 며느리 카드가 새로 생기지 않는다', q[0] == [['4·2'] * 2, ALP] and q[1] == [['4·2'] * 2, ALP], q[:2])
+    ok('… 옛 명단을 주소 없이 먼저 넣었으면 기본은 보류 3줄, "분가"를 고르면 며느리 카드가 배우자로 옮겨 가고 손자만 새로 생긴다. 다시 넣으면(최근 · 옛) 0명', q[2][0] == ['skip'] and '보류 3줄' in q[2][1] and q[2][2] == ['부:세대주 형:아들 형처:며느리 | 심방  | '] and q[2][3].startswith('새 가정 1 · 새로 넣는 사람 1명 · 분가해 따로 서는 가정 1')
+       and q[2][4] == ['부:세대주 | 심방  | ', '형:세대주(부=부) 형처:배우자 형손:아들 | 심방 10-02 | 202'] and q[2][5:] == ['새 가정 0 · 새로 넣는 사람 0명'] * 2, q[2])
+    q = N['s155']; SP = ['부:세대주 새모:배우자 | 심방  | 101', '형:세대주(부=부) 형처:배우자 형손:아들 | 심방  | 202']
+    ok('발견 155 · 163: 아버지의 지금 배우자를 어머니로 저장하지 않는다 — 세 순서 모두 아버지 카드만 잇고 그분은 "어머니 · 확인 필요". 부모 카드를 잇는 사람 1명이 미리 보기에 늘 나온다', all(x[0] == SP and x[1] == '어머니/ask' and x[2] is True for x in q) and q[0][3] == 1 and q[1][3] == 1 and q[2][3] == '어머니/ok', q)
+    q = N['s161']
+    ok('발견 161: "다른 사람"으로 정한 줄은 옛 명단과 최근 명단을 한 파일로 다시 넣어도 그대로 두 사람이다(미리 보기에서 정한 것 · 다듬기에서 정한 것)', q[0][:4] == [8, 8, 8, 0] and q[0][4][0] == '부:세대주 형:아들 | 심방  | ' and q[1] == [2, 9, 0, 3], q)
+    ok('발견 143 · 169: 같은 날 같은 소견의 심방이 칸을 나눠 여러 번 와도 어느 순서든 한 건으로 모이고, 빈 칸을 채운 것을 센다', N['s143'] == ['111', '111', '111', [0, 1], [0, 1, '111']], N['s143'])
+    q = N['s141']; PAIR = ['동명:세대주 처이:배우자 | 심방 10-02 | ', '동명:세대주 처일:배우자 | 심방 10-01 | ']
+    ok('발견 141: 이름 · 생년월일이 같은 두 세대주의 배우자 둘은 기본이 보류 — 세대주 없는 세 번째 집을 만들지 않고 심방도 2건뿐', q[0] == [['skip', 'skip'], '새 가정 2 · 새로 넣는 사람 2명 · 보류 2줄(이번에는 넣지 않음) · 심방 기록 2건', 2, 2, 2, True], q[0])
+    ok('… 어느 세대주의 가족인지 고르면 4명 · 2가정 · 심방 2건(줄을 뒤집어 다시 넣어도 0명). 처음부터 골라 넣어도 같다', q[1] == ['새 가정 0 · 새로 넣는 사람 2명 · 있던 가정에 더하는 사람 2명', 4, 2, 2, PAIR] and q[2] == [0, 4, 2, 2] and q[3] == ['새 가정 2 · 새로 넣는 사람 4명 · 심방 기록 2건', 4, 2, 2, PAIR], q[1:4])
+    ok('… "따로 둠"을 고르면 혼자 새 가정으로 서고, 기타에 "확인 필요"와 적혀 있던 최근 심방일을 남긴다(심방 기록은 만들지 않는다)', q[4][:3] == ['새 가정 3 · 새로 넣는 사람 3명', 3, 0] and '확인 필요' in q[4][3] and '예전 명단의 최근 심방일 2026-09-09' in q[4][3], q[4])
+    q = N['s149']
+    ok('발견 149: 예전 CBCS 명단의 학생 — 적힌 부모 이름과 주소가 교적부의 한 가정과 맞으면 그 가정에 넣는다고 미리 보기에 보이고(풀 수 있다), 넣으면 그 집의 아들', q[0] == [['넘노제 가정에 넣음 / 아버지 · 어머니 이름과 주소가 같음'], '새 가정 0 · 새로 넣는 사람 1명 · 있던 가정에 더하는 사람 1명', ['제:세대주 제처:배우자 손:아들 | 심방  | 303'], '아버지/ok'] and q[1] == [[], '새 가정 0 · 새로 넣는 사람 0명', 3], q[:2])
+    ok('… 체크를 풀면 따로 두고(새 가정), 한쪽 이름만 맞고 주소가 다르면 권하지 않는다', q[2][:2] == [['따로 둠(새 가정) / 아버지 · 어머니 이름과 주소가 같음'], '새 가정 1 · 새로 넣는 사람 1명'] and q[3] == [[], 3], q[2:])
+    ok('발견 158: 예전 CBCS에서 이름 · 생년월일이 같아도 성별 · 보호자가 다르면 다른 학생 — 어느 순서든 둘 다 남고 알려 준다. 진급으로 두 부서에 있던 같은 학생은 한 번만', N['s158'] == [['남', '여'], 2, ['남', '여'], True, False, [2, 2], [1, True]], N['s158'])
+    ok('발견 159: 형제자매 칸의 이름이 같아도 보호자 · 주소가 다르게 적혀 있으면 한 집으로 묶지 않고 알려 준다(어긋나지 않으면 묶는다)', N['s159'] == [2, True, 1], N['s159'])
+    q = N['s142']
+    ok('발견 142: 한글 학생 표 두 장에 아버지의 교회 · 직분이 다르게 적혀 있으면 미리 보기에서 교인인지 고른다 — 기본은 비교인(두 메모는 남는다), 고르면 장년부 재적', q == [['0'], True, [['비교인', '', '집사', True]], ['1'], [['재적', '장년부', '집사']], [3, 1]], q)
+    ok('발견 166: 외조부 · 외조모와 사는 손주는 외손자로 적고, 호칭도 외할아버지 · 외할머니 · 외손자', N['s166'] == [['외조부:세대주 외조모:배우자 손:외손자 | 심방  | 길 5'], '외할아버지/ok', '외할머니/ok', '외손자/ok'], N['s166'])
+    ok('발견 167: 청지기 심방 파일을 둘 고르면 두 파일을 모두 읽고(고른 순서와 상관없이) 알려 준다. 교인 파일이 둘이면 멈춘다', N['s167'] == [['2026-07-01', '2026-07-02']] * 2 + [True, True], N['s167'])
+    ok('발견 168: 가정 번호가 맞지 않는 심방 · 날짜만 있는 심방 · 빈 줄을 조용히 빼지 않는다 — 수와 가정 번호를 알리고, 날짜만 있는 것은 날짜만 넣는다', N['s168'] == [[['2026-07-03', '']], [True, True, True]], N['s168'])
+    ok('발견 145: 수상경력 칸의 글을 가른다 — 침례 · 원입 · "2019년 세례"는 기타로, 새가족 수료는 교육내용으로, 상 이름만 지울 것', N['s145'] == {'train': ['새가족 수료 2020'], 'note': ['침례 2020', '원입 2001', '2019년 세례'], 'drop': ['개근상']}, N['s145'])
+    ok('발견 146: 기타에 적힌 부모 이름의 카드가 둘 이상이면 나이로 한 사람만 남아도 권하지 않는다(하나뿐일 때만 권한다)', N['s146'] == ['넘초자식→넘초아비'], N['s146'])
+    ok('발견 162: 이어 둔 아버지 카드가 서로 다른 두 장을 합칠 때 그 차이를 알리고, 남기는 카드의 아버지가 남으며 다른 쪽은 기타에 적어 둔다', N['s162'] == [[['아버지', '넘코부일(1950)', '넘코부이(1952)']], 1, '넘코부일', True], N['s162'])
+    ok('발견 177 · 178: 받은 일정 가운데 날짜가 없는 줄을 센다. 체험판은 주소가 적혀 있어도 지어낸 일정만 쓴다', N['s177'] == [1, 2, ['demo', 'demo']] and N['s144'] == [True, False, False, True], (N['s177'], N['s144']))
+    # 발견 144: 제적 창에 없는 날짜를 적으면 오늘 날짜로 바꿔 적지 않고 창을 그대로 둔다
+    page.click('.tab[data-view="card"]')
+    ev("(p => { setSide('a'); render(); return openHouse(p.hid, p.id); })(DB.people.find(p => p.name === '넘터심방'))")
+    page.wait_for_function("() => IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '넘터심방' && !!document.querySelector('.card.ro')")
+    menu('넘터심방 — 제적')
+    h0 = ev("document.querySelector('#modal .modal').getBoundingClientRect().height")
+    page.fill('#so-date', '2026-02-30')
+    modal('제적')
+    st = ev("({ open: !document.querySelector('#modal').hidden && !!document.querySelector('#so-date'), bad: document.querySelector('#so-hint').classList.contains('bad'), msg: document.querySelector('#so-hint').textContent, status: DB.people.find(p => p.name === '넘터심방').status, h: document.querySelector('#modal .modal').getBoundingClientRect().height })")
+    page.fill('#so-date', '날짜아님')
+    modal('제적')
+    st2 = ev("[!!document.querySelector('#so-date'), DB.people.find(p => p.name === '넘터심방').status]")
+    ok('발견 144: 제적 창에 없는 날짜(2026-02-30)나 날짜가 아닌 글을 적으면 창이 닫히지 않고 같은 자리에서 알린다(오늘 날짜로 바꿔 적지 않는다, 창의 높이도 그대로)', st['open'] and st['bad'] and '없는 날짜' in st['msg'] and st['status'] == '재적' and abs(st['h'] - h0) < 1 and st2 == [True, '재적'], (st, h0, st2))
+    page.fill('#so-date', '2026-02-28')
+    modal('제적')
+    ok('… 맞는 날짜를 적으면 그 날짜로 제적한다', toast('제적으로 바꿨습니다') and ev("(p => [p.status, p.statusDate])(DB.people.find(p => p.name === '넘터심방'))") == ['제적', '2026-02-28'])
+    ev("(p => { p.status = '재적'; p.statusDate = ''; p.statusNote = ''; reindex(); })(DB.people.find(p => p.name === '넘터심방'))")
+    # 발견 147: 가계도를 열자마자 인쇄를 눌러도 사진을 다 읽은 뒤에 인쇄한다. 읽지 못한 사진은 수를 알린다
+    ev("(() => { window.__pd0 = window.photoData; window.__pdFail = false; window.photoData = async q => { await new Promise(r => setTimeout(r, 500)); if (window.__pdFail) throw new Error('x'); return 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACADs='; }; DB.people.find(p => p.name === '넘가부').photo = 'fake'; const p = DB.people.find(p => p.name === '넘가형'); window.__printed = 0; return openHouse(p.hid, p.id); })()")
+    page.wait_for_function("() => IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '넘가형' && !!document.querySelector('.kinblk [data-act=\"kin-tree\"]')")
+    page.click('.kinblk [data-act="kin-tree"]')
+    page.wait_for_selector('#ft-print')
+    page.click('#ft-print')
+    early = ev("[window.__printed, document.querySelector('#print').innerHTML.includes('ftimg')]")
+    page.wait_for_function("() => window.__printed === 1")
+    late = ev("[document.querySelector('#print').innerHTML.includes('class=\"ftimg\"'), document.querySelector('#print').innerHTML.includes('읽지 못해')]")
+    ok('발견 147: 가계도를 열자마자 인쇄를 눌러도 사진을 다 읽은 뒤에 인쇄한다(늦게 읽힌 사진이 빠지지 않는다)', early == [0, False] and late == [True, False], (early, late))
+    ev("document.querySelector('#print').innerHTML = ''")
+    page.click('#ft-x')
+    ev("(() => { window.__pdFail = true; window.__printed = 0; })()")
+    page.click('.kinblk [data-act="kin-tree"]')
+    page.wait_for_selector('#ft-print')
+    page.click('#ft-print')
+    page.wait_for_function("() => window.__printed === 1", timeout=20000)
+    ok('… 사진을 읽지 못하면(한 번 더 읽어 본 뒤) 몇 장이 빠졌는지 알리고 인쇄한다', toast('사진 1장을 읽지 못해') and '사진 1장은 읽지 못해 빠졌습니다' in ev("document.querySelector('#print').textContent"))
+    ev("(() => { document.querySelector('#print').innerHTML = ''; window.photoData = window.__pd0; DB.people.find(p => p.name === '넘가부').photo = ''; })()")
+    page.click('#ft-x')
     page.click('.tab[data-view="card"]')
     # 가족 관계: 카드에서 보고, 누르면 그분의 카드로, 부모 카드 잇기
     ev("(p => { setSide('e'); render(); openHouse(p.hid, p.id); })(DB.people.find(p => p.name === '친나'))")
@@ -2178,6 +2267,14 @@ def run(pw):
     page.click('#kinpane [data-kp="close"]')
     page.set_viewport_size({'width': 390, 'height': 844})
     mob = ev("(() => { const k = document.querySelector('#kinsum'), v = document.querySelector('.vis'), w = v.parentElement, td = [...v.querySelectorAll('tbody tr:first-child td')]; return { brief: getComputedStyle(k.querySelector('.ks-brief')).display, full: getComputedStyle(k.querySelector('.ks-full')).display, text: k.querySelector('.ks-brief').textContent, h: k.getBoundingClientRect().height, over: w.scrollWidth > w.clientWidth + 1, labels: td.slice(0, 6).map(c => c.dataset.l), stack: td[4].getBoundingClientRect().top < td[5].getBoundingClientRect().top && Math.abs(td[4].getBoundingClientRect().left - td[5].getBoundingClientRect().left) < 2, wide: td[4].getBoundingClientRect().width > 300 }; })()")
+    # 9차 발견 175: 휴대폰의 가족 관계 창 — 호칭과 이름은 첫 줄에(줄이 갈리지 않게), 소속 · 나이는 다음 줄에 잘리지 않게
+    KPM = "(() => { openKinPane(DB.people.find(p => p.name === '넘가형손').id); return [...document.querySelectorAll('#kinpane .kp-row:not(.self)')].map(li => { const w = li.querySelector('.kp-who'), i = w.querySelector('i'), b = w.querySelector('b'), s = w.querySelector('small'), r = e => e.getBoundingClientRect(); return { term: i.textContent, one: r(i).height < 24 && r(b).height < 26, same: Math.abs(r(i).bottom - r(b).bottom) < 6, below: !s || !s.textContent || r(s).top >= r(b).bottom - 3, clip: !!s && s.scrollWidth > s.clientWidth + 1, over: li.scrollWidth > li.clientWidth + 1 }; }); })()"
+    kpm = ev(KPM)
+    page.set_viewport_size({'width': 320, 'height': 640})
+    kpm2 = ev(KPM)
+    ev("document.querySelector('#kinpane [data-kp=\"close\"]').click()")
+    okrow = lambda L: len(L) >= 4 and all(x['one'] and x['same'] and x['below'] and not x['clip'] and not x['over'] for x in L) and any(x['term'].startswith('삼촌(') for x in L)
+    ok('9차 발견 175: 휴대폰(390 · 320px)의 가족 관계 창은 긴 호칭과 이름이 첫 줄에 함께 있고(줄이 갈리지 않는다), 소속 · 나이는 다음 줄에 잘리지 않고 보인다', okrow(kpm) and okrow(kpm2), ([len(kpm), len(kpm2)], [x for x in kpm + kpm2 if not (x['one'] and x['same'] and x['below'] and not x['clip'] and not x['over'])], [x['term'] for x in kpm]))
     page.set_viewport_size({'width': 1440, 'height': 900})
     ok('휴대폰 너비: 가족 요약 줄은 이름을 "배… / 자…"로 줄이지 않고 "가족 ○명 · 다른 가정 ○명"으로 보인다(높이는 그대로)', mob['brief'] == 'block' and mob['full'] == 'none' and mob['text'].startswith('가족 6명 · 다른 가정 4명') and mob['h'] == hsum, mob)
     ok('휴대폰 너비: 심방 기록은 옆으로 밀지 않는다 — 칸 이름을 붙여 한 건씩 세로로, 심방소견 아래에 기도요청제목', not mob['over'] and mob['labels'] == ['심방년월일', '심방자', '성경', '찬송', '심방소견', '기도요청제목'] and mob['stack'] and mob['wide'], mob)
@@ -2249,6 +2346,8 @@ def run(pw):
     page.click('#ft-x')
     # 다듬기: 부모 카드 한꺼번에 잇기 / 신급 옮겨 적기는 바뀌는 칸을 모두 보여 준다 / 뺀 칸을 지워도 신앙 기록은 기타로
     ev("(() => { const h = newHouse(); DB.houses.push(h); DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, name: '다듬옮김', rel: '세대주', sex: '남', dept: '장년부', status: '재적', faith: '세례', note: '세례 2019-04-06 / 가기록', career: '등록 2001 옛교회 / 우수상' })); reindex(); })()")
+    # 9차 발견 145: 침례 · 원입 · "2019년 세례" · 새가족 수료처럼 적힌 것도 지우지 않는다. 지울 글을 남기고 싶으면 "남기기"
+    ev("(() => { [['다듬수상', '침례 2020 / 원입 2001 / 2019년 세례 / 새가족 수료 2020 / 개근상'], ['다듬남김', '개근상 / 정근상']].forEach(([n, c]) => { const h = newHouse(); DB.houses.push(h); DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, name: n, rel: '세대주', sex: '남', dept: '장년부', status: '재적', career: c })); }); reindex(); })()")
     page.click('.tab[data-view="data"]')
     page.click('[data-act="d-tidy"]')
     t = page.inner_text('#pv-tidy')
@@ -2259,9 +2358,15 @@ def run(pw):
     page.click('[data-act="d-tidy-kin"]')
     ok('… 고른 줄만 잇는다', toast('1명의 부모 카드를 이었습니다') and ev("['찾기학생', '찾기둘'].map(n => (p => [p.pa && IDX.person.get(p.pa).name, p.ma && IDX.person.get(p.ma).name])(DB.people.find(p => p.name === n)))") == [['찾기아빠', '찾기엄마'], ['', '']])
     page.click('[data-act="d-tidy"]')
+    ol = ' '.join(page.inner_text('#pv-tidy .oldl').split())
+    ok('9차 발견 145: 뺀 칸을 지우기 전에 사람마다 무엇이 옮겨지고 지워지는지 그대로 보여 준다(기타로 · 교육내용으로 · 지움)', '다듬수상 기타로 침례 2020 · 원입 2001 · 2019년 세례 교육내용으로 새가족 수료(20) 지움 개근상 남기기' in ol and '다듬남김 지움 개근상 · 정근상 남기기' in ol and '다듬옮김 신급 칸 세례(2019) 기타로 등록 2001 옛교회 지움 우수상' in ol, ol[-600:])
+    page.check('#pv-tidy [data-keepold="%s"]' % ev("DB.people.find(p => p.name === '다듬남김').id"))
     page.click('[data-act="d-tidy-old"]')
+    ok('… 확인 창에 옮기는 글 · 지우는 글의 수와 "남기기"를 표시한 사람 수가 적혀 있다', '기타로 옮기는 것 4건 · 교육내용으로 옮기는 것 1건 · 지우는 것 4건' in ' '.join(page.inner_text('#modal').split()) and '"남기기"를 표시한 1명' in page.inner_text('#modal'), page.inner_text('#modal'))
     modal('지우기')
     page.wait_for_function("DB.people.find(p => p.name === '다듬옮김').career === ''")
+    r145 = ev("['다듬수상', '다듬남김'].map(n => (p => [p.note, p.training, p.career])(DB.people.find(p => p.name === n)))")
+    ok('… 지운 뒤: 침례 · 원입 · 세례 기록은 기타에, 새가족 수료는 교육내용에 남고 상 이름만 지워진다. "남기기"를 표시한 분의 글은 기타에 "예전 수상경력"으로 남는다', all(x in r145[0][0] for x in ('침례 2020', '원입 2001', '2019년 세례')) and '개근상' not in r145[0][0] and r145[0][1] == '새가족 수료(20)' and r145[0][2] == '' and r145[1][0] == '예전 수상경력: 개근상, 정근상' and r145[1][2] == '', r145)
     r136 = ev("(p => [p.faith, p.note, p.career])(DB.people.find(p => p.name === '다듬옮김'))")
     ok('8차 발견 136: 뺀 칸을 지워도 수상경력에 적힌 신앙 기록(등록 · 세례 · 교회)은 기타로 옮겨 남긴다(상 이름은 지운다)', r136[0] == '세례(2019)' and '등록 2001 옛교회' in r136[1] and '세례 2019-04-06' in r136[1] and '우수상' not in r136[1] and r136[2] == '', r136)
     # 발견 133: 달력에 없는 날짜는 저장하지 않는다
@@ -2555,6 +2660,8 @@ def run(pw):
     ev('__fake.served.clear()')
     login('youth')
     page.wait_for_selector('#app:not([hidden])')
+    page.wait_for_selector('.empty-card')
+    ok('9차 발견 179: 월간 계획이 어느 쪽도 연결되지 않았으면 부서 계정의 처음 화면에도 그 상태를 한 줄로 알린다(설정 안내는 없다)', page.inner_text('.home-calhint').strip() == '월간 계획은 아직 연결되지 않았습니다.' and not page.query_selector('#mcal'), page.inner_text('.empty-card')[-120:])
     served = ev("[...__fake.served]")
     sp = [x for x in served if x.startswith(P)]
     ok('서버가 내준 사람은 초등부 3명뿐', sorted(sp) == sorted(P + ids[n] for n in ('부서초등', '초등혼자', '서버첫째')), sp)
@@ -2708,6 +2815,10 @@ def run(pw):
             return send('{"ok":false,"error":"x"}')
         if cal_mode[0] == 'missing':
             return send(json.dumps({'ok': True, 'events': [], 'missing': ['없는 캘린더']}, ensure_ascii=False))
+        if cal_mode[0] == 'dup':      # 같은 이름의 캘린더가 둘이라 웹 앱이 읽기를 멈춘 답(9차 발견 176)
+            return send(json.dumps({'ok': False, 'error': 'dup', 'dup': ['가상 겹친 캘린더'], 'cal': 'main'}, ensure_ascii=False))
+        if cal_mode[0] == 'broken':   # 일정이 모두 깨진 답(날짜 없음 — 9차 발견 177)
+            return send(json.dumps({'ok': True, 'events': [{'title': '날짜 없는 것'}, {'d': '날짜아님', 'title': '둘'}], 'missing': []}, ensure_ascii=False))
         d = datetime.date.fromisoformat(q['from'])
         while d.day != 1:
             d += datetime.timedelta(days=1)
@@ -2722,7 +2833,7 @@ def run(pw):
     page.click('.tab[data-view="card"]')
     page.click('#side [data-side="a"]')
     page.wait_for_selector('.empty-card')
-    ok('연결하기 전에는 달력이 없고, 전체 계정에게 어디서 연결하는지 알려 준다', not page.query_selector('#mcal') and '설정 → 월간 계획' in page.inner_text('.home-calhint'))
+    ok('연결하기 전에는 달력이 없고, 전체 계정에게 아직 연결되지 않았다는 것과 어디서 연결하는지 알려 준다', not page.query_selector('#mcal') and '아직 연결되지 않았습니다' in page.inner_text('.home-calhint') and '설정 → 월간 계획' in page.inner_text('.home-calhint'))
     page.click('.tab[data-view="set"]')
     page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.fill('#cal-url', 'https://example.com/macros/s/abc/exec')
@@ -2740,6 +2851,16 @@ def run(pw):
     page.click('[data-act="d-cal-save"]')
     page.wait_for_function("() => /찾지 못했습니다/.test(document.querySelector('#pv-cal').textContent)")
     ok('일정이 읽히지 않거나 캘린더 이름이 틀리면 까닭을 알려 주고 저장하지 않는다', '없는 캘린더' in page.inner_text('#pv-cal') and not (get(META) or {}).get('cal') and page.inner_text('#cal-state') == '연결 안 됨')
+    cal_mode[0] = 'dup'
+    page.evaluate("document.querySelector('#p-cal .how').open = true")
+    page.click('[data-act="d-cal-save"]')
+    page.wait_for_function("() => /둘 이상/.test(document.querySelector('#pv-cal').textContent)")
+    t_dup = page.inner_text('#pv-cal')
+    cal_mode[0] = 'broken'
+    page.evaluate("document.querySelector('#p-cal .how').open = true")
+    page.click('[data-act="d-cal-save"]')
+    page.wait_for_function("() => /날짜를 알 수 없습니다/.test(document.querySelector('#pv-cal').textContent)")
+    ok('9차 발견 176 · 177: 같은 이름의 캘린더가 둘이라 웹 앱이 멈췄거나 받은 일정이 모두 깨져 있으면 까닭을 알려 주고 저장하지 않는다', '가상 겹친 캘린더' in t_dup and '이름을 서로 다르게' in t_dup and not (get(META) or {}).get('cal') and page.inner_text('#cal-state') == '연결 안 됨', t_dup)
     cal_mode[0] = 'ok'
     page.evaluate("document.querySelector('#p-cal .how').open = true")   # 연결하는 일은 접혀 있다
     page.click('[data-act="d-cal-save"]')
@@ -2755,6 +2876,22 @@ def run(pw):
     ok('하루에 여덟 건이어도 모두 보인다: 종일 일정 먼저, 그다음 시각 순서', got['texts'] == ['종일 <b>굵게</b>', '종일 둘', '07:00 모임 7시', '09:00 모임 9시', '11:00 모임 11시', '14:00 모임 14시', '16:00 모임 16시', '19:30 ' + LONG] and not got['clipped'], got)
     ok('긴 제목은 자르지 않고 줄을 바꾼다(칸의 너비는 그대로), 제목은 글자로만 넣는다', got['lines'] >= 3 and abs(got['tdw']) < 1.5 and got['tags'] == 6, got)
     ok('여러 날 일정은 날마다, 휴일 캘린더는 붉게, 못 쓸 것은 버린다', got['days3'] == '20,21,22' and 'sun' in got['hol'] and 'hol' in got['hol'] and got['junk'] == 0 and got['odd'] == 'ev all', got)
+    # 9차 발견 176 · 177: 처음 화면의 달력 — 깨진 줄이 섞여 있으면 수를 알리고, 웹 앱이 멈췄거나 모두 깨졌으면 빈 달이 아니라 까닭을 보여 준다
+    part = '보여 주지 못한 일정이 1건' in page.inner_text('#mcal')
+    cal_mode[0] = 'dup'
+    page.click('#mcal [data-cal="r"]')
+    page.wait_for_selector('#mcal .mcal-err[data-kind="dup"]')
+    e_dup = page.inner_text('#mcal .mcal-err')
+    cal_mode[0] = 'broken'
+    page.click('#mcal [data-cal="r"]')
+    page.wait_for_selector('#mcal .mcal-err[data-kind="data"]')
+    e_brk = page.inner_text('#mcal .mcal-err')
+    empty_shown = page.locator('#mcal .mcal-empty').count()
+    cal_mode[0] = 'ok'
+    page.click('#mcal [data-cal="r"]')
+    page.wait_for_selector('#mcal .mcal-t')
+    ok('9차 발견 176 · 177: 달력에 날짜를 알 수 없는 줄이 섞여 있으면 몇 건인지 알리고, 같은 이름의 캘린더가 둘이거나 일정이 모두 깨졌으면 "일정이 없습니다"가 아니라 까닭을 보여 준다(다시 읽으면 돌아온다)',
+       part and '가상 겹친 캘린더' in e_dup and '둘 이상' in e_dup and '날짜를 알 수 없어' in e_brk and empty_shown == 0 and '모임 9시' in page.inner_text('#mcal'), (part, e_dup, e_brk))
     # ── 교육부 캘린더: 교육부 화면과 교육부서 계정에는 이것만 ──
     SEE = "() => { const m = document.querySelector('#mcal'); return { side: m.dataset.side, off: m.classList.contains('mcal-off'), grid: !!m.querySelector('.mcal-t'), err: (m.querySelector('.mcal-err') || {dataset: {}}).dataset.kind || '', empty: !!m.querySelector('.mcal-empty'), title: m.querySelector('h2').textContent, hint: (m.querySelector('.hint') || {textContent: ''}).textContent, text: m.innerText, evs: [...new Set([...m.querySelectorAll('.ev')].map(e => e.textContent.trim()))] }; }"
     side_is = lambda sd, grid=True: page.wait_for_function("([sd, grid]) => { const m = document.querySelector('#mcal'); return !!m && m.dataset.side === sd && (!grid || !!m.querySelector('.mcal-t')) && !document.querySelector('#home-cal.busy'); }", arg=[sd, grid])
@@ -2893,7 +3030,8 @@ def run(pw):
     try:   # 웹 앱 코드는 구글에서 도는 것이라 화면에서 돌리지 않고, node로 따로 돌려 본다(tests/bridge_check.js — 지어낸 캘린더)
         gs = json.loads(subprocess.run(['node', str(HERE / 'bridge_check.js')], capture_output=True, text=True, timeout=60).stdout)
     except Exception as e:
-        gs = {k: [{'ok': False, 'error': str(e), 'events': [], 'missing': []}, []] for k in ('main', 'edu', 'other', 'none', 'hidden')}
+        gs = {k: [{'ok': False, 'error': str(e), 'events': [], 'missing': []}, []] for k in ('main', 'edu', 'other', 'none', 'hidden', 'dup', 'byId', 'idGone')}
+        gs['idLeak'] = True
         gs['changed'] = False
     ok('웹 앱 코드(지어낸 캘린더로 돌려 봄): 표시 없이 물으면 장년부 묶음만, cal=edu로 물으면 교육부 묶음만 읽어서 어느 묶음인지 적어 준다',
        gs['main'][0]['ok'] and gs['main'][0].get('cal') == 'main' and [e['title'] for e in gs['main'][0]['events']] == ['장년부 가상 일정'] and gs['main'][1] == ['중앙성서교회']
@@ -2903,6 +3041,9 @@ def run(pw):
     ok('… 캘린더 이름을 밖에서 정할 수 없다(다른 값으로 물으면 아무 캘린더도 읽지 않는다). 교육부 묶음이 비어 있으면 "내주지 않음", 그 계정에서 안 보이면 "찾지 못함"으로 답한다',
        gs['other'][0] == {'ok': False, 'error': 'cal'} and gs['other'][1] == [] and gs['changed'] and gs['none'][0] == {'ok': False, 'error': 'none', 'cal': 'edu'} and gs['none'][1] == []
        and gs['hidden'][0]['ok'] and gs['hidden'][0]['events'] == [] and gs['hidden'][0]['missing'] == ['중앙성서교회 교육부'], (gs['other'], gs['none'], gs['hidden']))
+    ok('9차 발견 176 — 웹 앱 코드: 같은 이름의 캘린더가 그 계정에 둘이면 두 곳의 일정을 섞지 않고 멈춘다(error: dup). 이름 대신 캘린더 ID로 적을 수 있고, ID는 답에 넣지 않는다',
+       gs.get('dup', [{}])[0] == {'ok': False, 'error': 'dup', 'dup': ['중앙성서교회'], 'cal': 'main'} and gs['byId'][0]['ok'] and [e['title'] + '|' + e['c'] for e in gs['byId'][0]['events']] == ['장년부 가상 일정|가상 ID 캘린더'] and gs['byId'][1] == ['id']
+       and gs['idLeak'] is False and gs['idGone'][0]['missing'] == ['1번째 캘린더(ID)'], (gs.get('dup'), gs.get('byId'), gs.get('idGone')))
     ctx.close()
     browser.close()
 

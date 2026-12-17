@@ -149,7 +149,7 @@ function emptyCardHTML() {
   /* 월간 계획이 있으면: 위에 이름 · 숫자를 한 줄로 줄이고, 달력을 가운데 크게, 쓰는 법은 아래로 */
   if (cal) return `<div class="empty-card with-cal">${logo}<div class="home-name"><h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p></div>${nums}</div>${calBox}<div class="home-tips">${tips}</div>`;
   return `<div class="empty-card">${logo}<h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p>
-    ${nums}${tips}${ME.all ? '<p class="hint home-calhint">이 화면에 이번 달 계획(구글 캘린더)을 보이게 하려면 <b>설정 → 월간 계획</b>에서 연결하세요.</p>' : ''}</div>`;
+    ${nums}${tips}<p class="hint home-calhint">${ME.all ? '월간 계획은 아직 연결되지 않았습니다. <b>설정 → 월간 계획</b>에서 연결하면 이 화면에 이번 달 계획이 보입니다.' : '월간 계획은 아직 연결되지 않았습니다.'}</p></div>`;   // 양쪽 다 연결되지 않았을 때: 부서 계정에도 그 상태를 알린다(9차 발견 179)
 }
 /* 종이의 "교구 · 구역(속)" 두 칸: 장년은 목장 · 셀, 교회학교(장년부가 아닌 소속)는 부서 · 목장 */
 function unitsHTML(p) {
@@ -186,7 +186,7 @@ function photoCell(p) {
 function cardHTML(vm) {
   const ed = S.editing, h = vm.h, p = vm.fam.find(x => x.id === S.mid) || vm.fam[0], others = vm.fam.filter(x => x !== p), b = k => `p|${p.id}|${k}`, age = ageOf(p.birth);
   const head = vm.fam.find(x => x.rel === '세대주') || vm.fam[0], lockDept = !ME.all && !IDX.person.get(p.id);
-  const noHead = !vm.fam.some(x => x.rel === '세대주') && vm.fam.some(x => REL_CHILD.includes(x.rel));   // 자녀만 있는 가정(부모의 카드가 아직 없음): 관계 "아들 · 딸"은 부모 기준
+  const noHead = !vm.fam.some(x => x.rel === '세대주') && vm.fam.some(x => relChild(x.rel));   // 자녀만 있는 가정(부모의 카드가 아직 없음): 관계 "아들 · 딸"은 부모 기준
   return `<article class="card ${ed ? 'edit' : 'ro'}">
   <header class="card-head">
     <button class="btn ghost sm back" data-act="back">‹ 목록</button>
@@ -322,11 +322,11 @@ function kinQuery(q) {
   return { rel: m[2], groups: who.map(p => ({ p, list: kinOf(p.id).filter(KIN_ASK[m[2]]) })) };
 }
 /* 자녀 카드(cid)를 그분 자신의 카드(oid)에 합치고 부모 카드를 잇는다 — 남는 카드의 가정 · 배우자 · 자녀 · 심방은 그대로(분가 유지).
-   부모는 자녀 카드가 있던 가정의 세대주와 그 배우자(그 가정에 그렇게 적혀 있었다). 나이가 맞지 않으면(열다섯 살 미만 차이) 잇지 않는다 */
+   부모는 자녀 카드가 있던 가정의 세대주(그 자녀로 적혀 있었다). 나이가 맞지 않으면(열다섯 살 넘게 차이 나지 않으면) 잇지 않는다 */
 async function kinJoin(cid, oid) {
   const c = IDX.person.get(cid), o = IDX.person.get(oid); if (!c || !o || c === o) return false;
-  const fam = famOf(c.hid), head = fam.find(q => q.rel === '세대주' && q !== c), sp = fam.find(q => REL_SPOUSE.includes(q.rel) && q !== c), kid = ['아들', '딸', '자녀'].includes(c.rel), yr = q => (/^(19|20)\d{2}/.test(q.birth || '') ? +q.birth.slice(0, 4) : 0);
-  const par = kid ? [head, sp].filter(a => a && a.id !== o.id && a.hid !== o.hid && !(yr(a) && yr(o) && yr(o) - yr(a) < 15)).map(a => [a.id, a.sex === '여' ? 'ma' : a.sex === '남' ? 'pa' : a === head ? 'pa' : 'ma']) : [];
+  const head = famOf(c.hid).find(q => q.rel === '세대주' && q !== c);
+  const par = isKid(c.rel) && head && head.id !== o.id && head.hid !== o.hid && gapOver15(head.birth, o.birth || c.birth) !== false ? [[head.id, head.sex === '여' ? 'ma' : 'pa']] : [];   // 세대주만(그 자녀로 적혀 있었다). 세대주의 배우자는 권하기만 한다
   if (!(await mergePeople(o.id, [c.id]))) return false;
   reindex(); const O = IDX.person.get(oid); par.forEach(([aid, key]) => { const A = IDX.person.get(aid); if (A && O && !O[key]) linkParent(O, key, A, true); });
   return commit();
@@ -585,13 +585,17 @@ function mergePlan(keep, others) {
   const fin = [{ name: A.name, rel: relA }].concat(famOf(home).filter(p => p !== A && !gone.has(p)).map(p => ({ name: p.name, rel: p.rel })), ...ins.map(m => famOf(m.B.hid).filter(p => p !== m.B && p !== A && !gone.has(p)).map(p => ({ name: p.name, rel: p.rel }))));
   const inH = new Set(ins.map(m => m.B.hid)), left = [...new Set([A.hid, ...Bs.map(B => B.hid)])].filter(hid => hid !== home && !inH.has(hid)).map(hid => famOf(hid).filter(p => p !== A && !gone.has(p))).filter(f => f.length).map(f => ({ head: (f.find(p => p.rel === '세대주') || f[0]).name, n: f.length }));
   const many = rel => fin.filter(p => (rel === '세대주' ? p.rel === '세대주' : REL_SPOUSE.includes(p.rel))).map(p => p.name);
-  return { A, Bs, give, lost, moves, home, moved: home !== A.hid || ins.length > 0, fin, left, heads: many('세대주'), spouses: many('배우자') };
+  /* 이어 둔 부모 카드가 서로 다른 경우(9차 발견 162): 남기는 카드의 것이 남고, 다른 카드의 것은 기타 칸에 적어 둔다 */
+  const who = id => { const q = IDX.person.get(id); return q ? `${q.name}${q.birth ? '(' + q.birth.slice(0, 4) + ')' : ''}` : ''; }, parClash = [];
+  ['pa', 'ma'].forEach(k => { let cur = A[k] || ''; Bs.forEach(B => { const v = B[k] || ''; if (!v || v === A.id) return; if (!cur) { cur = v; return; } if (v !== cur && who(v)) parClash.push({ k, label: k === 'pa' ? '아버지' : '어머니', keep: who(cur), drop: who(v) }); }); });
+  return { A, Bs, give, lost, moves, home, moved: home !== A.hid || ins.length > 0, fin, left, heads: many('세대주'), spouses: many('배우자'), parClash };
 }
 async function mergePeople(keep, others, opt) {
   const A = IDX.person.get(keep); if (!A) return false; const plan = mergePlan(keep, others), homes = [...new Set([A.hid, ...plan.Bs.map(B => B.hid)])];
   let gift = null; if (plan.give) { try { gift = await Store.photoGet(plan.give.id); } catch (e) { gift = null; } if (!gift && !(opt && opt.lostPhotoOk) && !(await ask('가져올 사진을 읽지 못했습니다', '<p>남기는 카드에 넣을 사진을 읽어 오지 못했습니다. 지금은 합치지 않고 잠시 뒤에 다시 하는 것이 안전합니다.</p><p><b>사진 없이 합치면</b> 그 사진은 지우는 카드와 함께 없어집니다.</p>', [{ label: '합치지 않기', cls: 'primary', val: null }, { label: '사진 없이 합치기', val: 1 }]))) return false; }   // 사진을 읽지 못하면 묻는다 — 모르는 사이에 사진이 없어지지 않게(8차 발견 114)
   for (const B of plan.Bs) {
     const diff = [B.birth && A.birth && B.birth !== A.birth && `생년월일 ${B.birth}`, B.phone && A.phone && B.phone !== A.phone && `휴대폰 ${B.phone}`].filter(Boolean);
+    ['pa', 'ma'].forEach(k => { const q = B[k] && A[k] && B[k] !== A[k] && B[k] !== A.id ? IDX.person.get(B[k]) : null; if (q) diff.push(`이어 두었던 ${k === 'pa' ? '아버지' : '어머니'} 카드 ${q.name}${q.birth ? '(' + q.birth.slice(0, 4) + ')' : ''}`); });   // 부모 카드가 서로 다르면 지우는 쪽의 것을 기타에 남긴다
     const hadBirth = !!A.birth;
     for (const k in B) { if (['id', 'hid', 'ord', 'status', 'statusDate', 'statusNote', 'lunar', 'rel', 'photo', 'note', 'dept', 'parish', 'group', 'links'].includes(k)) continue; if (B[k] && !A[k]) A[k] = B[k]; }
     /* 가져올 때 알아보는 표시(links)도 남기는 카드로 옮긴다 — 지우는 카드를 만든 명단의 줄('c' + 표시)은 그대로 두고, "사람이 같은 사람으로 정한 줄"(표시)로도 적어 둔다.
@@ -655,9 +659,15 @@ const ACT = {
     const me = IDX.person.get(S.mid); if (!me) return; const one = (q, cls) => (q ? `<button type="button" class="ftp${q.id === me.id ? ' me' : ''}${q.status !== '재적' ? ' off' : ''} ${cls || ''}" data-ft="${q.id}" title="${esc([q.birth, q.dept, q.status !== '재적' ? q.status : '', houseName(q.hid) + ' 가정'].filter(Boolean).join(' · '))}"><b>${esc(q.name)}</b><small>${esc([q.office, faithKind(q.faith)].filter(Boolean).join(' · ') || (q.status === '비교인' ? '비교인' : q.dept || ''))}</small></button>` : '<span class="ftp none"><b>부모 미상</b><small>카드가 이어져 있지 않음</small></span>');
     const node = t => `<li><div class="ftn">${one(t.p)}${t.mate ? one(t.mate, 'mate') : ''}</div>${t.kids.length ? `<ul>${t.kids.map(node).join('')}</ul>` : t.more ? '<div class="ftmore">… 아래 세대가 더 있습니다</div>' : ''}</li>`;
     const trees = kinTrees(me.id), pick = await new Promise(res => { openModal(`<h2>${esc(me.name)}의 가계도</h2><div class="modal-body"><p class="hint">맨 윗대 어른부터 아래로 다섯 대까지입니다. 부부는 한 칸에, 그 아래가 자녀입니다. 흐린 이름은 재적이 아닌 분. 이름을 누르면 그분의 카드가 열립니다.</p>${trees.map(t => `${t.title ? `<h3 class="fth">${t.title}</h3>` : ''}<div class="ftwrap"><div class="ft"><ul>${node(t.root)}</ul></div></div>`).join('')}</div><div class="modal-btns"><button class="btn" id="ft-print">인쇄</button><button class="btn ghost" id="ft-x">닫기</button></div>`, true); modalResolve = res;
-      $('#ft-print').onclick = () => printDoc(`<section class="pft"><h1>${esc(me.name)}의 가계도</h1>${[...$('#modal').querySelectorAll('.fth, .ftwrap .ft')].map(el => (el.classList.contains('fth') ? el.outerHTML : `<div class="ft">${el.innerHTML}</div>`)).join('')}<div class="pfoot">${esc(DB.church)} · 출력 ${today()}</div></section>`, true);
-      /* 사진이 있는 분은 이름 위에 작게(손에 있는 것은 바로, 없는 것은 읽어 와서) */
-      $('#modal').querySelectorAll('[data-ft]').forEach(async b => { const q = IDX.person.get(b.dataset.ft); if (!q || !q.photo) return; let data = null; try { data = await photoData(q); } catch (e) { data = null; } if (data && b.isConnected && !b.querySelector('.ftimg')) b.insertAdjacentHTML('afterbegin', `<img class="ftimg" src="${data}" alt="">`); });
+      /* 사진이 있는 분은 이름 위에 작게(손에 있는 것은 바로, 없는 것은 읽어 와서). jobs: 읽는 중인 사진 — 인쇄는 이것이 다 끝난 뒤에 한다(9차 발견 147) */
+      const jobs = new Map(), late = ms => new Promise(r => setTimeout(() => r(null), ms));
+      const loadPh = b => { const q = IDX.person.get(b.dataset.ft); if (!q || !q.photo) return; jobs.set(b, (async () => { let data = null; try { data = await Promise.race([photoData(q), late(8000)]); } catch (e) { data = null; } if (data && b.isConnected && !b.querySelector('.ftimg')) b.insertAdjacentHTML('afterbegin', `<img class="ftimg" src="${data}" alt="">`); return !!data; })()); };
+      $('#modal').querySelectorAll('[data-ft]').forEach(loadPh);
+      $('#ft-print').onclick = async () => { const bt = $('#ft-print'); if (!bt || bt.disabled) return; bt.disabled = true; bt.setAttribute('aria-busy', 'true');
+        let got = await Promise.all([...jobs.values()]); const bad = [...jobs.keys()].filter((b, i) => !got[i]); if (bad.length) { bad.forEach(loadPh); got = await Promise.all(bad.map(b => jobs.get(b))); }   // 읽지 못한 사진은 한 번 더 읽어 본다
+        if (!bt.isConnected) return; bt.disabled = false; bt.removeAttribute('aria-busy'); const miss = bad.length ? got.filter(v => !v).length : 0;
+        if (miss) toast(`사진 ${miss}장을 읽지 못해 그 사진은 빼고 인쇄합니다. 인쇄를 다시 누르면 한 번 더 읽어 봅니다.`, 'bad');
+        printDoc(`<section class="pft"><h1>${esc(me.name)}의 가계도</h1>${[...$('#modal').querySelectorAll('.fth, .ftwrap .ft')].map(el => (el.classList.contains('fth') ? el.outerHTML : `<div class="ft">${el.innerHTML}</div>`)).join('')}<div class="pfoot">${esc(DB.church)} · 출력 ${today()}${miss ? ` · 사진 ${miss}장은 읽지 못해 빠졌습니다` : ''}</div></section>`, true); };
       $('#ft-x').onclick = () => closeModal(null); $('#modal').querySelectorAll('[data-ft]').forEach(b => { b.onclick = () => closeModal(b.dataset.ft); }); });
     const q = pick && IDX.person.get(pick); if (q) openHouse(q.hid, q.id);
   },

@@ -213,16 +213,16 @@ function buildHwp(docs, pick) {
     const mem = [], add = o => { const p = Object.assign(P0(), o, { hid: h.id, ord: mem.length }); mem.push(p); return p; };
     /* 가족 줄의 사람(여러 학생의 표에 겹쳐 나오면 한 번만, 빈 칸은 서로 채운다) */
     const kin = new Map();
-    g.forEach(s => s.fam.forEach(f => { if (s.hold && s.hold.includes(f)) return; const role = hwpRole(f.rel), k = (role === 'F' || role === 'M' ? role : 'K') + '|' + f.name, o = kin.get(k); if (!o) kin.set(k, Object.assign({ role }, f)); else { if (!o.birth) o.birth = f.birth; ['church', 'etc'].forEach(x => { if (!o[x]) o[x] = f[x]; else if (f[x] && N(f[x]) !== N(o[x]) && !o[x].split(' / ').some(v => N(v) === N(f[x]))) { o[x] = [...o[x].split(' / '), f[x]].sort().join(' / '); if (x === 'church') notes.push(`${f.name}: 두 표에 교회 · 직분이 다르게 적혀 있습니다(${o[x]}). 교인인지 확인해 주세요.`); } }); } }));
+    g.forEach(s => s.fam.forEach(f => { if (s.hold && s.hold.includes(f)) return; const role = hwpRole(f.rel), k = (role === 'F' || role === 'M' ? role : 'K') + '|' + f.name, o = kin.get(k); if (!o) kin.set(k, Object.assign({ role }, f)); else { if (!o.birth) o.birth = f.birth; ['church', 'etc'].forEach(x => { if (!o[x]) o[x] = f[x]; else if (f[x] && N(f[x]) !== N(o[x]) && !o[x].split(' / ').some(v => N(v) === N(f[x]))) { o[x] = [...o[x].split(' / '), f[x]].sort().join(' / '); if (x === 'church') { o.clash = o[x]; notes.push(`${f.name}: 두 표에 교회 · 직분이 다르게 적혀 있습니다(${o[x]}). 아래 "우리 교회 교인인지"에서 골라 주세요.`); } } }); } }));
     const kinP = f => {
       const office = (/목사|전도사|장로|권사|안수집사|집사|성도/.exec(N(f.church)) || [''])[0], rest = N(f.church) === office ? '' : f.church, here = !!office && !HWP_NOT_HERE.test(f.church + ' ' + f.etc);
-      return { name: f.name, birth: f.birth, office, status: here ? '재적' : '비교인', dept: here ? ADULT : '', note: [rest && (office ? rest : `교회: ${rest}`), f.etc].filter(Boolean).join(' / ') };
+      return Object.assign({ name: f.name, birth: f.birth, office, status: here ? '재적' : '비교인', dept: here ? ADULT : '', note: [rest && (office ? rest : `교회: ${rest}`), f.etc].filter(Boolean).join(' / ') }, f.clash ? { _mem: f.clash } : null);   // _mem: 표마다 다르게 적혀 있어 사람이 고를 것(9차 발견 142)
     };
     const F = [...kin.values()].find(f => f.role === 'F'), M = [...kin.values()].find(f => f.role === 'M');
     if (F) { add(Object.assign(kinP(F), { rel: '세대주', sex: '남' })); nPar++; }
     if (M) { add(Object.assign(kinP(M), { rel: F ? '배우자' : '세대주', sex: '여' })); nPar++; }
     /* 부모 없이 조부 · 조모만 적힌 집(조손 가정): 조부(없으면 조모)가 세대주, 학생과 형제자매는 손자 · 손녀 — 세대주 없이 "딸"로만 적으면 누구의 딸인지 알 수 없다(8차 발견 140) */
-    const GF = !F && !M ? [...kin.values()].find(f => /^(조부|할아버지|친조부|외조부|외할아버지|祖父)$/.test(N(f.rel))) : null, GM = !F && !M ? [...kin.values()].find(f => /^(조모|할머니|친조모|외조모|외할머니|祖母)$/.test(N(f.rel))) : null, grand = !!(GF || GM), gk = sex => (sex === '여' ? '손녀' : sex === '남' ? '손자' : '손주');
+    const GF = !F && !M ? [...kin.values()].find(f => /^(조부|할아버지|친조부|외조부|외할아버지|祖父)$/.test(N(f.rel))) : null, GM = !F && !M ? [...kin.values()].find(f => /^(조모|할머니|친조모|외조모|외할머니|祖母)$/.test(N(f.rel))) : null, grand = !!(GF || GM), mat = [GF, GM].some(f => f && /외/.test(N(f.rel))), gk = sex => (sex === '여' ? (mat ? '외손녀' : '손녀') : sex === '남' ? (mat ? '외손자' : '손자') : '손주');   // 외조부 · 외조모와 사는 손주는 외손자 · 외손녀로 적어 외가라는 것을 남긴다(9차 발견 166)
     if (GF) add(Object.assign(kinP(GF), { rel: '세대주', sex: '남' })); if (GM) add(Object.assign(kinP(GM), { rel: GF ? '배우자' : '세대주', sex: '여' }));
     /* 학생 */
     g.forEach(s => {
