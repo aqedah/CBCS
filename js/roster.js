@@ -171,6 +171,7 @@ Object.assign(ACT, {
     if (!keep) return;
     /* 사진이 지워지거나 가족이 옮겨 가면, 무엇이 일어나는지 그대로 보여 주고 한 번 더 묻는다(mergePlan — 실제로 합칠 때와 같은 계산) */
     const plan = mergePlan(keep, ps.filter(p => p.id !== keep).map(p => p.id)), say = [];
+    if (plan.kinBad) { await ask('합칠 수 없습니다', `<p>고른 카드 가운데 <b>${esc(plan.kinBad.parent.name)}</b>(${esc(plan.kinBad.parent.birth || '생년월일 없음')})은(는) <b>${esc(plan.kinBad.child.name)}</b>(${esc(plan.kinBad.child.birth || '생년월일 없음')})의 부모(윗대)로 이어져 있습니다. 부모와 자녀를 한 사람으로 합칠 수 없습니다 — 이름이 같은 부모 카드를 함께 고르지 않았는지 확인해 주세요.</p>`, [{ label: '확인', cls: 'primary', val: null }]); return; }
     /* 어느 카드인지: 생년월일만으로는 가릴 수 없을 때가 있어 번호 · 휴대폰 끝자리 · 소속을 함께 적는다 */
     const tagOf = p => [p.birth || '생년월일 없음', p.no && `번호 ${p.no}`, p.phone && `휴대폰 끝 ${p.phone.replace(/\D/g, '').slice(-4)}`, p.dept, famOf(p.hid).length > 1 && `${houseName(p.hid)} 가정`].filter(Boolean).join(' · ');
     if (plan.lost || plan.give) say.push(plan.give ? `남기는 카드에 사진이 없어 <b>${esc(tagOf(plan.give))}</b> 카드의 사진을 가져옵니다.${plan.lost ? ` 다른 카드의 사진 ${plan.lost}장은 지워집니다.` : ''}` : `남기는 카드의 사진이 남고, 다른 카드의 사진 ${plan.lost}장은 지워집니다.`);
@@ -178,7 +179,9 @@ Object.assign(ACT, {
     if (plan.moved || plan.heads.length > 1 || plan.spouses.length > 1) say.push(`합친 뒤 <b>${esc(plan.A.name)}</b>의 가정: ${plan.fin.map(p => `${esc(p.rel || '관계 없음')} <b>${esc(p.name)}</b>`).join(' · ')}`);
     if (plan.moved && plan.left.length) say.push(`따로 남는 가정: ${plan.left.map(f => `${esc(f.head)} 가정 ${f.n}명`).join(', ')}`);
     if (plan.spouses.length > 1) say.push(`<b>이 가정에 배우자가 ${plan.spouses.length}명이 됩니다</b>(${esc(plan.spouses.join(' · '))}). 어느 줄이 맞는지는 프로그램이 정하지 않습니다 — 합친 뒤 가족사항에서 직접 고쳐 주세요. 같은 사람이 아닐 수도 있으니 다시 확인해 주세요.`);
-    plan.parClash.forEach(c => say.push(`<b>두 카드에 이어 둔 ${c.label} 카드가 서로 다릅니다</b> — 남기는 카드의 <b>${esc(c.keep)}</b>이(가) 남고, 다른 카드의 <b>${esc(c.drop)}</b>은(는) 기타 칸에 적어 둡니다. 같은 사람이 맞는지, 어느 쪽이 맞는지 확인해 주세요. 확실하지 않으면 취소하세요.`));
+    plan.parAdd.forEach(x => say.push(`지우는 카드는 <b>${esc(x.head.name)}</b> 가정의 아들 · 딸로 적혀 있었습니다 — 그 관계가 사라지지 않게 남기는 카드에 <b>${x.label} 카드로 ${esc(x.head.name)}</b>(${esc(x.head.birth || '생년월일 없음')})을(를) 이어 둡니다.`));
+    plan.parClash.filter(c => c.home).forEach(c => say.push(`지우는 카드는 <b>${esc(c.drop)}</b>의 아들 · 딸로 적혀 있었지만, 남기는 카드에는 ${c.label} 카드로 <b>${esc(c.keep)}</b>이(가) 이어져 있습니다 — 이어 둔 것은 바꾸지 않고 기타 칸에 적어 둡니다. 같은 사람이 맞는지 확인해 주세요.`));
+    plan.parClash.filter(c => !c.home).forEach(c => say.push(`<b>두 카드에 이어 둔 ${c.label} 카드가 서로 다릅니다</b> — 남기는 카드의 <b>${esc(c.keep)}</b>이(가) 남고, 다른 카드의 <b>${esc(c.drop)}</b>은(는) 기타 칸에 적어 둡니다. 같은 사람이 맞는지, 어느 쪽이 맞는지 확인해 주세요. 확실하지 않으면 취소하세요.`));
     if (plan.heads.length > 1) say.push(`<b>이 가정에 세대주가 ${plan.heads.length}명이 됩니다</b>(${esc(plan.heads.join(' · '))}) — 합친 뒤 가족사항에서 직접 고쳐 주세요.`);
     if (say.length && !(await ask('이렇게 합칩니다', say.map(t => `<p>${t}</p>`).join(''), [{ label: '합치기', cls: 'primary', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return;
     const done = await mergePeople(keep, ps.filter(p => p.id !== keep).map(p => p.id)); S.r.picked.clear(); renderRoster(); if (done) toast(`${ps.length}장을 한 장으로 합쳤습니다.`);

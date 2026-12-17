@@ -617,3 +617,7 @@ button.kchip:hover{border-color:var(--accent)}
 /* 휴대폰의 가족 관계 창: 호칭과 이름을 첫 줄에, 소속 · 나이는 다음 줄에 잘리지 않게(9차 발견 175) */
 @media (max-width:640px){.kp-row{position:relative;grid-template-columns:minmax(0,1fr)}.kp-who{flex-wrap:wrap;row-gap:1px}.kp-who i{min-width:0;white-space:nowrap}.kp-who b{white-space:nowrap}.kp-who small{flex:0 0 100%;white-space:normal;overflow:visible;padding-right:86px;min-height:20px}.kp-row>.kp-sure{position:absolute;right:10px;top:30px}}
 .mcal-bad{color:var(--warn)}
+/* 10차 발견 232: 좁은 화면에서 가져오기 미리 보기의 표가 칸(패널)을 밀어 넓히지 않게 — 가로로 움직이는 것은 표 안쪽뿐, 고르는 칸 · 합계 · 단추는 화면 안에 */
+.panels>.panel{min-width:0}.pv{min-width:0;max-width:100%}.pv-all{max-width:100%}.pv-near label,.pv-live .lv,.pv-res{overflow-wrap:anywhere}.pv-near .pick{flex-wrap:wrap;max-width:100%}
+.pv-off .lv,.pv-xp .lv{line-height:1.6}.pv-off{border-color:#d9a0a0;background:#fff6f5}
+@media (max-width:360px){.top{gap:6px;padding:0 8px}.brand{flex:0 1 auto;min-width:0;overflow:hidden}.brand b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.brand .brandlogo{height:26px}.side button{padding:4px 7px 4px 6px;gap:4px}.top-right{gap:6px;min-width:0}.top-right .btn.sm{padding-left:7px;padding-right:7px}}   /* 320px 휴대폰: 맨 위 줄이 화면을 넘지 않게 */

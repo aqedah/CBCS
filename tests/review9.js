@@ -6,7 +6,7 @@ async () => {
   const nvis = pre => DB.visits.filter(v => DB.people.some(p => p.hid === v.hid && p.name.startsWith(pre))).length, ch = pre => cnt(pre) + '·' + homes(pre);
   const sheet = (rows, lite) => () => buildSheet([H, ...rows], lite);
   const put = async (mk, act) => { const b = mk(), box = document.createElement('div'); box.id = 'n9box'; box.hidden = true; document.body.appendChild(box); previewBundle('#n9box', b); if (act) await act(box, b);
-    const txt = e => e.textContent.replace(/\s+/g, ' ').trim(), tags = [...box.querySelectorAll('.pv-near:not(.pv-live):not(.pv-hint) label .tg')].map(txt), lv = [...box.querySelectorAll('.pv-live .lv')].map(l => l.querySelector('select').value), hint = [...box.querySelectorAll('.pv-hint label')].map(l => txt(l.querySelector('.tg')) + ' / ' + txt(l.querySelector('.w')));
+    const txt = e => e.textContent.replace(/\s+/g, ' ').trim(), tags = [...box.querySelectorAll('.pv-near:not(.pv-live):not(.pv-hint) label .tg')].map(txt), lv = [...box.querySelectorAll('.pv-live .lv')].map(l => (l.querySelector('select') || {}).value), hint = [...box.querySelectorAll('.pv-hint label')].map(l => txt(l.querySelector('.tg')) + ' / ' + txt(l.querySelector('.w')));
     const res = txt(box.querySelector('.pv-res')).replace(/^가져오면\s*/, ''), notes = b.notes.slice(), r = applyBundle(b); reindex(); box.remove(); return { r, tags, lv, hint, res, notes }; };
   /* 가정마다 "이름:관계(부=…)(모=…) … | 심방 월-일 | 주소 끝 세 글자" */
   const see = pre => { reindex(); const hs = new Map(), nm = id => (IDX.person.get(id) || { name: pre + '?' }).name.slice(pre.length); DB.people.filter(p => p.name.startsWith(pre)).forEach(p => { if (!hs.has(p.hid)) hs.set(p.hid, []); hs.get(p.hid).push(p); });
@@ -138,7 +138,7 @@ async () => {
   { const mk1 = (n, y, extra) => { const h = newHouse(); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, name: n, rel: '세대주', sex: '남', birth: y + '-01-01', status: '재적', dept: '장년부' }, extra || {}); DB.people.push(p); return p; };
     const fa = mk1('넘코부일', 1950), fb = mk1('넘코부이', 1952), c1 = mk1('넘코동명', 1981, { pa: fa.id }), c2 = mk1('넘코동명', 1981, { pa: fb.id }); reindex();
     const plan = mergePlan(c1.id, [c2.id]), clash = plan.parClash.map(c => [c.label, c.keep, c.drop]); await mergePeople(c1.id, [c2.id], { lostPhotoOk: true }); reindex(); const left = one('넘코동명');
-    R.s162 = [clash, left.length, (IDX.person.get(left[0].pa) || {}).name, /이어 두었던 아버지 카드 넘코부이\(1952\)/.test(left[0].note)]; }
+    R.s162 = [clash, left.length, (IDX.person.get(left[0].pa) || {}).name, /이어 두었던 아버지 카드 넘코부이\(1952-01-01 · 넘코부이 가정\)/.test(left[0].note)]; }
 
   /* 144 — 없는 날짜 */
   R.s144 = [badDate('2026-02-30'), badDate('2026-02-28'), badDate('2024-02-29'), badDate('2026-13-01')];

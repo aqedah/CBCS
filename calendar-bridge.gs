@@ -36,7 +36,7 @@ function doGet(e) {
 
   const stz = Session.getScriptTimeZone();
   const fmt = (d, zone, f) => Utilities.formatDate(d, zone, f);
-  const events = [], missing = [], dup = [];
+  const events = [], missing = [], dup = [], twice = [], seen = {};
 
   names.forEach(function (entry, i) {
     const byId = String(entry).indexOf('@') > 0;                       // 캘린더 ID로 적은 것
@@ -45,23 +45,27 @@ function doGet(e) {
     if (byId) { const one = CalendarApp.getCalendarById(String(entry)); if (one) cals = [one]; } else cals = CalendarApp.getCalendarsByName(String(entry));
     if (!cals.length) { missing.push(shown); return; }   // 이 계정에서 그 캘린더가 보이지 않는다(공유되지 않았거나 이름이 다름)
     if (cals.length > 1) { dup.push(shown); return; }    // 같은 이름의 캘린더가 둘 이상 — 어느 것인지 알 수 없으므로 읽지 않는다
-    const name = byId ? String(cals[0].getName() || '') : shown;
+    // 한 캘린더를 이름으로도 ID로도 적었으면 한 번만 읽는다(같은 일정이 두 번 나오지 않게). 어느 줄이 겹쳤는지는 알린다
+    const cid = String(cals[0].getId() || ''); if (cid && seen[cid]) { twice.push(shown); return; } if (cid) seen[cid] = 1;
+    // ID로 적은 캘린더의 표시 이름이 ID와 같거나 주소 꼴이면 이름 대신 순번을 쓴다 — 답에 ID가 실리지 않게
+    const real = String(cals[0].getName() || ''), name = byId ? (real && real.indexOf('@') < 0 && real !== String(entry) ? real : shown) : shown;
+    const hol = /휴일|holiday/i.test(real) ? 1 : 0;   // 휴일 캘린더인지는 이름 대신 표시로 넘긴다
     cals.forEach(function (cal) {
       cal.getEvents(from, to).forEach(function (ev) {
         if (ev.isAllDayEvent()) {
           // 종일 일정: 끝 날짜는 "마지막 날의 다음 날 0시"로 오므로 반나절을 빼서 마지막 날을 얻는다
           const last = new Date(ev.getAllDayEndDate().getTime() - DAY / 2);
-          events.push({ d: fmt(ev.getAllDayStartDate(), stz, 'yyyy-MM-dd'), e: fmt(last, stz, 'yyyy-MM-dd'), t: '', title: ev.getTitle(), c: name });
+          events.push({ d: fmt(ev.getAllDayStartDate(), stz, 'yyyy-MM-dd'), e: fmt(last, stz, 'yyyy-MM-dd'), t: '', title: ev.getTitle(), c: name, h: hol });
         } else {
           const s = ev.getStartTime();
           const last = new Date(Math.max(s.getTime(), ev.getEndTime().getTime() - 1));   // 자정에 끝나는 일정은 그 전날까지
-          events.push({ d: fmt(s, tz, 'yyyy-MM-dd'), e: fmt(last, tz, 'yyyy-MM-dd'), t: fmt(s, tz, 'HH:mm'), title: ev.getTitle(), c: name });
+          events.push({ d: fmt(s, tz, 'yyyy-MM-dd'), e: fmt(last, tz, 'yyyy-MM-dd'), t: fmt(s, tz, 'HH:mm'), title: ev.getTitle(), c: name, h: hol });
         }
       });
     });
   });
   if (dup.length) return out({ ok: false, error: 'dup', dup: dup, cal: set });   // 섞인 일정을 내주지 않는다
-  return out({ ok: true, cal: set, events: events, missing: missing });
+  return out({ ok: true, cal: set, events: events, missing: missing, twice: twice });
 }
 
 function out(o) {
