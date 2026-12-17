@@ -252,7 +252,7 @@ const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stat
 function render() {
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
   VIEWS[S.view]();
-  if (typeof KP !== 'undefined' && KP.focus) drawKinPane();   // 가족 관계 창이 열려 있으면 바뀐 자료로 다시 그린다(그 사람이 없어졌으면 닫힌다)
+  if (typeof KP !== 'undefined' && KP.focus) { if (S.view !== 'card') KP.focus = KP.origin = null; drawKinPane(); }   // 가족 관계 창: 교적 카드가 아닌 화면(명단 · 현황 · 자료 · 설정)으로 가면 닫고, 열려 있으면 바뀐 자료로 다시 그린다
 }
 function topInfo() {
   const el = $('#top-info'); if (!el || !DB) return;

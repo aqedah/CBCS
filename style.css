@@ -560,8 +560,8 @@ button.kchip:hover{border-color:var(--accent)}
 .mcal-off .mcal-head{margin-bottom:6px}.mcal-note{margin-top:0}
 
 /* 이름 아래의 가족 요약(늘 한 줄) */
-.kinsum{display:flex;align-items:center;gap:6px 14px;min-height:34px;padding:4px 20px 6px;border-bottom:1px solid var(--line-soft);font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden}
-.kinsum .ks-g{overflow:hidden;text-overflow:ellipsis}.kinsum .ks-g i{font-style:normal;color:var(--muted);margin-right:5px;font-size:12px}
+.kinsum{display:flex;align-items:center;gap:0 14px;height:42px;box-sizing:border-box;padding:0 20px;border-bottom:1px solid var(--line-soft);font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden}
+.kinsum .ks-g{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.kinsum .ks-far,.kinsum .ks-none{flex:none}.kinsum .ks-none{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}.kinsum .ks-g i{font-style:normal;color:var(--muted);margin-right:5px;font-size:12px}
 .kinsum .ks-far{font-size:11.5px;color:var(--accent);border:1px solid var(--line);border-radius:10px;padding:0 7px;line-height:18px}
 .kinsum .ks-none{color:var(--muted);font-size:12.5px}.kinsum .sp{flex:1}.kinsum .btn{flex:none}
 .kchip.ask{border-style:dashed}
@@ -583,7 +583,7 @@ button.kchip:hover{border-color:var(--accent)}
 .kp-sure{font-size:11px;border-radius:9px;padding:0 7px;line-height:17px;white-space:nowrap;border:1px solid var(--line);color:var(--label);background:#fff}.kp-sure.ok{border-color:var(--accent);color:var(--accent)}.kp-sure.ask{border-style:dashed;color:var(--warn);border-color:var(--warn)}
 .kp-why{grid-column:1/-1;color:var(--muted);font-size:11.5px;padding:0 0 2px 51px;line-height:1.45}
 .kp-legend{padding:8px 16px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;line-height:1.9}
-@media (max-width:860px){.kinpane{width:100vw;border-left:0}.kinsum{white-space:normal;flex-wrap:wrap}}
+@media (max-width:860px){.kinpane{width:100vw;border-left:0}.kinsum{padding:0 14px;gap:0 10px}}
 @media print{.kinpane,.kinsum{display:none}}
 
 /* 다듬기: 카드 두 장을 한 가족씩 정하기 */

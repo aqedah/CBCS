@@ -1957,6 +1957,20 @@ def run(pw):
     page.click('[data-act="add-visit"]')
     setv('.vis tbody tr:last-child [data-b$="|text"]', '적던 심방 내용')
     ok('… 고칠 때도 같은 자리에 같은 높이로 있다(레이아웃이 달라지지 않는다)', ev("document.querySelector('#kinsum').getBoundingClientRect().height") == hsum and '일가부' in page.inner_text('#kinsum'))
+    ev("""(() => { const h = newHouse(); DB.houses.push(h); DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, name: '홀로사는', rel: '세대주', sex: '남', birth: '1990-05-05', dept: '장년부', status: '재적' })); reindex(); window.__ksH = {}; })()""")
+    # 가족 요약 줄의 높이: 단추가 있을 때(이어진 가족 있음) · 없을 때(안내 글만) · 새 카드 · 휴대폰 너비 — 모두 같다
+    hs = {'가족 있음(단추)': hsum, '고치는 중': ev("document.querySelector('#kinsum').getBoundingClientRect().height")}
+    hs['단추 있나'] = page.locator('#kinsum [data-act="kin-pane"]').count()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    hs['휴대폰 너비'] = ev("document.querySelector('#kinsum').getBoundingClientRect().height")
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    alone = ev("""async () => { const keep = { hid: S.hid, mid: S.mid, editing: S.editing, draft: S.draft, dirty: S.dirty }, box = document.createElement('div'), p = DB.people.find(q => q.name === '홀로사는'), blank = Object.assign(P0(), { id: 'new-x' });
+      box.style.cssText = 'position:absolute;left:0;top:0;width:' + document.querySelector('#kinsum').getBoundingClientRect().width + 'px'; document.querySelector('#pane-card .card').appendChild(box);
+      const m = html => { box.innerHTML = html; const el = box.firstElementChild; return [el.getBoundingClientRect().height, !!el.querySelector('[data-act="kin-pane"]'), el.textContent.trim()]; };
+      const out = { none: m(kinSumHTML(p)), fresh: m(kinSumHTML(blank)) }; box.remove(); return out; }""")
+    hs['이어진 가족 없음(안내 글만)'] = alone['none'][0]
+    hs['새 카드'] = alone['fresh'][0]
+    ok('가족 요약 줄은 단추가 있을 때나 안내 글만 있을 때나, 고칠 때나 새 카드일 때나, 휴대폰 너비에서도 높이가 같다', hs['단추 있나'] == 1 and not alone['none'][1] and '이어진 가족이 없습니다' in alone['none'][2] and len({hs[k] for k in hs if k != '단추 있나'}) == 1, (hs, alone))
     page.click('#kinsum [data-act="kin-pane"]')
     page.wait_for_selector('#kinpane .kp-home')
     kp = lambda: ev("() => ({ focus: document.querySelector('#kinpane .kp-name b').textContent, back: (document.querySelector('#kinpane [data-kp=back]') || {}).textContent || '', homes: [...document.querySelectorAll('#kinpane .kp-home')].map(h => h.querySelector('h3').firstChild.textContent.trim() + ': ' + [...h.querySelectorAll('.kp-row')].map(r => r.querySelector('i').textContent + ' ' + r.querySelector('b').textContent + (r.querySelector('.kp-sure') ? '/' + r.querySelector('.kp-sure').textContent : '')).join(', ')), why: [...document.querySelectorAll('#kinpane .kp-why')].map(w => w.textContent), stat: document.querySelector('#kinpane .kp-stat').textContent, w: document.querySelector('#kinpane').getBoundingClientRect().width })")
@@ -1994,6 +2008,34 @@ def run(pw):
     page.click('#kinpane [data-kp="card"]')
     page.wait_for_function("IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '일가부'")
     ok('"교적 카드 열기"를 눌러야 그분의 카드로 간다(창은 닫힌다)', page.inner_text('#card-title') == '일가부' and not page.query_selector('#kinpane'))
+    # 가족 관계 창은 열어 둔 카드를 따라간다: 창을 연 채 다른 카드를 열면 그분 기준으로, 카드를 닫거나 다른 화면으로 가면 닫힌다
+    ev("(p => openHouse(p.hid, p.id))(DB.people.find(p => p.name === '일가형'))")
+    page.wait_for_function("IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '일가형'")
+    page.click('#kinsum [data-act="kin-pane"]')
+    page.click('#kinpane .kp-who:has-text("일가부")')
+    page.wait_for_function("document.querySelector('#kinpane .kp-name b').textContent === '일가부'")
+    page.fill('#q', '일가제')
+    page.click('#list-body .li:has-text("일가제")')
+    page.wait_for_function("IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '일가제'")
+    kf = kp()
+    ok('가족 관계 창을 연 채 목록에서 다른 분의 카드를 열면 창도 그분 기준으로 바뀐다(앞사람 것이 남아 있지 않다)', kf['focus'] == '일가제' == page.inner_text('#card-title') and kf['back'] == '' and kf['homes'][0].startswith('일가제 가정: 기준 일가제') and '일가형 가정: 형 일가형/셈한 호칭, 형의 배우자 일가형처/셈한 호칭, 조카 일가형손/셈한 호칭' in kf['homes'], kf)
+    page.click('.fam tbody tr[data-mid="%s"]' % ev("DB.people.find(p => p.name === '일가제처').id"))
+    page.wait_for_function("IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '일가제처'")
+    ok('… 가족사항의 줄을 눌러 카드의 사람이 바뀌어도 따라간다', kp()['focus'] == '일가제처')
+    page.fill('#q', '')
+    page.click('#home')
+    page.wait_for_selector('.empty-card')
+    gone1 = not page.query_selector('#kinpane')
+    ev("(p => openHouse(p.hid, p.id))(DB.people.find(p => p.name === '일가형'))")
+    page.wait_for_selector('#kinsum [data-act="kin-pane"]')
+    page.click('#kinsum [data-act="kin-pane"]')
+    page.wait_for_selector('#kinpane .kp-home')
+    page.click('.tab[data-view="roster"]')
+    gone2 = not page.query_selector('#kinpane')
+    page.click('.tab[data-view="card"]')
+    ok('… 카드를 닫거나(처음 화면) 명단 같은 다른 화면으로 가면 창이 닫힌다', gone1 and gone2 and not page.query_selector('#kinpane'), (gone1, gone2))
+    ev("(p => openHouse(p.hid, p.id))(DB.people.find(p => p.name === '일가부'))")
+    page.wait_for_function("IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '일가부'")
     # 거꾸로 찾기: 찾기 칸에 "이름 관계"
     page.fill('#q', '일가부 장로 자녀')
     rq = ev("[document.querySelector('#list-body .xside').textContent, [...document.querySelectorAll('#list-body .li b')].map(b => b.textContent), document.querySelector('#list-count').textContent]")

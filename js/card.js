@@ -132,11 +132,11 @@ function renderCard() {
   const pane = $('#pane-card'); if (!pane) return;
   if (!S.editing && (!S.hid || !IDX.house.get(S.hid))) S.hid = null;
   $('.split').classList.toggle('has-card', !!(S.hid || S.editing));
-  if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); Cal.draw($('#home-cal')); return; }
+  if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); Cal.draw($('#home-cal')); syncKinPane(); return; }
   if (followSide()) { render(); return; }   // 반대쪽 사람의 카드를 열었으면 단추와 색이 따라간다
   const vm = curVM();
   if (!vm.fam.some(p => p.id === S.mid && !p.shadow)) S.mid = (ownerIn(vm.fam) || {}).id || null;
-  pane.innerHTML = cardHTML(vm); growAll(pane); drawHint(); fillPhoto();
+  pane.innerHTML = cardHTML(vm); growAll(pane); drawHint(); fillPhoto(); syncKinPane();
 }
 function keepScroll(fn) { const pane = $('#pane-card'), t = pane ? pane.scrollTop : 0; fn(); const p2 = $('#pane-card'); if (p2) p2.scrollTop = t; }
 function focusSel(s) { const el = $(s); if (el) { el.focus(); if (el.select && el.tagName === 'INPUT') el.select(); } }
@@ -302,6 +302,13 @@ function drawKinPane() {
   const body = el.querySelector('.kp-body'); if (body) body.scrollTop = 0;
 }
 function openKinPane(pid) { KP.origin = pid; KP.focus = pid; KP.only = null; drawKinPane(); }
+/* 가족 관계 창은 "열어 둔 카드의 사람"을 따라간다: 다른 카드를 열면(목록 · 가족 줄 · 친척 이름) 그분 기준으로 바뀌고, 카드를 닫거나 새 카드를 적기 시작하면 창도 닫힌다.
+   창 안에서 이름을 눌러 둘러보는 것은 카드를 바꾸지 않으므로 여기에 걸리지 않는다(같은 카드를 고치거나 저장해 다시 그려도 그대로) */
+function syncKinPane() {
+  if (!KP.origin) return; const id = S.hid && S.mid && IDX.person.get(S.mid) ? S.mid : null; if (id === KP.origin) return;
+  if (id) { KP.origin = KP.focus = id; KP.only = null; } else KP.origin = KP.focus = null;
+  drawKinPane();
+}
 /* 찾기 칸의 "○○○ 자녀" · "○○○ 부모"(거꾸로 찾기): 이름 뒤에 관계를 적으면 그분의 그 가족을 보여 준다. 직분을 붙여 적어도 된다("○○○ 장로 자녀") */
 const KIN_ASK = { 부모: x => x.gen === 1 && x.chon === 1, 자녀: x => x.gen === -1 && x.chon === 1 && x.kind === 'blood', 아들: x => x.gen === -1 && x.chon === 1 && x.kind === 'blood' && x.p.sex === '남', 딸: x => x.gen === -1 && x.chon === 1 && x.kind === 'blood' && x.p.sex === '여', 배우자: x => x.kind === 'mate', 형제: x => x.gen === 0 && x.chon === 2 && x.kind === 'blood', 형제자매: x => x.gen === 0 && x.chon === 2 && x.kind === 'blood', 손주: x => x.gen === -2 && x.kind === 'blood', 조부모: x => x.gen === 2 && x.kind === 'blood', 가족: () => true, 친척: x => x.far };
 function kinQuery(q) {
