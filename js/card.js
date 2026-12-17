@@ -349,7 +349,7 @@ async function saveCard2(d, next) {
   }
   const pend = d.photos || {};
   d.fam.forEach((p, i) => { p.ord = i; p.hid = d.h.id; });
-  const youth = [], deacon = [];   // 미혼으로 보아 청년부에 넣은 사람 · 집사 임명으로 장년부로 옮긴 사람(저장한 뒤에 알려 준다)
+  const youth = [], deacon = [], wed = [];   // 미혼으로 보아 청년부에 넣은 사람 · 집사 임명으로 장년부로 옮긴 사람 · 혼인으로 장년부로 옮긴 사람(저장한 뒤에 알려 준다)
   real().forEach(p => {
     if (!STATUSES.includes(p.status)) p.status = '재적';
     if (!ME.all && isNewP(p)) { p.dept = ME.dept; if (p.status === '비교인') p.status = '재적'; }   // 부서 계정이 새로 적는 사람은 그 부서 사람이다
@@ -365,6 +365,9 @@ async function saveCard2(d, next) {
     }
     const was = IDX.person.get(p.id);
     if (p.dept === '청년부' && isDeacon(p.office) && (ME.all || was) && !(was && was.dept === '청년부' && isDeacon(was.office))) { p.dept = ADULT; fitUnits(p, '청년부'); deacon.push(p.name); }   // 집사 임명을 받으면 마흔이 안 되어도 장년부
+    /* 청년부는 미혼만: 가족사항에 배우자(자녀)를 적거나 기타에 기혼 · 사별 · 이혼을 적어 저장하면 장년부로 옮기고 알려 준다.
+       전부터 그렇게 적혀 있던 청년부 카드는 저장할 때 손대지 않는다(자료 → 가져온 자료 다듬기에서 한꺼번에 바로잡는다) */
+    if (p.dept === '청년부' && p.status !== '비교인' && seemsMarried(p, real()) && (ME.all || was) && !(was && was.dept === '청년부' && seemsMarried(was, famOf(was.hid)))) { p.dept = ADULT; fitUnits(p, '청년부'); wed.push(p.name); }
     if (isSchool(p) && p.parish) { if (!p.group && !DB.lists.depts.includes(p.parish)) p.group = p.parish; p.parish = ''; }   // 교회학교는 "목장" 한 칸(구역 칸)만 쓴다
     p.photo = was ? was.photo : (pend[p.id] ? p.photo : '');   // 사진은 카드 저장과 따로 저장되므로 지금 서버에 있는 것을 따른다(새 사람만 함께 올린다)
   });
@@ -384,7 +387,7 @@ async function saveCard2(d, next) {
   const done = commit();
   if ($('#list-body')) renderList();
   if (next) await ACT['new-card'](); else keepScroll(renderCard);
-  const tell = [youth.length && `${youth.join(', ')}님은 미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다. 혼인 · 사별 · 이혼하신 분이면 소속을 장년부로 바꿔 주세요.`, deacon.length && `${deacon.join(', ')}님은 집사 임명을 받은 분이라 장년부로 옮겼습니다.`].filter(Boolean);
+  const tell = [youth.length && `${youth.join(', ')}님은 미혼 청년(만 19~39세)으로 보아 청년부에 넣었습니다. 혼인 · 사별 · 이혼하신 분이면 소속을 장년부로 바꿔 주세요.`, deacon.length && `${deacon.join(', ')}님은 집사 임명을 받은 분이라 장년부로 옮겼습니다.`, wed.length && `${wed.join(', ')}님은 혼인한(했던) 분이라 장년부로 옮겼습니다(청년부는 미혼만).`].filter(Boolean);
   markList(); done.then(ok => { if (ok) toast(['저장했습니다.', ...tell].join(' '), '', tell.length ? 9000 : 0); });
   return true;
 }
