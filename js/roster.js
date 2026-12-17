@@ -13,6 +13,20 @@ const COLS = {
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
 const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', kin: '', age1: '', age2: '', q: '' });
 const nameKey = p => String(p.name || '').replace(/\s/g, '');
+/* 정렬 고르기(교적 정리): 고른 차례대로 화면 · 인쇄 · 엑셀 · 교적 카드 인쇄가 나온다. 직분순(남) · (여)는 그 성별만 추려서 세운다.
+   칸 제목을 눌러 정한 차례는 여기에 없는 것이면 "칸 제목으로 정함"으로 보인다 */
+const ORDERS = [
+  ['name', '가나다순', ['name', 1]], ['old', '나이순(연장자부터)', ['birth', 1]], ['young', '나이순(어린 분부터)', ['birth', -1]],
+  ['rankM', '직분순(남)', ['office', 1], '남'], ['rankF', '직분순(여)', ['office', 1], '여'], ['rank', '직분순(남녀 함께)', ['office', 1], ''],
+  ['made', '등록순(작성일)', ['made', 1]], ['mok', '목장 · 셀순', ['mok', 1]], ['house', '가정별(세대주 · 가족)', ['house', 1]],
+];
+const orderNow = () => { const [k, d] = S.r.sort, sex = S.r.f.sex, o = ORDERS.find(x => x[2][0] === k && x[2][1] === d && (x[3] === undefined || x[3] === sex)); return o ? o[0] : ''; };
+const orderOpts = () => { const cur = orderNow(); return `${cur ? '' : '<option value="" selected>정렬: 칸 제목으로 정함</option>'}${ORDERS.map(o => `<option value="${o[0]}"${cur === o[0] ? ' selected' : ''}>정렬: ${o[1]}</option>`).join('')}`; };
+function setOrder(v) {
+  const o = ORDERS.find(x => x[0] === v); if (!o) return; S.r.sort = [...o[2]]; S.r.picked.clear();
+  if (o[3] !== undefined) { S.r.f.sex = o[3]; S.r.sexBy = !!o[3]; } else if (S.r.sexBy) { S.r.f.sex = ''; S.r.sexBy = false; }   // 직분순(남 · 여)이 걸어 둔 성별 추리기는 다른 차례를 고르면 푼다
+  if (o[2][0] === 'office' && !S.r.cols.includes('office')) { const i = S.r.cols.indexOf('name'); S.r.cols.splice(i < 0 ? 0 : i + 1, 0, 'office'); }   // 직분순이면 직분 칸이 보이게
+}
 const PRESETS = {
   all: { label: '전체 명단', cols: ['no', 'name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'cell', 'office', 'faith'], f: {}, sort: ['name', 1] },
   addr: { label: '주소록', cols: ['name', 'phone', 'head', 'address', 'tel', 'mok'], f: {}, sort: ['name', 1] },
@@ -42,7 +56,7 @@ function rosterRows() {
     if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status === '@away') { if (p.status !== '이명' && p.status !== '별세') return false; } else if (f.status && p.status !== f.status) return false;
     if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept === ADULT ? ADU : f.dept))) return false;   // "장년부" = 장년부 쪽 모두(소속이 빈 사람 포함 — 위쪽 숫자 · 카드 · 현황과 같은 기준)
     if (f.mok && mokOf(p) !== f.mok) return false;
-    if (f.office === '@any') { if (!p.office || p.office === '성도') return false; } else if (f.office && p.office !== f.office) return false;
+    if (f.office === '@any') { if (!p.office || officeKind(p.office) === '성도') return false; } else if (f.office && officeKind(p.office) !== f.office) return false;   // 직분 칸의 "(받은 해)"는 떼고 견준다
     if (f.faith === '@bap') { if (!isBap(p)) return false; } else if (f.faith === '@none') { if (p.faith) return false; } else if (f.faith && faithKind(p.faith) !== f.faith) return false;   // 신급 칸에는 "세례(2019)"처럼 연도가 붙어 있다 — 추릴 때는 신급만 본다
     if (f.sex && p.sex !== f.sex) return false;
     if (f.bmonth && +p.birth.slice(5, 7) !== +f.bmonth) return false;
@@ -56,7 +70,8 @@ function rosterRows() {
   const key = p => {
     if (sk === 'age') { const a = ageOf(p.birth); return a === '' ? null : a; }
     if (sk === 'no') { if (!p.no) return null; const a = noParts(p.no); return a ? a.y * 1e6 + a.n : /^\d+$/.test(p.no) ? +p.no : p.no; }   // 등록연도 → 등록번호 순
-    if (sk === 'office') return p.office ? rank(DB.lists.offices, p.office) : null;
+    if (sk === 'office') return officeOrder(p);   // 직분의 차례 → 받은 해 → 연장자(core.js)
+    if (sk === 'house') return houseName(p.hid) + '|' + p.hid + '|' + pad(p.ord || 0, 3);   // 가정별: 세대주 이름 순, 한 가정 안에서는 카드에 적힌 순서
     if (sk === 'dept') return p.dept ? rank(DB.lists.depts, p.dept) : null;
     if (sk === 'mok') { const m = mokOf(p); return m ? pad(rank(DB.lists.depts, p.dept), 3) + m + ' ' + cellOf(p) : null; }
     const v = colVal(p, sk); return v === '' ? null : v;
@@ -81,6 +96,7 @@ function renderRoster() {
       <select data-f="bmonth" aria-label="생일 달">${opt([], f.bmonth, '생일 달', Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월 생일`]))}</select>
       <label>만 나이 <input class="num" data-f="age1" inputmode="numeric" value="${esc(f.age1)}" aria-label="나이부터">~<input class="num" data-f="age2" inputmode="numeric" value="${esc(f.age2)}" aria-label="나이까지"></label>
       <input type="search" data-f="q" placeholder="이름 · 번호 · 전화 · 주소" value="${esc(f.q)}" aria-label="찾기">
+      <select id="r-order" aria-label="정렬" title="명단의 차례. 인쇄 · 엑셀 · 교적 카드 인쇄도 이 차례로 나옵니다">${orderOpts()}</select>
       <button class="btn sm" data-act="r-cols">보일 칸 ▾</button>
     </div>
     <div class="cols" id="r-cols" ${S.r.colsOpen ? '' : 'hidden'}>${Object.keys(COLS).map(k => `<label><input type="checkbox" data-col="${k}" ${S.r.cols.includes(k) ? 'checked' : ''}> ${COLS[k][0]}</label>`).join('')}</div>
@@ -93,6 +109,7 @@ function renderRoster() {
     if (k === 'dept') { const list = moksIn(f.dept), m = $('#r-filters [data-f="mok"]'); if (!list.includes(f.mok)) f.mok = ''; m.innerHTML = opt(list, f.mok, '목장 전체'); }   // 목장 목록은 고른 소속의 것만
     drawRoster();
   });
+  $('#r-order').addEventListener('change', e => { setOrder(e.target.value); renderRoster(); });
   $('#r-cols').addEventListener('change', e => { const k = e.target.dataset.col; if (!k) return; S.r.cols = Object.keys(COLS).filter(c => (c === k ? e.target.checked : S.r.cols.includes(c))); drawRoster(); });
   $('#r-table').addEventListener('change', e => {
     const t = e.target; if (t.id === 'r-all') { const rows = rosterRows(); S.r.picked = new Set(t.checked ? rows.map(p => p.id) : []); drawRoster(); return; }
@@ -142,7 +159,7 @@ function rosterPrint() {
 }
 Object.assign(ACT, {
   'r-preset': el => { setPreset(el.dataset.k); renderRoster(); },
-  'r-sort': el => { const k = el.dataset.k; S.r.sort = S.r.sort[0] === k ? [k, -S.r.sort[1]] : [k, 1]; drawRoster(); },
+  'r-sort': el => { const k = el.dataset.k; S.r.sort = S.r.sort[0] === k ? [k, -S.r.sort[1]] : [k, 1]; drawRoster(); const o = $('#r-order'); if (o) o.innerHTML = orderOpts(); },
   'r-cols': () => { S.r.colsOpen = !S.r.colsOpen; $('#r-cols').hidden = !S.r.colsOpen; },
   'r-open': el => openHouse(el.dataset.hid, el.dataset.mid),
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },
@@ -193,6 +210,7 @@ Object.assign(ACT, {
     ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); }
       else if (k === 'faith') { const nv = normFaith(v); if (faithKind(p.faith) !== faithKind(nv) || faithYear(nv)) { if (p.faith && faithKind(p.faith) !== faithKind(nv)) p.note = tidyNote([p.note, `이전 신급 ${p.faith}`].filter(Boolean).join(' / ')); p.faith = nv; } }   // 이미 그 신급인 사람의 연도는 지우지 않는다
       else if (k === 'status') { const was = p.status; if (v === '재적' && GONE.includes(was)) setStanding([p], 'in'); else if (v !== was) { p.status = v; if (GONE.includes(v)) { if (!GONE.includes(was)) { p.statusDate = today(); p.statusNote = ''; } } else p.statusDate = ''; } }   // 재적으로 돌리면 복적과 같은 기록을 남긴다. 새로 떠난 사람만 오늘 날짜
+      else if (k === 'office') { if (officeKind(p.office) !== officeKind(v) || officeYear(v)) p.office = normOffice(v); }   // 이미 그 직분인 사람의 받은 해는 지우지 않는다
       else p[k] = v;
       if (k === 'office' && isDeacon(v) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); toAdult++; }   // 집사 임명을 받으면 장년부
       const h = IDX.house.get(p.hid); if (h) h.updated = now; });
@@ -215,7 +233,7 @@ function statsData() {
     reg: DB.people.filter(p => mine(p) && regYear(p) === y && p.status !== '비교인').length, out: DB.people.filter(p => mine(p) && p.status === '비교인').length,
     gone: ['이명', '별세', '제적'].map(s => [s, DB.people.filter(p => mine(p) && (p.status === s || (s === '제적' && p.status === '보관')) && p.statusDate.startsWith(y)).length]),   // 올해 떠난 분(보관으로 옮긴 분도 제적으로 센다)
     whole: { n: all.length, a: all.filter(p => sideOf(p) === 'a').length, e: all.filter(p => sideOf(p) === 'e').length, houses: new Set(all.map(p => p.hid)).size },   // 교회 전체
-    dept: by(p => p.dept, DB.lists.depts), office: by(p => p.office, DB.lists.offices), faith: by(p => faithKind(p.faith), DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
+    dept: by(p => p.dept, DB.lists.depts), office: by(p => officeKind(p.office), DB.lists.offices), faith: by(p => faithKind(p.faith), DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
     age: by(p => { const a = ageOf(p.birth); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),
   };
 }

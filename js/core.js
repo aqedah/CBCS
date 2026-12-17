@@ -213,6 +213,27 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
 const ageYear = p => { const y = +String(p.birth).slice(0, 4); return y ? YEAR() - y : null; };   // 올해 되는 나이
 const youthAge = p => { const a = ageYear(p); return a != null && a >= 19 && a <= 39; };            // 미혼이면 청년부인 나이
 const isDeacon = o => /집사|권사|장로|목사/.test(o || '');   // 집사 임명을 받은 분(안수집사 · 권사 · 장로 · 목사 포함)
+/* 직분 칸은 "직분(받은 해)"로 적는다 — 장로(21). 해는 두 자리(교육내용과 같은 꼴). "장로 2021" · "장로(2021년)"으로 적어도 같은 모양으로 맞춘다.
+   세는 일 · 추리기 · 고르는 목록에는 해를 뗀 직분(officeKind)을 쓴다. "장로(은퇴)"처럼 해가 아닌 괄호는 그대로 둔다 */
+const OFFICE_YEAR = /\s*[(（]\s*(\d{4}|\d{2})\s*년?\s*[)）]\s*$/;
+const officeKind = v => String(v || '').replace(OFFICE_YEAR, '').trim();
+const officeYear = v => { const m = OFFICE_YEAR.exec(String(v || '')); if (!m) return 0; const n = +m[1]; return n >= 1000 ? n : n <= (YEAR() + 1) % 100 ? 2000 + n : 1900 + n; };
+function normOffice(v) { const t = String(v || '').replace(/\s+/g, ' ').trim(), m = /^(.*?[^\d\s(（])\s*[(（]?\s*((?:19|20)\d{2}|\d{2})\s*년?\s*[)）]?$/.exec(t); return m ? `${m[1].trim()}(${m[2].slice(-2)})` : t; }
+/* 직분의 차례(교적 정리 — 2026-12-17 교역자가 정한 순서).
+   남: 담임목사, 원로장로, 은퇴장로, 시무장로, 안수집사, 서리집사, 성도 / 여: 은퇴권사, 시무권사, 명예권사, 서리집사, 성도.
+   둘을 한 줄로 세우면 담임목사 → (그 밖의 교역자) → 원로 · 은퇴 · 시무장로 → 은퇴 · 시무 · 명예권사 → 안수집사 → 서리집사 → (그 밖의 직분) → 성도.
+   "장로"만 적으면 시무장로, "권사"는 시무권사, "집사"는 서리집사로 본다. 직분이 비어 있으면 성도 */
+const OFFICE_NAMES = ['담임목사', '원로장로', '은퇴장로', '시무장로', '안수집사', '서리집사', '은퇴권사', '시무권사', '명예권사'];
+function officeRank(v) {
+  const k = officeKind(v).replace(/\s/g, ''); if (!k || k === '성도') return 110;
+  if (/목사/.test(k)) return /담임/.test(k) ? 0 : 10; if (/강도사/.test(k)) return 13; if (/전도사/.test(k)) return 16; if (/선교사/.test(k)) return 18;
+  if (/장로/.test(k)) return /원로/.test(k) ? 20 : /은퇴/.test(k) ? 30 : 40;
+  if (/권사/.test(k)) return /은퇴/.test(k) ? 50 : /명예/.test(k) ? 70 : 60;
+  if (/집사/.test(k)) return /안수/.test(k) ? 80 : 90;
+  return 100;
+}
+/* 직분순으로 세울 때 견줄 값: 직분의 차례 → 받은 해가 이른 분(해가 없으면 그 뒤) → 연장자(생년월일이 없으면 그 뒤) → 이름 */
+const officeOrder = p => [String(officeRank(p.office)).padStart(3, '0'), officeYear(p.office) || 9999, p.birth || '9999', p.name || ''].join('|');
 const guessDept = (p, fam, married) => { const a = ageYear(p); if (a == null) return ''; if (a <= 6) return '영유치부'; if (a <= 12) return '초등부'; if (a <= 18) return '중고등부'; return a <= 39 && !married && !isDeacon(p.office) && !seemsMarried(p, fam) ? '청년부' : ADULT; };
 
 /* 기타 칸 다듬기: " / "로 나눈 토막 가운데 똑같은 것, 다른 토막 안에 낱말째 들어 있는 것을 뺀다.
@@ -394,7 +415,7 @@ function kinOf(pid) {
 }
 /* 이 관계를 어떻게 알았는지 짧은 글로(x: kinOf의 한 줄). 예: "분가형 · 분가제 두 분은 분가부 장로의 아들입니다" */
 function kinWhy(pid, x) {
-  const G = kinGraph(), me = G.P.get(pid); if (!me || !x) return ''; const nm = id => { const q = G.P.get(id); return q ? q.name + (q.office ? ' ' + q.office : '') : ''; }, w = x.w, same = x.p.hid === me.hid;
+  const G = kinGraph(), me = G.P.get(pid); if (!me || !x) return ''; const nm = id => { const q = G.P.get(id); return q ? q.name + (q.office ? ' ' + officeKind(q.office) : '') : ''; }, w = x.w, same = x.p.hid === me.hid;
   const linked = (c, a) => c.pa === a.id || c.ma === a.id, how = (c, a) => (linked(c, a) ? '부모 카드로 이어 둔 분입니다' : c.hid === a.hid ? '같은 가정에 부모와 자녀로 적혀 있습니다' : '');
   if (x.kind === 'mate') return same ? '같은 가정에 부부로 적혀 있습니다' : '부부로 이어져 있습니다';
   if (x.kind === 'side') return `배우자 ${nm(x.by)}의 가족입니다`;

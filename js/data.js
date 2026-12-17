@@ -121,7 +121,7 @@ function applyBundle(b, trace) {
   const byName = new Map(), added = new Map(), rank = new Map(), key = p => nm(p.name) + '|' + p.birth; DB.people.forEach((p, n) => { const k = nm(p.name); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(p); rank.set(p, n); });
   const houseOf = hid => DB.houses.find(x => x.id === hid), addrOf = e => { const h = houseOf(e.hid) || {}; return aK(h.address || h._addr); },   // _addr: 오래된 명단에서 근거로만 쓰는 주소(끝에 지운다)
      fill = (H, h) => { if (H) ['address', 'tel', 'housing'].forEach(k => { if (!H[k] && h[k]) { H[k] = h[k]; H.updated = now; } }); };
-  const usedNo = new Set(DB.people.map(p => noKey(p.no)).filter(Boolean)); b.people.forEach(p => { p.no = normNo(p.no); { const left = societyLeft(p); p.note = tidyNote([p.note, left && `예전 봉사기관의 전도회: ${left}`].filter(Boolean).join(' / ')); } p.society = societyOf(p); p.training = normTrain(p.training); DROPPED.forEach(k => { p[k] = ''; }); }); b.houses.forEach(h => { h.housing = ''; });   // 카드에서 뺀 칸(주거환경 · E-mail · 봉사기관 · 수상경력 · 직위 · 직장 전화 · 학력)은 어느 가져오기에서도 넣지 않는다
+  const usedNo = new Set(DB.people.map(p => noKey(p.no)).filter(Boolean)); b.people.forEach(p => { p.no = normNo(p.no); { const left = societyLeft(p); p.note = tidyNote([p.note, left && `예전 봉사기관의 전도회: ${left}`].filter(Boolean).join(' / ')); } p.society = societyOf(p); p.training = normTrain(p.training); p.office = normOffice(p.office); DROPPED.forEach(k => { p[k] = ''; }); }); b.houses.forEach(h => { h.housing = ''; });   // 카드에서 뺀 칸(주거환경 · E-mail · 봉사기관 · 수상경력 · 직위 · 직장 전화 · 학력)은 어느 가져오기에서도 넣지 않는다
   const res = { houses: 0, people: 0, filled: 0, joined: 0, visits: 0, merged: 0, split: 0, wed: 0, addr: 0, kept: 0 }, now = nowISO(), touch = hid => { const h = houseOf(hid); if (h) h.updated = now; }, fix = b.fix || new Map();
   const mark = (p, o) => { if (trace) trace.set(p.id, o); }, headName = hid => { const f = DB.people.filter(x => x.hid === hid).sort((x, y) => x.ord - y.ord), hd = f.find(x => x.rel === '세대주') || f[0]; return hd ? hd.name : ''; };
   const addVisit = (v, hid) => { if (DB.visits.some(x => x.hid === hid && coversVisit(x, v))) return; const part = DB.visits.find(x => x.hid === hid && coversVisit(v, x)); if (part) { VKEYS.forEach(k => { if (!vv(part, k) && vv(v, k)) part[k] = v[k]; }); touch(hid); return; } /* 이미 있는 기록이 이 줄의 일부만 적은 것이면 그 기록을 채운다 */ v.hid = hid; DB.visits.push(v); res.visits++; touch(hid); };   // 같은 날 같은 내용은 다시 넣지 않는다
@@ -307,6 +307,7 @@ function applyBundle(b, trace) {
     if (p.no && !e.no && !usedNo.has(noKey(p.no))) { e.no = p.no; usedNo.add(noKey(p.no)); ch = true; }
     if (p.birth && e.birth && p.birth.length > e.birth.length && p.birth.startsWith(e.birth)) { e.birth = p.birth; ch = true; }
     if (e.faith && !faithYear(e.faith) && faithYear(p.faith) && faithKind(e.faith) === faithKind(p.faith)) { e.faith = p.faith; ch = true; }   // 같은 신급인데 연도가 없었으면 연도를 채운다
+    if (e.office && !officeYear(e.office) && officeYear(p.office) && officeKind(e.office) === officeKind(p.office)) { e.office = p.office; ch = true; }   // 같은 직분인데 받은 해가 없었으면 채운다
     if (!b.lite && e.status === '제적' && p.status === '보관') { e.status = '보관'; ch = true; res.kept++; }   // 예전 명단에서 보관해 둔 분이 제적으로 들어와 있었으면 보관으로
     if (!b.lite && e.status === '비교인' && p.status === '재적') { e.status = '재적'; ch = true; }   // 오래된 명단(lite)은 이미 있는 카드의 상태를 바꾸지 않는다   // 가족 줄로만 적혀 있던 사람(비교인)이 명단에 교인으로 들어오면 재적으로
     if (yr(p.birth) && yr(e.birth) && !bOK(e.birth, p.birth)) { const t = tidyNote([e.note, `생년월일이 ${p.birth}로 적힌 명단도 있음`].filter(Boolean).join(' / ')); if (t !== e.note) { e.note = t; ch = true; res.bdiff = (res.bdiff || 0) + 1; } }   // 생년월일만 다른 같은 사람: 있던 것을 그대로 두고 다른 쪽을 적어 둔다
@@ -398,7 +399,7 @@ function applyBundle(b, trace) {
     KINC.key = ''; }
   res.filled = filled.size;   // 빈 칸을 채운 "사람" 수(채운 횟수가 아니라, 가정만 옮긴 사람도 아니다)
   if (trace) asks.forEach((a, id) => { const t = trace.get(id) || {}; t.ask = a; trace.set(id, t); });
-  [['depts', 'dept'], ['offices', 'office'], ['faiths', 'faith']].forEach(([lk, pk]) => { new Set(DB.people.map(p => (pk === 'faith' ? faithKind(p.faith) : p[pk])).filter(Boolean)).forEach(v => { if (!DB.lists[lk].includes(v)) DB.lists[lk].push(v); }); });
+  [['depts', 'dept'], ['offices', 'office'], ['faiths', 'faith']].forEach(([lk, pk]) => { new Set(DB.people.map(p => (pk === 'faith' ? faithKind(p.faith) : pk === 'office' ? officeKind(p.office) : p[pk])).filter(Boolean)).forEach(v => { if (!DB.lists[lk].includes(v)) DB.lists[lk].push(v); }); });
   return res;
 }
 /* 미리 보기는 실제로 가져올 때와 똑같은 계산을 교적부의 사본에 해 본 결과다 — 미리 보기와 저장한 결과가 달라지지 않게 */
