@@ -82,18 +82,33 @@ const askOut = (title, who) => ask(title, `<p>${who} <b>제적</b>으로 바꿉�
 const BAPTIZED = ['세례', '입교'];
 /* 신급 칸은 "신급(연도)"로 적는다 — 세례(2019). "세례 2019" · "세례2019" · "세례(2019년)" · "세례 2019-04-06"처럼 적어도 그 꼴로 맞춘다.
    세는 일(현황 · 추리기 · 세례교인 · 고르는 목록)에는 연도를 뗀 신급(faithKind)을 쓴다 */
-const normFaith = v => { const s = String(v || '').trim(), m = /^([^\d(（]+?)\s*[(（]?\s*((?:19|20)\d{2})(?:\s*년|\s*[-./]\s*\d{1,2}(?:\s*[-./]\s*\d{1,2})?\.?)?\s*[)）]?$/.exec(s); return m ? `${m[1].trim()}(${m[2]})` : s; };
+const normFaith = v => { const s = String(v || '').trim(), m = /^([^\d(（]+?)\s*[(（]?\s*((?:19|20)\d{2})(?:\s*년|\s*[-./]\s*\d{1,2}(?:\s*[-./]\s*\d{1,2})?\.?)?\s*[)）]?$/.exec(s); if (m) return `${m[1].trim()}(${m[2]})`;
+  const r = /^((?:19|20)\d{2})(?:\s*년|(?:\s*[-./]\s*\d{1,2}){0,2})?\s*\.?\s*[(（]?\s*([^\d()（）.\s][^\d()（）]*?)\s*[)）]?$/.exec(s); return r ? `${r[2].trim()}(${r[1]})` : s; };   // "2024.(입교)"처럼 연도를 앞에 적은 것도 같은 모양으로
 const faithKind = v => String(v || '').replace(/\s*[(（].*$/, '').trim(), faithYear = v => (/[(（]\s*((?:19|20)\d{2})/.exec(String(v || '')) || [])[1] || '';
 const withYear = (faith, date) => { const f = normFaith(faith), y = (/^(?:19|20)\d{2}/.exec(String(date || '')) || [])[0]; return f && y && !faithYear(f) ? `${faithKind(f)}(${y})` : f; };   // 연도가 없는 신급에 그 날짜의 연도를 붙인다
 const isBap = p => BAPTIZED.includes(faithKind(p.faith));
-const HOUSING = ['자가', '전세', '월세', '사택'], RELIGIONS = ['기독교', '천주교', '불교', '무교'];
+const RELIGIONS = ['기독교', '천주교', '불교', '무교'];
 let DB = null;
 let IDX = { fam: new Map(), house: new Map(), person: new Map(), vis: new Map() };
 
 /* 사람: 종이 카드 칸(번호 · 작성일 · 교구 · 구역 · 이름 … 인도자, 가족사항의 종교 · 기타) + 교적 관리 칸(소속 · 세대주와의 관계 · 상태 · 변동일 · 사유)
    종이의 교구 칸 = parish, 구역(속) 칸 = group. 화면에서는 장년은 "목장 · 셀", 교회학교는 "부서(= 소속 dept) · 목장(= group)"이라고 부른다.
    photo = 사진이 있으면 그 사진의 판 번호(사진 자체는 따로 저장하고 카드를 열 때만 읽는다). pos = 직위 */
-const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', photo: '' });
+const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', photo: '' });
+/* 2026-12-17 교역자: 카드에서 뺀 칸(주거환경 · E-mail · 봉사기관 · 수상경력 · 직장의 직위와 전화 · 학력). 화면 · 인쇄 · 명단 · 가져오기에서 쓰지 않는다.
+   이미 저장된 값은 그대로 두고(열쇠 이름도 남긴다), 자료 → 가져온 자료 다듬기에서 확인하고 비운다. 새로 생긴 칸: society(전도회) · training(교육내용) */
+const DROPPED = ['email', 'service', 'career', 'pos', 'jobTel', 'edu'];
+/* 교육내용은 "내용(수료연도)" 또는 "내용(수료연도-학기)"로 적는다 — 새가족 수료(26), 성경공부반 수료(26-2). 연도는 두 자리, 여러 개는 쉼표로.
+   "새가족 수료 2026" · "성경공부반 수료 26년 2학기" · "… 2026-2"처럼 적어도 같은 모양으로 바꾼다. 알아볼 수 없는 것("제자훈련 1기")은 적은 대로 둔다 */
+const normTrain = v => String(v || '').split(/\s*[,，\n]\s*/).map(t => {
+  const s = t.trim(), C = '^(.*?[^\\d\\s(（.\\-/])', T = '(?:\\s*년\\s*(?:(\\d)\\s*학기)?|\\s*[-./]\\s*(\\d)(?:\\s*학기)?|\\s+(\\d)\\s*학기)?';
+  const m = new RegExp(C + '\\s*[(（]\\s*(?:19|20)?(\\d{2})' + T + '\\s*[)）]$').exec(s)   // 괄호 안: (26) · (2026) · (26-2) · (2026년 2학기)
+    || new RegExp(C + '\\s+(?:19|20)(\\d{2})' + T + '$').exec(s)                           // 괄호 없이 네 자리 연도: 2026 · 2026-2 · 2026년 2학기
+    || new RegExp(C + '\\s+(\\d{2})(?:\\s*년\\s*(?:(\\d)\\s*학기)?|\\s*-\\s*(\\d)(?:\\s*학기)?)$').exec(s);   // 괄호 없이 두 자리: 26년 · 26년 2학기 · 26-2("12"만 적은 것은 기수일 수 있어 그대로 둔다)
+  if (!m) return s; const term = m[3] || m[4] || m[5]; return `${m[1].trim()}(${m[2]}${term ? '-' + term : ''})`;
+}).filter(Boolean).join(', ');
+/* 봉사기관 칸에 적혀 있던 전도회(남전도회 · 여전도회 · 선교회)는 버리지 않고 전도회 칸으로 옮긴다 */
+const societyOf = p => (p.society ? p.society : String(p.service || '').split(/\s*[,/·]\s*/).map(t => t.trim()).filter(t => /전도회|선교회/.test(t)).join(', '));
 const H0 = () => ({ id: uid(), address: '', tel: '', housing: '', updated: nowISO() });
 const V0 = hid => ({ id: uid(), hid, date: '', by: '', bible: '', hymn: '', text: '', pray: '' });
 function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], backupAt: '', cal: '', changed: '' }; }

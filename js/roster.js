@@ -3,9 +3,11 @@
 const hOf = p => IDX.house.get(p.hid) || {};
 const COLS = {
   no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['만 나이', p => ageOf(p.birth)],
-  bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], email: ['E-mail'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], service: ['봉사기관'],
-  career: ['수상경력'], job: ['직장'], pos: ['직위'], jobTel: ['직장 전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''], housing: ['주거환경', p => hOf(p).housing || ''],
+  bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], society: ['전도회'],
+  training: ['교육내용'], job: ['직장'], hobby: ['취미'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''],
   religion: ['종교'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
+  /* 같은 이름 가운데 같은 사람으로 보이는 카드: 휴대폰이 같거나 같은 가정에 있다(한 집에 같은 이름이 둘일 수 없다) — 생년월일이 다르게 적혀 두 장이 된 것을 찾기 쉽게 */
+  twin: ['같은 사람?', p => { const k = nameKey(p), o = k && DB.people.find(q => q !== p && nameKey(q) === k && ((p.phone && q.phone === p.phone) || q.hid === p.hid)); return o ? (p.phone && o.phone === p.phone ? '휴대폰이 같음' : '같은 가정') : ''; }],
 };
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
 const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', age1: '', age2: '', q: '' });
@@ -15,14 +17,14 @@ const PRESETS = {
   addr: { label: '주소록', cols: ['name', 'phone', 'head', 'address', 'tel', 'mok'], f: {}, sort: ['name', 1] },
   mok: { label: '목장별', cols: ['dept', 'mok', 'cell', 'name', 'sex', 'age', 'phone', 'office'], f: {}, sort: ['mok', 1] },
   bap: { label: '세례교인', cols: ['name', 'sex', 'birth', 'faith', 'office', 'note'], f: { faith: '@bap' }, sort: ['name', 1] },
-  office: { label: '직분자', cols: ['office', 'name', 'sex', 'age', 'phone', 'mok', 'service'], f: { office: '@any' }, sort: ['office', 1] },
+  office: { label: '직분자', cols: ['office', 'name', 'sex', 'age', 'phone', 'mok', 'society'], f: { office: '@any' }, sort: ['office', 1] },
   newc: { label: '올해 등록', cols: ['made', 'no', 'name', 'sex', 'age', 'phone', 'guide', 'dept', 'note'], f: () => ({ madeYear: String(YEAR()) }), sort: ['made', -1] },
   bday: { label: '이달 생일', cols: ['bday', 'name', 'age', 'dept', 'mok', 'phone'], f: () => ({ bmonth: String(new Date().getMonth() + 1) }), sort: ['bday', 1] },
   gone: { label: '이명·별세', cols: ['status', 'statusDate', 'name', 'sex', 'age', 'statusNote', 'dept'], f: { status: '@away' }, sort: ['statusDate', -1] },
   left: { label: '제적', cols: ['statusDate', 'name', 'sex', 'birth', 'age', 'dept', 'mok', 'statusNote', 'phone'], f: { status: '제적' }, sort: ['statusDate', -1] },   // 제적한 분: 고르면 복적 · 보관으로
   kept: { label: '보관', cols: ['statusDate', 'name', 'sex', 'birth', 'age', 'dept', 'mok', 'statusNote', 'phone'], f: { status: '보관' }, sort: ['name', 1] },   // 제적한 지 오래되어 치워 둔 분: 고르면 복적 · 제적 명단으로
   todo: { label: '번호 없는 카드', cols: ['name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'office', 'head'], f: { noNo: '1' }, sort: ['name', 1] },
-  same: { label: '같은 이름', cols: ['name', 'birth', 'age', 'sex', 'dept', 'mok', 'status', 'statusDate', 'phone', 'head', 'note'], f: { status: '', dup: '1', dept: '' }, sort: ['name', 1] },   // 이름이 같은 카드(모든 상태): 같은 사람이면 골라서 한 장으로 합친다
+  same: { label: '같은 이름', cols: ['name', 'birth', 'age', 'sex', 'dept', 'mok', 'status', 'statusDate', 'phone', 'twin', 'head', 'note'], f: { status: '', dup: '1', dept: '' }, sort: ['name', 1] },   // 이름이 같은 카드(모든 상태): 같은 사람이면 골라서 한 장으로 합친다
   out: { label: '비교인 가족', cols: ['name', 'head', 'rel', 'sex', 'age', 'religion', 'phone', 'note'], f: { status: '비교인', dept: '' }, sort: ['name', 1] },
 };
 /* 전체 계정의 명단은 지금 보는 쪽(장년부 / 교육부 전체)에서 시작한다. 두 쪽을 함께 봐야 하는 명단(같은 이름 · 비교인 가족)은 "교회 전체"로. 소속 칸에서 "교회 전체"를 고르면 언제든 함께 볼 수 있다 */
