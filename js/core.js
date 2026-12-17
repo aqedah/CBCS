@@ -60,8 +60,25 @@ const LISTS0 = {
   rels: ['세대주', '배우자', '아들', '딸', '부', '모', '며느리', '사위', '손자', '손녀', '형제', '자매'],
 };
 const LIST_LABEL = { depts: '소속', faiths: '신급', offices: '직분', rels: '관계' };
-const STATUSES = ['재적', '이명', '별세', '제적', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
-const GONE = ['이명', '별세', '제적'];
+const STATUSES = ['재적', '이명', '별세', '제적', '보관', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
+const GONE = ['이명', '별세', '제적', '보관'];
+/* 제적 · 보관 · 복적 — 떠난 사람은 지우지 않고 상태를 바꾼다.
+   제적(out) = 교적에서 뺀 사람. 날짜와 까닭을 남긴다.
+   보관(keep) = 제적한 지 오래되어 따로 치워 둔 사람. 제적한 날 · 까닭은 그대로 둔다. 교적 카드 목록에는 나오지 않고 명단 → 보관에서 본다.
+   제적 명단으로(back) = 보관에서 다시 제적으로.   복적(in) = 다시 재적으로. 떠났던 날 · 까닭은 기타 칸에 남긴다. */
+function setStanding(ps, op, date, why) {
+  const now = nowISO(), day = today();
+  ps.forEach(p => {
+    if (op === 'out') { p.status = '제적'; p.statusDate = date || day; if (why) p.statusNote = why; }
+    else if (op === 'keep') { p.status = '보관'; if (!p.statusDate) p.statusDate = day; }
+    else if (op === 'back') { p.status = '제적'; if (!p.statusDate) p.statusDate = day; }
+    else if (op === 'in') { const was = [p.status, p.statusDate].filter(Boolean).join(' '), n = p.statusNote; p.status = '재적'; p.statusDate = ''; p.statusNote = ''; p.note = tidyNote([p.note, `복적 ${day}(${was}${n ? ', ' + n : ''})`].filter(Boolean).join(' / ')); }
+    const h = IDX.house.get(p.hid); if (h) h.updated = now;
+  });
+}
+/* 제적할 날과 까닭을 묻는다 → { date, why } (취소하면 null) */
+const askOut = (title, who) => ask(title, `<p>${who} <b>제적</b>으로 바꿉니다. 카드는 지워지지 않고, 명단 → 제적에서 볼 수 있으며 언제든 복적할 수 있습니다.</p><div class="form2"><label>제적한 날 <input id="so-date" class="f" value="${today()}" inputmode="numeric" autocomplete="off"></label><label>까닭 <input id="so-why" class="f" placeholder="예: 3년 넘게 연락이 닿지 않음" autocomplete="off" autofocus></label></div>`,
+  [{ label: '제적', cls: 'primary', val: () => ({ date: normDate($('#so-date').value, true) || today(), why: $('#so-why').value.trim() }) }, { label: '취소', cls: 'ghost', val: null }]);
 const BAPTIZED = ['세례', '입교'];
 /* 신급 칸은 "신급(연도)"로 적는다 — 세례(2019). "세례 2019" · "세례2019" · "세례(2019년)" · "세례 2019-04-06"처럼 적어도 그 꼴로 맞춘다.
    세는 일(현황 · 추리기 · 세례교인 · 고르는 목록)에는 연도를 뗀 신급(faithKind)을 쓴다 */
@@ -235,7 +252,7 @@ function ask(title, body, buttons) {
   return new Promise(res => {
     openModal(`<h2>${esc(title)}</h2><div class="modal-body">${body}</div><div class="modal-btns">${buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-mv="${i}">${esc(b.label)}</button>`).join('')}</div>`);
     modalResolve = res;
-    $$('#modal [data-mv]').forEach(b => { b.onclick = () => closeModal(buttons[+b.dataset.mv].val); });
+    $$('#modal [data-mv]').forEach(b => { b.onclick = () => { const v = buttons[+b.dataset.mv].val; closeModal(typeof v === 'function' ? v() : v); }; });   // val이 함수이면 창을 닫기 전에 불러 값을 받는다(창 안의 칸에 적은 것)
   });
 }
 const confirmBox = (title, body, yes, danger) => ask(title, body, [{ label: yes, cls: danger ? 'danger' : 'primary', val: true }, { label: '취소', cls: 'ghost', val: null }]);

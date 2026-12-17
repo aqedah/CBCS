@@ -40,12 +40,15 @@ function matcher(q) {
 }
 function renderList() {
   const body = $('#list-body'); if (!body) return;
-  const mt = matcher(S.q), act = p => S.gone || p.status === '재적', CAP = 300, scope = scopeNow();
+  const mt = matcher(S.q), act = p => (S.gone ? p.status !== '보관' : p.status === '재적'), CAP = 300, scope = scopeNow();   // 보관해 둔 분은 "재적 아닌 분 포함"을 켜도 목록에 나오지 않는다(명단 → 보관)
   /* 찾을 때는 지금 보는 범위 밖에서도 찾아 아래에 따로 보여 준다("없는 사람"으로 알고 새 카드를 또 만들지 않게):
      교육부에서 부서를 골라 보는 중이면 교육부의 다른 부서, 그리고 반대쪽 */
   const outs = !ME.all || !mt ? [] : [...(S.side === 'e' && S.fDept ? [{ sc: p => isSchool(p) && p.dept !== S.fDept, cls: 'e', label: '교육부의 다른 부서' }] : []), S.side === 'e' ? { sc: ADU, cls: 'a', label: ADULT } : { sc: EDU, cls: 'e', label: '교육부' }];
   const xhead = (o, n, unit) => `<div class="xside ${o.cls}">${o.label}에서 찾음 · ${n}${unit}</div>`;
   let html = '', label = '', xhtml = '';
+  const drawP = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${esc(p.name)}</b><i>${esc([p.sex, ageText(p.birth), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
+  /* 찾을 때는 목록에 나오지 않는 분(제적 · 이명 · 별세 · 보관)도 이름으로 찾아 맨 아래에 따로 보여 준다 — 이미 카드가 있는 분의 카드를 또 만들지 않게 */
+  const hidden = shown => { if (!mt) return ''; const xr = DB.people.filter(p => !p.shadow && !act(p) && p.status !== '비교인' && mt.p(p) && !shown(p)).sort((a, b) => ko(a.name, b.name)); return xr.length ? `<div class="xside">${S.gone ? '보관해 둔 분' : '재적이 아닌 분'}에서 찾음 · ${xr.length}명</div>` + drawP(xr) : ''; };
   if (S.mode === 'house') {
     /* sc: 보는 범위. only: 그 범위의 사람 이름이 찾는 말에 맞는 가정만(반대쪽용). skip: 이미 나온 가정 */
     const build = (sc, only, skip) => {
@@ -76,11 +79,13 @@ function renderList() {
     }).join('');
     const rows = build(scope), got = new Set(rows.map(r => r.h.id));
     html = draw(rows, scope); outs.forEach(o => { const xr = build(o.sc, true, got); xr.forEach(r => got.add(r.h.id)); if (xr.length) xhtml += xhead(o, xr.length, '가정') + draw(xr, o.sc); });
+    xhtml += hidden(p => got.has(p.hid));
     label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   } else {
-    const draw = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${esc(p.name)}</b><i>${esc([p.sex, ageText(p.birth), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
+    const draw = drawP;
     const rows = DB.people.filter(p => act(p) && (!ME.all || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
     html = draw(rows); outs.forEach(o => { const xr = DB.people.filter(p => act(p) && inDept(p, o.sc) && mt.p(p)).sort((a, b) => ko(a.name, b.name)); if (xr.length) xhtml += xhead(o, xr.length, '명') + draw(xr); });
+    xhtml += hidden(() => false);
     label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   }
   body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length ? '아직 카드가 없습니다.' : xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : '찾는 사람이 없습니다.'}</div>`) + xhtml;
@@ -182,7 +187,7 @@ function cardHTML(vm) {
   <header class="card-head">
     <button class="btn ghost sm back" data-act="back">‹ 목록</button>
     <div class="who"><h1 id="card-title">${esc(p.name || '새 카드')}</h1><span class="chips" id="card-chips">${chipsOf(p)}</span>${!ed && p.phone ? `<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : ''}</div>
-    <div class="card-actions">${ed ? `${vm.isNew ? `<button class="btn" data-act="save-next" title="Ctrl+Enter">저장하고 다음 카드</button>` : ''}<button class="btn primary" data-act="save" title="Ctrl+S">저장</button><button class="btn" data-act="cancel">취소</button>` : `<button class="btn primary" data-act="edit">수정</button><button class="btn" data-act="print-card">인쇄</button>${ME.all ? '<button class="btn" data-act="card-menu">정리 ▾</button>' : ''}`}</div>
+    <div class="card-actions">${ed ? `${vm.isNew ? `<button class="btn" data-act="save-next" title="Ctrl+Enter">저장하고 다음 카드</button>` : ''}<button class="btn primary" data-act="save" title="Ctrl+S">저장</button><button class="btn" data-act="cancel">취소</button>` : `<button class="btn primary" data-act="edit">수정</button><button class="btn" data-act="print-card">인쇄</button><button class="btn" data-act="card-menu">정리 ▾</button>`}</div>
   </header>
   <div id="k-hint"></div>
   <section class="paper">
@@ -216,7 +221,7 @@ function cardHTML(vm) {
     </div>
     <div class="famfoot">${ed ? `<button class="btn sm add" data-act="add-person">+ 가족 줄</button><span class="hint tip">Tab 옆 칸 · Enter 다음 칸(가족사항에서는 아래 칸, 마지막 줄에서는 새 줄) · 날짜는 650312처럼 · 성별은 ㄴ/ㅇ만 쳐도 됩니다${ME.all ? '' : ' · 가족 줄에는 같은 부서의 형제자매만 더할 수 있습니다(부모는 기타 칸에)'}</span>` : `<span class="hint tip">${[others.length ? '가족 줄을 누르면 그 사람의 카드가 열립니다.' + (ME.all ? (others.some(x => sideOf(x) !== S.side) ? ` "${sideName(S.side === 'e' ? 'a' : 'e')}"라고 표시된 가족은 누르면 그쪽으로 넘어갑니다.` : '') : ' 다른 부서 · 장년 가족은 이름 · 관계 · 휴대폰만 보입니다.') : '', noHead ? '세대주(부모)의 카드가 아직 없어, 관계는 부모를 기준으로 적혀 있습니다.' : ''].filter(Boolean).join(' ')}</span>`}</div>
   </section>
-  <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 별세 · 제적) · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명</span></div>
+  <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 별세 · 제적 · 보관) · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명</span></div>
     <div class="kgrid kmng">
       ${L('소속')}${V(1, sel(b('dept'), p.dept, DB.lists.depts, '소속', lockDept))}
       <div class="kl l2">세대주와의<br>관계</div>${V(1, inp(b('rel'), p.rel, { list: 'dl-rels', label: '세대주와의 관계' }))}
@@ -560,8 +565,15 @@ const ACT = {
     [...kids, ...mates].forEach(k => adopt(d, k)); spareRows(d); S.dirty = true; keepScroll(renderCard); toast(`${kids.length + mates.size}명을 가족사항으로 데려왔습니다.`);
   },
   'card-menu': el => {
-    const p = IDX.person.get(S.mid), hid = S.hid; if (!p || !ME.all) return; const fam = famOf(hid);
-    popMenu(el, [
+    const p = IDX.person.get(S.mid), hid = S.hid; if (!p || p.shadow) return; const fam = famOf(hid);
+    /* 제적 · 보관 · 복적(부서 계정도 자기 부서 사람은 할 수 있다) */
+    const stand = async (op, msg, q) => { if (q && !(await confirmBox(q[0], q[1], q[2]))) return; setStanding([p], op); const ok = await commit(); if ($('#list-body')) renderList(); renderCard(); if (ok) toast(msg); };
+    const st = p.status === '재적' ? [{ label: `${p.name} — 제적`, run: async () => { const a = await askOut(`${p.name}님 제적`, `<b>${esc(p.name)}</b>님을`); if (!a) return; setStanding([p], 'out', a.date, a.why); const ok = await commit(); if ($('#list-body')) renderList(); renderCard(); if (ok) toast(`${p.name}님을 제적으로 바꿨습니다. 명단 → 제적에서 볼 수 있습니다.`); } }]
+      : p.status === '제적' ? [{ label: `${p.name} — 복적(다시 재적으로)`, run: () => stand('in', `${p.name}님을 복적했습니다.`, [`${p.name}님을 복적할까요?`, '<p>다시 재적으로 바꿉니다. 제적한 날과 까닭은 기타 칸에 남깁니다.</p>', '복적']) }, { label: `${p.name} — 보관으로`, run: () => stand('keep', `${p.name}님을 보관으로 옮겼습니다. 명단 → 보관에서 볼 수 있습니다.`, [`${p.name}님을 보관으로 옮길까요?`, '<p>제적한 지 오래된 분을 따로 치워 두는 곳입니다. 기록은 그대로 남고, 교적 카드 목록에는 나오지 않습니다. 명단 → 보관에서 보고 언제든 되돌릴 수 있습니다.</p>', '보관']) }]
+      : p.status === '보관' ? [{ label: `${p.name} — 복적(다시 재적으로)`, run: () => stand('in', `${p.name}님을 복적했습니다.`, [`${p.name}님을 복적할까요?`, '<p>다시 재적으로 바꿉니다. 제적한 날과 까닭은 기타 칸에 남깁니다.</p>', '복적']) }, { label: `${p.name} — 제적 명단으로 되돌리기`, run: () => stand('back', `${p.name}님을 제적 명단으로 되돌렸습니다.`) }]
+      : p.status === '이명' ? [{ label: `${p.name} — 복적(다시 재적으로)`, run: () => stand('in', `${p.name}님을 복적했습니다.`, [`${p.name}님을 복적할까요?`, '<p>다시 재적으로 바꿉니다. 이명한 날과 까닭은 기타 칸에 남깁니다.</p>', '복적']) }] : [];
+    if (!ME.all) return st.length ? popMenu(el, st) : toast('이 카드에서 할 수 있는 정리가 없습니다.');
+    popMenu(el, [...st,
       { label: `${p.name} — 새 가정으로 분가`, run: async () => {
         if (fam.length < 2) return toast('혼자 있는 가정은 분가할 수 없습니다.', 'bad');
         if (!(await confirmBox(`${p.name}님을 새 가정으로 분가할까요?`, '<p>가족에서 떼어 따로 한 가정으로 만듭니다. 주소는 지금 것을 그대로 가져가니, 옮긴 뒤 고쳐 주세요.</p>', '분가'))) return;

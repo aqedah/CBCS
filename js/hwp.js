@@ -187,7 +187,7 @@ function buildHwp(docs, pick) {
     const fit = groups.filter(g => !g.some(o => clash(o, s)) && g.some(o => same(o, s)));
     if (fit.length === 1) fit[0].push(s); else { groups.push([s]); if (fit.length > 1) notes.push(`${s.name}: 주소가 없고 맞는 가정이 둘 이상이라 따로 두었습니다. 가져온 뒤 카드의 "정리"로 가정에 옮겨 주세요.`); }
   });
-  const b = { houses: [], people: [], visits: [], notes, photos, addNote: true };
+  const b = { houses: [], people: [], visits: [], notes, photos, addNote: true, roster: true };
   let nPar = 0;
   groups.forEach(g => {
     const h = H0(); h.address = (g.find(s => s.address) || {}).address || ''; b.houses.push(h);

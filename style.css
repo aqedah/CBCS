@@ -496,3 +496,8 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
   #print .kc-v th,#print .kc-v td{height:9mm}
   .kc-who{font-size:9.5pt;min-width:46mm}
 }
+
+/* 제적할 날 · 까닭을 묻는 창 */
+.form2{display:grid;gap:8px;margin-top:10px}
+.form2 label{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:8px;font-size:13.5px;color:var(--label2,#555)}
+.form2 .f{border:1px solid var(--rule,#d9d4c7);border-radius:6px;padding:7px 9px;font-size:14.5px;background:#fff;height:auto}
