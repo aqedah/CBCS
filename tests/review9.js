@@ -115,17 +115,6 @@ async () => {
       R.s166 = [see(p3), kin(p3 + '손', p3 + '외조부'), kin(p3 + '손', p3 + '외조모'), kin(p3 + '외조부', p3 + '손')];
     } finally { window.hwpStudents = keep; } }
 
-  /* 167 · 168 — 청지기: 심방 파일 둘은 모두 읽고(순서와 상관없이), 교인 파일 둘은 멈춘다. 가정 번호가 맞지 않는 심방 · 날짜만 있는 심방 · 빈 줄을 알린다 */
-  { const dbf = (fields, rows) => { const hl = 32 + 32 * fields.length + 1, rl = 1 + fields.reduce((a, f) => a + f[1], 0), u = new Uint8Array(hl + rl * rows.length + 1), dv = new DataView(u.buffer); u[0] = 3; dv.setUint32(4, rows.length, true); dv.setUint16(8, hl, true); dv.setUint16(10, rl, true);
-      fields.forEach((f, i) => { const o = 32 + 32 * i; for (let k = 0; k < f[0].length; k++) u[o + k] = f[0].charCodeAt(k); u[o + 11] = 67; u[o + 16] = f[1]; }); u[32 + 32 * fields.length] = 13;
-      rows.forEach((r, i) => { let o = hl + rl * i; u[o++] = 32; fields.forEach(f => { const v = String(r[f[0]] || ''); for (let k = 0; k < f[1]; k++) u[o + k] = k < v.length ? v.charCodeAt(k) : 32; o += f[1]; }); }); return u.buffer; };
-    const file = (name, buf) => ({ name, arrayBuffer: async () => buf }), sindo = () => file('sindo._DB', dbf([['DNUM', 6], ['NAME', 10], ['GOAN', 8], ['SEX', 2], ['BIRTH', 10]], [{ DNUM: '007', NAME: 'NumTestA', GOAN: 'head', SEX: 'M', BIRTH: '1970.01.01' }]));
-    const sb = (name, rows) => file(name, dbf([['DNUM', 6], ['SBDATE', 10], ['SBMAN', 10], ['SBWHY', 10], ['SMEMO', 40]], rows)), v1 = [{ DNUM: '007', SBDATE: '2026.07.01', SBMAN: 'kim', SMEMO: 'first' }], v2 = [{ DNUM: '007', SBDATE: '2026.07.02', SBMAN: 'kim', SMEMO: 'second' }];
-    const two = await readCC4([sindo(), sb('sinbaq._DB', v1), sb('sinbaq2._DB', v2)]), rev = await readCC4([sb('sinbaq2._DB', v2), sindo(), sb('sinbaq._DB', v1)]); let err = ''; try { await readCC4([sindo(), sindo()]); } catch (e) { err = e.message; }
-    const lost = await readCC4([sindo(), sb('sinbaq._DB', [{ DNUM: '005', SBDATE: '2026.07.01', SBMAN: 'kim', SMEMO: 'lost' }, { DNUM: '007', SBDATE: '2026.07.03' }, { DNUM: '007' }])]);
-    R.s167 = [two.visits.map(v => v.date).sort(), rev.visits.map(v => v.date).sort(), two.notes.some(t => /심방 파일 2개를 함께 읽었습니다/.test(t)), /교인 파일을 둘 고르셨습니다/.test(err)];
-    R.s168 = [lost.visits.map(v => [v.date, v.text]), ['넣지 못한 심방 · 상담 1건: 가정 번호 005', '날짜만 적힌 심방 · 상담 1건', '빈 줄 1개'].map(t => lost.notes.some(x => x.includes(t)))]; }
-
   /* 145 — 수상경력 칸의 글: 신앙 기록은 기타로, 수료 기록은 교육내용으로, 나머지만 지울 것으로 가른다
      146 — 부모 이름의 카드가 둘 이상이면(나이로 한 사람만 남아도) 권하지 않는다 */
   { const p = P0(); p.career = '침례 2020 / 원입 2001 / 2019년 세례 / 새가족 수료 2020 / 개근상'; R.s145 = careerSplit(p);

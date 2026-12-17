@@ -1,5 +1,5 @@
 'use strict';
-/* ---------- 자료: 백업 · 가져오기(예전 CBCS 교육부 명단 / 엑셀 / 청지기) · 가정 합치기 도우미 · 목록 ---------- */
+/* ---------- 자료: 백업 · 가져오기(예전 CBCS 교육부 명단 / 엑셀 / 한글 학생 표) · 가정 합치기 도우미 · 목록 ---------- */
 function renderData() {
   const fire = Store.kind === 'fire';
   $('#main').innerHTML = `<div class="page">
@@ -15,8 +15,6 @@ function renderData() {
       <textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><div id="pv-xls"></div></div>
     <div class="panel"><h2>주일학교 학생 명단 가져오기 (한글 파일)</h2><p>주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.</p>
       <div class="row"><select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">한글 파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple hidden></label></div><div id="pv-hwp"></div></div>
-    <div class="panel"><h2>청지기 자료 가져오기</h2><p>청지기를 쓰던 컴퓨터가 있으면 <b>C:\\cc4\\data</b> 폴더에서 <b>sed</b>(세대) · <b>sindo</b>(교인) · <b>sinbaq</b>(심방) · <b>Sangdam</b>(상담) 파일을 한꺼번에 고르세요. 주민등록번호 · 본적 · 차량번호 · 사진은 가져오지 않습니다.</p>
-      <div class="row"><label class="btn">청지기 파일 고르기<input type="file" id="d-cc4" multiple hidden></label></div><div id="pv-cc4"></div></div>
     <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
     <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
@@ -31,7 +29,6 @@ function renderData() {
     if ($(pv)) $(pv).innerHTML = `<div class="pv">${esc(fs[0].name)}${fs.length > 1 ? ` 등 ${fs.length}개` : ''} 파일을 읽는 중…</div>`;
     try { await fn(fs, fresh); } catch (er) { if (fresh()) { if ($(pv)) $(pv).innerHTML = `<div class="pv w">${esc(fs[0].name)} — ${esc(er.message || '파일을 읽지 못했습니다.')} 앞서 고른 파일의 미리 보기도 치웠습니다.</div>`; toast(er.message || '파일을 읽지 못했습니다.', 'bad'); } } }; };
   onFile('#d-restore', '#pv-restore', async (fs, fresh) => { const j = JSON.parse(await fs[0].text()); if (fresh()) previewRestore(j, fs[0].name, fresh); });
-  onFile('#d-cc4', '#pv-cc4', async (fs, fresh) => { const bd = await readCC4(fs); bd.ok = fresh; if (fresh()) previewBundle('#pv-cc4', bd); });
   /* 주일학교 한글 양식: 파일은 이 브라우저 안에서만 읽는다. 부서를 바꿔 고르면 읽어 둔 것으로 미리 보기를 다시 만든다 */
   onFile('#d-hwp', '#pv-hwp', async (fs, fresh) => { S.data.hwp = null; const X = await loadXLSX(), docs = []; for (const f of fs) docs.push(hwpRead(X.CFB, new Uint8Array(await f.arrayBuffer()), f.name)); if (!fresh()) return; S.data.hwp = docs; { const bd = buildHwp(docs, $('#hwp-dept').value); bd.ok = fresh; previewBundle('#pv-hwp', bd); } });
   if ($('#hwp-dept')) $('#hwp-dept').onchange = () => { if (S.data.hwp) previewBundle('#pv-hwp', buildHwp(S.data.hwp, $('#hwp-dept').value)); };
@@ -1056,98 +1053,6 @@ async function saveSheet(name, aoa) {
     download(name + '.xlsx', new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     toast('엑셀 파일로 받았습니다.');
   } catch (e) { download(name + '.csv', '\ufeff' + csvOf(aoa), 'text/csv'); toast('엑셀 도구를 불러오지 못해 CSV 파일로 받았습니다. 엑셀에서 그대로 열립니다.'); }
-}
-
-/* ---------- 청지기(로컬청지기 4.x, dBase 파일) ---------- */
-function parseDBF(buf) {
-  const u8 = new Uint8Array(buf), dv = new DataView(buf); if (u8.length < 66 || ![0x03, 0x83, 0x30, 0x8b, 0xf5].includes(u8[0])) throw new Error('dBase 파일이 아닙니다');
-  const n = dv.getUint32(4, true), hl = dv.getUint16(8, true), rl = dv.getUint16(10, true), dec = new TextDecoder('euc-kr'), fields = []; let off = 32, pos = 1;
-  while (off + 32 <= hl && u8[off] !== 0x0d) { let name = ''; for (let i = 0; i < 11 && u8[off + i]; i++) name += String.fromCharCode(u8[off + i]); const len = u8[off + 16]; fields.push({ name, len, pos }); pos += len; off += 32; }
-  const rows = [];
-  for (let i = 0; i < n; i++) { const base = hl + i * rl; if (base + rl > u8.length) break; if (u8[base] === 0x2a) continue; const r = {}; for (const f of fields) r[f.name] = dec.decode(u8.subarray(base + f.pos, base + f.pos + f.len)).replace(/\0/g, '').trim(); rows.push(r); }
-  return { fields: fields.map(f => f.name), rows };
-}
-function cc4Date(s) {
-  const t = String(s || '').replace(/\s/g, '').replace(/[.\-/]+$/, ''); if (!t || /^[.\-/0]*$/.test(t)) return '';
-  const d = normDate(t); if (/^\d{4}(-\d{2}){0,2}$/.test(d)) return d;
-  const yy = n => (n <= YEAR() % 100 ? 2000 + n : 1900 + n); let m;
-  if ((m = t.match(/^(\d{2})[.\-/](\d{1,2})$/)) && +m[2] >= 1 && +m[2] <= 12) return yy(+m[1]) + '-' + pad(+m[2]);
-  if ((m = t.match(/^(\d{2})$/))) return String(yy(+m[1]));
-  return '';
-}
-async function readCC4(files) {
-  const T = {}, unused = [], src = {};
-  for (const f of files) {
-    const nm = f.name.toLowerCase().split('.')[0]; let t;
-    try { t = parseDBF(await f.arrayBuffer()); } catch (e) { unused.push(f.name); continue; }
-    const has = k => t.fields.includes(k), arch = nm.startsWith('i');
-    const kind = has('NAME') && has('GOAN') ? (arch ? 'isindo' : 'sindo') : has('SNAME') && has('ADD') ? (arch ? 'ised' : 'sed') : has('SBDATE') ? (arch ? 'i' : '') + (/sang/.test(nm) ? 'sangdam' : 'sinbaq') : '';   // 이름이 i로 시작하는 파일은 삭제 보관함의 것 — 심방 · 상담도 보관함 가정의 것으로 읽는다(같은 번호의 지금 가정에 붙이지 않는다, 10차 발견 203)
-    if (!kind) { unused.push(f.name); continue; }
-    (src[kind] = src[kind] || []).push(f.name);
-    /* 같은 종류의 파일을 둘 고른 경우(9차 발견 167): 심방 · 상담 파일은 줄을 이어 붙여 모두 읽는다. 교인 · 세대 파일이 둘이면 어느 것이 맞는지 알 수 없으므로 멈춘다(뒤의 것이 앞의 것을 조용히 덮지 않게) */
-    if (!T[kind]) T[kind] = t; else if (/sinbaq|sangdam/.test(kind)) T[kind] = { fields: [...new Set([...T[kind].fields, ...t.fields])], rows: T[kind].rows.concat(t.rows) };
-    else throw new Error(`${{ sindo: '교인', isindo: '삭제 보관함의 교인', sed: '세대', ised: '삭제 보관함의 세대' }[kind]} 파일을 둘 고르셨습니다(${src[kind].join(', ')}). 하나만 골라 주세요.`);
-  }
-  if (!T.sindo && !T.isindo) throw new Error('교인 파일(sindo)을 찾지 못했습니다. C:\\cc4\\data 폴더의 sindo 파일을 함께 골라 주세요.');
-  const b = buildCC4(T);
-  if (!T.sed) b.notes.push('세대 파일(sed)이 없어 주소 없이 가져옵니다.');
-  ['sinbaq', 'sangdam', 'isinbaq', 'isangdam'].forEach(k => { if ((src[k] || []).length > 1) b.notes.push(`${k[0] === 'i' ? '삭제 보관함의 ' : ''}${/sinbaq/.test(k) ? '심방' : '상담'} 파일 ${src[k].length}개를 함께 읽었습니다: ${src[k].join(', ')}`); });
-  if (unused.length) b.notes.push(`쓰지 않는 파일: ${unused.join(', ')}`);
-  return b;
-}
-function buildCC4(T) {
-  const houses = [], people = [], visits = [], notes = [], hmap = new Map(), hmemo = new Map(), cnt = new Map(), join = a => a.filter(Boolean).join(' / '), needDept = []; let guess = 0, deptGuess = 0;
-  const all = [...(T.sindo ? T.sindo.rows : []), ...(T.isindo ? T.isindo.rows : [])];
-  const era = Math.min(YEAR(), Math.max(2005, ...all.flatMap(r => [cc4Date(r.D_DAY), cc4Date(r.SDAY)]).concat((T.sinbaq ? T.sinbaq.rows : []).map(r => cc4Date(r.SBDATE))).map(d => +String(d).slice(0, 4) || 0)));
-  const addH = (t, arch) => t && t.rows.forEach(r => { const k = (arch ? 'i' : '') + r.DNUM; if (hmap.has(k)) return; const h = newHouse({ address: r.ADD || '', tel: normPhone(r.HTEL) }); hmap.set(k, h); houses.push(h); hmemo.set(h.id, join([r.SM, r.SED02, r.SED03])); });
-  addH(T.sed, false); addH(T.ised, true);
-  const DEPT = [[/청년/, '청년부'], [/중고|학생회|중등|고등/, '중고등부'], [/초등|아동|유년|소년|주일학교/, '초등부'], [/유치|영아|유아/, '영유치부'], [/전도회|선교회|장년|권사|집사|장로/, '장년부']];
-  const addP = (t, arch) => t && t.rows.forEach(r => {
-    if (!r.NAME) return; const k = (arch ? 'i' : '') + r.DNUM; let h = hmap.get(k); if (!h) { h = newHouse(); hmap.set(k, h); houses.push(h); }
-    const p = P0(); p.hid = h.id; p.ord = cnt.get(h.id) || 0; cnt.set(h.id, p.ord + 1);
-    p.rel = r.GOAN || ''; p.name = cleanName(r.NAME); p.sex = /남|^M/i.test(r.SEX) ? '남' : /여|^F/i.test(r.SEX) ? '여' : '';
-    p.made = cc4Date(r.D_DAY); const bapDate = cc4Date(r.SDAY), wed = cc4Date(r.WEDAY); p.office = r.JIGB1 || '';
-    let birth = cc4Date(r.BIRTH);
-    if (/^20/.test(birth) && !/^\d{4}/.test(String(r.BIRTH).trim())) {   // 두 자리 연도: 1900년대인지 2000년대인지 가린다
-      const y = +birth.slice(0, 4), grown = /세대주|배우자|처|부인|아내|남편|^부$|^모$|조부|조모|시부|시모|장인|장모/.test(p.rel) || (p.office && !/학생|유아|어린이/.test(p.office)) || /기혼|사별/.test(r.WEDD || '') || wed || r.BAI || r.JIG;
-      if (y > era || (grown && era - y < 18) || (p.made && p.made < birth) || (bapDate && bapDate < birth)) { birth = (y - 100) + birth.slice(4); guess++; }
-    }
-    p.birth = birth; p.lunar = /음/.test(r.SUN || ''); p.phone = normPhone(r.SIN01); p.email = r.SIN03 || ''; p.jobTel = normPhone(r.JTEL);
-    p.parish = r.GV || ''; p.group = r.GU || '';
-    p.service = [r.JIGB2, r.JIGB3, r.JIGB4, r.JIGB5].filter(Boolean).join(', ');
-    p.faith = { '유아': '유아세례', '유세': '유아세례', '원입': '없음' }[r.SIN] || r.SIN || ''; p.guide = r.QINDO || '';
-    p.job = r.JIG || ''; p.pos = r.JIGQ || ''; p.edu = [r.SCHOOL, r.SCHOOLC].filter(Boolean).join(' ');
-    const org = r.GIGOAN || '', hit = DEPT.find(([re]) => re.test(org));
-    if (hit) { p.dept = hit[1]; if (hit[1] === '장년부' && org !== '장년부') p.service = [org, p.service].filter(Boolean).join(', '); } else if (org) p.dept = org; else needDept.push([p, !!(wed || r.BAI || /기혼|사별|이혼|재혼/.test(r.WEDD || ''))]);   // 가족이 다 모인 뒤에 정한다
-    const bap = [bapDate, r.S_CH, r.SMAN].filter(Boolean).join(' '), study = [cc4Date(r.SDAY2), r.S_CH2, r.SMAN2].filter(Boolean).join(' ');
-    /* 세례일 · 학습일은 지금 신급의 것이면 신급 칸에 연도로("세례(1980)"). 교회 · 집례자가 함께 있거나 다른 신급의 날짜이면 기타에도 남긴다 */
-    const fitB = !!bapDate && BAPTIZED.includes(faithKind(p.faith)), fitS = !fitB && !!cc4Date(r.SDAY2) && faithKind(p.faith) === '학습'; p.faith = withYear(p.faith, fitB ? bapDate : fitS ? cc4Date(r.SDAY2) : '');
-    p.note = join([r.M1, (r.WEDD || wed) && '결혼: ' + [r.WEDD, wed].filter(Boolean).join(' '), r.XX_CH && '사유: ' + r.XX_CH, r.DOQGI && '미등록: ' + r.DOQGI, r.BAI && '배우자 ' + r.BAI, ...['SIN04', 'SIN05', 'SIN06', 'SIN07'].map(x => r[x]), r.D_MEMO && r.D_MEMO + ' 등록', r.JCH && '전 교회 ' + r.JCH, study && (!fitS || r.S_CH2 || r.SMAN2) && '학습 ' + study, bap && (!fitB || r.S_CH || r.SMAN) && '세례 ' + bap]);
-    if (arch) { p.status = '보관'; p.statusNote = '청지기 삭제 보관함'; }
-    people.push(schoolUnit(p));
-  });
-  addP(T.sindo, false); addP(T.isindo, true);
-  needDept.forEach(([p, m]) => { p.dept = guessDept(p, people.filter(q => q.hid === p.hid), m); if (p.dept) deptGuess++; schoolUnit(p); });
-  headFirst(people).forEach((f, hid) => {
-    const names = new Set(f.map(p => p.name)); f.forEach(p => { p.note = p.note.split(' / ').filter(x => !(x.startsWith('배우자 ') && names.has(x.slice(4)))).join(' / '); });
-    const m = hmemo.get(hid); if (m) f[0].note = join([f[0].note, m]);
-  });
-  /* 심방 · 상담: 넣지 못한 줄을 조용히 빼지 않는다(9차 발견 168) — 가정 번호가 맞지 않는 줄은 수와 번호를 알리고, 날짜만 적힌 줄은 날짜만 넣는다(소견을 지어 쓰지 않는다) */
-  const vLost = new Map(), vNoOne = new Map(); let vDate = 0, vEmpty = 0, vRows = 0;
-  const addV = (t, dflt, arch) => t && t.rows.forEach(r => { vRows++; const no = (arch ? '보관함 ' : '') + (r.DNUM || '(번호 없음)'), h = hmap.get((arch ? 'i' : '') + r.DNUM), body = [r.SBWHY, r.SMEMO, r.SBBI, r.SBBIBL, r.SBSONG, r.SBMAN].some(Boolean), date = cc4Date(r.SBDATE);
-    if (!body && !date) { vEmpty++; return; } if (!h) { vLost.set(no, (vLost.get(no) || 0) + 1); return; }
-    if (!cnt.get(h.id)) { vNoOne.set(no, (vNoOne.get(no) || 0) + 1); return; }   // 세대 파일에만 있고 교인이 한 명도 없는 가정: 넣을 곳이 없다 → 조용히 빼지 않고 알린다(10차 발견 204)
-    if (!body) { vDate++; visits.push({ id: uid(), hid: h.id, date, by: '', bible: '', hymn: '', text: '', pray: '' }); return; }
-    visits.push({ id: uid(), hid: h.id, date: cc4Date(r.SBDATE), by: r.SBMAN || '', bible: r.SBBIBL || '', hymn: r.SBSONG || '', text: [(r.SBWHY || dflt) && '[' + (r.SBWHY || dflt) + ']', r.SMEMO, r.SBBI].filter(Boolean).join(' '), pray: '' }); });
-  addV(T.sinbaq, '', false); addV(T.sangdam, '상담', false); addV(T.isinbaq, '', true); addV(T.isangdam, '상담', true);
-  if (vLost.size) { const n = [...vLost.values()].reduce((a, c) => a + c, 0); notes.push(`가정 번호가 교인 · 세대 파일에 없어 넣지 못한 심방 · 상담 ${n}건: 가정 번호 ${[...vLost.keys()].slice(0, 10).join(', ')}${vLost.size > 10 ? ' …' : ''}. 그 가정의 교인 파일이 빠졌는지 확인해 주세요.`); }
-  if (vNoOne.size) { const n = [...vNoOne.values()].reduce((a, c) => a + c, 0); notes.push(`세대 파일에는 있지만 교인이 한 명도 없는 가정이라 넣지 못한 심방 · 상담 ${n}건: 가정 번호 ${[...vNoOne.keys()].slice(0, 10).join(', ')}${vNoOne.size > 10 ? ' …' : ''}. 그 가정의 교인이 교인 파일에 있는지 확인해 주세요.`); }
-  if (vRows) notes.push(`심방 · 상담 파일의 ${vRows}줄 가운데 ${visits.length}건을 넣습니다${vRows - visits.length ? `(넣지 않는 ${vRows - visits.length}줄의 까닭은 이 안내에 있습니다)` : ''}.`);
-  if (vDate) notes.push(`날짜만 적힌 심방 · 상담 ${vDate}건은 날짜만 넣었습니다(내용은 비어 있습니다).`);
-  if (vEmpty) notes.push(`날짜도 내용도 없는 빈 줄 ${vEmpty}개는 넣지 않았습니다.`);
-  if (guess) notes.push(`태어난 해가 두 자리로만 적혀 있어 1900년대로 짐작한 사람이 ${guess}명 있습니다. 가져온 뒤 명단에서 나이를 확인해 주세요.`);
-  if (deptGuess) notes.push(`소속 기관이 비어 있는 ${deptGuess}명은 나이와 가족으로 소속을 짐작해 넣었습니다(만 19~39세 미혼은 청년부).`);
-  return { houses, people, visits, notes };
 }
 
 /* ---------- 가정 합치기 도우미 ---------- */
