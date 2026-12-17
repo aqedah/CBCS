@@ -318,6 +318,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .filters label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px}
 .cols{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}
 .cols label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.pv-from{font-size:12.5px;color:var(--label);margin-bottom:4px}
 .pv-res{margin:6px 0 2px;padding:6px 10px;background:var(--tint);border-radius:6px;font-size:13px}
 .pv-near{margin:8px 0;padding:8px 10px;border:1px solid #d9c07a;background:#fffaf0;border-radius:6px;font-size:13px}
 .pv-near label{display:block;padding:3px 0;cursor:pointer}
@@ -561,6 +562,7 @@ button.kchip:hover{border-color:var(--accent)}
 
 /* 이름 아래의 가족 요약(늘 한 줄) */
 .kinsum{display:flex;align-items:center;gap:0 14px;height:42px;box-sizing:border-box;padding:0 20px;border-bottom:1px solid var(--line-soft);font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden}
+.kinsum .ks-full{display:flex;align-items:center;gap:0 14px;min-width:0;flex:0 1 auto;overflow:hidden}.kinsum .ks-brief{display:none;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--label)}
 .kinsum .ks-g{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.kinsum .ks-far,.kinsum .ks-none{flex:none}.kinsum .ks-none{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}.kinsum .ks-g i{font-style:normal;color:var(--muted);margin-right:5px;font-size:12px}
 .kinsum .ks-far{font-size:11.5px;color:var(--accent);border:1px solid var(--line);border-radius:10px;padding:0 7px;line-height:18px}
 .kinsum .ks-none{color:var(--muted);font-size:12.5px}.kinsum .sp{flex:1}.kinsum .btn{flex:none}
@@ -580,10 +582,24 @@ button.kchip:hover{border-color:var(--accent)}
 .kp-who{display:flex;align-items:baseline;gap:7px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer;text-align:left;padding:2px 0;min-width:0}.kp-who:disabled{cursor:default}
 .kp-who i{font-style:normal;color:var(--accent);font-size:12px;min-width:44px}.kp-who b{font-size:14px}.kp-who small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kp-who:not(:disabled):hover b{text-decoration:underline}
-.kp-sure{font-size:11px;border-radius:9px;padding:0 7px;line-height:17px;white-space:nowrap;border:1px solid var(--line);color:var(--label);background:#fff}.kp-sure.ok{border-color:var(--accent);color:var(--accent)}.kp-sure.ask{border-style:dashed;color:var(--warn);border-color:var(--warn)}
-.kp-why{grid-column:1/-1;color:var(--muted);font-size:11.5px;padding:0 0 2px 51px;line-height:1.45}
+.kp-sure{font-size:12px;border-radius:10px;padding:0 8px;line-height:19px;white-space:nowrap;border:1px solid var(--line);color:var(--label);background:#fff}.kp-sure.ok{border-color:var(--accent);color:var(--accent)}.kp-sure.ask{border-style:dashed;color:var(--warn);border-color:var(--warn)}
+.kp-why{grid-column:1/-1;color:var(--label);font-size:12.5px;padding:0 0 2px 51px;line-height:1.5}
 .kp-legend{padding:8px 16px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;line-height:1.9}
-@media (max-width:860px){.kinpane{width:100vw;border-left:0}.kinsum{padding:0 14px;gap:0 10px}}
+/* 창을 연 동안에는 카드가 창에 가리지 않게 카드 자리를 그만큼 줄인다(심방 기록 추가 · 저장 단추를 그대로 쓸 수 있게).
+   · 1700px부터: 목록 · 카드 · 창이 나란히.  · 1440px부터: 목록을 좁히고 카드는 좁은 화면의 꼴로.
+   · 1200px부터: 창을 연 동안 목록을 접는다(닫으면 돌아온다).  · 그보다 좁으면 창이 한 화면을 차지한다 */
+@media (min-width:1200px){body.kp-open #main{margin-right:430px}}
+@media (min-width:1200px) and (max-width:1699px){body.kp-open .split{grid-template-columns:260px minmax(0,1fr)}body.kp-open .pane-card{padding:16px 14px 60px}body.kp-open .card-head{top:-16px}
+  body.kp-open .k-title{font-size:21px;letter-spacing:.26em;padding-left:.26em}body.kp-open .khead{display:flex;flex-wrap:wrap;justify-content:space-between;row-gap:9px;column-gap:12px}body.kp-open .khead .k-title{flex:0 0 100%;order:-1;padding-bottom:0}body.kp-open .kmeta{flex-wrap:wrap}}
+@media (min-width:1200px) and (max-width:1439px){body.kp-open .split{grid-template-columns:minmax(0,1fr)}body.kp-open .split>.pane-list{display:none}}
+@media (max-width:1199px){.kinpane{width:100vw;border-left:0}.kinpane>*{width:100%;max-width:760px;margin-left:auto;margin-right:auto;box-sizing:border-box}}
+@media (max-width:860px){.kinsum{padding:0 14px;gap:0 10px}}
+@media (max-width:640px){.kinsum .ks-full{display:none}.kinsum .ks-brief{display:block;flex:0 1 auto}.kp-sure{font-size:12.5px;line-height:20px}.kp-why{font-size:13px;padding-left:0}.kp-who small{font-size:12px}.kp-home h3 small{font-size:12px}.kp-legend{font-size:12px}
+  /* 심방 기록: 옆으로 밀지 않고 한 건씩 세로로 — 날짜 · 심방자 · 성경 · 찬송은 두 칸씩, 심방소견과 기도요청제목은 한 줄 가득 */
+  .vis{min-width:0;display:block;border:0}.vis colgroup,.vis thead{display:none}.vis tbody{display:block}
+  .vis tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 9px;background:#fff;position:relative}
+  .vis td{display:block;border:0;padding:0;min-width:0;height:auto}.vis td .f{padding-left:0}.card.edit .vis td .f{padding-left:7px}.vis td::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:1px}
+  .vis td:nth-child(5),.vis td:nth-child(6){grid-column:1/-1}.vis td.x{position:absolute;top:4px;right:4px}.vis td.x::before{content:none}.vis td.x:empty{display:none}}
 @media print{.kinpane,.kinsum{display:none}}
 
 /* 다듬기: 카드 두 장을 한 가족씩 정하기 */

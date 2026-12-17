@@ -252,5 +252,61 @@ async () => {
     R.dupes = [d0, n0, o.length, o[0].rel, o[0].pa === one('두장부')[0].id, o[0].note, famOf(o[0].hid).map(p => p.name), vis(o[0].hid).map(v => v.text), kinDupes().filter(z => /^두장/.test(z.c.name)).length, who(/^두장/).length]; }
   /* 서버에 올리는 사람 문서와 백업 되살리기에도 부모 카드(pa · ma)가 남는다 */
   { const F = famSet('일가'), L = one(F.N.L)[0], A = one(F.N.A)[0], back = fixDB(JSON.parse(JSON.stringify({ v: 2, church: DB.church, lists: DB.lists, houses: DB.houses, people: DB.people, visits: DB.visits }))); R.keepPa = [personDoc(L).pa === A.id, (back.people.find(p => p.id === L.id) || {}).pa === A.id]; }
+  /* ── 독립 검증(11296ac) 뒤: 저절로 정해 버리지 않는다 · 정한 것은 기억한다 · 손주의 부모는 적힌 것만 ──
+     미리 보기를 실제로 띄워 기본값 그대로(또는 사람이 누른 대로) 가져온다 — 미리 보기 = 결과 */
+  { const GH = ['이름', '성별', '생년월일', '교회직분', '신앙세대주', '세대주와의관계', '핸드폰', '지번 주소', '메모'], gsheet = (rows, lt) => () => buildSheet([GH, ...rows], lt), cnt = pre => DB.people.filter(p => p.name.startsWith(pre)).length;
+    const put = async (mk, act) => { const b = mk(), box = document.createElement('div'); box.id = 'gvbox'; box.hidden = true; document.body.appendChild(box); previewBundle('#gvbox', b); if (act) act(box);
+      const tags = [...box.querySelectorAll('.pv-near label')].map(l => l.querySelector('.tg').textContent + (l.textContent.includes('이 명단의') ? '(명단)' : '')), res = box.querySelector('.pv-res').textContent.replace(/^가져오면\s*/, ''), why = [...box.querySelectorAll('.pv-near label .w')].map(e => e.textContent).join(' / ');
+      const r = applyBundle(b); reindex(); box.remove(); return { r, tags, res, why }; };
+    const line = (box, name) => [...box.querySelectorAll('.pv-near label')].find(x => x.textContent.includes(name)), tick = (name, on) => box => { const c = line(box, name).querySelector('input'); if (c.checked !== on) c.click(); }, choose = (name, v) => box => { const e = line(box, name).querySelector('select'); e.value = v; e.dispatchEvent(new Event('change')); };
+    const marks = n => one(n).map(p => (p.links || []).filter(v => v[0] === 'x' && IDX.person.get(v.slice(1))).length),   /* "다른 사람" 표시('x' + 상대 카드의 id)의 수 */ see = pre => DB.people.filter(p => p.name.startsWith(pre)).map(p => [p.name.slice(pre.length), p.birth.slice(0, 4), p.rel, p.note, p.pa ? IDX.person.get(p.pa).name.slice(pre.length) : ''].join('|')).sort();
+    const base = pre => { const r = (n, sex, y, head, rel, a, office) => [pre + n, sex, y ? y + '-01-01' : '', office || '', pre + head, rel, '', `가상시 ${pre}길 ${a}`, '']; return [r('부', '남', 1953, '부', '본인', 1, '장로'), r('형', '남', 1981, '부', '아들', 1), r('제', '남', 1983, '부', '아들', 1), r('형', '남', 1981, '형', '본인', 2), r('형처', '여', 1985, '형', '배우자', 2), r('형손', '남', 2012, '형', '아들', 2), r('제', '남', 1983, '제', '본인', 3), r('제처', '여', 1984, '제', '배우자', 3), r('제손', '남', 2014, '제', '아들', 3)]; };
+    const noBirth = rows => rows.map((r, i) => (i ? [r[0], r[1], '', ...r.slice(3)] : r)), G = R.gv = {};
+    /* 우선 1 ─ 한 명단 안: (가) 옛 아들 줄에 생년월일이 없고 아버지 · 두 동명인이 번호 하나를 함께 쓴다 → 따로(여섯 명), 메모 · 부모 선을 옮기지 않는다 */
+    for (const lt of [true, false]) { const pre = lt ? '독가' : '독나', X = T + (lt ? '5101' : '5102'), a = await put(gsheet([[pre + '부', '남', '1953-01-01', '장로', pre + '부', '본인', X, '가상시 독길 101', ''], [pre + '동명', '남', '', '', pre + '부', '아들', X, '가상시 독길 101', '동명별도성도'], [pre + '둘째', '남', '1983-01-01', '', pre + '부', '아들', '', '가상시 독길 101', ''],
+        [pre + '동명', '남', '1981-01-01', '', pre + '동명', '본인', X, '가상시 독길 202', ''], [pre + '며늘', '여', '1985-01-01', '', pre + '동명', '배우자', '', '가상시 독길 202', ''], [pre + '손자', '남', '2012-01-01', '', pre + '동명', '아들', '', '가상시 독길 202', '']], lt));
+      G[lt ? 'aLite' : 'aFull'] = [cnt(pre), a.tags, /다른 분도 씁니다/.test(a.why), see(pre).filter(v => /^동명/.test(v))]; }
+    /* (나) 이름 · 생년월일 · 성별이 같은데 전화와 주소가 모두 다르다 → 기본은 보류(넣지 않음). 켜면 한 사람(메모 · 아버지 카드), 다시 넣으면 기억한다 */
+    { const pre = '독다', rows = [[pre + '부', '남', '1953-01-01', '장로', pre + '부', '본인', T + '5201', '가상시 독길 111', ''], [pre + '동명', '남', '1981-01-01', '', pre + '부', '아들', T + '5202', '가상시 독길 111', '옛집메모'], [pre + '동명', '남', '1981-01-01', '', pre + '동명', '본인', T + '5203', '가상시 독길 222', ''], [pre + '며늘', '여', '1985-01-01', '', pre + '동명', '배우자', '', '가상시 독길 222', '']];
+      const a = await put(gsheet(rows, false)), s1 = [cnt(pre), a.tags, a.r.skip, see(pre).filter(v => /^동명/.test(v))], b2 = await put(gsheet(rows, false), tick(pre + '동명', true)), s2 = [cnt(pre), see(pre).filter(v => /^동명/.test(v))], c = await put(gsheet(rows, false));
+      G.b = [s1, s2, [c.r.people, c.tags, cnt(pre)]]; }
+    /* (다) 따로 넣을 때: 동명 · 함께 쓰는 전화 · 생년월일이 다름 · 한쪽 주소 없음 → 기본은 보류. "다른 사람 · 새 카드"를 고르면 따로 서고 다시 묻지 않는다 / 켜면 같은 사람(분가 유지)이고 다시 넣어도 기억한다 */
+    for (const how of ['new', 'same']) { const pre = how === 'new' ? '독라' : '독마', X = T + (how === 'new' ? '5301' : '5302'), old = gsheet([[pre + '부', '남', '1953-01-01', '', pre + '부', '본인', X, '', ''], [pre + '동명', '남', '1982-02-02', '', pre + '부', '아들', X, '', '']], true);
+      await put(gsheet([[pre + '동명', '남', '1981-01-01', '', pre + '동명', '본인', X, '가상시 독길 232', ''], [pre + '며늘', '여', '1985-01-01', '', pre + '동명', '배우자', '', '가상시 독길 232', '']], false));
+      const a = await put(old), n0 = cnt(pre), b2 = await put(old, how === 'new' ? choose(pre + '동명', 'new') : tick(pre + '동명', true)), n1 = cnt(pre), c = await put(old);
+      G[how === 'new' ? 'cNew' : 'cSame'] = [n0, a.tags, a.r.skip, n1, marks(pre + '동명'), [c.r.people, c.r.skip || 0, c.tags, cnt(pre)], see(pre).filter(v => /^동명/.test(v))]; }
+    /* 대조: 이름이 다르고 전화만 같은 두 사람은 따로 */
+    { await put(gsheet([['독바하나', '남', '1970-01-01', '', '독바하나', '본인', T + '5401', '가상시 독길 301', '']], false)); const a = await put(gsheet([['독바두울', '남', '1970-01-01', '', '독바두울', '본인', T + '5401', '가상시 독길 302', '']], false)); G.ctl = [cnt('독바'), a.tags.length]; }
+    /* 우선 2 ─ 다듬기에서 "같은 사람으로 연결하고 분가 유지"로 정리한 뒤 같은 옛 명단을 두 번 더 넣어도 다시 생기지 않는다(부모 카드를 끊어도 줄의 표시로 알아본다). 심방은 그대로 */
+    { const pre = '독사', old = gsheet(noBirth(base(pre).slice(0, 3)), true); await put(gsheet(base(pre).slice(3), true)); visitTo(pre + '형', '독사 형 집'); visitTo(pre + '제', '독사 동생 집');
+      const a = await put(old), n1 = cnt(pre), d = kinDupes().filter(x => x.c.name.startsWith(pre)), m0 = marks(pre + '형'); for (const x of d) await kinJoin(x.c.id, x.o.id); reindex(); const n2 = cnt(pre), b2 = await put(old), c = await put(old);
+      one(pre + '형')[0].pa = ''; one(pre + '제')[0].pa = ''; KINC.key = ''; const e = await put(old);
+      G.again = [n1, a.tags, m0, d.length, n2, [b2.r.people, b2.tags], [c.r.people, cnt(pre)], [e.r.people, e.tags, cnt(pre)], ['형', '제'].map(k => vis(one(pre + k)[0].hid).map(v => v.text).join('+')), new Set(DB.people.filter(p => p.name.startsWith(pre)).map(p => p.hid)).size]; }
+    /* 손으로 적은 카드(명단의 표시가 없다)를 다듬기에서 합친 경우: 그분의 카드에 이어진 부모 카드로 알아본다 */
+    { const pre = '독하', old = gsheet(noBirth(base(pre).slice(0, 3)), true); await put(gsheet(base(pre).slice(3), true)); await put(old); const d = kinDupes().filter(x => x.c.name.startsWith(pre)); d.forEach(x => { x.c.links = []; }); for (const x of d) await kinJoin(x.c.id, x.o.id); reindex();
+      const b2 = await put(old), n = cnt(pre);
+      /* 정한 것을 이름만 같은 다른 사람에게 쓰지 않는다: 다른 아버지의 아들 줄(같은 이름 · 생년월일 없음)은 그분으로 잇지 않고 풀어 둔 채 묻는다 */
+      const o2 = await put(gsheet([['독하남부', '남', '1950-01-01', '', '독하남부', '본인', '', '가상시 독하길 9', ''], [pre + '형', '남', '', '', '독하남부', '아들', '', '가상시 독하길 9', '']], true));
+      G.parlink = [d.length, b2.r.people, b2.tags, /부모 카드로 이어 둔 분/.test(b2.why), n, [o2.tags, o2.r.people, one(pre + '형').length]]; }
+    /* 한 파일 아홉 줄: 두 아들의 줄은 "이 명단의 다른 줄과 같은 사람"으로 켜 둔 채 보이고(풀 수 있다), 한 줄을 풀면 여덟 명 — 다시 넣어도 여덟 명이고 그 줄은 다시 묻지 않는다 */
+    { const pre = '독아', a = await put(gsheet(base(pre), true), tick(pre + '형', false)), n1 = cnt(pre), b2 = await put(gsheet(base(pre), true)), c = await put(gsheet(base(pre).reverse(), true)); G.twin = [a.tags, n1, marks(pre + '형'), [b2.r.people, b2.tags], [c.r.people, cnt(pre)], kinDupes().filter(x => x.c.name === pre + '형').length]; }
+    /* 한 자녀에게 다른 집의 부모 두 분을 잇는다: 사람 1명 · 부모 카드 2장 */
+    { const pre = '독자'; await put(gsheet([[pre + '딸', '여', '1990-01-01', '', pre + '딸', '본인', '', '가상시 독길 402', ''], [pre + '사위', '남', '1988-01-01', '', pre + '딸', '배우자', '', '가상시 독길 402', '']], false));
+      const a = await put(gsheet([[pre + '부', '남', '1960-01-01', '', pre + '부', '본인', '', '가상시 독길 401', ''], [pre + '모', '여', '1962-01-01', '', pre + '부', '배우자', '', '가상시 독길 401', ''], [pre + '딸', '여', '1990-01-01', '', pre + '부', '딸', '', '가상시 독길 401', '']], false)); G.kin2 = [a.r.kin, a.r.kinN, /부모 카드를 잇는 사람 1명 · 잇는 부모 카드 2장/.test(a.res), cnt(pre)]; }
+    /* 우선 3 ─ 손주의 부모: 그 집에 아들이 한 분뿐이어도(부부여도) 적힌 근거가 없으면 정하지 않는다. 권하기만 하고, 이으면 정해진다. 가계도는 손주마다 "부모 미상" 가지 */
+    { const k = (n, m) => { const x = kinOf(one(n)[0].id).find(y => y.p.name === m); return x ? x.term + '/' + x.sure : '-'; }, asks = n => kinOf(one(n)[0].id).filter(x => x.sure === 'ask').length, unk = t => (t ? (t.p ? 0 : 1) + t.kids.reduce((a2, c) => a2 + unk(c), 0) : 0);
+      applyBundle(fam('', [{ name: '독차부', rel: '세대주', sex: '남', birth: '1953-01-01', dept: '장년부' }, { name: '독차일', rel: '손자', sex: '남', birth: '2012-01-01', dept: '중고등부' }, { name: '독차이', rel: '손자', sex: '남', birth: '2014-01-01', dept: '초등부' }])); reindex();
+      const only = [k('독차일', '독차이'), unk(kinTrees(one('독차부')[0].id)[0].root)];
+      applyBundle(fam('', [{ name: '독카부', rel: '세대주', sex: '남', birth: '1953-01-01', dept: '장년부' }, { name: '독카자', rel: '아들', sex: '남', birth: '1981-01-01', dept: '장년부' }, { name: '독카며', rel: '며느리', sex: '여', birth: '1985-01-01', dept: '장년부' }, { name: '독카일', rel: '손자', sex: '남', birth: '2012-01-01', dept: '중고등부' }, { name: '독카이', rel: '손자', sex: '남', birth: '2014-01-01', dept: '초등부' }])); reindex();
+      const pair = [k('독카일', '독카이'), k('독카일', '독카자'), k('독카일', '독카며'), k('독카자', '독카일'), k('독카일', '독카부'), asks('독카일')], gu = kinGuess().filter(x => /^독카/.test(x.p.name)).map(x => x.p.name + ':' + x.k + ':' + x.parent.name).sort();
+      kinGuess().filter(x => /^독카/.test(x.p.name)).forEach(x => linkParent(x.p, x.k, x.parent, true)); reindex();
+      G.grand = [only, pair, gu, [k('독카일', '독카이'), k('독카일', '독카자'), k('독카일', '독카며'), k('독카일', '독카부'), asks('독카일'), kinGuess().filter(x => /^독카/.test(x.p.name)).length]]; }
+    /* 3대가 한 집: 아들의 가족이 부모 집에 며느리 · 손주로 들어갈 때는 명단에 부모가 적혀 있다 → 손주의 부모 카드를 남긴다(확인 필요가 아니다) */
+    { const pre = '독타'; await put(gsheet([[pre + '부', '남', '1953-01-01', '', pre + '부', '본인', '', '가상시 독길 501', ''], [pre + '형', '남', '1981-01-01', '', pre + '부', '아들', '', '가상시 독길 501', '']], false));
+      await put(gsheet([[pre + '형', '남', '1981-01-01', '', pre + '형', '본인', '', '가상시 독길 501', ''], [pre + '형처', '여', '1985-01-01', '', pre + '형', '배우자', '', '가상시 독길 501', ''], [pre + '형손', '남', '2012-01-01', '', pre + '형', '아들', '', '가상시 독길 501', '']], false));
+      const g = one(pre + '형손')[0], k = n => { const x = kinOf(g.id).find(y => y.p.name === n); return x ? x.term + '/' + x.sure : '-'; }; G.three = [cnt(pre), new Set(DB.people.filter(p => p.name.startsWith(pre)).map(p => p.hid)).size, g.rel, (IDX.person.get(g.pa) || {}).name, (IDX.person.get(g.ma) || {}).name, k(pre + '형'), k(pre + '형처'), k(pre + '부')]; }
+    /* 이 시험에서 일부러 남긴 "카드 두 장"(기본값으로 둔 줄)은 "다른 사람"으로 적어 둔다 — 뒤의 다듬기 시험에 섞이지 않게 */
+    G.left = kinDupes().filter(x => /^독/.test(x.c.name)).map(x => { x.c.links = (x.c.links || []).concat('x' + x.o.id); x.o.links = (x.o.links || []).concat('x' + x.c.id); return x.c.name; }).sort(); reindex();
+  }
   return R;
 }
