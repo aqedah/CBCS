@@ -33,12 +33,12 @@ function calClean(list, mon) {
      over: 너무 많아(3,000건 넘게) 화면에 넣지 않은 줄 · unseen: 살펴보지도 못한 줄(20,000줄 뒤). 앞의 줄이 모두 깨져 있어도 뒤의 멀쩡한 줄은 살린다(227) */
   /* mon: [그 달 1일, 말일] — 화면에 보일 달의 일정을 먼저 넣는다. 앞쪽 날짜의 일정이 너무 많아도 그 달의 일정이 밀려나지 않게(11차 발견 270).
      oddT: 시각만 알 수 없어 시각 없이 적은 줄 · oddE: 끝 날짜를 알 수 없어 시작한 날에만 적은 줄 — 따로 센다(269) */
-  const out = [], all = Array.isArray(list) ? list : [], day = v => CAL_DAY.test(v) && !badDate(v) && +v.slice(5, 7) >= 1 && +v.slice(5, 7) <= 12; out.bad = 0; out.odd = 0; out.oddT = 0; out.oddE = 0; out.over = 0; out.overM = 0; out.unseen = Math.max(0, all.length - 20000);
+  const out = [], all = Array.isArray(list) ? list : [], day = v => CAL_DAY.test(v) && !badDate(v) && +v.slice(5, 7) >= 1 && +v.slice(5, 7) <= 12; out.bad = 0; out.odd = 0; out.oddT = 0; out.oddE = 0; out.over = 0; out.overM = 0; out.inM = 0; out.unseen = Math.max(0, all.length - 20000);   /* inM: 그 달에 실제로 넣은 일정 수(12차 발견 308 · 309) */
   const ok = all.slice(0, 20000).filter(x => { if (!x || !day(x.d)) { out.bad++; return false; } return true; }), endOf = x => (x.e == null || x.e === '' || !(day(x.e) && x.e >= x.d) ? x.d : x.e), inM = x => !!mon && x.d <= mon[1] && endOf(x) >= mon[0];
   for (const x of mon ? ok.filter(inM).concat(ok.filter(x => !inM(x))) : ok) {
-    if (out.length >= 3000) { out.over++; if (inM(x)) out.overM++; continue; }
+    if (out.length >= 3000) { out.over++; if (inM(x)) out.overM++; continue; } if (inM(x)) out.inM++;
     const t0 = x.t == null ? '' : String(x.t), tOK = /^([01]\d|2[0-3]):[0-5]\d$/.test(t0), eOK = x.e == null || x.e === '' || (day(x.e) && x.e >= x.d); if ((t0 !== '' && !tOK) || !eOK) out.odd++; if (!eOK) out.oddE++; else if (t0 !== '' && !tOK) out.oddT++;
-    out.push({ d: x.d, e: eOK && x.e ? x.e : x.d, t: tOK && eOK ? t0 : '', title: String(x.title == null ? '' : x.title).trim().slice(0, 200) || '(제목 없음)', c: String(x.c == null ? '' : x.c).slice(0, 60), h: x.h ? 1 : 0 });   // h: 휴일 캘린더의 일정(이름 대신 표시로 받는다 — 캘린더를 ID로 적어도 휴일을 가린다, 223)
+    out.push({ d: x.d, e: eOK && x.e ? x.e : x.d, t: tOK ? t0 : '',   /* 끝 날짜만 틀렸으면 시작 시각은 그대로 둔다(12차 발견 307) */ title: String(x.title == null ? '' : x.title).trim().slice(0, 200) || '(제목 없음)', c: String(x.c == null ? '' : x.c).slice(0, 60), h: x.h ? 1 : 0 });   // h: 휴일 캘린더의 일정(이름 대신 표시로 받는다 — 캘린더를 ID로 적어도 휴일을 가린다, 223)
   }
   return out;
 }
@@ -66,7 +66,7 @@ async function calFetch(url, from, to, side, mon) {
     const events = calClean(j.events, mon), missing = (Array.isArray(j.missing) ? j.missing : []).map(s => String(s).slice(0, 60)).slice(0, 10);
     if (missing.length && !events.length) throw calErr('perm', missing);          // 적어 둔 캘린더를 하나도 볼 수 없다
     if (events.bad && !events.length && !events.unseen) throw calErr('data');     // 받은 일정이 모두 깨져 있다 → 빈 달로 보이지 않게 읽기 오류로 알린다
-    return { events, missing, bad: events.bad, odd: events.odd, oddT: events.oddT, oddE: events.oddE, over: events.over + events.unseen, unsure: !!(events.unseen || events.overM), twice: (Array.isArray(j.twice) ? j.twice : []).map(v => String(v).slice(0, 60)).slice(0, 10) };
+    return { events, missing, bad: events.bad, odd: events.odd, oddT: events.oddT, oddE: events.oddE, over: events.over, unseen: events.unseen, inMonth: events.inM, unsure: !!(events.unseen || events.overM || (events.bad && !events.inM)),   /* 살펴본 뒤 넣지 못한 것(over)과 살펴보지 못한 것(unseen)을 따로 · 날짜를 모르는 일정이 있고 그 달에 확인된 일정이 없으면 비었다고 하지 않는다(12차 발견 270 · 308) */ twice: (Array.isArray(j.twice) ? j.twice : []).map(v => String(v).slice(0, 60)).slice(0, 10) };
   } finally { clearTimeout(timer); }
 }
 
@@ -94,7 +94,7 @@ const Cal = {
     const job = (async () => {
       const r = src === 'demo' ? { events: side === 'e' ? demoPlanEdu(a, b) : demoPlan(a, b), missing: [], bad: 0 } : await calFetch(src, iso(a), iso(b), side, [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))]);
       r.events.sort((p, q) => (p.d < q.d ? -1 : p.d > q.d ? 1 : p.t < q.t ? -1 : p.t > q.t ? 1 : 0));
-      const got = { at: Date.now(), ev: r.events, missing: r.missing, bad: r.bad || 0, over: r.over || 0, odd: { t: r.oddT || 0, e: r.oddE || 0, n: r.odd || 0 }, unsure: !!r.unsure };
+      const got = { at: Date.now(), ev: r.events, missing: r.missing, bad: r.bad || 0, over: (r.over || 0) + (r.unseen || 0) ? { o: r.over || 0, u: r.unseen || 0 } : 0, odd: { t: r.oddT || 0, e: r.oddE || 0, n: r.odd || 0 }, unsure: !!r.unsure };
       if (gen === this.gen) this.cache.set(k, got);
       return got;
     })();
@@ -110,7 +110,7 @@ const Cal = {
   },
   /* 달력 표. 하루의 일정은 종일 일정 먼저, 그다음 시각 순으로 "모두" 적는다 */
   html(y, m, ev, side, missing, bad, over, odd, unsure) {
-    const oT = odd && typeof odd === 'object' ? odd.t : 0, oE = odd && typeof odd === 'object' ? odd.e : odd || 0;
+    const oT = odd && typeof odd === 'object' ? odd.t : 0, oE = odd && typeof odd === 'object' ? odd.e : odd || 0, oO = over && typeof over === 'object' ? over.o : over || 0, oU = over && typeof over === 'object' ? over.u : 0;
     const [a, b] = this.range(y, m), td = today(), weeks = [], WD = ['주일', '월', '화', '수', '목', '금', '토'];
     for (let d = new Date(a); d <= b;) { const w = []; for (let i = 0; i < 7; i++) { w.push(new Date(d)); d.setDate(d.getDate() + 1); } weeks.push(w); }
     const of = ds => ev.filter(x => x.d <= ds && ds <= x.e).sort((p, q) => (!p.t === !q.t ? 0 : p.t ? 1 : -1));
@@ -122,7 +122,7 @@ const Cal = {
     return `<section class="mcal" id="mcal" data-side="${side}" aria-label="월간 계획">${this.head(y, m, `일정 ${n}건 · 하루의 일정을 접지 않고 모두 보여 줍니다`, side)}
       <table class="mcal-t"><thead><tr>${WD.map((w, i) => `<th${i ? '' : ' class="sun"'}>${w}</th>`).join('')}</tr></thead>
         <tbody>${weeks.map(w => `<tr>${w.map(cell).join('')}</tr>`).join('')}</tbody></table>
-      ${n ? '' : unsure ? '<div class="hint mcal-foot mcal-bad">일정을 모두 확인하지 못했습니다 — 이 달이 비어 있는지 알 수 없습니다. "다시 읽기"를 눌러 보세요.</div>' : '<div class="hint mcal-foot mcal-empty">이 달에는 캘린더에 적힌 일정이 없습니다.</div>'}${missing && missing.length ? `<div class="hint mcal-foot">읽지 못한 캘린더: ${missing.map(esc).join(', ')}</div>` : ''}${bad ? `<div class="hint mcal-foot mcal-bad">날짜를 알 수 없어 보여 주지 못한 일정이 ${bad}건 있습니다. "다시 읽기"를 눌러 보세요.</div>` : ''}${oT ? `<div class="hint mcal-foot mcal-bad">시각을 알 수 없어 시각 없이 적은 일정이 ${oT}건 있습니다(날짜는 그대로).</div>` : ''}${oE ? `<div class="hint mcal-foot mcal-bad">끝 날짜를 알 수 없어 시작한 날에만 적은 일정이 ${oE}건 있습니다.</div>` : ''}${over ? `<div class="hint mcal-foot mcal-bad">일정이 너무 많아 ${over}건은 보여 주지 못했습니다.</div>` : ''}${this.source(side) === 'demo' ? '<div class="hint mcal-foot">체험판의 계획은 지어낸 것입니다. 실제로는 교회의 구글 캘린더에서 읽어 옵니다(설정 → 월간 계획).</div>' : ''}</section>`;
+      ${n ? '' : unsure ? '<div class="hint mcal-foot mcal-bad">이 달에 확인된 일정은 0건이지만 일정을 모두 확인하지 못했습니다 — 이 달이 비어 있는지 알 수 없습니다. "다시 읽기"를 눌러 보세요.</div>' : '<div class="hint mcal-foot mcal-empty">이 달에는 캘린더에 적힌 일정이 없습니다.</div>'}${missing && missing.length ? `<div class="hint mcal-foot">읽지 못한 캘린더: ${missing.map(esc).join(', ')}</div>` : ''}${bad ? `<div class="hint mcal-foot mcal-bad">날짜를 알 수 없어 보여 주지 못한 일정이 ${bad}건 있습니다. "다시 읽기"를 눌러 보세요.</div>` : ''}${oT ? `<div class="hint mcal-foot mcal-bad">시각을 알 수 없어 시각 없이 적은 일정이 ${oT}건 있습니다(날짜는 그대로).</div>` : ''}${oE ? `<div class="hint mcal-foot mcal-bad">끝 날짜를 알 수 없어 시작한 날에만 적은 일정이 ${oE}건 있습니다.</div>` : ''}${oO ? `<div class="hint mcal-foot mcal-bad">일정이 너무 많아 ${oO}건은 보여 주지 못했습니다.</div>` : ''}${oU ? `<div class="hint mcal-foot mcal-bad">받은 줄이 너무 많아 ${oU}줄은 살펴보지 못했습니다.</div>` : ''}${this.source(side) === 'demo' ? '<div class="hint mcal-foot">체험판의 계획은 지어낸 것입니다. 실제로는 교회의 구글 캘린더에서 읽어 옵니다(설정 → 월간 계획).</div>' : ''}</section>`;
   },
   /* 이쪽 캘린더가 연결되지 않았다(다른 쪽만 연결됨) — 다른 쪽 일정을 대신 보여 주지 않는다 */
   offHTML(side) {

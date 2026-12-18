@@ -16,7 +16,7 @@ let ME = { id: 'demo', all: true, dept: '', label: '체험' };
 const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) return { id, all: !!r.all, dept: r.all ? '' : r.dept || '', label: r.all ? '전체' : r.dept || id }; } return null; };
 
 const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
-const normV = v => ({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' });
+const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
 const houseDoc = hid => {
   const h = IDX.house.get(hid), f = famOf(hid);
   return { address: h.address || '', tel: h.tel || '', housing: h.housing || '', updated: h.updated || '', depts: [...new Set(f.map(p => p.dept).filter(Boolean))].sort(),
