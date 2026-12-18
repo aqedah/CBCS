@@ -459,13 +459,20 @@ function kinWalk(pid, G) {
 /* 부모가 누구인지 모르는 자리(?c:)를 거쳐 옆으로 닿았는가 — 그러면 호칭을 확정할 수 없다(곧은 줄인 조부모 · 손주는 명단에 적힌 대로라 확실하다) */
 const kinUnsure = w => { const v = id => typeof id === 'string' && id.startsWith('?c:'); return (v(w.first) && w.d > 0) || (v(w.via) && w.u > 0); };
 /* 호칭. me: 기준이 되는 사람, x: 친척, w: { u, d, first, via } */
+/* 성별 칸이 비어 있어도 관계 말이 성별을 알려 주면 그것으로(딸 · 장남 · 손녀 · 며느리 · 누나 …). 호칭을 고를 때만 쓰고 카드의 성별 칸은 바꾸지 않는다 */
+const SEX_REL = { 형: '남', 형님: '남', 오빠: '남', 남동생: '남', 손자: '남', 외손자: '남', 사위: '남', 누나: '여', 누님: '여', 언니: '여', 여동생: '여', 손녀: '여', 외손녀: '여', 며느리: '여' };
+const sexOf = p => (p.sex === '남' || p.sex === '여' ? p.sex : kidSex(p.rel) || SEX_REL[relWord(p.rel)] || '');
+/* 형제자매의 위아래: 태어난 해가 다르면 해로, 같은 해이면 생년월일(일까지 · 양력 음력이 같을 때)로. 1 = x가 손위, -1 = 손아래, 0 = 모름 */
+const sibOrder = (x, me) => { const y = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0), d = p => (/^(19|20)\d{2}-\d{2}-\d{2}$/.test(p.birth || '') ? p.birth : ''), a = y(x), b = y(me);
+  if (!a || !b) return 0; if (a !== b) return a < b ? 1 : -1; const da = d(x), db = d(me); return da && db && da !== db && !!x.lunar === !!me.lunar ? (da < db ? 1 : -1) : 0; };
 function kinTerm(me, x, w, G) {
-  const m = x.sex === '남', f = x.sex === '여', by = (a, b, c) => (m ? a : f ? b : c), fp = w.first && G.P.get(w.first), mat = !!fp && fp.sex === '여', ex = mat ? '외' : '', yr = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0);
+  const xs = sexOf(x), m = xs === '남', f = xs === '여', by = (a, b, c) => (m ? a : f ? b : c), fp = w.first && G.P.get(w.first), mat = !!fp && fp.sex === '여', ex = mat ? '외' : '', yr = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0);
   const k = w.u + ',' + w.d;
   if (kinUnsure(w)) return k === '2,1' ? by('아버지 또는 삼촌', '어머니 또는 고모', '부모 또는 삼촌 · 고모') : k === '1,2' ? by('아들 또는 조카', '딸 또는 조카', '자녀 또는 조카') : k === '2,2' ? '형제자매 또는 사촌' : `${w.u + w.d}촌쯤`;
   if (k === '1,0') return by('아버지', '어머니', '부모'); if (k === '2,0') return ex + by('할아버지', '할머니', '조부모'); if (k === '3,0') return ex + by('증조할아버지', '증조할머니', '증조부모'); if (k === '4,0') return ex + '고조부모';
   if (k === '0,1') return by('아들', '딸', '자녀'); if (k === '0,2') return by('손자', '손녀', '손주'); if (k === '0,3') return by('증손자', '증손녀', '증손'); if (k === '0,4') return '고손';
-  if (k === '1,1') { const older = yr(x) && yr(me) ? (yr(x) < yr(me) ? 1 : yr(x) > yr(me) ? -1 : 0) : 0, mm = me.sex === '남', mf = me.sex === '여'; return older > 0 ? (m ? (mf ? '오빠' : mm ? '형' : '형 · 오빠') : f ? (mf ? '언니' : mm ? '누나' : '누나 · 언니') : '손위 형제자매') : older < 0 ? by('남동생', '여동생', '동생') : by('형제', '자매', '형제자매'); }
+  if (k === '1,1') { const older = sibOrder(x, me), ms = sexOf(me), mm = ms === '남', mf = ms === '여';   // 성별을 모르면 '손위 형제자매' 대신 될 수 있는 호칭을 함께(형 · 누나)
+    return older > 0 ? (m ? (mf ? '오빠' : mm ? '형' : '형 · 오빠') : f ? (mf ? '언니' : mm ? '누나' : '누나 · 언니') : mm ? '형 · 누나' : mf ? '오빠 · 언니' : '형 · 누나 · 오빠 · 언니') : older < 0 ? by('남동생', '여동생', '동생') : by('형제', '자매', '형제자매'); }
   if (k === '2,1') return mat ? by('외삼촌', '이모', '외삼촌 · 이모') : by('삼촌(큰아버지 · 작은아버지)', '고모', '삼촌 · 고모');
   if (k === '1,2') return '조카'; if (k === '1,3') return '조카손주'; if (k === '2,2') return ex + '사촌'; if (k === '3,1') return ex + by('종조부(작은할아버지)', '대고모(고모할머니)', '종조부모'); if (k === '3,2') return ex + by('당숙', '당고모', '당숙 · 당고모'); if (k === '2,3') return '당질(사촌의 자녀)'; if (k === '3,3') return '육촌'; if (k === '4,1') return ex + '증조부모의 형제자매';
   return `${w.u + w.d}촌`;

@@ -2781,6 +2781,21 @@ def run(pw):
         ok(f'긴 고르기 단추는 창 안에서 줄을 바꾼다({w}px) · 휴대폰 번호는 두 줄로 갈라지지 않는다 · 글은 그대로', mw == [True, True, True], mw)
     page.set_viewport_size({'width': 1440, 'height': 900})
 
+    sib = ev("""async () => {
+  const mk = (h, o) => { const p = Object.assign(P0(), { id: uid(), hid: h.id, dept: '장년부', status: '재적' }, o); DB.people.push(p); return p; };
+  const h = newHouse({ address: '가상시 을동 2' }); DB.houses.push(h);
+  mk(h, { name: '가상부', sex: '남', birth: '1960-01-01', rel: '세대주' });
+  const A = mk(h, { name: '가상딸', sex: '', birth: '1990-05-01', rel: '딸' }), B = mk(h, { name: '가상아', sex: '남', birth: '1992-01-01', rel: '아들' }),
+        C = mk(h, { name: '가상씨', sex: '남', birth: '1995-03-01', rel: '아들' }), D = mk(h, { name: '가상디', sex: '여', birth: '1995-11-01', rel: '딸' }),
+        E = mk(h, { name: '가상이', sex: '', birth: '1988-01-01', rel: '자녀' });
+  reindex();
+  const t = (me, x) => (kinOf(me.id).find(k => k.p.id === x.id) || {}).term;
+  const own = ownTerms(B), out = { B_A: t(B, A), A_B: t(A, B), D_C: t(D, C), C_D: t(C, D), B_E: t(B, E), A_E: t(A, E), E_A: t(E, A), ownA: own.get(A.id) };
+  DB.people = DB.people.filter(p => p.hid !== h.id); DB.houses = DB.houses.filter(x => x !== h); reindex();
+  return out;
+}""")
+    ok('형제자매 호칭: 성별 칸이 비어도 관계(딸 · 아들)로 누나 · 남동생 · 오빠 · 언니 — 같은 해는 생년월일로 위아래, 성별을 끝내 모르면 "손위 형제자매"가 아니라 될 수 있는 호칭을 함께(형 · 누나) · 카드 가족사항도 같다', sib == {'B_A': '누나', 'A_B': '남동생', 'D_C': '오빠', 'C_D': '여동생', 'B_E': '형 · 누나', 'A_E': '오빠 · 언니', 'E_A': '여동생', 'ownA': '누나'}, sib)
+
     section('체험 자료 되돌리기')
     page.click('#demo-reset')
     modal('처음으로')
