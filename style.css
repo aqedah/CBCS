@@ -67,16 +67,16 @@ table.slog td:nth-child(3){white-space:normal}
 .brand .brandlogo{display:block;height:32px;width:auto;flex:none;margin-right:1px}
 .brand:hover{background:var(--accent-soft)}
 .brand:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.brand b{font:700 17px/1 var(--display);color:#2f6f3a;letter-spacing:.02em}   /* 교회 이름은 어느 쪽에서나 초록 */
+.brand b{font:700 17px/1 var(--display);color:var(--accent);letter-spacing:.02em}   /* 교회 이름도 지금 보는 쪽의 색(2026-12-18 교역자: 교육부로 넘어가도 초록이라 어색하다) */
 /* 장년부 | 교육부 단추(전체 계정만 보인다). 켜진 쪽은 그쪽의 색으로 채워서, 단추만 봐도 어느 색이 어느 쪽인지 알 수 있다 */
 /* 교회 이름 + 장년부 | 교육부: 넓은 화면에서는 아래 왼쪽 목록과 같은 너비의 한 칸 — 로고는 찾기 칸의 왼쪽 끝, 단추는 "가정 | 사람"의 오른쪽 끝에 맞춘다 */
 .top-left{display:flex;align-items:center;gap:8px;flex:none}
 /* 장년부 | 교육부: 목록의 "가정 | 사람"과 같은 높이 · 모양. 고른 쪽은 그쪽 색(장년부 초록 · 교육부 주황), 고르지 않은 쪽은 글자만 그 색 */
 #side{display:flex;align-items:stretch;height:35px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;flex:none}
-#side button{display:flex;align-items:center;border:0;background:#fff;padding:0 10px;font-weight:600;font-size:13px;color:var(--c);white-space:nowrap}
+#side button{display:flex;align-items:center;border:0;background:#fff;padding:0 10px;font-weight:600;font-size:13px;color:var(--accent);white-space:nowrap}
 #side button+button{border-left:1px solid var(--line-soft)}
-#side .a{--c:#2f6f3a}#side .e{--c:#a8521a}
-#side button.on{background:var(--c);color:#fff;font-weight:700}
+/* 두 단추 모두 지금 보는 쪽의 색 — 한 화면에 초록과 주황을 함께 두지 않는다(2026-12-18 교역자: "보색에 가까워서 눈이 아픕니다"). 고른 쪽은 그 색 바탕, 다른 쪽은 그 색 글자 */
+#side button.on{background:var(--accent);color:#fff;font-weight:700}
 .tag.side{margin:0 -6px}   /* 가족사항 줄 끝의 "교육부 · 장년부" 꼬리표: 전과 같은 자리(예전에는 위의 단추 규칙에서 이 여백을 받았다) */
 @media (min-width:861px){
   .top{padding-left:0;gap:10px}
@@ -88,7 +88,7 @@ table.slog td:nth-child(3){white-space:normal}
   #side button{padding:0 8px;font-size:12px}
 }
 .side button:not(.on):hover{background:#f1f1ec}
-.side button:focus-visible{outline:2px solid var(--c);outline-offset:1px}
+.side button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 /* 반대쪽은 색이 아니라 글자로 알린다 — 초록과 주황을 한 화면에 섞지 않는다(두 색이 함께 보이는 곳은 위의 단추뿐)
    가족사항에서 반대쪽 가족: 맨 끝 칸의 꼬리표 "교육부" / "장년부".  찾기에서 반대쪽에서 찾은 것: 가르는 줄 */
 .tag.side{background:#fff;border:1px solid var(--line);color:var(--muted)}

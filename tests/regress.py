@@ -2907,6 +2907,11 @@ def run(pw):
       [DB.people, DB.houses, DB.visits] = JSON.parse(keep); reindex(); render(); return R; }""")
     ok('처음 화면: 카드가 없는 쪽도 카드가 있을 때와 같은 배치(달력이 같은 자리) · 없는지는 쪽마다 따진다 — 장년부에 카드가 있어도 교육부(0명)는 "아직 교육부 카드가 없습니다" · 창 색(theme-color)은 장년부 초록, 교육부 주황', hm == {'a': ['#2f6f3a', True], 'e': ['#a8521a', True, True, 2, '아직 교육부 카드가 없습니다.'], 'back': ['#2f6f3a', True, True]}, hm)
 
+    col = ev("""async () => { const w = ms => new Promise(r => setTimeout(r, ms)), c = q => getComputedStyle(document.querySelector(q));
+      const snap = () => [c('.brand b').color, c('#side button.on').backgroundColor, c('#side button:not(.on)').color, getComputedStyle(document.body).getPropertyValue('--accent').trim()];
+      setSide('a'); render(); await w(40); const a = snap(); setSide('e'); render(); await w(40); const e = snap(); setSide('a'); render(); return { a, e }; }""")
+    ok('위쪽의 교회 이름과 [장년부 | 교육부] 두 단추는 모두 지금 보는 쪽의 색이다 — 한 화면에 초록과 주황을 함께 두지 않는다(고른 쪽은 그 색 바탕, 다른 쪽은 그 색 글자)', col == {'a': ['rgb(47, 111, 58)'] * 3 + ['#2f6f3a'], 'e': ['rgb(168, 82, 26)'] * 3 + ['#a8521a']}, col)
+
     section('체험 자료 되돌리기')
     page.click('#demo-reset')
     modal('처음으로')
