@@ -222,11 +222,15 @@ function buildHwp(docs, pick) {
     if (F) { add(Object.assign(kinP(F), { rel: '세대주', sex: '남' })); nPar++; }
     if (M) { add(Object.assign(kinP(M), { rel: F ? '배우자' : '세대주', sex: '여' })); nPar++; }
     /* 부모 없이 조부 · 조모만 적힌 집(조손 가정): 조부(없으면 조모)가 세대주, 학생과 형제자매는 손자 · 손녀 — 세대주 없이 "딸"로만 적으면 누구의 딸인지 알 수 없다(8차 발견 140) */
-    const GF = !F && !M ? [...kin.values()].find(f => /^(조부|할아버지|친조부|외조부|외할아버지|祖父)$/.test(N(f.rel))) : null, GM = !F && !M ? [...kin.values()].find(f => /^(조모|할머니|친조모|외조모|외할머니|祖母)$/.test(N(f.rel))) : null, grand = !!(GF || GM), mat = !!(GF || GM) && /외/.test(N((GF || GM).rel)), gk = sex => (sex === '여' ? (mat ? '외손녀' : '손녀') : sex === '남' ? (mat ? '외손자' : '손자') : mat ? '외손주' : '손주');   // 외조부 · 외조모와 사는 손주는 외손자 · 외손녀로 적어 외가라는 것을 남긴다(9차 발견 166)
-    /* 친가의 조부와 외가의 조모(또는 그 반대)는 부부가 아니다 — 한 집의 세대주 · 배우자로 묶지 않고, 조모는 따로 한 가정으로 두고 기타에 적는다(12차 발견 292) */
-    const side = f => (f && /외/.test(N(f.rel)) ? '외' : '친'), split = !!(GF && GM) && side(GF) !== side(GM);
-    if (GF) add(Object.assign(kinP(GF), { rel: '세대주', sex: '남' })); if (GM && !split) add(Object.assign(kinP(GM), { rel: GF ? '배우자' : '세대주', sex: '여' }));
-    if (split) { const h2 = H0(); h2.address = h.address; b.houses.push(h2); b.people.push(Object.assign(P0(), kinP(GM), { hid: h2.id, ord: 0, rel: '세대주', sex: '여', note: [kinP(GM).note, `학생 ${g.map(x => x.name).join(' · ')}의 ${GM.rel}(학생 표) — 함께 적힌 ${GF.rel}와 친가 · 외가가 달라 부부로 넣지 않았습니다`].filter(Boolean).join(' / ') })); nSplit++; }
+    /* 조부모는 친가 · 외가로 먼저 나눈다 — 표에 적힌 줄의 순서와 상관없이 같은 쪽 두 분만 부부로 본다(13차 발견 330). 한 집(학생과 사는 쪽)은 조부가 있는 쪽(둘 다 있으면 친가),
+       없으면 조모가 있는 쪽(둘 다 있으면 친가). 다른 쪽 조부모는 따로 한 가정으로 두고 기타에 적는다(친가의 조부와 외가의 조모는 부부가 아니다 — 12차 발견 292) */
+    const side = f => (/외/.test(N(f.rel)) ? '외' : '친'), GR = { 친: {}, 외: {} };
+    if (!F && !M) [...kin.values()].forEach(f => { const r = N(f.rel), k = /^(조부|할아버지|친조부|외조부|외할아버지|친할아버지|祖父)$/.test(r) ? 'F' : /^(조모|할머니|친조모|외조모|외할머니|친할머니|祖母)$/.test(r) ? 'M' : ''; if (k && !GR[side(f)][k]) GR[side(f)][k] = f; });
+    const main = GR.친.F ? '친' : GR.외.F ? '외' : GR.친.M ? '친' : '외', oth = main === '친' ? '외' : '친', GF = GR[main].F || null, GM = GR[main].M || null, G2 = [GR[oth].F, GR[oth].M].filter(Boolean);
+    const grand = !!(GF || GM), mat = grand && main === '외', gk = sex => (sex === '여' ? (mat ? '외손녀' : '손녀') : sex === '남' ? (mat ? '외손자' : '손자') : mat ? '외손주' : '손주');   // 외조부 · 외조모와 사는 손주는 외손자 · 외손녀로 적어 외가라는 것을 남긴다(9차 발견 166)
+    if (GF) add(Object.assign(kinP(GF), { rel: '세대주', sex: '남' })); if (GM) add(Object.assign(kinP(GM), { rel: GF ? '배우자' : '세대주', sex: '여' }));
+    if (grand && G2.length) { const h2 = H0(); h2.address = h.address; b.houses.push(h2); const was = (GF || GM).rel;
+      G2.forEach((f, i) => b.people.push(Object.assign(P0(), kinP(f), { hid: h2.id, ord: i, rel: i ? '배우자' : '세대주', sex: f === GR[oth].F ? '남' : '여', note: [kinP(f).note, `학생 ${g.map(x => x.name).join(' · ')}의 ${f.rel}(학생 표) — 함께 적힌 ${was}와 친가 · 외가가 달라 한 집으로 넣지 않았습니다`].filter(Boolean).join(' / ') }))); nSplit++; }
     /* 학생 */
     g.forEach(s => {
       const p = add({ name: s.name, sex: s.sex, birth: s.birth, phone: s.phone, hobby: s.hobby, job: s.school, faith: normFaith(s.faith), note: s.memo, rel: grand ? gk(s.sex) : s.sex === '여' ? '딸' : s.sex === '남' ? '아들' : '자녀', status: '재적', dept: s.dept });
@@ -235,12 +239,12 @@ function buildHwp(docs, pick) {
     });
     /* 학생으로 들어오지 않은 형제자매 · 그 밖의 가족 */
     [...kin.values()].forEach(f => {
-      if (f.role === 'F' || f.role === 'M' || f === GF || f === GM || g.some(s => s.name === f.name)) return;
+      if (f.role === 'F' || f.role === 'M' || f === GF || f === GM || G2.includes(f) || g.some(s => s.name === f.name)) return;
       const o = kinP(f); add(Object.assign(o, 'BSC'.includes(f.role) ? { rel: grand ? gk(f.role === 'B' ? '남' : f.role === 'S' ? '여' : '') : f.role === 'B' ? '아들' : f.role === 'S' ? '딸' : '자녀', sex: f.role === 'B' ? '남' : f.role === 'S' ? '여' : '' } : { rel: f.rel }));
     });
     b.people.push(...mem);
   });
-  if (nSplit) notes.push(`친가의 조부와 외가의 조모(또는 그 반대)가 함께 적힌 표 ${nSplit}개 — 두 분을 부부로 넣지 않고 조모는 따로 한 가정으로 두었습니다(기타에 적어 둠). 맞게 고쳐 주세요.`);
+  if (nSplit) notes.push(`친가와 외가의 조부모가 함께 적힌 표 ${nSplit}개 — 한 집으로 넣지 않고, 학생과 함께 적힌 쪽이 아닌 조부모는 따로 한 가정으로 두었습니다(기타에 적어 둠). 맞게 고쳐 주세요.`);
   if (nPar) notes.push('가족사항의 부모 · 형제자매는 직분이 적힌 분만 교인(장년부 · 재적)으로, 나머지는 비교인으로 넣습니다(숫자에 세지 않습니다). 형제자매는 자기 부서의 명단을 가져오면 재적으로 바뀌고, 그 밖에는 카드에서 바꿉니다.');
   if (photos.size) notes.push('사진은 세로 3:4로 가운데를 잘라 넣습니다. 이미 사진이 있는 카드에는 넣지 않습니다.');
   return b;

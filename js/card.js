@@ -246,7 +246,7 @@ function kinBlock(p) {
   const L = kinOf(p.id), gens = kinGens(p.id, L), far = L.filter(x => x.far), G = kinGraph(), nm = id => { const q = G.P.get(id); return q ? q.name : ''; };
   const GEN = g => (g >= 3 ? '증조부모 대' : g === 2 ? '조부모 대' : g === 1 ? '부모 대' : g === 0 ? '같은 대' : g === -1 ? '자녀 대' : g === -2 ? '손주 대' : '증손 대'), rows = new Map(); L.forEach(x => { if (!rows.has(x.gen)) rows.set(x.gen, []); rows.get(x.gen).push(x); });
   const chip = x => `<button type="button" class="kchip${x.far ? ' far' : ''}${x.p.status !== '재적' ? ' off' : ''}${x.sure === 'ask' ? ' ask' : ''}" data-act="kin-open" data-hid="${x.p.hid}" data-mid="${x.p.id}" title="${esc([x.sure === 'ask' && x.w && x.kind !== 'inlaw' && x.kind !== 'side' ? (!/또는/.test(x.term) ? `${x.chon}촌쯤(확인 필요)` : {  '2,1': '1촌 또는 3촌(확인 필요)', '1,2': '1촌 또는 3촌(확인 필요)', '2,2': '2촌 또는 4촌(확인 필요)' }[x.w.u + ',' + x.w.d] || '촌수 확인 필요') : x.sure === 'ask' ? '확인 필요' : x.chon ? x.chon + '촌' : '', x.p.dept, x.p.office, x.p.status !== '재적' ? x.p.status : '', x.far ? houseName(x.p.hid) + ' 가정' : '같은 집'].filter(Boolean).join(' · '))}"><i>${esc(x.term)}${x.sure === 'ask' ? ' ?' : ''}</i>${esc(x.p.name)}${x.far ? `<small>${esc(houseName(x.p.hid) === x.p.name ? '다른 가정' : houseName(x.p.hid) + ' 가정')}</small>` : ''}</button>`;
-  const mine = [...(G.par.get(p.id) || [])].map(id => G.P.get(id)).filter(Boolean), has = { pa: mine.some(q => q.sex === '남'), ma: mine.some(q => q.sex === '여') };   // 이미 알고 있는 부모(같은 집의 세대주 부부 등)가 있으면 잇기 단추를 내지 않는다
+  const mine = [...(G.par.get(p.id) || [])].map(id => G.P.get(id)).filter(Boolean), has = { pa: mine.some(q => q.sex === '남') && !candSays(p, 'pa'), ma: mine.some(q => q.sex === '여') && !candSays(p, 'ma') };   // 합칠 때 후보가 여럿이었던 자리는 잇기 단추를 낸다(13차 발견 289)   // 이미 알고 있는 부모(같은 집의 세대주 부부 등)가 있으면 잇기 단추를 내지 않는다
   const mateOf = k => { const o = k === 'pa' ? 'ma' : 'pa', a = p[o] && G.P.get(p[o]), m = a && G.mate.get(a.id) && G.P.get(G.mate.get(a.id)); return m && m.id !== p.id && m.sex !== (k === 'pa' ? '여' : '남') && gapOver15(m.birth, p.birth, m.lunar, p.lunar) !== false ? m : null; };   // 나이(음력 포함)가 맞지 않으면 권하지 않는다(12차 발견 293)   // 이어 둔 한쪽 부모의 배우자(저절로 잇지 않고 권하기만 한다)
   const can = ME.all && !S.editing, sug = can ? kinSuggest(p) : [], gue = can ? kinGuess(p) : [], par = k => (p[k] && G.P.get(p[k]) ? `<span class="kpar">${k === 'pa' ? '아버지' : '어머니'} 카드 <b>${esc(nm(p[k]))}</b>${can ? `<button type="button" class="lnk" data-act="kin-link" data-k="${k}">바꾸기</button><button type="button" class="lnk" data-act="kin-unlink" data-k="${k}">끊기</button>` : ''}</span>` : can && has[k] ? `${(g => (g ? `<button type="button" class="btn sm primary" data-act="kin-sug" data-k="${k}" data-id="${g.parent.id}" title="기타 칸에는 ${k === 'pa' ? '부' : '모'}가 ${esc(g.parent.name)}(으)로 적혀 있습니다. 같은 집의 세대주 배우자가 친부모가 아니면 이으세요">기타의 ${k === 'pa' ? '부' : '모'} ${esc(g.parent.name)} 카드 잇기</button>` : ''))(sug.find(x => x.k === k))}` : can && !has[k] ? `${(g => (g ? `<button type="button" class="btn sm primary" data-act="kin-sug" data-k="${k}" data-id="${g.parent.id}" title="기타 칸에 적힌 이름과 같은 카드가 하나 있습니다${mateOf(k) && mateOf(k).id === g.parent.id ? ` · 이어 둔 ${k === 'pa' ? '어머니' : '아버지'}의 배우자이기도 합니다` : ''}">기타의 ${k === 'pa' ? '부' : '모'} ${esc(g.parent.name)} 카드 잇기</button>` : ''))(sug.find(x => x.k === k))}${(g => (g ? `<button type="button" class="btn sm primary" data-act="kin-sug" data-k="${k}" data-id="${g.parent.id}" title="같은 집에 ${esc(g.parent.rel)}이(가) 한 분뿐이라 권합니다. 이분의 자녀가 맞을 때만 이으세요">같은 집의 ${esc(g.parent.rel)} ${esc(g.parent.name)} 카드 잇기</button>` : ''))(gue.find(x => x.k === k && !sug.some(y => y.k === k && y.parent.id === x.parent.id)))}${(q => (q && !gue.some(x => x.k === k && x.parent.id === q.id) && !sug.some(x => x.k === k && x.parent.id === q.id) ? `<button type="button" class="btn sm" data-act="kin-sug" data-k="${k}" data-id="${q.id}" title="이어 둔 ${k === 'pa' ? '어머니' : '아버지'}의 배우자입니다. 친부모가 맞을 때만 이으세요">${k === 'pa' ? '어머니' : '아버지'}의 배우자 ${esc(q.name)} 카드 잇기</button>` : ''))(mateOf(k))}<button type="button" class="btn sm" data-act="kin-link" data-k="${k}">${k === 'pa' ? '아버지' : '어머니'} 카드 잇기</button>` : '');
   return `<section class="blk kinblk"><div class="blk-head"><h2>가족 관계</h2><span class="hint">${[gens >= 2 ? `${gens}대가 함께` : '', far.length ? `다른 가정의 친척 ${far.length}명` : ''].filter(Boolean).join(' · ') || '부모님 카드가 다른 가정에 있으면 이어 주세요 — 조부모 · 삼촌 · 사촌까지 찾아 줍니다'}</span><span class="sp"></span>${par('pa')}${par('ma')}${L.length ? '<button type="button" class="btn sm" data-act="kin-pane">가족 관계 보기</button><button type="button" class="btn sm" data-act="kin-tree">가계도</button>' : ''}</div>
@@ -291,7 +291,7 @@ function kinPaneHTML() {
     <div class="kp-legend"><span class="kp-sure ok">적힌 관계</span> 카드에 적힌 그대로 <span class="kp-sure calc">셈한 호칭</span> 적힌 관계를 따라가 셈함 <span class="kp-sure ask">확인 필요</span> 근거가 모자람 · 이름을 누르면 그분 기준으로 바뀝니다</div>`;
 }
 /* 찾기 단추(번호는 바꾸지 않는다): 0 부모(배우자 쪽 부모는 넣지 않는다) · 1 자녀 · 2 형제자매 · 3 손주 · 4 확인 필요 · 5 배우자 쪽 부모(시부모 · 처부모) */
-const KP_NAME = ['부모', '자녀', '형제자매', '손주', '확인 필요', '배우자 부모'], KP_ONLY = [x => x.gen === 1 && x.chon === 1 && x.kind !== 'side' && !/의 배우자$/.test(x.term),   /* 부모의 배우자는 부모 수에 넣지 않는다(확인 필요에 센다 — 12차 발견 252) */ x => x.gen === -1 && x.chon === 1 && x.kind === 'blood', x => x.gen === 0 && x.chon === 2 && x.kind === 'blood', x => x.gen === -2 && x.kind === 'blood', x => x.sure === 'ask', x => x.kind === 'side' && x.gen === 1 && x.chon === 1];
+const KP_NAME = ['부모', '자녀', '형제자매', '손주', '확인 필요', '배우자 부모'], KP_ONLY = [x => x.gen === 1 && x.chon === 1 && x.kind !== 'side' && x.kind !== 'inlaw' && !/의 배우자$/.test(x.term),   /* 부모로 확인되지 않은 부모의 배우자(현 배우자)는 부모 수에 넣지 않는다 — 확인 필요에 센다(13차 재검증 192) */   /* 부모의 배우자는 부모 수에 넣지 않는다(확인 필요에 센다 — 12차 발견 252) */ x => x.gen === -1 && x.chon === 1 && x.kind === 'blood', x => x.gen === 0 && x.chon === 2 && x.kind === 'blood', x => x.gen === -2 && x.kind === 'blood', x => x.sure === 'ask', x => x.kind === 'side' && x.gen === 1 && x.chon === 1];
 function drawKinPane(keep) {
   let el = $('#kinpane'); const at = keep && el && el.querySelector('.kp-body') ? el.querySelector('.kp-body').scrollTop : 0; if (!KP.focus || !IDX.person.get(KP.focus)) { if (el) el.remove(); document.body.classList.remove('kp-open'); return; }
   if (!el) { el = document.createElement('aside'); el.id = 'kinpane'; el.className = 'kinpane'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '가족 관계'); document.body.appendChild(el);
@@ -328,7 +328,7 @@ async function kinJoin(cid, oid) {
   const head = famOf(c.hid).find(q => q.rel === '세대주' && q !== c);
   const par = isKid(c.rel) && head && head.id !== o.id && head.hid !== o.hid && head.sex && gapOver15(head.birth, o.birth || c.birth, head.lunar, o.birth ? o.lunar : c.lunar) !== false ? [[head.id, head.sex === '여' ? 'ma' : 'pa']] : [];   // 세대주만(그 자녀로 적혀 있었다). 세대주의 배우자는 권하기만 한다
   const cl = (c.links || []).find(v => v[0] === 'c'), src = cl ? 'f' + cl.slice(1) : '';   // 이 자녀 카드를 만든 명단의 줄 — 그 줄을 나중에 "다른 사람"으로 정하면 이 선을 끊을 수 있게 적어 둔다
-  if (!(await mergePeople(o.id, [c.id], { parSrc: src }))) return false;
+  if (!(await mergePeople(o.id, [c.id], { parSrc: src, stay: true }))) return false;   // 분가 유지: 자기 가정의 카드(o)는 그 가정 그대로
   reindex(); const O = IDX.person.get(oid); par.forEach(([aid, key]) => { const A = IDX.person.get(aid); if (A && O && !O[key]) linkParent(O, key, A, true, src); });
   return commit();
 }
@@ -574,13 +574,15 @@ function mergeHouses(keep, other) {
      남기는 카드가 혼자이거나 다른 집의 자녀이면 남기는 카드가 그 가족의 가정으로 들어간다('out'). 가족이 세대주 없이 남지 않게. */
 /* 카드를 가려 적는 말: 이름 · 생년월일 · 가정 · 휴대폰 끝자리 · 번호. 이름 · 생일 · 가정명이 같은 부모 카드도 가릴 수 있게(11차 발견 264 · 12차 발견 264 · 213) */
 const cardLabel = q => { const t = q && String(q.phone || '').replace(/\D/g, '').slice(-4); return q ? `${q.name}(${[q.birth || '생년월일 없음', `${houseName(q.hid)} 가정`, t && `휴대폰 끝 ${t}`, q.no && `번호 ${q.no}`].filter(Boolean).join(' · ')})` : ''; };
-function mergePlan(keep, others) {
+function mergePlan(keep, others, opt) {
   const A = IDX.person.get(keep), cnt = p => Object.keys(p).filter(k => p[k] && !['id', 'hid', 'ord'].includes(k)).length;
   const Bs = others.map(id => IDX.person.get(id)).filter(p => p && p !== A).sort((x, y) => cnt(y) - cnt(x) || (x.id < y.id ? -1 : 1)), gone = new Set(Bs);
   const give = A.photo ? null : Bs.find(p => p.photo) || null, lost = Bs.filter(p => p.photo && p !== give).length, moves = [];
   let home = A.hid, alone = famOf(A.hid).filter(p => p !== A && !gone.has(p)).length === 0, lead = A.rel === '세대주' || REL_SPOUSE.includes(A.rel);
+  /* 혼자 있는 카드를 남기는데 지우는 카드들이 서로 다른 두 집의 아들 · 딸이고 세대주(배우자)인 카드는 없으면: 어느 집으로 옮길지 프로그램이 고르지 않는다(채워진 칸 수로 정하지 않는다) — 지금 가정에 둔다(13차 발견 324) */
+  const famB = Bs.filter(B => B.hid !== A.hid && famOf(B.hid).some(p => p !== B && p !== A && !gone.has(p))), ambOut = alone && !famB.some(B => B.rel === '세대주' || REL_SPOUSE.includes(B.rel)) && new Set(famB.map(B => B.hid)).size > 1;
   Bs.forEach(B => {
-    const rest = famOf(B.hid).filter(p => p !== B && p !== A && !gone.has(p)); if (B.hid === home || !rest.length) return;
+    const rest = famOf(B.hid).filter(p => p !== B && p !== A && !gone.has(p)); if (B.hid === home || !rest.length || (opt && opt.stay) || ambOut) return;   // 분가 유지(opt.stay): 남기는 카드는 자기 가정 그대로 — 혼자 사는 세대주여도 옛집으로 옮기지 않는다(13차 발견 310)
     if (alone || (B.rel === '세대주' && !lead)) { moves.push({ B, how: 'out', names: rest.map(p => p.name) }); home = B.hid; alone = false; lead = B.rel === '세대주' || REL_SPOUSE.includes(B.rel); }
     else if (B.rel === '세대주') moves.push({ B, how: 'in', names: rest.map(p => p.name) });
   });
@@ -598,25 +600,28 @@ function mergePlan(keep, others) {
   /* 부모와 자녀(윗대와 아랫대)를 한 사람으로 합치려는 경우(잘못 고름): 합치지 않는다(10차 발견 214) */
   let kinBad = null; { const G = kinGraph(), S2 = [A, ...Bs], up = id => { const seen = new Set(); let fr = [id]; while (fr.length) { const nx = []; fr.forEach(x => (G.par.get(x) || []).forEach(a => { if (!seen.has(a)) { seen.add(a); nx.push(a); } })); fr = nx; } return seen; };
     S2.forEach(c => { if (kinBad) return; const U = up(c.id), a = S2.find(q => q !== c && U.has(q.id)); if (a) kinBad = { child: c, parent: a }; }); }
+  /* 합친 뒤 부모 칸: 순환 · 아버지 = 어머니가 되지 않는지(13차 발견 311 · 325) — 남는 카드의 부모는 아래 합치기 규칙과 같게 미리 정해 본다 */
+  const finPar = k => A[k] || (parMany[k] ? '' : (Bs.find(B => B[k] && B[k] !== A.id) || {})[k] || ''), kinClash = kinBad ? null : mergeKinClash(A.id, Bs.map(B => B.id), { pa: finPar('pa'), ma: finPar('ma') });
   /* 옛집의 아들 · 딸 카드를 지우고 자기 가정의 카드를 남기면, 그 집 세대주와의 부모 · 자녀 관계가 가족사항에서 사라진다 → 부모 카드로 이어 둔다(이미 다른 분이 이어져 있으면 바꾸지 않고 알린다 — 10차 발견 193) */
   /* 옛집의 세대주를 부모 후보로 모은다 — 지우는 카드뿐 아니라 **남기는 카드가 옛집에서 옮겨 가는 경우**도(11차 발견 248). 같은 역할의 후보가 둘 이상이면 프로그램이 고르지 않고 모두 알린다(249) */
   /* 남기는 카드가 머무는 집(home)의 세대주도 그 자녀의 부모 쪽으로 센다 — 떠나는 집의 세대주만 부모로 잇지 않게(12차 발견 289). 후보마다 어느 카드의 옛집인지(from) 적어 안내에 쓴다(288) */
   const parAdd = [], cand = { pa: new Map(), ma: new Map() }, stay = new Set();
-  [A, ...Bs].forEach(c => { if (!isKid(c.rel)) return; const atHome = c.hid === home; if (atHome && c !== A) return; const H = famOf(c.hid).find(q => q.rel === '세대주' && q !== c && q !== A && !gone.has(q)); if (!H || !H.sex || gapOver15(H.birth, A.birth || c.birth, H.lunar, A.birth ? A.lunar : c.lunar) === false) return; const k = H.sex === '여' ? 'ma' : 'pa'; if (!cand[k].has(H.id)) cand[k].set(H.id, { H, from: c }); if (atHome) stay.add(H.id); });
+  [A, ...Bs].forEach(c => { if (!isKid(c.rel)) return; const atHome = c.hid === home; const H = famOf(c.hid).find(q => q.rel === '세대주' && q !== c && q !== A && !gone.has(q)); if (!H || !H.sex || gapOver15(H.birth, A.birth || c.birth, H.lunar, A.birth ? A.lunar : c.lunar) === false) return; const k = H.sex === '여' ? 'ma' : 'pa'; if (!cand[k].has(H.id)) cand[k].set(H.id, { H, from: c }); if (atHome) stay.add(H.id); });
   ['pa', 'ma'].forEach(k => { const label = k === 'pa' ? '아버지' : '어머니', cur = A[k] || (parMany[k] ? '' : (Bs.find(x => x[k] && x[k] !== A.id) || {})[k] || ''), hs = [...cand[k].values()].filter(o => o.H.id !== cur && A.pa !== o.H.id && A.ma !== o.H.id);
     if (!hs.length || parMany[k]) return; const away = hs.filter(o => !stay.has(o.H.id));
     if (cur) away.forEach(o => parClash.push({ k, label, keep: who(cur), drop: who(o.H.id), home: true }));
     else if (hs.length === 1) { if (away.length) parAdd.push({ k, label, head: hs[0].H, from: hs[0].from }); }   // 머무는 집의 세대주뿐이면 그대로(가족사항에 이미 적혀 있다)
     else hs.forEach(o => parClash.push({ k, label, keep: '', drop: who(o.H.id), home: true, many: hs.length, stay: stay.has(o.H.id) })); });
-  return { A, Bs, give, lost, moves, home, moved: home !== A.hid || ins.length > 0, fin, left, heads: many('세대주'), spouses: many('배우자'), parClash, kinBad, parAdd, parMany };
+  return { A, Bs, give, lost, moves, home, moved: home !== A.hid || ins.length > 0, fin, left, heads: many('세대주'), spouses: many('배우자'), parClash, kinBad, kinClash, parAdd, parMany, ambOut };
 }
 async function mergePeople(keep, others, opt) {
-  const A = IDX.person.get(keep); if (!A) return false; const plan = mergePlan(keep, others), homes = [...new Set([A.hid, ...plan.Bs.map(B => B.hid)])];
+  const A = IDX.person.get(keep); if (!A) return false; const plan = mergePlan(keep, others, opt), homes = [...new Set([A.hid, ...plan.Bs.map(B => B.hid)])];
   if (plan.kinBad) { toast(`${plan.kinBad.parent.name}은(는) ${plan.kinBad.child.name}의 부모(윗대)로 이어져 있어 한 사람으로 합칠 수 없습니다. 고른 카드를 다시 확인해 주세요.`, 'bad', 7000); return false; }
+  if (plan.kinClash) { toast(mergeKinMsg(plan.kinClash) + '. 합치지 않았습니다.', 'bad', 8000); return false; }
   let gift = null; if (plan.give) { try { gift = await Store.photoGet(plan.give.id); } catch (e) { gift = null; } if (!gift && !(opt && opt.lostPhotoOk) && !(await ask('가져올 사진을 읽지 못했습니다', '<p>남기는 카드에 넣을 사진을 읽어 오지 못했습니다. 지금은 합치지 않고 잠시 뒤에 다시 하는 것이 안전합니다.</p><p><b>사진 없이 합치면</b> 그 사진은 지우는 카드와 함께 없어집니다.</p>', [{ label: '합치지 않기', cls: 'primary', val: null }, { label: '사진 없이 합치기', val: 1 }]))) return false; }   // 사진을 읽지 못하면 묻는다 — 모르는 사이에 사진이 없어지지 않게(8차 발견 114)
   for (const B of plan.Bs) {
     const diff = [B.birth && A.birth && B.birth !== A.birth && `생년월일 ${B.birth}`, B.phone && A.phone && B.phone !== A.phone && `휴대폰 ${B.phone}`].filter(Boolean);
-    ['pa', 'ma'].forEach(k => { const q = B[k] && (A[k] || plan.parMany[k]) && B[k] !== A[k] && B[k] !== A.id ? IDX.person.get(B[k]) : null; if (q) diff.push(`이어 두었던 ${k === 'pa' ? '아버지' : '어머니'} 카드 ${cardLabel(q)}${B[k + 'By'] ? ' — 명단에서 이음' : ' — 카드에서 직접 이음'}`); });   // 부모 카드가 서로 다르면 지우는 쪽의 것을 기타에 남긴다(휴대폰 끝자리 · 번호 · 이은 길까지 — 12차 발견 264 · 213)
+    ['pa', 'ma'].forEach(k => { const q = B[k] && (A[k] || plan.parMany[k]) && B[k] !== A[k] && B[k] !== A.id ? IDX.person.get(B[k]) : null; if (q) diff.push(`이어 두었던 ${k === 'pa' ? '아버지' : '어머니'} 카드 ${cardLabel(q)}${B[k + 'By'] ? ' — 명단에서 이음' : ' — 카드에서 직접 이음'} [카드 ${q.id.slice(0, 6)} ← 지운 카드 ${B.id.slice(0, 6)}]`); });   // 이름 · 생일 · 가정 · 전화 · 번호가 모두 같아도 두 연결이 한 토막으로 접히지 않게 카드 표시를 함께 적는다(13차 재검증 213 · 264)   // 부모 카드가 서로 다르면 지우는 쪽의 것을 기타에 남긴다(휴대폰 끝자리 · 번호 · 이은 길까지 — 12차 발견 264 · 213)
     const hadBirth = !!A.birth;
     for (const k in B) { if (['id', 'hid', 'ord', 'status', 'statusDate', 'statusNote', 'lunar', 'rel', 'photo', 'note', 'dept', 'parish', 'group', 'links', 'pa', 'ma', 'paBy', 'maBy'].includes(k)) continue; if (B[k] && !A[k]) A[k] = B[k]; }
     ['pa', 'ma'].forEach(k => { if (B[k] && B[k] !== A.id && !A[k] && !plan.parMany[k]) { A[k] = B[k]; A[k + 'By'] = B[k + 'By'] || ''; } else if (B[k] && B[k] === A[k] && !B[k + 'By'] && A[k + 'By']) A[k + 'By'] = ''; });   // 부모 카드는 무엇으로 이었는지(paBy · maBy)와 함께 넘긴다. 같은 부모를 한쪽이 카드에서 직접 이었으면 어느 카드를 남기든 직접 이은 것으로 남긴다(12차 발견 242)
@@ -642,7 +647,9 @@ async function mergePeople(keep, others, opt) {
   }
   /* 심방: 합치는 중간에 옮기면 사진이 어느 카드에 있었는지(합치는 차례)에 따라 다른 집에 남는다 → 다 합친 뒤, 아무도 남지 않은 가정의 기록만 남기는 카드의 마지막 가정으로 한 번 옮긴다 */
   plan.parAdd.forEach(x => { const H = IDX.person.get(x.head.id); if (H && !A[x.k] && A.hid !== H.hid) linkParent(A, x.k, H, true, (opt && opt.parSrc) || ''); });   // 옛집 세대주와의 관계를 부모 카드로 남긴다(193)
-  plan.parClash.filter(c => c.home && !c.stay).forEach(c => { A.note = tidyNote([A.note, `합친 카드: 옛집에서는 ${c.drop}의 자녀로 적혀 있었음`].filter(Boolean).join(' / ')); });
+  plan.parClash.filter(c => c.home && !c.stay && !c.many).forEach(c => { A.note = tidyNote([A.note, `합친 카드: 옛집에서는 ${c.drop}의 자녀로 적혀 있었음`].filter(Boolean).join(' / ')); });
+  /* 아버지(어머니)가 될 분이 여럿이라 잇지 않은 자리: "어머니 후보 …"로 적어 둔다 — 그 자리를 이을 때까지 가족 관계에서 "확인 필요"로 보이고 잇기 단추가 나온다(13차 발견 249 · 289) */
+  ['pa', 'ma'].forEach(k => { const g = plan.parClash.filter(c => c.many && c.k === k); if (g.length && !A[k]) A.note = tidyNote([A.note, `합친 카드: ${k === 'pa' ? '아버지' : '어머니'} 후보 ${[...new Set(g.map(c => c.drop))].join(' · ')} — 맞는 분을 카드에서 이어 주세요`].filter(Boolean).join(' / ')); });
   homes.forEach(hid => { if (hid !== A.hid && !famOf(hid).length) moveVisitsTo(hid, A.hid); });
   return commit();
 }

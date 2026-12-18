@@ -61,7 +61,7 @@ async () => {
     const pl = mergePlan(S0.id, [L0.id]); R.f248 = [pl.parAdd.map(x => x.label + ':' + x.head.name.slice(pre.length)), pl.home === L0.hid]; await mergePeople(S0.id, [L0.id]); reindex(); R.f248b = [see(pre), kin(pre, S0.id)]; void F0; }
   /* 249 — 옛집 어머니 후보가 둘 이상이면 아무도 잇지 않고 모두 알린다 */
   { const pre = '십자', ks = ['새울', '라온', '느리'].map((n, i) => fam(pre, [[n, '세대주', '여', `1981-0${i + 1}-01`], ['별', '아들', '남', '2006-01-01']])[1]);
-    const pl = mergePlan(ks[0].id, [ks[1].id, ks[2].id]); R.f249 = [pl.parAdd.length, pl.parClash.filter(c => c.many).map(c => c.drop.slice(pre.length, pre.length + 2)).sort()]; await mergePeople(ks[0].id, [ks[1].id, ks[2].id]); reindex(); const K = one(pre + '별')[0]; R.f249b = [K.pa, K.ma, (K.note.match(/옛집에서는/g) || []).length]; }
+    const pl = mergePlan(ks[0].id, [ks[1].id, ks[2].id]); R.f249 = [pl.parAdd.length, pl.parClash.filter(c => c.many).map(c => c.drop.slice(pre.length, pre.length + 2)).sort()]; await mergePeople(ks[0].id, [ks[1].id, ks[2].id]); reindex(); const K = one(pre + '별')[0]; R.f249b = [K.pa, K.ma, (K.note.match(/어머니 후보/g) || []).length, ['새울', '라온', '느리'].every(n => K.note.includes(pre + n))]; }
   /* 250 · 251 — 외손자 · 외손녀에게 그 집의 아들을 부모로: 같은 검사, 거절하면 관계도 그대로 */
   { const pre = '십차', [, son, , g1] = fam(pre, [['솔', '세대주', '남', '1953-01-01'], ['이른', '아들', '남', '1981-01-01'], ['봄결', '며느리', '여', '1983-01-01'], ['한별', '외손자', '남', '2010-01-01', { note: '부: 십차이른' }]]);
     const sg = kinSuggest(g1).map(x => x.parent.name.slice(pre.length)); R.f250 = [kinLinkBad(g1, 'pa', son), sg, g1.rel, g1.pa]; }
