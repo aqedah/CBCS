@@ -718,3 +718,7 @@ span.rip{font-weight:700;color:var(--rip);margin-right:.18em;font-style:normal} 
 #r-table tr.rip td,#r-table tr.rip .lk{color:var(--rip)}
 #print tr.rip td{color:#666}
 .fam tr.rip .f{color:var(--rip);-webkit-text-fill-color:var(--rip)}
+/* 고인의 카드는 교적 전체를 회색으로 — 가족사항만 그쪽 색(장년부 초록 · 교육부 주황) 그대로(2026-12-18 교역자). 단추(수정 · 인쇄)는 앱의 것이라 그대로. 색만 바꾸므로 자리 · 크기는 같다 */
+.card.rip{--line:#d3d4d0;--line-soft:#e9eae7;--tint:#e8e9e6;--label:#55584f;--label2:#5d6058;--rule:#bfc1bb;--accent-soft:#eeefec}
+.card.rip .kfam{--line:#cdd7c2;--line-soft:#e5ebdd;--tint:#e2eed3;--label:#3c4a35;--label2:#4a5547;--rule:#b9c4b0;--accent-soft:#e6f1e1}
+body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--label:#5a3a1c;--label2:#5c4a38;--rule:#d8c3ab;--accent-soft:#fcefe1}

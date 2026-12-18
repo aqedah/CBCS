@@ -2676,16 +2676,18 @@ def run(pw):
       const A = mk('고인가상', '세대주', '남', '1940-05-01', { status: '별세', statusDate: '2025-03-02' }), B = mk('고인배우', '배우자', '여', '1945-01-01'); DB.people.push(A, B); reindex();
       S.view = 'card'; render(); openHouse(h.id, A.id); await new Promise(r => setTimeout(r, 80));
       const M = () => [...document.querySelectorAll('#pane-card .card-head, #pane-card .paper, #pane-card .kgrid, #pane-card .fam tr, #pane-card .fam td, #pane-card .kform > *')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }).join('|');
+      const bg = q => getComputedStyle(document.querySelector(q)).backgroundColor, tint = [bg('#pane-card .kform .kl'), bg('#pane-card .kfam .kl'), bg('#pane-card .kmng .kl')];
       const card = document.querySelector('#pane-card .card'), m1 = M(), t = [card.classList.contains('rip'), !!document.querySelector('#card-title span.rip'), document.querySelector('#card-chips').textContent, document.querySelector('#own-age').textContent, getComputedStyle(document.querySelector('.kform [data-b$="|phone"]')).color];
       document.querySelectorAll('.rip').forEach(e => e.classList.remove('rip')); const same = M() === m1;
       openHouse(h.id, B.id); await new Promise(r => setTimeout(r, 80)); const row = document.querySelector('.fam tr[data-mid="' + A.id + '"]'), sumTxt = (document.querySelector('#kinsum') || {}).textContent || '';
       S.q = '고인가'; S.gone = true; renderList(); const li0 = [...document.querySelectorAll('#list-body .li')].find(x => x.textContent.includes('고인가상')), liOk = !!li0 && /\\brip/.test(li0.className) && li0.textContent.includes('✝') && getComputedStyle(li0.querySelector('.ks-rip')).color === 'rgb(118, 122, 115)';
       const pr = cardPrintHTML(h.id, A.id, null, false); A.status = '재적'; reindex(); const pr2 = cardPrintHTML(h.id, A.id, null, false); A.status = '별세'; reindex();
       DB.people = DB.people.filter(q => q.hid !== h.id); DB.houses = DB.houses.filter(x => x !== h); reindex(); S.q = ''; S.gone = false; S.hid = null; render();
-      return { t, same, row: !!row && row.classList.contains('rip'), sum: sumTxt.includes('✝'), li: liOk, pr: pr.includes('✝ 고인가상') && !pr2.includes('✝'), name: A.name };
+      return { t, tint, same, row: !!row && row.classList.contains('rip'), sum: sumTxt.includes('✝'), li: liOk, pr: pr.includes('✝ 고인가상') && !pr2.includes('✝'), name: A.name };
     }""")
     ok('고인: 카드 머리에 ✝ · "✝ 별세 날짜" · 향년 만 n세, 개인정보 칸은 회색', rip['t'][:2] == [True, True] and '✝ 별세 2025-03-02' in rip['t'][2] and rip['t'][3] == '향년 만 84세' and rip['t'][4] == 'rgb(118, 122, 115)', rip)
     ok('고인: 표시를 붙여도 표 · 줄 · 칸의 자리와 크기는 그대로', rip['same'], rip)
+    ok('고인: 교적(카드 · 소속 · 교적 상태)은 회색, 가족사항만 초록 그대로', rip['tint'][0] == 'rgb(232, 233, 230)' and rip['tint'][1] == 'rgb(226, 238, 211)' and rip['tint'][2] == 'rgb(233, 234, 231)', rip['tint'])
     ok('고인: 가족사항 줄 · 이름 아래 가족 요약 · 왼쪽 목록 · 인쇄에도 ✝, 저장하는 이름에는 넣지 않는다', rip['row'] and rip['sum'] and rip['li'] and rip['pr'] and rip['name'] == '고인가상', rip)
 
     section('예전 교적 엑셀: 신앙세대주 · 오기 · 세대주 칸 둘 · 가족관계 칸 · 함께 적힌 가족으로 같은 분 알아보기 (2026-12-18)')
