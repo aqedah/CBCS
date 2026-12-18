@@ -4,7 +4,7 @@ const KEY = 'fake-fs', clone = o => JSON.parse(JSON.stringify(o));
 const F = window.__fake || (window.__fake = { docs: new Map(Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))), ls: new Set(), deny: false, writes: 0, batches: 0, served: new Set() });
 const save = () => localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(F.docs)));
 const user = () => (window.__fakeAuthState || {}).user;
-const ROLES = { 'bible@centralbible.net': { all: true }, 'kid@centralbible.net': { dept: '영유치부' }, 'youth@centralbible.net': { dept: '초등부' }, 'teen@centralbible.net': { dept: '중고등부' }, 'flame@centralbible.net': { dept: '청년부' } };
+const ROLES = { 'bible@centralbible.net': { all: true } };   // 공용 계정은 bible 하나(부서 공용 계정은 없앴다)
 const STAFF = 'member/main/staff/', ASK = 'member/main/ask/';
 const google = () => { const u = user(); return !!u && (u.providerData || []).some(p => p.providerId === 'google.com') && u.emailVerified === true; };
 /* 들어온 사람의 범위 { all, depts, admin } — 구글: 승인 명단(staff/{이메일}), 비밀번호: 예전 공용 계정(staff/_off 가 없을 때만) */

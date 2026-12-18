@@ -17,7 +17,7 @@ export async function signInWithPopup(auth, provider) {
   window.__fakePopup = provider && provider.params;
   const g = window.__fakeGoogle; if (!g) { const e = new Error('closed'); e.code = 'auth/popup-closed-by-user'; throw e; }
   if (g.error) { const e = new Error(g.error); e.code = g.error; throw e; }
-  st.user = { email: g.email, uid: 'g-' + g.email, displayName: g.name || '', emailVerified: true, providerData: [{ providerId: 'google.com' }] }; keep();
+  st.user = { email: g.email, uid: 'g-' + g.email, displayName: g.name || '', photoURL: g.photo || null, emailVerified: true, providerData: [{ providerId: 'google.com' }] }; keep();
 }
 export async function signOut() { st.user = null; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
 export function onAuthStateChanged(auth, cb) { setTimeout(() => cb(st.user), 0); return () => {}; }

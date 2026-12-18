@@ -1,10 +1,10 @@
 'use strict';
 /* ---------- 저장소와 로그인 ----------
    실제: Firebase 로그인 + Firestore.  누가 무엇을 보는지는 서버 규칙(firestore.rules)이 막는다 — 화면에서만 가리는 것이 아니다.
-         로그인: 구글 계정(관리자가 승인한 사람만) · 예전 공용 계정(ID + 비밀번호, 관리자가 "공용 계정 닫기"를 누르기 전까지만)
+         로그인: 구글 계정(관리자가 승인한 사람만) · 공용 계정 bible(ID + 비밀번호, 관리자가 "공용 계정 닫기"를 누르기 전까지)
          member/main                 고르는 목록 · 마지막 백업 날짜
          member/main/staff/{이메일}  승인 명단: 이름 · 전체(all) 또는 맡은 부서들(depts) · 관리자(admin).  관리자만 읽고 고친다(본인은 자기 줄만 읽는다)
-                                      staff/_off 가 있으면 예전 공용 계정은 닫힌 것
+                                      staff/_off 가 있으면 공용 계정은 닫힌 것
          member/main/ask/{이메일}    승인 요청(이름 · 시각).  구글로 처음 들어온 사람이 남기고 관리자가 승인하거나 지운다
          member/main/people/{사람}   사람 한 명(교인기록카드의 칸 + 가정 hid · 순서 ord + 마지막으로 저장한 사람 upBy · 때 upAt).  부서만 보는 사람은 자기 부서(dept) 사람만 읽는다
          member/main/houses/{가정}   주소 · 전화(집) · 주거환경 + 가족 요약 fam[](이름 · 관계 · 휴대폰 · 소속) + 그 집에 있는 소속 depts[].
@@ -15,9 +15,9 @@
 const DEMO = new URLSearchParams(location.search).has('demo') || location.protocol === 'file:';
 const LOGINS = window.CBCS_LOGINS || {};
 const ROOT = 'member';   // 서버에서 교적부가 놓인 자리(member/main/…). firestore.rules의 match /member/… 와 같아야 한다
-/* 지금 들어온 사람: all = 전체(장년 포함), depts = 맡은 부서들(부서만 보는 사람), admin = 사용자를 승인하는 사람, old = 예전 공용 계정 */
+/* 지금 들어온 사람: all = 전체(장년 포함), depts = 맡은 부서들(부서만 보는 사람), admin = 사용자를 승인하는 사람, old = 공용 계정(bible) */
 let ME = { id: 'demo', all: true, dept: '', depts: [], admin: true, label: '체험', name: '체험', email: '', old: false };
-/* 예전 공용 계정: config.js의 CBCS_LOGINS 주소로 가린다 */
+/* 공용 계정: config.js의 CBCS_LOGINS 주소로 가린다 */
 const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) { const all = !!r.all, d = all ? '' : r.dept || ''; return { id, all, dept: d, depts: d ? [d] : [], admin: all, label: all ? '전체' : d || id, name: '공용 계정 ' + id, email: e, old: true }; } } return null; };
 /* 구글 계정: 승인 명단의 한 줄 → 볼 수 있는 범위.  전체도 부서도 없으면 null(승인은 되었지만 범위가 비었다) */
 const staffRole = (email, d) => {
@@ -89,7 +89,7 @@ const FireStore = {
     if (this.auth.authStateReady) await this.auth.authStateReady(); else await new Promise(ok => { const off = b.onAuthStateChanged(this.auth, () => { off(); ok(); }); });
   },
   user() { return (this.auth && this.auth.currentUser) || null; },
-  /* 구글로 들어왔는가(아니면 예전 공용 계정) */
+  /* 구글로 들어왔는가(아니면 공용 계정) */
   isGoogle() { const u = this.user(); return !!u && (u.providerData || []).some(x => x && x.providerId === 'google.com'); },
   /* 지금 들어온 사람의 범위. 구글: 서버의 승인 명단에서 자기 줄을 읽는다 — 없으면 null(승인 전), 있지만 범위가 비었으면 { none: true } */
   async role() {
@@ -298,13 +298,25 @@ function showApp() {
   $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all;   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
-  PHOTO.clear(); topInfo(); render(); adminWatch();
+  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe();
 }
 /* 관리자: 승인 명단 · 요청을 듣는다. 기다리는 분이 있으면 설정 탭에 점을 찍는다 */
 function adminWatch() {
   if (!ME.admin) { if (Store.stopAdmin) Store.stopAdmin(); return markSetTab(); }
   Store.watchAdmin(() => { markSetTab(); if (S.view === 'set' && $('#p-staff') && !(document.activeElement && document.activeElement.matches('#p-staff input'))) drawStaff(); });   // 고르거나 적는 중이면 그대로 둔다(단추를 누른 뒤에는 다시 그린다)
 }
+/* 오른쪽 위 프로필: 구글로 들어온 분(과 체험판)만. 사진은 구글 계정의 것, 없거나 못 읽으면 이름 첫 글자 */
+const avatarHTML = cls => (ME.photo ? `<img class="me-av${cls ? ' ' + cls : ''}" src="${esc(ME.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="me-av${cls ? ' ' + cls : ''}" aria-hidden="true">${esc([...String(ME.name || ME.email || '?')][0])}</span>`);
+function drawMe() {
+  const b = $('#me'), pop = $('#me-pop'), on = !!ME.name && (DEMO || !ME.old);
+  b.hidden = !on; pop.hidden = true; b.setAttribute('aria-expanded', 'false'); b.parentNode.classList.toggle('has-me', on);   // 좁은 화면에서는 범위 꼬리표 대신 프로필(범위는 프로필 안에)
+  if (!on) { b.innerHTML = ''; pop.innerHTML = ''; b.removeAttribute('title'); return; }
+  b.innerHTML = `${avatarHTML()}<span class="me-nm">${esc(ME.name)}</span>`; b.title = [ME.name, ME.email].filter(Boolean).join(' · '); b.setAttribute('aria-label', '내 계정 — ' + ME.name);
+  pop.innerHTML = `<div class="me-head">${avatarHTML('lg')}<div><b>${esc(ME.name)}</b>${ME.email ? `<span>${esc(ME.email)}</span>` : ''}</div></div>
+    <dl><dt>볼 수 있는 범위</dt><dd>${esc(ME.all ? '전체(장년부까지)' + (ME.admin ? ' · 관리자' : '') : ME.depts.join(' · '))}</dd></dl><p class="hint">${DEMO ? '체험판입니다.' : '구글 계정으로 로그인했습니다.'}</p>`;
+  $$('#me img.me-av, #me-pop img.me-av').forEach(i => i.addEventListener('error', () => { ME.photo = ''; drawMe(); }, { once: true }));   // 사진을 못 읽으면 첫 글자로
+}
+function closeMe() { if ($('#me-pop').hidden) return; $('#me-pop').hidden = true; $('#me').setAttribute('aria-expanded', 'false'); }
 function markSetTab() { const t = $('.tab[data-view="set"]'); if (t) t.classList.toggle('dot', !!ME.admin && ADM.on && ADM.ask.size > 0); }
 /* 구글로 들어온 분: 내 승인 줄을 지켜본다. 지워지면 로그아웃, 범위가 바뀌면 다시 불러온다 */
 function watchRole() {
@@ -313,7 +325,7 @@ function watchRole() {
     if (d === undefined) return;   // 못 읽음(인터넷 등): 그대로 둔다
     const r = d ? staffRole(ME.email, d) : null;
     if (!r) { FireStore.stopMe(); return logout('승인이 지워져 로그아웃했습니다. 다시 쓰려면 관리자의 승인을 받아야 합니다.'); }
-    if (key(r) === key(ME)) { if (r.name !== ME.name) ME.name = r.name; return; }
+    if (key(r) === key(ME)) { if (r.name !== ME.name) { ME.name = r.name; drawMe(); } return; }
     if (S.editing && S.dirty) return toast('볼 수 있는 범위가 바뀌었습니다. 저장한 뒤 새로고침해 주세요.', 'bad', 8000);
     toast('볼 수 있는 범위가 바뀌어 다시 불러옵니다.'); FireStore.stopMe(); enter();
   });
@@ -328,6 +340,7 @@ async function enter() {
   }
   if (!r) { if (FireStore.isGoogle()) return waitApproval(); await FireStore.logout(); return showLogin('교적부 계정이 아닙니다.'); }
   if (r.none) return waitApproval('승인은 되었지만 볼 수 있는 범위(전체 · 부서)가 비어 있습니다. 관리자에게 알려 주세요.');
+  if (!r.old) { const u = FireStore.user(), ph = (u && u.photoURL) || ''; r.photo = /^https:\/\//.test(ph) ? ph : ''; }   // 프로필 사진(구글 계정의 것)
   ME = r; showLogin('자료를 불러오는 중…', true);
   try { await FireStore.start(); if (FireStore.old) await commit(); showApp(); idleWatch(); if (!ME.old) watchRole(); }   // 첫 판의 짜임으로 저장된 것이 있으면 새 짜임으로 다시 저장해 둔다
   catch (e) {
@@ -337,7 +350,7 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 한 시간 동안 아무것도 누르지 않으면 로그아웃한다(적던 것이 있으면 기다린다) */
 let idleT = 0;
 function idleWatch() {
@@ -361,6 +374,9 @@ async function boot() {
     S.editing = false; S.draft = null; S.dirty = false; DB = makeDemo(); reindex(); await commit(); LocalStore.admReset(); showApp(); toast('체험 자료를 처음으로 되돌렸습니다.');
   };
   if (INAPP) { const box = $('#login-inapp'); box.innerHTML = inappBox(); box.hidden = false; $('#login-copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); toast('주소를 복사했습니다. 크롬이나 사파리 주소 칸에 붙여 넣어 주세요.'); } catch (e) { toast('복사하지 못했습니다. 주소 칸을 길게 눌러 복사해 주세요.', 'bad'); } }; }
+  $('#me').onclick = () => { const p = $('#me-pop'); p.hidden = !p.hidden; $('#me').setAttribute('aria-expanded', String(!p.hidden)); };
+  document.addEventListener('click', e => { if (!e.target.closest('#me, #me-pop')) closeMe(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMe(); });
   $('#login-google').onclick = async () => {
     if (INAPP) return showLogin('앱 안의 브라우저에서는 구글 로그인이 되지 않습니다. 위의 안내대로 크롬이나 사파리로 열어 주세요.');
     showLogin('구글 로그인 창에서 계정을 골라 주세요…', true);

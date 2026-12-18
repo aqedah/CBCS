@@ -8,27 +8,18 @@ service cloud.firestore {
     // 1) 구글 계정: 관리자가 승인한 사람만. 승인 명단은 서버의 member/main/staff/{이메일}에 있다(공개 저장소에는 이메일을 적지 않는다).
     //      { name, all: 전체(장년 포함)이면 true, depts: 맡은 부서들(교육부 부서 이름 — 교적부의 "소속" 이름과 글자까지 같다), admin: 승인하는 사람이면 true }
     //    승인을 지우면 그 사람의 다음 요청부터 서버가 거절한다.
-    // 2) 예전 공용 계정(ID + 비밀번호): 관리자가 앱의 설정에서 "공용 계정 닫기"를 누르면(member/main/staff/_off) 더는 들어오지 못한다.
+    // 2) 공용 계정 bible(ID + 비밀번호) 하나: 전체를 보고 사용자 승인도 한다. 관리자가 앱의 설정에서 "공용 계정 닫기"를 누르면(member/main/staff/_off) 더는 들어오지 못한다.
+    //    부서 공용 계정(kid · youth · teen · flame)은 없앴다(2026-12-18). 그 주소로 비밀번호 계정을 새로 만들어도 아무것도 읽지 못한다.
     function google() { return via() == 'google.com' && request.auth.token.email_verified == true && email() != ''; }
     function staffAt(id) { return /databases/$(database)/documents/member/main/staff/$(id); }
     function staff() { return google() && exists(staffAt(email())); }
     function me() { return get(staffAt(email())).data; }
-    function old() { return via() == 'password' && !exists(staffAt('_off')); }
-    function oldDept() {
-      return email() == 'kid@centralbible.net'   ? '영유치부'
-           : email() == 'youth@centralbible.net' ? '초등부'
-           : email() == 'teen@centralbible.net'  ? '중고등부'
-           : email() == 'flame@centralbible.net' ? '청년부'
-           : '';
-    }
-    function gAll() { return (staff() && me().get('all', false) == true) || (old() && email() == 'bible@centralbible.net'); }
-    // 승인하는 사람: 전체를 보는 사람 가운데 admin인 사람(공용 계정을 닫기 전까지는 bible 계정도 — 처음 관리자를 승인하려고)
-    function gAdmin() { return (staff() && me().get('all', false) == true && me().get('admin', false) == true) || (old() && email() == 'bible@centralbible.net'); }
+    function bible() { return via() == 'password' && email() == 'bible@centralbible.net' && !exists(staffAt('_off')); }
+    function gAll() { return (staff() && me().get('all', false) == true) || bible(); }
+    // 승인하는 사람: 전체를 보는 사람 가운데 admin인 사람, 그리고 공용 계정 bible(닫기 전까지)
+    function gAdmin() { return (staff() && me().get('all', false) == true && me().get('admin', false) == true) || bible(); }
     // 부서만 보는 사람의 부서들(전체를 보는 사람과 들어올 수 없는 사람은 빈 목록)
-    function gDepts() {
-      return staff() ? (me().get('all', false) == true ? [] : me().get('depts', []))
-           : (old() && oldDept() != '') ? [oldDept()] : [];
-    }
+    function gDepts() { return staff() && me().get('all', false) != true ? me().get('depts', []) : []; }
     function inD(d) { return gDepts().size() > 0 && d in gDepts(); }
     // 가정의 소속 목록(depts)에 내 부서가 하나라도 있는가 — 부서마다 따로 묻는 목록 요청(array-contains)도 서버가 확인할 수 있게 하나씩 적는다
     function hasD(ds) {

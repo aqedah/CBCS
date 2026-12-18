@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- 보안 헤더(CSP): 허락한 곳의 스크립트만 실행한다 — 자료에 HTML·스크립트가 섞여 들어와도 실행되지 않게 하는 이중 잠금 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://www.gstatic.com https://script.google.com https://script.googleusercontent.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://www.gstatic.com https://script.google.com https://script.googleusercontent.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612271000">
+<link rel="stylesheet" href="style.css?v=202612281000">
 <style id="page-style"></style>
 </head>
 <body>
@@ -35,7 +35,6 @@
         <input type="text" id="login-id" name="username" placeholder="ID" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="ID" disabled>
         <input type="password" id="login-pw" name="password" placeholder="비밀번호" autocomplete="current-password" aria-label="비밀번호" disabled>
         <button class="btn wide" id="login-go" disabled>들어가기</button>
-        <p class="hint">구글 계정으로 옮기는 동안만 씁니다. 관리자가 닫으면 들어올 수 없습니다.</p>
       </form>
     </details>
     <a href="?demo=1">가상 자료로 체험해 보기</a>
@@ -52,7 +51,7 @@
       <button class="tab" data-view="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.3l2 2.2h8.7A1.5 1.5 0 0 1 21 9.7v8.1a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.8z"/><path d="M3 11.5h18"/></svg>자료</button>
       <button class="tab" data-view="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>설정</button>
     </nav>
-    <div class="top-right"><span id="top-info"></span><span class="who-tag" id="who" hidden></span><button class="btn sm" id="logout">로그아웃</button></div>
+    <div class="top-right"><span id="top-info"></span><span class="who-tag" id="who" hidden></span><button type="button" class="me-chip" id="me" hidden aria-haspopup="true" aria-expanded="false"></button><button class="btn sm" id="logout">로그아웃</button><div class="me-pop" id="me-pop" hidden></div></div>
   </header>
   <div class="demo-bar" id="demo-bar" hidden><span><b>체험판</b>입니다. 이름 · 주소 · 전화는 모두 가상이고, 고친 것은 이 브라우저에만 남습니다.</span><button class="btn sm" id="demo-reset">처음으로 되돌리기</button><a href="./">로그인 화면으로</a></div>
   <main id="main"></main>
@@ -61,17 +60,17 @@
 <div id="modal" hidden></div>
 <div id="print"></div>
 <input type="file" id="photo-file" accept="image/*" hidden>
-<script src="config.js?v=202612271000"></script>
-<script src="js/core.js?v=202612271000"></script>
-<script src="js/store.js?v=202612271000"></script>
-<script src="js/card.js?v=202612271000"></script>
-<script src="js/photo.js?v=202612271000"></script>
-<script src="js/cal.js?v=202612271000"></script>
-<script src="js/hwp.js?v=202612271000"></script>
-<script src="js/roster.js?v=202612271000"></script>
-<script src="js/data.js?v=202612271000"></script>
-<script src="js/staff.js?v=202612271000"></script>
-<script src="js/demo.js?v=202612271000"></script>
-<script src="js/main.js?v=202612271000"></script>
+<script src="config.js?v=202612281000"></script>
+<script src="js/core.js?v=202612281000"></script>
+<script src="js/store.js?v=202612281000"></script>
+<script src="js/card.js?v=202612281000"></script>
+<script src="js/photo.js?v=202612281000"></script>
+<script src="js/cal.js?v=202612281000"></script>
+<script src="js/hwp.js?v=202612281000"></script>
+<script src="js/roster.js?v=202612281000"></script>
+<script src="js/data.js?v=202612281000"></script>
+<script src="js/staff.js?v=202612281000"></script>
+<script src="js/demo.js?v=202612281000"></script>
+<script src="js/main.js?v=202612281000"></script>
 </body>
 </html>

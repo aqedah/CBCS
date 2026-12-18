@@ -888,7 +888,8 @@ def run(pw):
     page.click('.tab[data-view="set"]')
     ok('설정 화면: 월간 계획 · 고르는 목록 · 사용자 승인(전체를 보는 분에게만 보이는 탭)', page.inner_text('.page-head h1') == '설정' and page.locator('.panel h2').all_inner_texts() == ['월간 계획 (구글 캘린더)', '고르는 목록', '사용자 승인'], page.locator('.panel h2').all_inner_texts())
     st = page.inner_text('#p-staff')
-    ok('체험판의 사용자 승인: 가상 사람(example.com)만 · 기다리는 분 · 승인된 분 · 공용 계정 안내', '승인을 기다리는 분 1' in st and '새로 온 가상 전도사' in st and '가상 교육전도사' in st and '초등부 · 중고등부' in st and '공용 계정 닫기' in st and 'bible · kid · youth · teen · flame' in st and '@centralbible.net' not in st, st[:300])
+    ok('체험판의 사용자 승인: 가상 사람(example.com)만 · 기다리는 분 · 승인된 분 · 공용 계정 안내', '승인을 기다리는 분 1' in st and '새로 온 가상 전도사' in st and '가상 교육전도사' in st and '초등부 · 중고등부' in st and '공용 계정 닫기' in st and '공용 계정(bible)' in st and 'kid' not in st and '@centralbible.net' not in st, st[:300])
+    ok('체험판에서도 오른쪽 위 프로필을 미리 볼 수 있다(이름 첫 글자)', page.is_visible('#me') and page.inner_text('#me .me-av') == '체' and page.inner_text('#me .me-nm') == '체험하는 나', page.inner_text('#me'))
     ok('기다리는 분이 있으면 설정 탭에 점이 찍힌다 · 내 줄에는 바꾸기 · 지우기가 없다', ev("document.querySelector('.tab[data-view=\"set\"]').classList.contains('dot')") and ev("[...document.querySelectorAll('#p-staff .srow')].filter(r => r.textContent.includes('나demo@example.com')).every(r => !r.querySelector('[data-act]'))"))
     page.click('#p-staff [data-act="u-ok"]')
     ok('범위를 고르지 않고 승인하면 막는다', toast('전체나 부서를 하나 이상') and ev("LocalStore.adm().ask['new.e@example.com'] !== undefined"))
@@ -2613,8 +2614,18 @@ def run(pw):
     get = lambda path: ev("p => __fake.get(p)", path)
     pid_of = lambda name: ev("n => (DB.people.find(p => p.name === n) || {}).id", name)
 
+    # 부서만 보는 분은 구글 계정으로 승인한다(부서 공용 계정은 없앴다): 가짜 서버의 승인 명단에 한 줄을 두고 구글 단추로 들어간다
+    DEPT_STAFF = {'youth': ('edu.youth@example.com', '가상 초등부 전도사', ['초등부']), 'teen': ('edu.teen@example.com', '가상 중고등부 전도사', ['중고등부'])}
+
     def login(uid, pw='correct-horse', keep=False):
         page.wait_for_selector('#login-google:not([disabled])')
+        if uid in DEPT_STAFF:
+            em, nm, ds = DEPT_STAFF[uid]
+            page.evaluate("([em, nm, ds]) => { __fake.remoteSet('member/main/staff/' + em, {name: nm, all: false, depts: ds, admin: false}); window.__fakeGoogle = {email: em, name: nm}; }", [em, nm, ds])
+            if keep:
+                page.check('#login-keep')
+            page.click('#login-google')
+            return
         page.evaluate("document.querySelector('#login-old').open = true")
         page.wait_for_selector('#login-pw:not([disabled])')
         page.fill('#login-id', uid)
@@ -2914,6 +2925,18 @@ def run(pw):
 
     section('구글 계정 · 승인: 승인된 분만 · 여러 부서 · 승인을 지우면 나간다 · 공용 계정 닫기')
     page.wait_for_selector('#login-google:not([disabled])')
+    ev("() => { __fake.remoteDel('member/main/staff/edu.youth@example.com'); __fake.remoteDel('member/main/staff/edu.teen@example.com'); }")
+    page.evaluate("document.querySelector('#login-old').open = true")
+    page.fill('#login-id', 'teen')
+    page.fill('#login-pw', 'correct-horse')
+    page.click('#login-go')
+    page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('없는 ID')")
+    ok('부서 공용 계정(teen 등)은 없앴다 — 로그인 화면에서 "없는 ID"', not ev('__fakeAuthState.user'))
+    att = ev('''async () => { await FireStore.f.signInWithEmailAndPassword(FireStore.auth, 'teen@centralbible.net', 'correct-horse');
+        const f = FireStore.f; let r; try { await f.getDocs(f.query(FireStore.col('people'), f.where('dept', '==', '중고등부'))); r = 'ok'; } catch (e) { r = e.code; } await FireStore.logout(); return r; }''')
+    ok('그 주소로 비밀번호 계정을 만들어 직접 달라고 해도 서버가 거절한다', att == 'permission-denied', att)
+    page.reload()
+    page.wait_for_selector('#login-google:not([disabled])')
     ev("window.__fakeGoogle = null")
     page.click('#login-google')
     page.wait_for_selector('#login-google:not([disabled])')
@@ -2923,7 +2946,8 @@ def run(pw):
     page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('만들기(가입)')")
     ok('Firebase에서 가입이 꺼져 있으면 무엇을 켜야 하는지 알려 준다', 'Authentication' in page.inner_text('#login-msg') and not ev('__fakeAuthState.user'))
     ev('__fake.served.clear()')
-    ev("window.__fakeGoogle = {email: 'edu.two@example.com', name: '가상 두부서'}")
+    ctx.route('https://lh3.googleusercontent.com/**', lambda r: r.fulfill(body=__import__('base64').b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='), content_type='image/png'))
+    ev("window.__fakeGoogle = {email: 'edu.two@example.com', name: '가상 두부서', photo: 'https://lh3.googleusercontent.com/a/fake-photo'}")
     page.click('#login-google')
     page.wait_for_selector('#login-wait:not([hidden])')
     page.wait_for_function("() => !!__fake.get('member/main/ask/edu.two@example.com')")
@@ -2945,6 +2969,22 @@ def run(pw):
     served = ev("[...__fake.served]")
     sp = [get(x)['dept'] for x in served if x.startswith(P) and get(x)]
     ok('관리자가 승인하면 기다리던 화면이 저절로 넘어가고, 맡은 두 부서 사람만 내려온다', sorted(set(sp)) == ['중고등부', '초등부'] and page.inner_text('#who') == '중고등부 · 초등부' and not [x for x in served if x.startswith(V)] and sorted(ev("__fake.asked.slice(-4)")) == ['houses:중고등부', 'houses:초등부', 'people:중고등부', 'people:초등부'], (sorted(set(sp)), page.inner_text('#who'), ev("__fake.asked.slice(-4)")))
+    page.wait_for_function("() => { const i = document.querySelector('#me img.me-av'); return i && i.complete && i.naturalWidth > 0; }")
+    ok('구글로 들어오면 오른쪽 위 로그아웃 옆에 프로필(구글 사진 · 이름)', page.is_visible('#me') and ev("document.querySelector('#logout').previousElementSibling.id") == 'me' and page.inner_text('#me') == '가상 두부서' and 'googleusercontent' in page.get_attribute('#me img.me-av', 'src') and page.is_hidden('#me-pop'))
+    page.click('#me')
+    pop = page.inner_text('#me-pop')
+    ok('프로필을 누르면 이름 · 이메일 · 볼 수 있는 범위가 보인다', page.is_visible('#me-pop') and 'edu.two@example.com' in pop and '중고등부 · 초등부' in pop and '구글 계정으로 로그인했습니다' in pop and page.get_attribute('#me', 'aria-expanded') == 'true', pop)
+    page.click('#top-info')
+    ok('다른 곳을 누르면 닫힌다', page.is_hidden('#me-pop'))
+    page.click('#me')
+    page.keyboard.press('Escape')
+    ok('Esc로도 닫힌다', page.is_hidden('#me-pop') and page.get_attribute('#me', 'aria-expanded') == 'false')
+    for wd in (390, 320):
+        page.set_viewport_size({'width': wd, 'height': 800})
+        page.wait_for_timeout(80)
+        ok(f'휴대폰 너비({wd})에서도 위쪽 줄이 넘치지 않고 로그아웃이 보인다(범위 꼬리표 대신 프로필 사진만)', ev("(t => t.scrollWidth <= t.clientWidth)(document.querySelector('.top'))") and page.is_visible('#logout') and page.is_hidden('#who') and page.is_visible('#me .me-av') and page.is_hidden('#me .me-nm'))
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    page.wait_for_timeout(80)
     ok('두 부서를 맡으면 목록 위에 그 두 부서 단추가 있고, 설정 · 자료 메뉴는 없다', page.locator('#f-sub button').all_inner_texts() == ['전체', '중고등부', '초등부'] and not page.is_visible('.tab[data-view="set"]') and not page.is_visible('.tab[data-view="data"]') and page.is_hidden('#side'), page.locator('#f-sub button').all_inner_texts())
     page.click('#f-sub button[data-d="초등부"]')
     ok('부서 단추로 한 부서만 본다', '부서중등' not in page.inner_text('#list-body') and '초등새친구' in page.inner_text('#list-body'), page.inner_text('#list-body')[:200])
@@ -2967,7 +3007,7 @@ def run(pw):
     ok('관리자가 범위를 줄이면 저절로 다시 불러와 그 부서만 보인다', page.locator('#f-sub button').count() == 0)
     ev("() => __fake.remoteDel('member/main/staff/edu.two@example.com')")
     page.wait_for_selector('#login:not([hidden])')
-    ok('관리자가 승인을 지우면 열어 둔 화면도 로그아웃되고 자료가 사라진다', '승인이 지워져' in page.inner_text('#login-msg') and page.inner_html('#main') == '' and ev('DB.people.length === 0 && !__fakeAuthState.user'))
+    ok('관리자가 승인을 지우면 열어 둔 화면도 로그아웃되고 자료가 사라진다(프로필도)', '승인이 지워져' in page.inner_text('#login-msg') and page.inner_html('#main') == '' and ev('DB.people.length === 0 && !__fakeAuthState.user') and page.is_hidden('#me') and ev("document.querySelector('#me').innerHTML") == '')
     ev("window.__fakeGoogle = {email: 'edu.two@example.com', name: '가상 두부서'}")
     page.click('#login-google')
     page.wait_for_selector('#login-wait:not([hidden])')
@@ -2983,6 +3023,7 @@ def run(pw):
     page.click('.tab[data-view="set"]')
     page.wait_for_selector('#p-staff .srow')
     st = page.inner_text('#p-staff')
+    ok('사진이 없는 구글 계정은 이름 첫 글자로 보인다 · 범위는 "전체(장년부까지) · 관리자"', page.inner_text('#me .me-av') == '가' and page.locator('#me img').count() == 0 and ev("document.querySelector('#me-pop').textContent.includes('전체(장년부까지) · 관리자')"))
     ok('구글 관리자: 설정에서 승인 명단을 보고, 내 줄에는 바꾸기 · 지우기가 없다 · 관리자가 한 분뿐이면 알린다', page.inner_text('#who') == '전체' and 'boss@example.com' in st and '한 분뿐' in st and page.locator('#p-staff [data-act="u-del"]').count() == 0 and page.locator('#p-staff [data-act="u-close"]').is_enabled(), st[:300])
     ev("() => __fake.remoteSet('member/main/ask/new.f@example.com', {name: '새 가상 전도사', at: '2026-12-18T01:00:00.000Z'})")
     page.wait_for_selector('#p-staff .srow.ask')
@@ -3006,6 +3047,7 @@ def run(pw):
     login('bible', keep=True)
     page.wait_for_selector('#app:not([hidden])')
     ok('"이 컴퓨터에서 로그인 유지"를 고르면 창을 닫아도 남는다', ev("!!localStorage.getItem('fake-auth')"))
+    ok('공용 계정(bible)에는 프로필이 없다(구글로 들어온 분만)', page.is_hidden('#me') and page.is_visible('#who'))
     ok('전체 계정은 부서 계정이 고친 것까지 모두 본다', top_all() == '재적 663명 · 658가정' and ev("DB.people.find(p => p.name === '부서초등').phone") == '010-0000-1212' and ev("(IDX.vis.get('%s') || []).length" % fam_hid) == 1 and ev('DB.shadows.length') == 0, page.inner_text('#top-info'))
     ev("id => openHouse(id)", fam_hid)
     page.wait_for_selector('.card.ro')

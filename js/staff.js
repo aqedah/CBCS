@@ -46,7 +46,7 @@ function staffHTML() {
       <div class="snew"><input type="email" id="u-new-em" placeholder="구글 계정 이메일" autocomplete="off" spellcheck="false" aria-label="구글 계정 이메일"><input type="text" id="u-new-name" placeholder="이름(예: 홍길동 전도사)" autocomplete="off" aria-label="이름">
       ${scopeHTML('@new', {})}<div class="row"><button class="btn" data-act="u-add">승인</button></div></div></details>
     <h3>공용 계정</h3>${ADM.off ? `<p>닫혔습니다${ADM.off.at ? ` (${esc(whenText(ADM.off.at))}${ADM.off.by ? ' · ' + esc(ADM.off.by) : ''})` : ''}. ${esc(oldIds())} 계정으로는 들어올 수 없습니다.</p>`
-      : `<p>예전 공용 계정(${esc(oldIds())})이 아직 열려 있습니다. 모두 구글 계정으로 옮긴 뒤 닫습니다.</p>${ME.old ? '<p class="hint">지금 공용 계정으로 들어와 있어서 여기서는 닫지 않습니다. 구글 계정 관리자로 들어와 닫아 주세요.</p>'
+      : `<p>공용 계정(${esc(oldIds())})이 열려 있습니다. 전체를 보고 승인도 할 수 있으니 비밀번호는 관리자만 아는 것이 좋습니다.</p>${ME.old ? '<p class="hint">지금 공용 계정으로 들어와 있어서 여기서는 닫지 않습니다. 닫으려면 구글 계정 관리자로 들어와 주세요.</p>'
         : `<div class="row"><button class="btn danger" data-act="u-close"${na ? '' : ' disabled'}>공용 계정 닫기</button></div>`}`}`;
 }
 function drawStaff() { const el = $('#p-staff'); if (el) el.innerHTML = staffHTML(); }
@@ -94,8 +94,8 @@ Object.assign(ACT, {
     if (ME.old || ADM.off) return drawStaff();
     if (!gAdmins()) return toast('구글 계정 관리자를 먼저 승인해 주세요.', 'bad');
     if (!(await confirmBox('공용 계정을 닫을까요?', `<p>닫으면 <b>${esc(oldIds())}</b> 계정으로는 더 들어올 수 없습니다. 지금 공용 계정으로 열어 둔 화면도 다음 요청부터 막힙니다.</p>
-      <p>모두 구글 계정으로 옮겼는지 먼저 확인하세요. 되돌리는 단추는 없습니다.</p>
-      <p class="hint">닫은 뒤 Firebase 콘솔에서 이 계정들을 지우고, Authentication → 로그인 방법에서 "이메일/비밀번호"를 끄세요.</p>`, '공용 계정 닫기', true))) return;
+      <p>구글 계정 관리자로 들어올 수 있는지 먼저 확인하세요. 되돌리는 단추는 없습니다.</p>
+      <p class="hint">닫은 뒤 Firebase 콘솔에서 이 계정을 지우고, Authentication → 로그인 방법에서 "이메일/비밀번호"를 끄세요.</p>`, '공용 계정 닫기', true))) return;
     await staffWrite(() => Store.closeOld(ME.name || ''), '공용 계정을 닫았습니다.');
   },
 });

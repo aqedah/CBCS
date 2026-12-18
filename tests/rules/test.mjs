@@ -29,17 +29,20 @@ const pw = (email) => env.authenticatedContext('p-' + email, { email, email_veri
 const people = (db, d) => getDocs(query(collection(db, R + 'people'), where('dept', '==', d)));
 const houses = (db, d) => getDocs(query(collection(db, R + 'houses'), where('depts', 'array-contains', d)));
 
-// 예전 공용 계정(닫기 전)
+// 공용 계정 bible(닫기 전). 부서 공용 계정(kid · teen …)은 없앴다 — 그 주소로 비밀번호 계정을 새로 만들어도 아무것도 못 읽어야 한다
 const bible = pw('bible@centralbible.net'), kid = pw('kid@centralbible.net'), teen = pw('teen@centralbible.net');
 await t('bible 사람 전체', getDocs(collection(bible, R + 'people')), true);
 await t('bible 심방', getDoc(doc(bible, R + 'visits/h1')), true);
 await t('bible 승인 명단', getDocs(collection(bible, R + 'staff')), true);
 await t('bible 승인 명단 쓰기', setDoc(doc(bible, R + 'staff/new@example.com'), { name: '새', all: true }), true);
-await t('teen 자기 부서 사람', people(teen, '중고등부'), true);
-await t('teen 다른 부서', people(teen, '초등부'), false);
-await t('teen 전체 사람', getDocs(collection(teen, R + 'people')), false);
-await t('teen 자기 부서 집', houses(teen, '중고등부'), true);
-await t('teen 승인 명단', getDocs(collection(teen, R + 'staff')), false);
+await t('없앤 teen 주소: 중고등부 사람', people(teen, '중고등부'), false);
+await t('없앤 teen 주소: 다른 부서', people(teen, '초등부'), false);
+await t('없앤 teen 주소: 전체 사람', getDocs(collection(teen, R + 'people')), false);
+await t('없앤 teen 주소: 중고등부 집', houses(teen, '중고등부'), false);
+await t('없앤 kid 주소: 영유치부 집', houses(kid, '영유치부'), false);
+await t('없앤 kid 주소: 고르는 목록', getDoc(doc(kid, 'member/main')), false);
+await t('없앤 teen 주소: 승인 명단', getDocs(collection(teen, R + 'staff')), false);
+await t('bible 주소인데 구글 계정(같은 주소의 구글)', getDocs(collection(g('bible@centralbible.net'), R + 'people')), false);
 await t('비밀번호로 만든 다른 주소', getDoc(doc(pw('stranger@centralbible.net'), R + 'people/p1')), false);
 // 구글: 승인 안 됨
 const nobody = g('nobody@example.com');
@@ -106,8 +109,7 @@ await t('관리자 공용 계정 닫기', setDoc(doc(boss, R + 'staff/_off'), { 
 await t('닫은 뒤 bible', getDocs(collection(bible, R + 'people')), false);
 await t('닫은 뒤 bible 목록', getDoc(doc(bible, 'member/main')), false);
 await t('닫은 뒤 bible 승인 명단', getDocs(collection(bible, R + 'staff')), false);
-await t('닫은 뒤 teen', people(teen, '중고등부'), false);
-await t('닫은 뒤 kid 집', houses(kid, '영유치부'), false);
+await t('닫은 뒤 bible 심방', getDoc(doc(bible, R + 'visits/h1')), false);
 await t('닫은 뒤 구글 관리자', getDocs(collection(boss, R + 'people')), true);
 await t('닫은 뒤 두부서', people(two, '초등부'), true);
 console.log(`rules: ${pass} passed, ${fail} failed`);
