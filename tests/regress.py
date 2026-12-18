@@ -2765,10 +2765,21 @@ def run(pw):
     ok('15차 403 · 407 · 422 · 410: 차례를 바꿔도 고른 2명만 · 추린 대로 제목("장년부 장로") · 인쇄 첫 칸은 순번 · 체크 칸 이름', u15['keep'] == 2 and u15['title'] == '장년부 장로 — 고른 2명' and u15['head'] and u15['label'], u15)
     ok('15차 387 · 381: "주영훈B"는 한 분 남은 주영훈을 열지 않고 알린다 · 이름 찾기는 띄어쓰기와 상관없이', u15['guideB'] == '주영훈B(으)로 확인된 카드가 없습니다.' and u15['space'], u15)
     ok('호칭이 붙은 이름: 뗀 이름이 있으면 그 이름으로(직분은 직분 칸으로), 없으면 그대로 두고 알린다 · 같은 이름으로 모아 보인다', u15['title2'] == ['주영훈', '집사', '낯선이름자매', True] and u15['nameKey'], u15)
-    soc = ev("""(() => { const t = (sex, birth, wed) => { const h = newHouse({}); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, sex, birth, rel: '세대주', dept: '장년부', status: '재적', name: '전가' + DB.people.length }); DB.people.push(p); if (wed) DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, sex: '남', rel: '배우자', name: '전배' + DB.people.length })); reindex(); const r = socByAge(p, 2027); DB.people = DB.people.filter(q => q.hid !== h.id); DB.houses = DB.houses.filter(x => x !== h); reindex(); return (r.name || '-') + (r.unwed ? '?' : ''); };
-      return [t('남', '1956-03-01'), t('남', '1957-03-01'), t('남', '1968-03-01'), t('남', '1981-03-01'), t('남', '1982-03-01'), t('남', '1998-03-01'), t('남', '1999-03-01'), t('여', '1951-03-01'), t('여', '1952-03-01'), t('여', '1957-03-01'), t('여', '1963-03-01'), t('여', '1969-03-01'), t('여', '1975-03-01'), t('여', '1980-03-01'), t('여', '1981-03-01', true), t('여', '1981-03-01')]; })()""")
-    ok('전도회(2027년 표, 연나이): 바울 71~ · 스데반 60~70 · 샬롬 46~59(1981년생은 46세 — 표의 오기를 바로잡음) · 디모데 1998~1982년생 · 마리아 76~ · 요게벳 · 사라 · 드보라 · 한나 · 에스더 · 루디아 46세까지 기혼(미혼으로 보이면 묻는다)', soc == ['바울', '스데반', '샬롬', '샬롬', '디모데', '디모데', '-', '마리아', '요게벳', '사라', '드보라', '한나', '에스더', '에스더', '루디아', '루디아?'], soc)
+    soc = ev("""(() => { const t = (sex, birth, wed) => { const h = newHouse({}); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, sex, birth, rel: '세대주', dept: '장년부', status: '재적', name: '전가' + DB.people.length }); DB.people.push(p); if (wed) DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, sex: '남', rel: '배우자', name: '전배' + DB.people.length })); reindex(); const r = socByAge(p, 2027); DB.people = DB.people.filter(q => q.hid !== h.id); DB.houses = DB.houses.filter(x => x !== h); reindex(); return (r.name || '-') + (r.unwed ? '?' : '') + (r.office && !r.unwed ? '+' + r.office : ''); };
+      return [t('남', '1956-03-01'), t('남', '1957-03-01'), t('남', '1968-03-01'), t('남', '1981-03-01'), t('남', '1982-03-01'), t('남', '1991-03-01'), t('남', '1992-03-01'), t('남', '1992-03-01', true), t('여', '1951-03-01'), t('여', '1952-03-01'), t('여', '1957-03-01'), t('여', '1963-03-01'), t('여', '1969-03-01'), t('여', '1975-03-01'), t('여', '1980-03-01'), t('여', '1981-03-01', true), t('여', '1981-03-01')]; })()""")
+    ok('전도회(2027년 표, 연나이): 바울 71~ · 스데반 60~70 · 샬롬 46~59(1981년생은 46세 — 표의 오기를 바로잡음) · 디모데 36~45, 기혼은 35세까지도(서리집사를 함께), 미혼 35세까지는 묻는다 · 마리아 76~ · 요게벳 · 사라 · 드보라 · 한나 · 에스더 · 루디아 46세까지 기혼(미혼으로 보이면 묻는다)', soc == ['바울', '스데반', '샬롬', '샬롬', '디모데', '디모데', '디모데?', '디모데+서리집사', '마리아', '요게벳', '사라', '드보라', '한나', '에스더', '에스더', '루디아', '루디아?'], soc)
     ok('15차 420 · 421: 앞면은 늘 한 장(긴 가족 기타는 뒷면에 이름과 함께) · 앞면만이면 이어지는 면 · 아래 줄은 로그인 화면의 가운데 맞춤과 따로', u15['print'] == [2, 2, True, True], u15)
+
+    for w in (1366, 320):
+        page.set_viewport_size({'width': w, 'height': 800})
+        mw = ev("""async () => { const L = ['2021 · 가상가 가정의 딸 · 비교인 · 가족 5명', '2020-05-25 · 가상가 가정의 딸 · 영유치부 · 재적 · 010-0000-0000 · 사진 있음 · 가족 5명 · 부 가상가(1980-01-01)'];
+          const p = ask('가상순 — 어느 카드를 남길까요?', '<p>x</p>', [...L.map((l, i) => ({ label: l, val: i })), { label: '취소', cls: 'ghost', val: null }]); await new Promise(r => setTimeout(r, 50));
+          const m = document.querySelector('#modal .modal').getBoundingClientRect(), bs = [...document.querySelectorAll('#modal .modal-btns .btn')];
+          const inside = bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= m.left && r.right <= m.right; });
+          const ph = [...bs[1].querySelectorAll('.bseg')].find(s => s.textContent.startsWith('010-')), whole = ph && ph.getClientRects().length === 1 && ph.getBoundingClientRect().height < 30;
+          const txt = bs[1].textContent === L[1]; closeModal(null); await p; return [inside, !!whole, txt]; }""")
+        ok(f'긴 고르기 단추는 창 안에서 줄을 바꾼다({w}px) · 휴대폰 번호는 두 줄로 갈라지지 않는다 · 글은 그대로', mw == [True, True, True], mw)
+    page.set_viewport_size({'width': 1440, 'height': 900})
 
     section('체험 자료 되돌리기')
     page.click('#demo-reset')

@@ -355,9 +355,11 @@ function openModal(html, wide) {
 function closeModal(val) { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; const r = modalResolve; modalResolve = null; const ret = modalRet; modalRet = null;
   if (ret && ret.el.isConnected && !ret.el.disabled) { try { ret.el.focus({ preventScroll: true }); if (ret.s != null && ret.el.setSelectionRange) ret.el.setSelectionRange(ret.s, ret.e); } catch (e) { /* 깜빡이를 둘 수 없는 칸 */ } }
   if (r) r(val == null ? null : val); }
+/* 긴 단추 글은 ' · ' 사이에서만 줄을 바꾼다(휴대폰 번호 · 생년월일이 두 줄로 갈라지지 않게). 글자는 그대로 같다 */
+const btnText = t => t.length > 24 && t.includes(' · ') ? t.split(' · ').map((x, i, a) => `<span class="bseg">${esc(x)}${i < a.length - 1 ? ' ·' : ''}</span>`).join(' ') : esc(t);
 function ask(title, body, buttons) {
   return new Promise(res => {
-    openModal(`<h2>${esc(title)}</h2><div class="modal-body">${body}</div><div class="modal-btns">${buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-mv="${i}">${esc(b.label)}</button>`).join('')}</div>`);
+    openModal(`<h2>${esc(title)}</h2><div class="modal-body">${body}</div><div class="modal-btns">${buttons.map((b, i) => `<button class="btn ${b.cls || ''}${b.label.length > 24 ? ' long' : ''}" data-mv="${i}">${btnText(b.label)}</button>`).join('')}</div>`);
     modalResolve = res;
     $$('#modal [data-mv]').forEach(b => { b.onclick = () => { const v = buttons[+b.dataset.mv].val, r = typeof v === 'function' ? v() : v; if (r === STAY) return; closeModal(r); }; });   // val이 함수이면 창을 닫기 전에 불러 값을 받는다(창 안의 칸에 적은 것)
   });

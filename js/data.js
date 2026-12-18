@@ -15,7 +15,7 @@ function renderData() {
       <div class="row"><select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">한글 파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple class="vh"></label></div><div id="pv-hwp"></div></div>
     <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
-    <div class="panel"><h2>전도회 정하기</h2><p>표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다(연나이 = 기준 연도 − 태어난 해). 남: 바울 71세부터 · 스데반 60~70 · 샬롬 46~59 · 디모데 29~45(1998~1982년생, 2027년 기준). 여: 마리아 76세 이상 · 요게벳 71~75 · 사라 65~70 · 드보라 59~64 · 한나 53~58 · 에스더 47~52 · 루디아 46세까지 기혼자.</p>
+    <div class="panel"><h2>전도회 정하기</h2><p>표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다(연나이 = 기준 연도 − 태어난 해). 남: 바울 71세부터 · 스데반 60~70 · 샬롬 46~59 · 디모데 36~45(기혼자는 35세까지도 — 집사 직분을 함께). 여: 마리아 76세 이상 · 요게벳 71~75 · 사라 65~70 · 드보라 59~64 · 한나 53~58 · 에스더 47~52 · 루디아 46세까지 기혼자.</p>
       <div class="row"><select id="soc-year" aria-label="기준 연도">${[YEAR() - 1, YEAR(), YEAR() + 1, YEAR() + 2].map(y => `<option${y === socYear() ? ' selected' : ''}>${y}</option>`).join('')}</select><button class="btn" data-act="d-soc">바뀔 분 보기</button></div><div id="pv-soc"></div></div>
     <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
       <div class="row"><button class="btn" data-act="d-tidy">손볼 것 찾기</button></div><div id="pv-tidy"></div></div>
@@ -901,15 +901,17 @@ const headFirst = people => { const byH = new Map(); people.forEach(p => { if (!
 /* ---------- 전도회(2026-12-18 교역자의 2027년 표) ----------
    연나이(기준 연도 − 태어난 해)로 정한다 — 해가 바뀌면 태어난 해의 경계가 저절로 한 해씩 옮겨 간다("2028년에는 연생 기준이 달라진다").
    표의 디모데 "1998년생부터 ~ 1981년생까지"의 1981은 오기(2027년에 1981년생은 연나이 46세 = 샬롬) → 디모데는 1998~1982년생 = 29~45세(태어난 해로 정하라는 지시).
-   루디아는 46세까지의 기혼자(가족사항 · 기타로 짐작 — seemsMarried). 표에 없는 나이(남 28세까지, 미혼 여 46세까지)는 비워 둔다 */
-const SOCIETY = { 남: [[71, 999, '바울'], [60, 70, '스데반'], [46, 59, '샬롬'], [29, 45, '디모데']], 여: [[76, 999, '마리아'], [71, 75, '요게벳'], [65, 70, '사라'], [59, 64, '드보라'], [53, 58, '한나'], [47, 52, '에스더'], [0, 46, '루디아', 'wed']] };
+   디모데(2026-12-18 교역자): "결혼한 자는 자동으로 집사 직분을 부여하고 디모데 소속. 미혼자는 36세부터 디모데" → 36~45세는 모두, 35세까지는 기혼자만(집사 직분이 없으면 서리집사를 함께).
+   루디아는 46세까지의 기혼자. 기혼인지는 가족사항 · 기타로 짐작한다(seemsMarried) — 알 수 없으면 꺼 둔 채 묻는다. 그 밖의 나이(미혼 남 35세까지, 미혼 여 46세까지)는 비워 둔다 */
+const SOCIETY = { 남: [[71, 999, '바울'], [60, 70, '스데반'], [46, 59, '샬롬'], [36, 45, '디모데'], [0, 35, '디모데', 'wed']], 여: [[76, 999, '마리아'], [71, 75, '요게벳'], [65, 70, '사라'], [59, 64, '드보라'], [53, 58, '한나'], [47, 52, '에스더'], [0, 46, '루디아', 'wed']] };
 const SOC_NAMES = new Set(Object.values(SOCIETY).flat().map(r => r[2]));
 const socYear = () => { const d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear(); };   // 11 · 12월이면 다음 해 편성
 function socByAge(p, Y) {
   const y = +(/^(\d{4})/.exec(p.birth || '') || [])[1]; if (!y) return { why: '생년월일 없음' }; if (!SOCIETY[p.sex]) return { why: '성별 빈 칸' };
   const a = Y - y, r = SOCIETY[p.sex].find(([lo, hi]) => a >= lo && a <= hi); if (!r) return { a, why: `연나이 ${a}세 — 표에 없음` };
-  if (r[3] === 'wed' && !seemsMarried(p, famOf(p.hid))) return { a, name: r[2], unwed: true };
-  return { a, name: r[2] };
+  const wed = seemsMarried(p, famOf(p.hid)), deacon = p.sex === '남' && r[2] === '디모데' && (!p.office || officeKind(p.office) === '성도') ? '서리집사' : '';   // 기혼 남(디모데)은 집사 직분을 함께
+  if (r[3] === 'wed' && !wed) return { a, name: r[2], unwed: true, office: deacon };
+  return { a, name: r[2], office: wed ? deacon : '' };
 }
 /* ---------- 예전 CBCS(교육부 화면)의 학생 명단 ---------- */
 function legacyFromFile(j) {
@@ -1402,14 +1404,14 @@ Object.assign(ACT, {
   /* 전도회: 바뀔 분을 보여 주고(켜 둔 줄만) 누르면 바꾼다. 기혼인지 알 수 없는 루디아 나이의 여성은 꺼 둔 채로 */
   'd-soc': () => {
     const Y = +$('#soc-year').value, box = $('#pv-soc'), ps = DB.people.filter(p => !p.shadow && p.status === '재적' && sideOf(p) === 'a');
-    const rows = [], skip = []; ps.forEach(p => { const r = socByAge(p, Y); if (!r.name) { if (!p.society || SOC_NAMES.has(p.society)) skip.push([p, r.why]); return; } if (r.name !== p.society) rows.push([p, r]); });
+    const rows = [], skip = []; ps.forEach(p => { const r = socByAge(p, Y); if (!r.name) { if (!p.society || SOC_NAMES.has(p.society)) skip.push([p, r.why]); return; } if (r.name !== p.society || (r.office && !r.unwed)) rows.push([p, r]); });
     S.data.soc = { Y, rows };
-    box.innerHTML = `<div class="pv">${rows.length ? `<b>${Y}년 기준으로 전도회가 바뀌는 분 ${rows.length}명</b> — 지금 칸 → 새로<ul class="pv-scroll">${rows.map(([p, r], i) => `<li><label><input type="checkbox" data-soc="${i}" ${r.unwed ? '' : 'checked'}> <b>${esc(p.name)}</b> ${esc(p.sex)} · ${esc(p.birth.slice(0, 4))}년생 · 연나이 ${r.a}세 — ${esc(p.society || '(빈 칸)')} → <b>${esc(r.name)}</b>${r.unwed ? ' <span class="w">기혼인지 알 수 없어 꺼 둠(기혼이면 켜세요)</span>' : ''}</label></li>`).join('')}</ul>
+    box.innerHTML = `<div class="pv">${rows.length ? `<b>${Y}년 기준으로 전도회가 바뀌는 분 ${rows.length}명</b> — 지금 칸 → 새로<ul class="pv-scroll">${rows.map(([p, r], i) => `<li><label><input type="checkbox" data-soc="${i}" ${r.unwed ? '' : 'checked'}> <b>${esc(p.name)}</b> ${esc(p.sex)} · ${esc(p.birth.slice(0, 4))}년생 · 연나이 ${r.a}세 — ${r.name === p.society ? esc(r.name) : `${esc(p.society || '(빈 칸)')} → <b>${esc(r.name)}</b>`}${r.office ? ` · 직분 ${esc(p.office || '(빈 칸)')} → <b>${esc(r.office)}</b>` : ''}${r.unwed ? ' <span class="w">기혼인지 알 수 없어 꺼 둠(기혼이면 켜세요)</span>' : ''}</label></li>`).join('')}</ul>
       <div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-soc-go">켠 분의 전도회 바꾸기</button></div>` : `${Y}년 기준으로 바꿀 분이 없습니다.`}${skip.length ? `<div class="hint" style="margin-top:6px">정하지 못한 분 ${skip.length}명(그대로 둠): ${skip.slice(0, 12).map(([p, w]) => `${esc(p.name)}(${esc(w)})`).join(', ')}${skip.length > 12 ? ' …' : ''}</div>` : ''}</div>`;
   },
   'd-soc-go': async () => {
     const st = S.data.soc; if (!st) return; const on = $$('#pv-soc [data-soc]').filter(c => c.checked).map(c => st.rows[+c.dataset.soc]).filter(Boolean); if (!on.length) return toast('바꿀 분을 켜 주세요.', 'bad');
-    on.forEach(([p, r]) => { p.society = r.name; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });
+    on.forEach(([p, r]) => { p.society = r.name; if (r.office) p.office = r.office; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });   // 켠 줄: 기혼으로 본 것(꺼 둔 줄을 켰으면 사람이 기혼이라고 정한 것)
     const done = commit(); logAct('전도회 정하기', on.length); ACT['d-soc'](); if (await done) toast(`${on.length}명의 전도회를 ${st.Y}년 기준으로 바꿨습니다.`);
   },
   'd-tidy-faith': async () => { let n = 0; DB.people.forEach(p => { const m = faithMove(p); if (m) { p.faith = m.faith; p.career = m.career; p.note = m.note; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`${n}장을 옮겨 적었습니다.`); },

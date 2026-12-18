@@ -514,6 +514,10 @@ label.btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .modal-body p+p{margin-top:8px}
 .modal-body .search{margin-top:10px}
 .modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+/* 창 안 단추는 창 너비를 넘지 않는다 — 긴 고르기 단추(어느 카드를 남길지 등)는 한 줄에 하나씩, 넘치면 줄을 바꾼다 */
+.modal-btns .btn{white-space:normal;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
+.modal-btns .btn.long{flex:1 1 100%;text-align:left;line-height:1.5}
+.modal-btns .bseg{display:inline-block;max-width:100%}
 /* 사진 보기 · 자르기 */
 .modal .lead{font-size:13px;color:var(--muted);margin:-4px 0 12px}
 .modal.ped{max-width:380px}
