@@ -19,5 +19,16 @@ export async function signInWithPopup(auth, provider) {
   if (g.error) { const e = new Error(g.error); e.code = g.error; throw e; }
   st.user = { email: g.email, uid: 'g-' + g.email, displayName: g.name || '', photoURL: g.photo || null, emailVerified: true, providerData: [{ providerId: 'google.com' }] }; keep();
 }
+/* 본인 다시 확인: 지금 들어온 계정과 같은 계정이어야 한다 */
+export async function reauthenticateWithPopup(u, provider) {
+  await new Promise(r => setTimeout(r, 20)); window.__fakePopup = provider && provider.params; window.__fakeReauth = (window.__fakeReauth || 0) + 1;
+  const g = window.__fakeGoogle; if (!g) { const e = new Error('closed'); e.code = 'auth/popup-closed-by-user'; throw e; }
+  if (!st.user || g.email !== st.user.email) { const e = new Error('mismatch'); e.code = 'auth/user-mismatch'; throw e; }
+}
+export const EmailAuthProvider = { credential: (email, pw) => ({ email, pw }) };
+export async function reauthenticateWithCredential(u, cred) {
+  await new Promise(r => setTimeout(r, 20)); window.__fakeReauth = (window.__fakeReauth || 0) + 1;
+  if (!st.user || !cred || cred.email !== st.user.email || cred.pw !== 'correct-horse') { const e = new Error('wrong password'); e.code = 'auth/invalid-credential'; throw e; }
+}
 export async function signOut() { st.user = null; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
 export function onAuthStateChanged(auth, cb) { setTimeout(() => cb(st.user), 0); return () => {}; }

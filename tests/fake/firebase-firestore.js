@@ -5,14 +5,14 @@ const F = window.__fake || (window.__fake = { docs: new Map(Object.entries(JSON.
 const save = () => localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(F.docs)));
 const user = () => (window.__fakeAuthState || {}).user;
 const ROLES = { 'bible@centralbible.net': { all: true } };   // 공용 계정은 bible 하나(부서 공용 계정은 없앴다)
-const STAFF = 'member/main/staff/', ASK = 'member/main/ask/';
+const STAFF = 'member/main/staff/', ASK = 'member/main/ask/', LOG = 'member/main/log/';
 const google = () => { const u = user(); return !!u && (u.providerData || []).some(p => p.providerId === 'google.com') && u.emailVerified === true; };
 /* 들어온 사람의 범위 { all, depts, admin } — 구글: 승인 명단(staff/{이메일}), 비밀번호: 예전 공용 계정(staff/_off 가 없을 때만) */
 const role = () => {
   const u = user(); if (!u) return null;
   if (google()) { const d = F.docs.get(STAFF + u.email); if (!d) return null; const all = d.all === true, depts = all ? [] : d.depts || []; return all || depts.length ? { all, depts, admin: all && d.admin === true } : null; }
   if (F.docs.has(STAFF + '_off')) return null;
-  const r = ROLES[u.email]; return r ? { all: !!r.all, depts: r.dept ? [r.dept] : [], admin: !!r.all } : null;
+  const r = ROLES[u.email]; return r ? { all: !!r.all, depts: r.dept ? [r.dept] : [], admin: !!r.all && !F.docs.has(STAFF + '_lock') } : null;   // 구글 관리자가 두 분이 되면(staff/_lock) 공용 계정은 승인하지 못한다
 };
 const denied = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; };
 const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/').pop();
@@ -20,7 +20,13 @@ const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/'
 function allow(path, op, old, neu) {
   if (F.deny) return false;
   const u = user(), r = role(), own = !!u && google() && idOf(path) === u.email;
-  if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own : !!(r && r.admin);
+  if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own || (idOf(path) === '_lock' && !!(r && r.all)) : !!(r && r.admin);
+  if (path.startsWith(LOG)) {
+    if (op === 'get') return !!(r && r.admin);
+    if (op !== 'create' || !r || !(r.all || r.depts.length)) return false;
+    const d = neu || {}; return Object.keys(d).every(k => ['who', 'name', 'act', 'n', 'at', 'ym'].includes(k)) && d.who === u.email && typeof d.name === 'string' && d.name.length <= 60 && typeof d.act === 'string' && d.act.length <= 40
+      && Number.isInteger(d.n) && d.n >= 0 && typeof d.at === 'string' && d.at.length <= 40 && typeof d.ym === 'string' && d.ym.length === 7;
+  }
   if (path.startsWith(ASK)) {
     if (op === 'get') return !!(r && r.admin) || own;
     if (op === 'delete') return !!(r && r.admin) || own;
@@ -43,6 +49,7 @@ function allowList(q) {
   if (F.deny) return false;
   const r = role();
   if (q.path === 'member/main/staff' || q.path === 'member/main/ask') return !!(r && r.admin) && !q.where;
+  if (q.path === 'member/main/log') return !!(r && r.admin);
   if (!r) return false;
   if (/^depts\/\w+\/students$/.test(q.path)) return !!r.all;
   const m = /^member\/main\/(people|houses|visits|photos)$/.exec(q.path); if (!m) return false;

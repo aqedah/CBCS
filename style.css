@@ -36,6 +36,29 @@ h1,h2,h3,p{margin:0}
 .inapp .btn{display:block;margin:6px 0 0;text-align:center;text-decoration:none;color:inherit}
 .login-card .inapp a.btn{margin-top:6px;font-size:14px;color:var(--ink)}
 .wait-who{margin:0 0 10px;display:flex;flex-direction:column;gap:2px}
+/* 잠금: 화면의 자료는 보이지도 · 눌리지도 · 인쇄되지도 않는다(js/lock.js) */
+body.locked #app,body.locked #modal,body.locked #print,body.locked #toast,body.locked #login{display:none!important}
+#lock{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+#lock[hidden]{display:none}
+.lock-card{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px 26px 22px;text-align:center;box-shadow:0 18px 50px rgba(26,31,24,.08)}
+.lock-card h1{font:700 21px/1.35 var(--display);margin:10px 0 8px}
+.lock-card>p{margin:0 0 12px;font-size:14px;line-height:1.55;color:var(--muted)}
+.lock-card .lock-who{display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+.lock-who span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.lock-card .btn{margin-top:8px;padding:11px 14px;font-size:15px}
+.lock-pw{display:flex;flex-direction:column;gap:0}
+.lock-pw input{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:center;font-size:15px}
+.lock-msg{min-height:20px;margin:10px 0 0;font-size:13px;color:var(--bad);line-height:1.5}
+.lock-msg .btn{margin:6px 2px 0;padding:6px 10px;font-size:13px}
+.rc-ways{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.rc-ways .lock-pw{flex-direction:row;gap:8px;width:100%}
+.rc-ways .lock-pw input{flex:1;min-width:0;text-align:left}
+.rc-ways .lock-pw .btn{margin:0}
+table.slog{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.slog th,table.slog td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+table.slog td:nth-child(3){white-space:normal}
+#me-dev:empty{display:none}
+#me-dev .btn{margin-left:6px}
 .wait-who b{font-size:16px}
 .wait-who span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .wait-note{margin:0 0 14px;font-size:13.5px;line-height:1.6;color:var(--ink)}

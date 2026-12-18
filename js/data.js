@@ -3,9 +3,9 @@
 function renderData() {
   const fire = Store.kind === 'fire';
   $('#main').innerHTML = `<div class="page">
-  <header class="page-head"><h1>자료</h1><span class="note">${fire ? '자료는 교회 전용 서버에 저장되고, 교적부 비밀번호로 들어온 사람만 볼 수 있습니다.' : '체험판입니다. 자료는 이 브라우저에만 저장됩니다.'}</span></header>
+  <header class="page-head"><h1>자료</h1><span class="note">${fire ? '자료는 교회 전용 서버에 저장되고, 승인된 분만 볼 수 있습니다.' : '체험판입니다. 자료는 이 브라우저에만 저장됩니다.'}</span></header>
   <div class="panels">
-    <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 교회 컴퓨터나 시놀로지에 두세요. 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
+    <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 <b>암호를 건</b> 파일 하나로 받습니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두고, 암호는 따로 적어 두세요(암호를 잊으면 그 백업은 열 수 없습니다). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
       <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" hidden></label></div><div id="pv-restore"></div></div>
     <div class="panel"><h2>교육부 명단 옮겨 오기</h2><p>예전 CBCS(교육부 화면)에 있던 영유치부 · 초등부 · 중고등부 · 청년부 명단을 옮겨 옵니다. 형제자매이거나 주소가 같은 학생은 한 가정으로 묶고, 부모 이름은 "기타"에 적어 둡니다. 나중에 부모의 종이 카드를 적으면 자녀를 가족사항으로 데려올 수 있습니다.</p>
       <div class="row">${fire ? `<button class="btn primary" data-act="d-legacy">서버에서 바로 가져오기</button>` : ''}<label class="btn">예전 백업 파일로 가져오기<input type="file" id="d-cbcs" accept=".json,application/json" hidden></label></div><div id="pv-cbcs"></div></div>
@@ -28,7 +28,9 @@ function renderData() {
   const onFile = (id, pv, fn) => { const el = $(id); if (el) el.onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; const TURN = (S.data.turn = S.data.turn || {}), turn = (TURN[id] = (TURN[id] || 0) + 1), fresh = () => TURN[id] === turn && !!$(id);
     if ($(pv)) $(pv).innerHTML = `<div class="pv">${esc(fs[0].name)}${fs.length > 1 ? ` 등 ${fs.length}개` : ''} 파일을 읽는 중…</div>`;
     try { await fn(fs, fresh); } catch (er) { if (fresh()) { if ($(pv)) $(pv).innerHTML = `<div class="pv w">${esc(fs[0].name)} — ${esc(er.message || '파일을 읽지 못했습니다.')} 앞서 고른 파일의 미리 보기도 치웠습니다.</div>`; toast(er.message || '파일을 읽지 못했습니다.', 'bad'); } } }; };
-  onFile('#d-restore', '#pv-restore', async (fs, fresh) => { const j = JSON.parse(await fs[0].text()); if (fresh()) previewRestore(j, fs[0].name, fresh); });
+  onFile('#d-restore', '#pv-restore', async (fs, fresh) => { let j = JSON.parse(await fs[0].text()), locked = false;
+    if (j && j.kind === BK_KIND) { locked = true; if ($('#pv-restore')) $('#pv-restore').innerHTML = `<div class="pv">${esc(fs[0].name)} — 암호를 건 백업입니다. 암호를 적으면 열어 봅니다.</div>`; j = await openLockedBackup(j, fs[0].name); if (!j) { if (fresh() && $('#pv-restore')) $('#pv-restore').innerHTML = ''; return; } }
+    if (fresh()) previewRestore(j, fs[0].name, fresh, locked); });
   /* 주일학교 한글 양식: 파일은 이 브라우저 안에서만 읽는다. 부서를 바꿔 고르면 읽어 둔 것으로 미리 보기를 다시 만든다 */
   onFile('#d-hwp', '#pv-hwp', async (fs, fresh) => { S.data.hwp = null; const X = await loadXLSX(), docs = []; for (const f of fs) docs.push(hwpRead(X.CFB, new Uint8Array(await f.arrayBuffer()), f.name)); if (!fresh()) return; S.data.hwp = docs; { const bd = buildHwp(docs, $('#hwp-dept').value); bd.ok = fresh; previewBundle('#pv-hwp', bd); } });
   if ($('#hwp-dept')) $('#hwp-dept').onchange = () => { if (S.data.hwp) previewBundle('#pv-hwp', buildHwp(S.data.hwp, $('#hwp-dept').value)); };
@@ -66,13 +68,41 @@ function renderSettings() {
   </div></div>`;
 }
 
-/* ---------- 백업 ---------- */
+/* ---------- 백업 ----------
+   백업 파일은 암호를 건다(AES-GCM 256, 암호에서 열쇠를 만드는 PBKDF2-SHA256 60만 번 — 브라우저에 들어 있는 표준 암호 기능 crypto.subtle).
+   암호는 받는 사람이 그때 정하고 어디에도 남기지 않는다. 파일에는 암호를 건 덩어리와 소금(salt) · 시작값(iv)만 있다 — 날짜 · 교회 이름도 덩어리 안에 */
+const BK_ITER = 600000, BK_KIND = 'cbcs-gyojeok-backup-locked';
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function bkKey(pw, salt, iter) { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
+async function bkSeal(text, pw) { const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await bkKey(pw, salt, BK_ITER), new TextEncoder().encode(text))); return JSON.stringify({ kind: BK_KIND, v: 1, alg: 'AES-GCM-256', kdf: 'PBKDF2-SHA256', iter: BK_ITER, salt: b64(salt), iv: b64(iv), data: b64(ct) }); }
+async function bkOpen(j, pw) { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.iv) }, await bkKey(pw, unb64(j.salt), j.iter), unb64(j.data)); return JSON.parse(new TextDecoder().decode(pt)); }   // 암호가 틀리면 여기서 실패한다(AES-GCM이 덩어리가 맞는지도 확인한다)
+/* 백업에 걸 암호를 묻는다: 여덟 자 이상, 두 번 같게. 취소하면 null */
+function askBackupPw() {
+  const say = t => { const e = $('#bk-msg'); if (e) e.textContent = t; return STAY; };
+  return ask('백업 파일에 걸 암호', `<p>이 암호를 알아야 백업을 열 수 있습니다. <b>잊으면 그 백업은 누구도 열 수 없으니</b> 따로 적어 안전한 곳에 두세요. 교적부 로그인 비밀번호와는 다르게 정하는 것이 좋습니다.</p>
+    <input type="password" id="bk-pw1" class="search" autocomplete="new-password" placeholder="암호(여덟 자 이상)" aria-label="백업 암호"><input type="password" id="bk-pw2" class="search" autocomplete="new-password" placeholder="한 번 더" aria-label="백업 암호 확인" style="margin-top:6px"><p class="w" id="bk-msg" style="min-height:1.4em"></p>`,
+  [{ label: '암호를 걸어 받기', cls: 'primary', val: () => { const a = $('#bk-pw1').value, c = $('#bk-pw2').value; if (a.length < 8) return say('여덟 자 이상으로 정해 주세요.'); if (a !== c) return say('두 칸이 같지 않습니다.'); return a; } }, { label: '취소', cls: 'ghost', val: null }]);
+}
+/* 암호를 건 백업을 연다: 암호를 묻고, 틀리면 다시 묻는다. 취소하면 null */
+async function openLockedBackup(j, fname) {
+  let msg = '';
+  for (;;) {
+    const pw = await ask('백업 파일의 암호', `<p>${fname ? `<b>${esc(fname)}</b>은(는) ` : ''}암호를 건 백업입니다. 받을 때 정한 암호를 적어 주세요.</p><input type="password" id="bk-in" class="search" autocomplete="off" aria-label="백업 암호"><p class="w" style="min-height:1.4em">${esc(msg)}</p>`,
+      [{ label: '열기', cls: 'primary', val: () => $('#bk-in').value || STAY }, { label: '취소', cls: 'ghost', val: null }]);
+    if (pw == null) return null;
+    try { return await bkOpen(j, pw); } catch (e) { msg = '암호가 맞지 않습니다(또는 파일이 깨졌습니다). 다시 적어 주세요.'; }
+  }
+}
 async function doBackup() {
+  if (!(await recheck('백업 파일을 받기'))) return false;
+  const pw = await askBackupPw(); if (pw == null) return false;
   const photos = {};
   try { const all = await Store.photoAll(), ids = photoIds(); for (const id in all) if (ids.has(id) && all[id]) photos[id] = all[id]; }
   catch (e) { toast('사진을 읽지 못해 백업을 받지 못했습니다. 인터넷을 확인하고 다시 해 주세요.', 'bad'); return false; }
-  DB.backupAt = nowISO(); const done = commit();
-  download(`${DB.church} 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, houses: DB.houses.map(h => ({ id: h.id, address: h.address, tel: h.tel, housing: h.housing, updated: h.updated })), people: DB.people, visits: DB.visits }, photos }), 'application/json');
+  const at = nowISO(), plain = JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: at, db: { church: DB.church, lists: DB.lists, houses: DB.houses.map(h => ({ id: h.id, address: h.address, tel: h.tel, housing: h.housing, updated: h.updated })), people: DB.people, visits: DB.visits }, photos });
+  let file; try { file = await bkSeal(plain, pw); } catch (e) { toast('이 브라우저에서는 백업에 암호를 걸 수 없습니다. 크롬 · 엣지 · 사파리 최신판에서 받아 주세요.', 'bad'); return false; }
+  DB.backupAt = at; const done = commit(); logAct('백업 받기', DB.people.length);
+  download(`${DB.church} 교적부 백업 ${today()}.json`, file, 'application/json');
   return done;
 }
 /* 12/16 첫 시제품(파일 한 장짜리)의 백업을 지금 짜임으로 바꾼다 */
@@ -90,17 +120,18 @@ function upgradeV1(o) {
   if (o.lists) ['depts', 'faiths', 'offices', 'rels'].forEach(k => { if (Array.isArray(o.lists[k]) && o.lists[k].length) db.lists[k] = o.lists[k]; });
   return db;
 }
-function previewRestore(j, fname, fresh) {
+function previewRestore(j, fname, fresh, locked) {
   if (!j || j.kind !== 'cbcs-gyojeok-backup' || !j.db || !Array.isArray(j.db.people)) throw new Error('교적부 백업 파일이 아닙니다.');
   const nd = fixDB(j.v === 2 ? clone(j.db) : upgradeV1(j.db)), ph = (j.v === 2 && j.photos) || {}, nph = nd.people.filter(p => p.photo && ph[p.id]).length;
-  $('#pv-restore').innerHTML = `<div class="pv"><b>${esc(dayOf(j.saved))}</b>에 받은 백업 — ${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건${nph ? ` · 사진 ${nph}장` : ''}${j.v === 2 ? '' : ' (첫 시제품 백업을 지금 짜임으로 바꿔 넣습니다)'}${fname ? `<div class="pv-from">${esc(fname)}</div>` : ''}<div class="row" style="margin-top:8px"><button class="btn primary sm" id="rs-go">이 백업으로 바꾸기</button><button class="btn ghost sm" id="rs-x">취소</button></div></div>`;
+  $('#pv-restore').innerHTML = `<div class="pv"><b>${esc(dayOf(j.saved))}</b>에 받은 백업 — ${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건${nph ? ` · 사진 ${nph}장` : ''}${j.v === 2 ? '' : ' (첫 시제품 백업을 지금 짜임으로 바꿔 넣습니다)'}${fname ? `<div class="pv-from">${esc(fname)}${locked ? ' · 암호를 건 백업' : ' · 암호 없는 예전 백업'}</div>` : ''}<div class="row" style="margin-top:8px"><button class="btn primary sm" id="rs-go">이 백업으로 바꾸기</button><button class="btn ghost sm" id="rs-x">취소</button></div></div>`;
   $('#rs-x').onclick = () => { $('#pv-restore').innerHTML = ''; };
   $('#rs-go').onclick = async () => {
     if (fresh && !fresh()) { $('#pv-restore').innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 백업 파일을 다시 고르세요.', 'bad'); }   // 마지막으로 고른 파일의 미리 보기가 아니면 바꾸지 않는다
+    if (!(await recheck('백업으로 바꾸기'))) return;
     const has = DB.people.length > 0;
     const a = await ask('백업으로 바꿀까요?', `<p>지금 교적부(${DB.houses.length}가정 · ${DB.people.length}명 · 심방 ${DB.visits.length}건)를 <b>모두 지우고</b> ${fname ? `<b>${esc(fname)}</b> — ` : ''}${esc(dayOf(j.saved))}에 받은 백업(<b>${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건</b>)으로 바꿉니다.${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면이 바뀝니다.' : ''}</p>`, [...(has ? [{ label: '지금 것을 백업 받고 바꾸기', cls: 'primary', val: 'b' }] : []), { label: has ? '그냥 바꾸기' : '바꾸기', cls: has ? 'danger' : 'primary', val: 'y' }, { label: '취소', cls: 'ghost', val: null }]);
     if (!a) return; if (fresh && !fresh()) { $('#pv-restore').innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 백업 파일을 다시 고르세요.', 'bad'); } if (a === 'b' && !(await doBackup())) return;
-    DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; DB.shadows = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' });
+    DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; DB.shadows = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' }); logAct('백업으로 바꾸기', nd.people.length);
     PHOTO.clear(); DB.people.forEach(p => { if (!p.photo) return; if (ph[p.id]) { Store.photoQueue(p.id, ph[p.id]); PHOTO.put(p.id, p.photo, ph[p.id]); } else p.photo = ''; });   // 사진: 백업에 든 것만 되살린다
     const ok = await commit(); render(); if (ok) toast('백업 내용으로 바꿨습니다.');
   };
@@ -767,7 +798,8 @@ function previewBundle(sel, b) {
     box.querySelector('[data-x]').onclick = () => { box.innerHTML = ''; };
     box.querySelector('[data-go]').onclick = async e => {
       if (b.ok && !b.ok()) { box.innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 파일을 다시 고르세요.', 'bad'); }   // 마지막으로 고른 파일의 미리 보기가 아니면 넣지 않는다(10차 발견 229)
-      e.target.disabled = true; const r2 = applyBundle(b); let np = 0; if (b.done) b.done();
+      e.target.disabled = true; if (!(await recheck('명단을 가져오기'))) { e.target.disabled = false; return; }
+      const r2 = applyBundle(b); let np = 0; if (b.done) b.done(); logAct('명단 가져오기', b.people.length);
       if (b.photos && b.photos.size) {   // 한글 파일의 사진: 사진이 없는 카드에만 넣는다
         reindex(); e.target.textContent = '사진을 넣는 중…';
         for (const [pid, im] of b.photos) { const p = IDX.person.get(r2.ids.get(pid)); if (!p || p.photo) continue; const data = await hwpPhotoData(im); if (!data) continue; p.photo = Date.now().toString(36) + (np++).toString(36); PHOTO.put(p.id, p.photo, data); Store.photoQueue(p.id, data); }
@@ -1291,12 +1323,13 @@ Object.assign(ACT, {
     } catch (e) { box.innerHTML = '<div class="pv w">코드를 불러오지 못했습니다. 인터넷을 확인해 주세요.</div>'; }
   },
   'd-wipe': async () => {
+    if (!(await recheck('교적부를 모두 지우기'))) return;
     const word = '모두 지우기';
     const a = await new Promise(res => {
       openModal(`<h2>교적부를 모두 지울까요?</h2><div class="modal-body"><p>${DB.houses.length}가정 · ${DB.people.length}명 · 심방 기록 ${DB.visits.length}건을 모두 지웁니다. <b>되돌릴 수 없습니다.</b>${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면에서 사라집니다.' : ''}</p><p>정말 지우려면 아래 칸에 <b>${word}</b>라고 적어 주세요.</p><input id="wipe-in" class="search" autocomplete="off" autofocus aria-label="확인 글자"></div><div class="modal-btns"><button class="btn danger" id="wipe-go" disabled>모두 지우기</button><button class="btn ghost" id="wipe-x">취소</button></div>`);
       modalResolve = res; $('#wipe-in').oninput = e => { $('#wipe-go').disabled = e.target.value.trim() !== word; }; $('#wipe-go').onclick = () => closeModal(true); $('#wipe-x').onclick = () => closeModal(null);
     });
     if (!a) return;
-    DB.houses = []; DB.people = []; DB.visits = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' }); const ok = await commit(); render(); if (ok) toast('모두 지웠습니다.');
+    logAct('모두 지우기', DB.people.length); DB.houses = []; DB.people = []; DB.visits = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' }); const ok = await commit(); render(); if (ok) toast('모두 지웠습니다.');
   },
 });

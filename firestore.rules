@@ -8,7 +8,8 @@ service cloud.firestore {
     // 1) 구글 계정: 관리자가 승인한 사람만. 승인 명단은 서버의 member/main/staff/{이메일}에 있다(공개 저장소에는 이메일을 적지 않는다).
     //      { name, all: 전체(장년 포함)이면 true, depts: 맡은 부서들(교육부 부서 이름 — 교적부의 "소속" 이름과 글자까지 같다), admin: 승인하는 사람이면 true }
     //    승인을 지우면 그 사람의 다음 요청부터 서버가 거절한다.
-    // 2) 공용 계정 bible(ID + 비밀번호) 하나: 전체를 보고 사용자 승인도 한다. 관리자가 앱의 설정에서 "공용 계정 닫기"를 누르면(member/main/staff/_off) 더는 들어오지 못한다.
+    // 2) 공용 계정 bible(ID + 비밀번호) 하나: 전체를 본다. 사용자 승인은 구글 계정 관리자가 두 분이 되기 전까지만 한다(그때 앱이 member/main/staff/_lock을 남긴다 —
+    //    비밀번호를 아는 사람이 자기 구글 계정을 승인해 두면 비밀번호를 바꿔도 남기 때문). 관리자가 "공용 계정 닫기"를 누르면(member/main/staff/_off) 더는 들어오지 못한다.
     //    부서 공용 계정(kid · youth · teen · flame)은 없앴다(2026-12-18). 그 주소로 비밀번호 계정을 새로 만들어도 아무것도 읽지 못한다.
     function google() { return via() == 'google.com' && request.auth.token.email_verified == true && email() != ''; }
     function staffAt(id) { return /databases/$(database)/documents/member/main/staff/$(id); }
@@ -16,8 +17,9 @@ service cloud.firestore {
     function me() { return get(staffAt(email())).data; }
     function bible() { return via() == 'password' && email() == 'bible@centralbible.net' && !exists(staffAt('_off')); }
     function gAll() { return (staff() && me().get('all', false) == true) || bible(); }
-    // 승인하는 사람: 전체를 보는 사람 가운데 admin인 사람, 그리고 공용 계정 bible(닫기 전까지)
-    function gAdmin() { return (staff() && me().get('all', false) == true && me().get('admin', false) == true) || bible(); }
+    function oldLocked() { return exists(staffAt('_lock')); }
+    // 승인하는 사람: 전체를 보는 사람 가운데 admin인 사람, 그리고 공용 계정 bible(staff/_lock이 생기기 전까지)
+    function gAdmin() { return (staff() && me().get('all', false) == true && me().get('admin', false) == true) || (bible() && !oldLocked()); }
     // 부서만 보는 사람의 부서들(전체를 보는 사람과 들어올 수 없는 사람은 빈 목록)
     function gDepts() { return staff() && me().get('all', false) != true ? me().get('depts', []) : []; }
     function inD(d) { return gDepts().size() > 0 && d in gDepts(); }
@@ -29,8 +31,20 @@ service cloud.firestore {
 
     // 승인 명단: 관리자만 읽고 고친다. 본인은 자기 줄만 읽는다(승인되었는지 · 무엇을 볼 수 있는지)
     match /member/main/staff/{id} {
-      allow read: if gAdmin() || (google() && id == email());
+      allow read: if gAdmin() || (google() && id == email()) || (id == '_lock' && gAll());   // _lock은 공용 계정이 자기가 승인할 수 있는지 알려고 읽는다
       allow write: if gAdmin();
+    }
+    // 기록: 누가 · 언제 · 무엇을 · 몇 명(교인 이름 · 내용은 적지 않는다). 들어온 사람이 자기 이름으로 한 건씩 새로 쓰고, 관리자만 읽는다. 아무도 고치거나 지우지 못한다
+    match /member/main/log/{id} {
+      allow read: if gAdmin();
+      allow create: if (gAll() || gDepts().size() > 0)
+                    && request.resource.data.keys().hasOnly(['who', 'name', 'act', 'n', 'at', 'ym'])
+                    && request.resource.data.who == email()
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 60
+                    && request.resource.data.act is string && request.resource.data.act.size() <= 40
+                    && request.resource.data.n is int && request.resource.data.n >= 0
+                    && request.resource.data.at is string && request.resource.data.at.size() <= 40
+                    && request.resource.data.ym is string && request.resource.data.ym.size() == 7;
     }
     // 승인 요청: 구글로 처음 들어온 사람이 자기 이메일로 하나만 남긴다(이름 · 시각만). 관리자가 보고 승인하거나 지운다
     match /member/main/ask/{id} {

@@ -189,8 +189,9 @@ Object.assign(ACT, {
     if (say.length && !(await ask('이렇게 합칩니다', say.map(t => `<p>${t}</p>`).join(''), [{ label: '합치기', cls: 'primary', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return;
     const done = await mergePeople(keep, ps.filter(p => p.id !== keep).map(p => p.id)); S.r.picked.clear(); renderRoster(); if (done) toast(`${ps.length}장을 한 장으로 합쳤습니다.`);
   },
-  'r-print': () => { const d = rosterPrint(); printDoc(d.html, d.land); },
-  'r-xlsx': () => { const t = rosterTable(); if (!t.rows.length) return toast('받을 명단이 없습니다.', 'bad'); saveSheet(`교적부 ${rosterTitle()} ${today()}`, [t.head, ...t.rows]); },
+  /* 명단을 밖으로 내보내는 일(엑셀 파일 · 많은 인쇄)은 본인을 한 번 더 확인하고 기록에 남긴다. 몇 사람의 인쇄는 그대로(OUT_N명 이하) */
+  'r-print': async () => { const d = rosterPrint(), n = rosterTable().rows.length; if (n > OUT_N && !(await recheck(`명단 ${n}명을 인쇄하기`))) return; if (n > OUT_N) logAct('명단 인쇄', n); printDoc(d.html, d.land); },
+  'r-xlsx': async () => { const t = rosterTable(); if (!t.rows.length) return toast('받을 명단이 없습니다.', 'bad'); if (!(await recheck(`명단 ${t.rows.length}명을 엑셀로 받기`))) return; logAct('명단 엑셀', t.rows.length); saveSheet(`교적부 ${rosterTitle()} ${today()}`, [t.head, ...t.rows]); },
   'r-cards': async () => {   // 나가는 것이 많으니 늘 무엇이 몇 장 나오는지 보여 주고, 뒷면(심방카드)을 넣을지 고르게 한다
     const rows = outRows(), pick = S.r.picked.size > 0; if (!rows.length) return toast('인쇄할 카드가 없습니다.', 'bad');
     const hs = [...new Set(rows.map(p => p.hid))], cards = pick ? rows.map(p => [p.hid, p]) : hs.map(hid => [hid, ownerOf(hid)]);   // 고른 사람이 있으면 그 사람의 카드, 없으면 가정마다 세대주 카드
@@ -198,7 +199,7 @@ Object.assign(ACT, {
     const how = await ask(`교적 카드 ${cards.length}장을 인쇄할까요?`, `<p>${pick ? `고른 <b>${rows.length}명</b>의 카드가 한 사람에 한 장씩` : `지금 명단의 <b>${rows.length}명</b>이 속한 <b>${hs.length}가정</b>이 가정마다 한 장씩(세대주 기준)`} 나옵니다. 교인기록카드에는 그 사람의 <b>가족사항</b>이 함께 들어 있습니다.</p>
       <p><b>뒷면까지 인쇄</b>하면 소속 · 교적 상태 칸과 심방표가 나옵니다. ${vis ? `심방 기록이 있는 <b>${vis}가정</b>은 <b>심방소견 · 기도제목</b>도 나옵니다.` : '적혀 있는 심방 기록은 없습니다.'}</p>`,
     [{ label: '앞면만 인쇄', cls: 'primary', val: 'front' }, { label: '뒷면까지 인쇄', val: 'both' }, { label: '취소', cls: 'ghost', val: null }]);
-    if (!how) return;
+    if (!how) return; if (cards.length > OUT_N && !(await recheck(`교적 카드 ${cards.length}장을 인쇄하기`))) return; if (cards.length > OUT_N) logAct('카드 인쇄', cards.length);
     const out = []; for (const [hid, o] of cards) out.push(cardPrintHTML(hid, o && o.id, o && o.photo ? await photoData(o).catch(() => null) : null, how === 'both'));   // 사진이 있는 카드는 사진도 함께
     printDoc(out.join(''), true);
   },

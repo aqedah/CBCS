@@ -104,6 +104,35 @@ await t('승인된 뒤 요청(이미 승인)', setDoc(doc(g('nobody@example.com'
 await t('관리자 승인 지우기', deleteDoc(doc(boss, R + 'staff/nobody@example.com')), true);
 await t('지운 뒤 청년부 사람', people(g('nobody@example.com'), '청년부'), false);
 await t('지운 뒤 자기 줄(없음)', getDoc(doc(g('nobody@example.com'), R + 'staff/nobody@example.com')), true);
+// 기록: 자기 이름으로 새로 쓰기만, 관리자만 읽는다
+const ym = '2026-12', L = (who, more) => Object.assign({ who, name: '가상', act: '백업 받기', n: 3, at: '2026-12-18T05:00:00.000Z', ym }, more || {});
+await t('전체 기록 쓰기(자기 이름)', setDoc(doc(all, R + 'log/l1'), L('all@example.com')), true);
+await t('두부서 기록 쓰기(자기 이름)', setDoc(doc(two, R + 'log/l2'), L('two@example.com')), true);
+await t('bible 기록 쓰기', setDoc(doc(bible, R + 'log/l3'), L('bible@centralbible.net')), true);
+await t('남의 이름으로 기록', setDoc(doc(all, R + 'log/l4'), L('boss@example.com')), false);
+await t('기록에 다른 칸', setDoc(doc(all, R + 'log/l5'), L('all@example.com', { extra: 1 })), false);
+await t('기록의 몇 명이 글자', setDoc(doc(all, R + 'log/l6'), L('all@example.com', { n: '3' })), false);
+await t('기록의 달 꼴', setDoc(doc(all, R + 'log/l7'), L('all@example.com', { ym: '2026-12-18' })), false);
+await t('미승인 기록 쓰기', setDoc(doc(g('nobody@example.com'), R + 'log/l8'), L('nobody@example.com')), false);
+await t('기록 고치기', setDoc(doc(all, R + 'log/l1'), L('all@example.com', { act: '고침' })), false);
+await t('관리자 기록 지우기', deleteDoc(doc(boss, R + 'log/l1')), false);
+await t('관리자 기록 읽기', getDocs(query(collection(boss, R + 'log'), where('ym', '==', ym))), true);
+await t('전체(관리자 아님) 기록 읽기', getDocs(query(collection(all, R + 'log'), where('ym', '==', ym))), false);
+await t('두부서 기록 읽기', getDoc(doc(two, R + 'log/l2')), false);
+// 구글 관리자가 두 분이 되면(staff/_lock) bible은 승인하지 못한다 — 자료는 그대로 본다
+await t('bible _lock 전 요청 목록', getDocs(collection(bible, R + 'ask')), true);
+await t('관리자 _lock 남기기', setDoc(doc(boss, R + 'staff/_lock'), { by: '관리', at: 'now' }), true);
+await t('bible _lock 읽기', getDoc(doc(bible, R + 'staff/_lock')), true);
+await t('전체(구글) _lock 읽기', getDoc(doc(all, R + 'staff/_lock')), true);
+await t('두부서 _lock 읽기', getDoc(doc(two, R + 'staff/_lock')), false);
+await t('_lock 뒤 bible 승인 명단', getDocs(collection(bible, R + 'staff')), false);
+await t('_lock 뒤 bible 승인하기', setDoc(doc(bible, R + 'staff/new2@example.com'), { name: '새', all: true, admin: true }), false);
+await t('_lock 뒤 bible _lock 지우기', deleteDoc(doc(bible, R + 'staff/_lock')), false);
+await t('_lock 뒤 bible 요청 목록', getDocs(collection(bible, R + 'ask')), false);
+await t('_lock 뒤 bible 기록 읽기', getDocs(query(collection(bible, R + 'log'), where('ym', '==', ym))), false);
+await t('_lock 뒤 bible 사람 전체', getDocs(collection(bible, R + 'people')), true);
+await t('_lock 뒤 bible 심방', getDoc(doc(bible, R + 'visits/h1')), true);
+await t('_lock 뒤 구글 관리자 승인', setDoc(doc(boss, R + 'staff/new3@example.com'), { name: '새', all: false, depts: ['청년부'] }), true);
 // 공용 계정 닫기
 await t('관리자 공용 계정 닫기', setDoc(doc(boss, R + 'staff/_off'), { by: '관리', at: 'now' }), true);
 await t('닫은 뒤 bible', getDocs(collection(bible, R + 'people')), false);
