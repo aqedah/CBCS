@@ -133,8 +133,13 @@ await t('_lock 뒤 bible 기록 읽기', getDocs(query(collection(bible, R + 'lo
 await t('_lock 뒤 bible 사람 전체', getDocs(collection(bible, R + 'people')), true);
 await t('_lock 뒤 bible 심방', getDoc(doc(bible, R + 'visits/h1')), true);
 await t('_lock 뒤 구글 관리자 승인', setDoc(doc(boss, R + 'staff/new3@example.com'), { name: '새', all: false, depts: ['청년부'] }), true);
-// 공용 계정 닫기
+// 공용 계정 닫기 — 공용 계정은 닫혔는지(_off)만 읽을 수 있다(열어 둔 창을 곧바로 비우려고). 다른 사람은 읽지 못한다
+await t('닫기 전 bible _off 읽기(없음)', getDoc(doc(bible, R + 'staff/_off')), true);
+await t('두부서 _off 읽기', getDoc(doc(two, R + 'staff/_off')), false);
 await t('관리자 공용 계정 닫기', setDoc(doc(boss, R + 'staff/_off'), { by: '관리', at: 'now' }), true);
+await t('닫은 뒤 bible _off 읽기', getDoc(doc(bible, R + 'staff/_off')), true);
+await t('닫은 뒤 bible _off 지우기', deleteDoc(doc(bible, R + 'staff/_off')), false);
+await t('닫은 뒤 bible 다른 승인 줄', getDoc(doc(bible, R + 'staff/boss@example.com')), false);
 await t('닫은 뒤 bible', getDocs(collection(bible, R + 'people')), false);
 await t('닫은 뒤 bible 목록', getDoc(doc(bible, 'member/main')), false);
 await t('닫은 뒤 bible 승인 명단', getDocs(collection(bible, R + 'staff')), false);

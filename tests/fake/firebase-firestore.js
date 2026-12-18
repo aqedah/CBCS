@@ -20,7 +20,7 @@ const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/'
 function allow(path, op, old, neu) {
   if (F.deny) return false;
   const u = user(), r = role(), own = !!u && google() && idOf(path) === u.email;
-  if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own || (idOf(path) === '_lock' && !!(r && r.all)) : !!(r && r.admin);
+  if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own || (idOf(path) === '_lock' && !!(r && r.all)) || (idOf(path) === '_off' && !!u && !google() && u.email === 'bible@centralbible.net') : !!(r && r.admin);   // _off: 공용 계정이 닫혔는지 지켜본다
   if (path.startsWith(LOG)) {
     if (op === 'get') return !!(r && r.admin);
     if (op !== 'create' || !r || !(r.all || r.depts.length)) return false;

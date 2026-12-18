@@ -31,7 +31,8 @@ service cloud.firestore {
 
     // 승인 명단: 관리자만 읽고 고친다. 본인은 자기 줄만 읽는다(승인되었는지 · 무엇을 볼 수 있는지)
     match /member/main/staff/{id} {
-      allow read: if gAdmin() || (google() && id == email()) || (id == '_lock' && gAll());   // _lock은 공용 계정이 자기가 승인할 수 있는지 알려고 읽는다
+      allow read: if gAdmin() || (google() && id == email()) || (id == '_lock' && gAll())   // _lock은 공용 계정이 자기가 승인할 수 있는지 알려고 읽는다
+                  || (id == '_off' && via() == 'password' && email() == 'bible@centralbible.net');   // _off는 공용 계정이 닫혔는지 알려고 읽는다(닫히면 이미 열어 둔 창도 곧바로 비운다)
       allow write: if gAdmin();
     }
     // 기록: 누가 · 언제 · 무엇을 · 몇 명(교인 이름 · 내용은 적지 않는다). 들어온 사람이 자기 이름으로 한 건씩 새로 쓰고, 관리자만 읽는다. 아무도 고치거나 지우지 못한다

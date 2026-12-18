@@ -116,6 +116,8 @@ const FireStore = {
   },
   /* 내 승인 줄을 지켜본다: 승인되면 · 범위가 바뀌면 · 지워지면 알린다 */
   watchMe(cb) { const u = this.user(); if (!u) return; this.unsubMe.push(this.f.onSnapshot(this.ref('staff', u.email), s => cb(s.exists() ? s.data() : null), () => cb(undefined))); },
+  /* 공용 계정: "공용 계정 닫기" 표시(staff/_off)를 지켜본다 — 닫히면 이미 열어 둔 창도 곧바로 비우고 로그아웃한다(14차 발견 342) */
+  watchOff(cb) { this.unsubMe.push(this.f.onSnapshot(this.ref('staff', '_off'), s => { if (s.exists()) cb(); }, () => { /* 못 읽음: 예전 규칙 — 다음 요청부터 서버가 거절한다 */ })); },
   stopMe() { this.unsubMe.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsubMe = []; },
   /* 관리자: 승인 명단과 요청을 듣는다 */
   watchAdmin(cb) {
@@ -251,7 +253,10 @@ const FireStore = {
     if (c === 'unavailable') return '서버에 닿지 않습니다. 인터넷을 확인해 주세요.';
     return '서버에 저장하지 못했습니다. ' + (c || (e && e.message) || '');
   },
-  lost(e) { toast('서버와 연결이 끊겼습니다. 새로고침해 주세요. ' + ((e && e.code) || ''), 'bad'); },
+  lost(e) {
+    /* 받던 자료를 서버가 더는 내주지 않는다(승인 · 범위 · 공용 계정이 바뀜): 전에 받은 자료를 화면 · 인쇄에 남기지 않고 로그아웃한다(14차 발견 341 · 342) */
+    if (e && e.code === 'permission-denied') return logout('볼 수 있는 권한이 바뀌어 화면을 비우고 로그아웃했습니다. 다시 들어와 주세요.');
+    toast('서버와 연결이 끊겼습니다. 새로고침해 주세요. ' + ((e && e.code) || ''), 'bad'); },
   /* 예전 CBCS(교육부 화면)의 학생 명단을 서버에서 읽는다 — 읽기만 한다(전체 계정) */
   async legacyStudents() {
     const f = this.f, out = [];
@@ -338,8 +343,12 @@ function watchRole() {
     const r = d ? staffRole(ME.email, d) : null;
     if (!r) { FireStore.stopMe(); return logout('승인이 지워져 로그아웃했습니다. 다시 쓰려면 관리자의 승인을 받아야 합니다.'); }
     if (key(r) === key(ME)) { if (r.name !== ME.name) { ME.name = r.name; drawMe(); } return; }
-    if (S.editing && S.dirty) return toast('볼 수 있는 범위가 바뀌었습니다. 저장한 뒤 새로고침해 주세요.', 'bad', 8000);
-    toast('볼 수 있는 범위가 바뀌어 다시 불러옵니다.'); FireStore.stopMe(); enter();
+    /* 범위가 줄었으면(전체 → 부서 · 부서가 빠짐 · 관리자가 아님) 고치는 중이어도 곧바로 다시 불러온다 — 전에 받은 자료가 화면 · 찾기 · 인쇄에 남지 않게(14차 발견 341). 넓어지기만 했으면 저장할 때까지 기다린다 */
+    const narrow = (!r.all && (ME.all || ME.depts.some(d => !r.depts.includes(d)))) || (ME.admin && !r.admin);
+    if (!narrow && S.editing && S.dirty) return toast('볼 수 있는 범위가 넓어졌습니다. 저장한 뒤 새로고침하면 보입니다.', '', 8000);
+    const lostEdit = narrow && S.editing && S.dirty; if (lostEdit) { S.editing = false; S.dirty = false; S.draft = null; }
+    toast(lostEdit ? '볼 수 있는 범위가 줄어 다시 불러옵니다(고치던 내용은 저장하지 않았습니다).' : '볼 수 있는 범위가 바뀌어 다시 불러옵니다.', narrow ? 'bad' : '', 8000);
+    $('#print').innerHTML = ''; DB = blankDB(); reindex(); $('#main').innerHTML = ''; FireStore.stopMe(); enter();
   });
 }
 async function enter() {
@@ -354,7 +363,7 @@ async function enter() {
   if (r.none) return waitApproval('승인은 되었지만 볼 수 있는 범위(전체 · 부서)가 비어 있습니다. 관리자에게 알려 주세요.');
   if (!r.old) { const u = FireStore.user(), ph = (u && u.photoURL) || ''; r.photo = /^https:\/\//.test(ph) ? ph : ''; }   // 프로필 사진(구글 계정의 것)
   ME = r; showLogin('자료를 불러오는 중…', true);
-  try { await FireStore.start(); if (FireStore.old) await commit(); showApp(); lockSeen(); lockWatch(); if (!ME.old) watchRole(); if (LOCK.fresh) { LOCK.fresh = false; logAct('로그인', 0); } }   // 첫 판의 짜임으로 저장된 것이 있으면 새 짜임으로 다시 저장해 둔다
+  try { await FireStore.start(); if (FireStore.old) await commit(); showApp(); lockSeen(); lockWatch(); if (!ME.old) watchRole(); else FireStore.watchOff(() => logout('공용 계정이 닫혀 화면을 비우고 로그아웃했습니다. 구글 계정으로 들어와 주세요.')); if (LOCK.fresh) { LOCK.fresh = false; logAct('로그인', 0); } }   // 첫 판의 짜임으로 저장된 것이 있으면 새 짜임으로 다시 저장해 둔다
   catch (e) {
     const c = (e && e.code) || '', old = ME.old; await FireStore.logout();
     showLogin(c !== 'permission-denied' ? '자료를 불러오지 못했습니다. 인터넷을 확인해 주세요. ' + c
@@ -362,7 +371,7 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { $('#print').innerHTML = ''; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 한 시간 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로 · 한 번 눌러 푼다) — js/lock.js */
 
 /* ---------- 시작 ---------- */
