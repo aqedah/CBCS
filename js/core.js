@@ -112,7 +112,9 @@ let IDX = { fam: new Map(), house: new Map(), person: new Map(), vis: new Map() 
 /* 사람: 종이 카드 칸(번호 · 작성일 · 교구 · 구역 · 이름 … 인도자, 가족사항의 종교 · 기타) + 교적 관리 칸(소속 · 세대주와의 관계 · 상태 · 변동일 · 사유)
    종이의 교구 칸 = parish, 구역(속) 칸 = group. 화면에서는 장년은 "목장 · 셀", 교회학교는 "부서(= 소속 dept) · 목장(= group)"이라고 부른다.
    photo = 사진이 있으면 그 사진의 판 번호(사진 자체는 따로 저장하고 카드를 열 때만 읽는다). pos = 직위 */
-const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', photo: '', pa: '', ma: '', paBy: '', maBy: '' });   // pa · ma: 아버지 · 어머니의 카드(다른 가정에 있어도 이어 둔다 — 친척을 찾는 데 쓴다) · paBy · maBy: 그 선을 무엇으로 이었나('' = 사람이 카드에서 직접 · 'f' + 줄의 표시 = 가져온 명단의 그 줄 — 그 줄을 "다른 사람"으로 정할 때 이 선만 끊는다, 10차 발견 180)
+/* 기도제목(pray): 심방카드 위의 칸. 기타 칸에 "기도제목: …"으로 적혀 있던 것은 자료 → 가져온 자료 다듬기에서 옮긴다 */
+const prayOf = v => { const keep = [], pr = []; String(v || '').split(' / ').forEach(t => { const m = /^\s*기도\s*(?:제목|요청|부탁)?\s*[:：]\s*(.+)$/.exec(t) || /^\s*기도\s*제목\s+(.+)$/.exec(t); if (m) pr.push(m[1].trim()); else if (t.trim()) keep.push(t); }); return { note: keep.join(' / '), pray: pr.join(' / ') }; };
+const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', pray: '', photo: '', pa: '', ma: '', paBy: '', maBy: '' });   // pa · ma: 아버지 · 어머니의 카드(다른 가정에 있어도 이어 둔다 — 친척을 찾는 데 쓴다) · paBy · maBy: 그 선을 무엇으로 이었나('' = 사람이 카드에서 직접 · 'f' + 줄의 표시 = 가져온 명단의 그 줄 — 그 줄을 "다른 사람"으로 정할 때 이 선만 끊는다, 10차 발견 180)
 /* 카드에 남기는 줄의 표시(links)는 개수로 잘라 버리지 않는다 — 사람이 정한 것이 열두 개를 넘어도 처음 정한 것을 잊지 않게(10차 발견 186). 안전을 위한 끝만 둔다 */
 const LINKMAX = 400;
 /* 표시 목록을 줄일 때는 **이 줄로 만들었다는 표시('c…')만** 오래된 것부터 뺀다. 사람이 정한 것(같은 사람으로 이은 줄 · "다른 사람" 표시 'x…')은 몇 개가 쌓여도 지우지 않는다(11차 발견 240) */
@@ -344,11 +346,15 @@ function refreshView() {
 /* ---------- 창 · 알림 ---------- */
 let modalResolve = null;
 const STAY = Symbol('stay');   // 단추의 val 함수가 이것을 돌려주면 창을 닫지 않는다(적은 것이 맞지 않아 다시 적게 할 때)
+/* 창을 열기 전에 쓰던 칸과 깜빡이 자리를 기억했다가, 닫히면(계속 적기 등) 그 칸으로 돌려준다(15차 발견 388) */
+let modalRet = null;
 function openModal(html, wide) {
-  const m = $('#modal'); m.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false;
+  const m = $('#modal'), ae = document.activeElement; if (m.hidden && ae && ae !== document.body && !m.contains(ae)) modalRet = { el: ae, s: ae.selectionStart, e: ae.selectionEnd }; m.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false;
   const f = m.querySelector('[autofocus]') || m.querySelector('.modal-btns .primary') || m.querySelector('button'); if (f) f.focus();
 }
-function closeModal(val) { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; const r = modalResolve; modalResolve = null; if (r) r(val == null ? null : val); }
+function closeModal(val) { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; const r = modalResolve; modalResolve = null; const ret = modalRet; modalRet = null;
+  if (ret && ret.el.isConnected && !ret.el.disabled) { try { ret.el.focus({ preventScroll: true }); if (ret.s != null && ret.el.setSelectionRange) ret.el.setSelectionRange(ret.s, ret.e); } catch (e) { /* 깜빡이를 둘 수 없는 칸 */ } }
+  if (r) r(val == null ? null : val); }
 function ask(title, body, buttons) {
   return new Promise(res => {
     openModal(`<h2>${esc(title)}</h2><div class="modal-body">${body}</div><div class="modal-btns">${buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-mv="${i}">${esc(b.label)}</button>`).join('')}</div>`);

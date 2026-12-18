@@ -6,13 +6,13 @@ function renderData() {
   <header class="page-head"><h1>자료</h1><span class="note">${fire ? '자료는 교회 전용 서버에 저장되고, 승인된 분만 볼 수 있습니다.' : '체험판입니다. 자료는 이 브라우저에만 저장됩니다.'}</span></header>
   <div class="panels">
     <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
-      <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" hidden></label></div><div id="pv-restore"></div></div>
+      <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" class="vh"></label></div><div id="pv-restore"></div></div>
     <div class="panel"><h2>엑셀 명단 가져오기</h2><p>첫 줄에 칸 이름(이름 · 성별 · 생년월일 · 직분 · 세대주 · 관계 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p>
       <label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계만 가져오기</label>
-      <div class="row"><label class="btn">엑셀 파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" data-act="d-template">빈 양식 받기</button></div>
+      <div class="row"><label class="btn">엑셀 파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" class="vh"></label><button class="btn ghost" data-act="d-template">빈 양식 받기</button></div>
       <textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><div id="pv-xls"></div></div>
     <div class="panel"><h2>주일학교 학생 명단 가져오기 (한글 파일)</h2><p>주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.</p>
-      <div class="row"><select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">한글 파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple hidden></label></div><div id="pv-hwp"></div></div>
+      <div class="row"><select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">한글 파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple class="vh"></label></div><div id="pv-hwp"></div></div>
     <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우를 찾습니다(자녀의 "기타"에 적힌 부모 이름, 같은 주소).</p>
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
     <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
@@ -50,6 +50,7 @@ function renderSettings() {
   $('#main').innerHTML = `<div class="page">
   <header class="page-head"><h1>설정</h1></header>
   <div class="panels">
+    ${ME.admin ? `<div class="panel" id="p-staff">${staffHTML()}</div>` : ''}
     <div class="panel" id="p-cal"><h2>월간 계획 (구글 캘린더)</h2><p>처음 화면에 이번 달 계획을 달력으로 보여 줍니다. 장년부 화면에는 장년부 캘린더가, 교육부 화면과 교육부서 계정에는 교육부 캘린더만 보입니다.</p>
       ${(c => ['a', 'e'].map(k => `<div class="calrow"><span>${calSideName(k)}</span><b id="cal-state${k === 'e' ? '-e' : ''}">${c[k] ? '연결됨' : '연결 안 됨'}</b>${c[k] ? `<button class="btn sm" data-act="d-cal-off" data-side="${k}">연결 끊기</button>` : ''}</div>`).join(''))(calParts(DB.cal))}
       <details class="how"><summary>연결하기 · 주소 바꾸기 <span class="hint">— 처음 한 번, 구글 캘린더를 관리하는 분이 합니다</span></summary>
@@ -61,9 +62,9 @@ function renderSettings() {
     <div class="panel"><h2>고르는 목록</h2><p>쉼표로 나눠 적습니다. 적은 순서대로 화면에 나옵니다.</p>
       <div class="lists">${Object.keys(LIST_LABEL).map(k => `<label for="ls-${k}">${LIST_LABEL[k]}</label><input id="ls-${k}" value="${esc(DB.lists[k].join(', '))}" autocomplete="off">`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn" data-act="d-lists">목록 저장</button></div></div>
-    <div class="panel" id="p-staff">${staffHTML()}</div>
+    ${ME.admin ? '' : `<div class="panel" id="p-staff">${staffHTML()}</div>`}
     </div>
-  </div></div>`;
+  </div></div>`;   /* 관리자: 사용자 승인을 맨 앞에(승인 요청이 첫 화면에 보이게 — 15차 발견 418). 관리자가 아니면 지금 계정만 보이는 칸이라 전처럼 아래에 */
 }
 
 /* ---------- 백업 ----------
@@ -748,6 +749,8 @@ function previewBundle(sel, b) {
   /* 가릴 수 없던 줄의 최근 심방일로 만드는 심방 기록: 고를 때마다 **마지막 배정 전체**로 다시 만든다 — 누른 순서와 상관없이 같은 배정이면 같은 기록이 되게(10차 발견 202) */
   const ambVisits = () => { b.visits = b.visits.filter(x => !x._from); b.people.forEach(q => { if (q._ambTo == null || !q._vis || !q._amb) return; const c = q._amb[q._ambTo]; if (c && !b.visits.some(x => x.hid === c.hid && x.date === q._vis)) b.visits.push({ id: uid(), hid: c.hid, date: q._vis, by: '', bible: '', hymn: '', text: '예전 명단에 적힌 최근 심방일', pray: '', _from: q.id }); }); };
   const draw = () => {
+    const ae = document.activeElement, fkey = ae && box.contains(ae) && ae !== box ? ae.tagName + [...ae.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '';   // 15차 발견 413
+    const xs = [...box.querySelectorAll('.tw')].map(t => t.scrollLeft), pg = box.closest('.page'), py = pg ? pg.scrollTop : 0;
     const hs = new Set(b.people.map(p => p.hid)).size;
     const rows = []; let last = null; [...b.people].sort((x, y) => (order.get(x.hid) || 0) - (order.get(y.hid) || 0) || x.ord - y.ord).forEach(p => { rows.push([p.hid !== last ? rows.filter(r => r[0]).length + 1 : '', p]); last = p.hid; });   // 가정 번호는 그 가정의 첫 줄에만
     const met = t => t.how === 'near' || t.how === 'fam', keep = (box.querySelector('.pv-all') || {}).scrollTop || 0;   // met: 생년월일까지 같지는 않지만 같은 사람으로 본 것
@@ -785,7 +788,7 @@ function previewBundle(sel, b) {
       ${r.offs && r.offs.length ? `<div class="pv-near pv-live pv-off"><b>이번에는 넣지 않는 가정 (${r.offs.length}가정 · ${r.offs.reduce((a, o) => a + o.n, 0)}줄)</b>${r.offs.map(o => `<div class="lv"><b>${esc(o.name)}</b> 가정 ${o.n}줄 — ${esc(o.why)}</div>`).join('')}</div>` : ''}
       ${ambs.length ? `<div class="pv-near pv-live pv-amb"><b>어느 세대주의 가족인지 정해 주세요 (${ambs.length}줄)</b><div class="hint">세대주로 적힌 이름이 이 명단에 여럿이라 프로그램이 가릴 수 없습니다. 고르지 않은 줄은 <b>이번에는 넣지 않습니다</b>.</div>
         ${ambs.map(p => { const cur = p._ambPick == null ? 'skip' : String(p._ambPick);
-          return `<div class="lv">가져오는 <b>${esc(p.name)}</b> ${esc(p.birth || '(생년월일 없음)')}${p.rel ? ' · ' + esc(p.rel) : ''}${p._vis ? ` · 최근 심방일 ${esc(p._vis)}` : ''} <select data-amb="${p.id}" aria-label="${esc(p.name)}의 가정"><option value="skip"${cur === 'skip' ? ' selected' : ''}>이번에는 보류(넣지 않음)</option>${p._amb.map((c, k) => `<option value="${k}"${cur === String(k) ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}<option value="alone"${cur === 'alone' ? ' selected' : ''}>따로 둠(새 가정 · 기타에 "확인 필요")</option></select>${(sp => (sp ? ` <span class="w">이 가정에는 배우자 줄(${esc(sp.name)})이 이미 있습니다 — 맞는지 확인하세요</span>` : ''))(REL_SPOUSE.includes(p.rel) && p._ambTo != null ? b.people.find(q => q !== p && q.hid === p.hid && REL_SPOUSE.includes(q.rel)) : null)}</div>`; }).join('')}${ambs.some(p => p._ambPick == null || p._ambPick === 'skip') ? '<div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-amball>고르지 않은 줄을 모두 따로 두기</button></div>' : ''}</div>` : ''}
+          return `<div class="lv">가져오는 <b>${esc(p.name)}</b> ${esc(p.birth || '(생년월일 없음)')}${p.rel ? ' · ' + esc(p.rel) : ''}${p._vis ? ` · 최근 심방일 ${esc(p._vis)}` : ''} <select data-amb="${p.id}" aria-label="${esc(p.name)}의 가정"><option value="skip"${cur === 'skip' ? ' selected' : ''}>이번에는 보류(넣지 않음)</option>${p._amb.map((c, k) => `<option value="${k}"${cur === String(k) ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}<option value="alone"${cur === 'alone' ? ' selected' : ''}>따로 둠(새 가정 · 기타에 "확인 필요")</option></select>${(sp => (sp ? ` <span class="w">이 가정에는 배우자 줄(${esc(sp.name)})이 이미 있습니다 — 맞는지 확인하세요</span>` : ''))(REL_SPOUSE.includes(p.rel) && p._ambTo != null ? b.people.find(q => q !== p && q.hid === p.hid && REL_SPOUSE.includes(q.rel)) : null)}</div>`; }).join('')}<div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-amball${ambs.some(p => p._ambPick == null || p._ambPick === 'skip') ? '' : ' disabled'}>고르지 않은 줄을 모두 따로 두기</button></div></div>` : ''}
       ${mems.length ? `<div class="pv-near pv-live pv-mem"><b>${memPick.length ? `우리 교회 교인인지 정해 주세요 (${memPick.length}명)` : `교회 · 직분이 다르게 적혔지만 교적부의 상태를 그대로 두는 분 (${memFixed.length}명)`}</b><div class="hint">${memPick.length ? '표마다 교회 · 직분이 다르게 적혀 있습니다. 정하지 않으면 새로 넣는 분은 교인이 아닌 가족(비교인)으로 넣고, 교적부에 이미 있는 분은 지금 상태 그대로 둡니다.' : '교적부에 제적 · 보관 · 이명 · 별세로 있는 분은 학생 표로 바꾸지 않습니다. 고를 것은 없습니다.'}</div>
         ${mems.map(p => { const t = trace.get(p.id) || {}, e = t.eid && IDX.person.get(t.eid), keep = !!e && p._memPick == null, cur = keep ? e.status === '재적' : p.status === '재적';
           if (e && !MEM_OK.includes(e.status)) return `<div class="lv">가져오는 <b>${esc(p.name)}</b>${p.rel ? ' · ' + esc(p.rel) : ''} — 적힌 것: ${esc(p._mem)} <span class="w">교적부에는 지금 ${esc(e.status)}(으)로 있어 여기서는 바꾸지 않습니다(소속도 그대로). 다시 교인이면 카드에서 복적해 주세요.</span></div>`;   /* 제적 · 보관 · 이명 · 별세인 분은 학생 표로 상태 · 소속을 바꾸지 않는다(13차 발견 335) */
@@ -804,6 +807,8 @@ function previewBundle(sel, b) {
       <div class="hint" style="margin-top:6px">${rows.length > CAPV ? `처음 ${CAPV}명입니다(모두 ${rows.length}명). ` : ''}가정마다 묶인 대로 보입니다. 한 가족이 갈라졌거나 다른 가족이 섞이지 않았는지, 날짜 · 전화가 맞게 들어갔는지, "들어가는 곳"이 맞는지 보세요. 위의 "가져오면" 숫자는 지금 교적부에 실제로 넣어 본 결과와 같습니다.</div>
       <div class="row" style="margin-top:8px"><button class="btn primary sm" data-go>가져오기</button><button class="btn ghost sm" data-x>취소</button></div></div>`;
     const pa = box.querySelector('.pv-all'); if (pa) pa.scrollTop = keep;
+    box.querySelectorAll('.tw').forEach((t, i) => { if (xs[i]) t.scrollLeft = xs[i]; }); if (pg) pg.scrollTop = py;
+    if (fkey && /\[data-/.test(fkey)) { const el = box.querySelector(fkey); if (el) el.focus({ preventScroll: true }); }
     box.querySelectorAll('[data-near]').forEach(el => { el.onchange = () => { const f = b.fix.get(el.dataset.near); if (f) { f.on = el.checked; f.skip = false; delete f.auto; } draw(); }; });
     box.querySelectorAll('[data-hold]').forEach(el => { el.onchange = () => { const f = b.fix.get(el.dataset.hold); if (f) { f.skip = el.value === 'skip'; f.on = false; delete f.auto; } draw(); }; });
     box.querySelectorAll('[data-other]').forEach(el => { el.onclick = async ev => { ev.preventDefault(); const row = b.people.find(p => p.id === el.dataset.other), id = await pickPerson(`${row ? row.name : ''} — 이어 적을 카드를 고르세요`), q = id && IDX.person.get(id); if (!q) return;
@@ -1091,9 +1096,13 @@ function buildSheet(aoa, lite) {
   const riteCol = !!col.x_bap && col.x_bap.some(i => head[i] === nz('집례일'));   // "집례일"은 신급에 따라 세례 · 입교 · 유아세례 · 학습의 날짜다
   const notes = [], visits = [], extraTel = [];
 
+  /* 이름 뒤의 호칭 · 직분("홍길동자매"): 뗀 이름이 이 명단이나 교적부에 있으면 뗀 이름으로 읽는다 — 같은 사람을 알아보게. 없으면 그대로 두고 알린다 */
+  const known = new Set([...rows.slice(1).map(r => cleanName(get(r, 'name')).replace(/\s/g, '')), ...DB.people.map(q => String(q.name || '').replace(/\s/g, ''))]), titled = [];
+  const deTitle = n => { const t = titleSplit(n); return t && known.has(t[0]) ? t : null; };
   /* 1) 줄마다 사람 한 명으로 읽는다(아직 가정은 정하지 않는다) */
   const recs = rows.slice(1).map((r, ri) => {
-    const name = cleanName(get(r, 'name')); if (!name) return null;
+    let name = cleanName(get(r, 'name')); if (!name) return null;
+    const tt = deTitle(name); if (tt) name = tt[0]; else if (titleSplit(name)) titled.push(name);
     const p = P0(); p.name = name; p._row = r._n || hi + ri + 2;   // 원본의 줄 번호(미리 보기에서 어느 줄인지 알려 주는 데에만 쓴다)
     ['no', 'rel', 'hanja', 'email', 'dept', 'parish', 'group', 'faith', 'office', 'service', 'job', 'pos', 'hobby', 'edu', 'guide', 'society', 'training', 'religion', 'statusNote'].forEach(k => { p[k] = get(r, k); });
     ['made', 'statusDate'].forEach(k => { p[k] = date1(get(r, k)); });
@@ -1108,7 +1117,7 @@ function buildSheet(aoa, lite) {
     const mob = tels(get(r, 'phone')); p.phone = mob[0] || ''; p.jobTel = tel0(get(r, 'jobTel'));
     const lun = get(r, 'lunar'); p.lunar = /음|陰|윤/.test(lun); const st = get(r, 'status'); p.status = STATUSES.includes(st) ? st : '재적';
     /* 세대주 칸이 둘이면(신앙세대주 · 세대주) 신앙세대주를 먼저 본다 — 두 칸을 이어 붙이지 않는다(2026-12-18). 세대주 칸에 이름 대신 표시(○ · Y · 본인)만 있으면 그 줄이 세대주다 */
-    const hv = (col.head || []).map(i => String(r[i] || '').trim()).filter(Boolean), flag = hv.some(v => HEAD_FLAG.test(v)), hn = hv.filter(v => !HEAD_FLAG.test(v)).map(cleanName);
+    const hv = (col.head || []).map(i => String(r[i] || '').trim()).filter(Boolean), flag = hv.some(v => HEAD_FLAG.test(v)), hn = hv.filter(v => !HEAD_FLAG.test(v)).map(cleanName).map(v => (deTitle(v) || [v])[0]);
     const headN = hn[0] || '', self = headRel(p.rel) || (!p.rel && ((!!headN && headN === name) || (flag && !headN))); if (self) p.rel = '세대주';
     const headOther = hn.find(v => v !== headN && v !== name) || '';
     const rite = date1(get(r, 'x_bap')), bap = [rite, get(r, 'x_bapCh'), get(r, 'x_bapBy')].filter(Boolean).join(' ');
@@ -1119,7 +1128,9 @@ function buildSheet(aoa, lite) {
     p.faith = normFaith(p.faith); const fits = !!rite && !!p.faith && faithKind(p.faith) === riteName, clashY = fits && !!faithYear(p.faith) && faithYear(p.faith) !== String(rite).slice(0, 4); if (fits) p.faith = withYear(p.faith, rite);
     const faithNote = [get(r, 'x_faith'), get(r, 'x_regKind') && get(r, 'x_regKind') + ' 등록', get(r, 'x_prev') && '전 교회 ' + get(r, 'x_prev'), bap && (!fits || clashY || get(r, 'x_bapCh') || get(r, 'x_bapBy')) && riteName + ' ' + bap];
     const dad = nameTel(get(r, 'x_dad')), mom = nameTel(get(r, 'x_mom')), sp = { name: cleanName(get(r, 'x_sp')), tel: tel0(get(r, 'x_spTel')), office: get(r, 'x_spOffice'), kind: get(r, 'x_spKind') };
-    p.note = join([get(r, 'note'), /윤/.test(lun) && '윤달', mob.length > 1 && '다른 번호 ' + mob.slice(1).join(', '), get(r, 'x_married') && '결혼: ' + get(r, 'x_married'), get(r, 'x_guard') && '보호자 ' + tel0(get(r, 'x_guard')), get(r, 'x_fam') && '가족관계: ' + get(r, 'x_fam'), headOther && '세대주 칸 ' + headOther, bNote, ...faithNote]);
+    if (tt && !p.office && /목사|전도사|강도사|장로|권사|집사/.test(tt[1])) p.office = tt[1];
+    p.note = join([get(r, 'note'), tt && `명단에는 ${cleanName(get(r, 'name'))}(으)로 적힘`, /윤/.test(lun) && '윤달', mob.length > 1 && '다른 번호 ' + mob.slice(1).join(', '), get(r, 'x_married') && '결혼: ' + get(r, 'x_married'), get(r, 'x_guard') && '보호자 ' + tel0(get(r, 'x_guard')), get(r, 'x_fam') && '가족관계: ' + get(r, 'x_fam'), headOther && '세대주 칸 ' + headOther, bNote, ...faithNote]);
+    { const pr = prayOf(p.note); if (pr.pray) { p.pray = pr.pray; p.note = pr.note; } }   // 기타에 "기도제목: …"이 있으면 기도제목 칸으로
     if (mob.length > 1) extraTel.push(name);
     if (bNote) p._bNote = bNote;   // 오래된 명단에서도 남긴다(생년월일이 두 칸에서 엇갈림)
     const address = get(r, 'address');
@@ -1220,7 +1231,7 @@ function buildSheet(aoa, lite) {
     }
   });
   /* 가릴 수 없는 줄의 후보 가정(미리 보기에서 고른다): 세대주의 생년월일 · 전화 끝자리 · 배우자 · 주소로 가려 적는다 */
-  { const lab = c => { const hd = c.head ? c.head.p : c.m[0].p, sp = c.m.find(x => REL_SPOUSE.includes(x.p.rel)), ph = (hd.phone || '').replace(/\D/g, '').slice(-4); return `${hd.name} 가정` + ((v => (v ? ` — ${v}` : ''))([hd._row && `명단 ${hd._row}행`, hd.birth, ph && `전화 끝 ${ph}`, sp && `배우자 ${sp.p.name}`, (c.h && c.h.address) || ''].filter(Boolean).join(' · '))); };   // 후보마다 명단의 줄 번호도 보인다 — 이름 · 생년월일이 같은 세대주를 가릴 수 있게(10차 발견 199)
+  { const lab = c => { const hd = c.head ? c.head.p : c.m[0].p, sp = c.m.find(x => REL_SPOUSE.includes(x.p.rel)), ph = (hd.phone || '').replace(/\D/g, '').slice(-4); return [hd._row && `${hd._row}행`, ph && `끝 ${ph}`, /^\d{4}/.test(hd.birth || '') ? hd.birth.slice(0, 4) + '년생' : '', sp && `배우자 ${sp.p.name}`, (c.h && c.h.address) || ''].filter(Boolean).join(' · ') || `${hd.name} 가정`; };   // 짧게 — 세대주 이름은 위에 있다(15차 발견 414)   // 후보마다 명단의 줄 번호도 보인다 — 이름 · 생년월일이 같은 세대주를 가릴 수 있게(10차 발견 199)
     groups.filter(g => !g.gone && g.cands).forEach(g => { g.m[0].p._amb = g.cands.filter(c => !c.gone && c.h).map(c => ({ hid: c.h.id, label: lab(c) })); }); }
   /* 배우자 · 부 · 모 칸: 가족으로 이미 있으면 빈 연락처 · 직분만 채우고, 명단에 따로 줄이 없는 사람은 가족사항 줄로 만든다(교인인지 모르면 비교인) */
   let made = 0;
@@ -1282,6 +1293,7 @@ function buildSheet(aoa, lite) {
     if (unsure.length) notes.push(`어느 가정인지 가릴 수 없는 사람: ${unsure.slice(0, 10).join(', ')}${unsure.length > 10 ? ` 등 ${unsure.length}명` : ''} — 아래에서 어느 세대주의 가족인지 골라 주세요(고르지 않으면 이번에는 넣지 않습니다).`);
   }
   if (famMiss.length) notes.push(`가족관계 칸에는 적혀 있는데 그 가정에 없는 가족: ${famMiss.slice(0, 8).join(', ')}${famMiss.length > 8 ? ` 등 ${famMiss.length}가정` : ''} — 다른 가정으로 들어갔거나 명단에 줄이 없습니다. 가져온 뒤 카드에서 확인해 주세요(합치지는 않습니다).`);
+  if (titled.length) notes.push(`이름에 호칭이 붙은 것 같은 줄: ${titled.slice(0, 10).join(', ')}${titled.length > 10 ? ` 등 ${titled.length}명` : ''} — 이름 칸을 확인해 주세요(같은 이름의 분이 없어 그대로 둡니다)`);
   people.forEach(p => { if (p._amb) p._ambNote = p._warn || ''; delete p._warn; delete p._bNote; });
   return lite ? { houses, people, visits, notes, lite: true, rows: recs.length } : { houses, people, visits, notes, rows: recs.length };   // lite: 오래된 명단(이미 있는 카드의 상태를 바꾸지 않는다)
 }
@@ -1300,7 +1312,8 @@ async function saveSheet(name, aoa) {
 function mergeCands() {
   const out = [], seen = new Set(), grown = new Map(), na = a => String(a || '').replace(/\s+/g, '');
   DB.people.forEach(p => { const a = ageOf(p.birth); if (a !== '' && a < 20) return; if (!grown.has(p.name)) grown.set(p.name, new Set()); grown.get(p.name).add(p.hid); });
-  const push = (from, to, why) => { const k = from + '>' + to; if (from === to || seen.has(k) || seen.has(to + '>' + from)) return; seen.add(k); out.push({ from, to, why }); };
+  const apart = (a, b) => famOf(a).some(p => (p.links || []).includes('xh~' + b)) || famOf(b).some(p => (p.links || []).includes('xh~' + a));   // 사람이 "다른 가정"으로 정한 두 집은 다시 권하지 않는다
+  const push = (from, to, why) => { const k = from + '>' + to; if (from === to || seen.has(k) || seen.has(to + '>' + from) || apart(from, to)) return; seen.add(k); out.push({ from, to, why }); };
   DB.houses.forEach(h => {
     const names = [...new Set(famOf(h.id).flatMap(p => [...String(p.note || '').matchAll(/(?:부|모)\s*[:：]\s*([가-힣]{2,4})/g)].map(m => m[1])))]; if (!names.length) return;
     const tg = new Set(); names.forEach(n => (grown.get(n) || []).forEach(x => { if (x !== h.id) tg.add(x); }));
@@ -1312,7 +1325,7 @@ function mergeCands() {
 }
 function drawCands() {
   const c = mergeCands(), box = $('#pv-cands'); if (!box) return;
-  box.innerHTML = c.length ? `<div class="pv">${c.map((x, i) => `<div class="cand"><span><b>${esc(houseName(x.from))} 가정</b> (${esc(famOf(x.from).map(p => p.name).join(' · '))}) → <b>${esc(houseName(x.to))} 가정</b> (${esc(famOf(x.to).map(p => p.name).join(' · '))})<br><span class="hint">${esc(x.why)}</span></span><span class="sp"></span><button class="btn sm" data-act="d-merge" data-i="${i}">합치기</button></div>`).join('')}</div>` : '<div class="pv">합칠 만한 가정을 찾지 못했습니다.</div>';
+  box.innerHTML = c.length ? `<div class="pv">${c.map((x, i) => `<div class="cand"><span><b>${esc(houseName(x.from))} 가정</b> (${esc(famOf(x.from).map(p => p.name).join(' · '))}) → <b>${esc(houseName(x.to))} 가정</b> (${esc(famOf(x.to).map(p => p.name).join(' · '))})<br><span class="hint">${esc(x.why)} · ${esc(houseName(x.from))} 가정의 식구를 ${esc(houseName(x.to))} 가정으로 옮깁니다. ${esc(houseName(x.to))}이(가) 세대주로 남습니다.</span></span><span class="sp"></span><span class="row"><button class="btn sm" data-act="d-merge" data-i="${i}">${esc(houseName(x.to))} 가정으로 합치기</button><button class="btn sm ghost" data-act="d-apart" data-i="${i}" title="손으로 적은 명단에 남의 주소가 들어간 경우 등 — 다시 권하지 않습니다">다른 가정</button></span></div>`).join('')}</div>` : '<div class="pv">합칠 만한 가정을 찾지 못했습니다.</div>';
   S.data.cands = c;
 }
 
@@ -1324,8 +1337,9 @@ Object.assign(ACT, {
   /* 가져온 자료 다듬기: 찾아서 보여 주고(d-tidy), 누르면 고친다(d-tidy-note · d-tidy-left) */
   'd-tidy': () => {
     const notes = DB.people.filter(p => p.note && tidyNote(p.note) !== p.note), fix = tidyFixes(), kinL = kinSuggest(), gueL = kinGuess().filter(x => !kinL.some(y => y.p.id === x.p.id && y.k === x.k && y.parent.id === x.parent.id)), gueAlso = new Set(kinGuess().map(x => `${x.p.id}|${x.k}|${x.parent.id}`)),   /* 기타에 적힌 이름과 같은 집의 아들 · 며느리가 같은 분을 가리키면 한 줄로(후속 검증 새 발견 11) */ kd = kinDupes(), car = DB.people.filter(faithMove), old = DB.people.filter(p => DROPPED.some(k => p[k])), oldH = DB.houses.filter(h => h.housing);
-    const eg = notes.slice(0, 5).map(p => `<li><b>${esc(p.name)}</b> — ${esc(p.note)} → <b>${esc(tidyNote(p.note)) || '(비움)'}</b></li>`).join('');
-    $('#pv-tidy').innerHTML = `<div class="pv">${notes.length ? `<b>기타 칸에 되풀이된 내용이 있는 카드 ${notes.length}장</b><ul>${eg}${notes.length > 5 ? `<li>… 그 밖에 ${notes.length - 5}장</li>` : ''}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-note">기타 칸 정리하기 (${notes.length}장)</button></div>` : '기타 칸에 되풀이된 내용은 없습니다.'}</div>
+    const eg = notes.map(p => `<li><b>${esc(p.name)}</b> — ${esc(p.note)} → <b>${esc(tidyNote(p.note)) || '(비움)'}</b></li>`).join('');
+    const prs = DB.people.filter(p => !p.shadow && prayOf(p.note).pray);   // 기타 칸에 "기도제목: …"이 적힌 분 → 기도제목 칸으로(2026-12-18 교역자)
+    $('#pv-tidy').innerHTML = `${prs.length ? `<div class="pv"><b>기타 칸에 기도제목이 적힌 분 ${prs.length}명</b> — 심방카드 위의 <b>기도제목</b> 칸으로 옮깁니다<ul class="pv-scroll">${prs.map(p => { const m = prayOf(p.note); return `<li><b>${esc(p.name)}</b> — 기도제목: ${esc(m.pray)}${p.pray ? ` (이미 적힌 것 뒤에 덧붙임)` : ''}</li>`; }).join('')}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-pray">기도제목 칸으로 옮기기 (${prs.length}명)</button></div></div>` : ''}<div class="pv">${notes.length ? `<b>기타 칸에 되풀이된 내용이 있는 카드 ${notes.length}장</b><ul class="pv-scroll">${eg}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-note">기타 칸 정리하기 (${notes.length}장)</button></div>` : '기타 칸에 되풀이된 내용은 없습니다.'}</div>
       <div class="pv">${fix.length ? `<b>소속 · 상태를 바로잡을 분 ${fix.length}명</b> — 지금 새로 가져오면 이렇게 들어갑니다: 결혼 · 직분으로 떠난 분은 장년부 재적, 졸업 · 진급은 윗부서 재적, 타 교회는 이명, 청년부에 있는 기혼(기타 칸의 표시나 가족사항의 배우자 · 자녀) · 집사는 장년부, 형제자매로 보이는데 손자 · 손녀로 적힌 분은 아들 · 딸(이 줄은 꺼 두었습니다 — 맞는지 보고 켜세요. 조부모와 사는 진짜 손주일 수 있습니다). 떠난 날과 까닭은 기타 칸에 남깁니다. 그대로 둘 분은 표시를 끄세요.<ul class="fixes">${fix.map(x => `<li><label><input type="checkbox" data-fix="${x.p.id}"${x.kind === 'rel' ? '' : ' checked'}> <b>${esc(x.p.name)}</b> ${esc(x.was)} → <b>${esc(x.to)}</b></label></li>`).join('')}</ul><div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-tidy-left">소속 · 상태 바로잡기</button></div>` : '소속 · 상태를 바로잡을 분은 없습니다.'}</div>${kd.length ? `<div class="pv" id="pv-kd"><b>한 분의 카드가 두 장으로 보이는 경우 ${kd.length}건</b> — 부모 집에는 아들 · 딸로, 자기 가정에는 세대주(배우자)로 따로 들어와 있는 분입니다. 한 가족씩 보고 고르세요. 고르지 않은 줄은 그대로 둡니다(보류).<ul class="kd scroll">${kd.map(x => { const nv = (IDX.vis.get(x.o.hid) || []).length, nf = famOf(x.o.hid).length, why = x.strong ? '이름 · 생년월일이 같음' : `이름이 같음(생년월일: ${x.c.birth || '없음'} / ${x.o.birth || '없음'}) — 근거가 약합니다`;
           return `<li><div><b>${esc(x.c.name)}</b> ${esc(x.c.birth || '(생년월일 없음)')} — <b>${esc(x.head.name)}</b> 가정의 ${esc(x.c.rel)} 카드${cardTag(x.c) ? ` (${esc(cardTag(x.c))})` : ''} ＝ <b>${esc(houseName(x.o.hid))}</b> 가정의 ${esc(x.o.rel)} 카드${cardTag(x.o) ? ` (${esc(cardTag(x.o))})` : ''} <span class="src">${esc(why)}</span></div>${x.shared ? '<div class="w">이 카드는 다른 줄에도 나옵니다 — "같은 사람"은 그 가운데 한 줄만 고를 수 있습니다.</div>' : ''}
             <div class="hint">같은 사람으로 연결하면: ${esc(x.head.name)} 가정의 ${esc(x.c.rel)} 카드는 없어지고(적힌 것은 남는 카드의 빈 칸으로), ${esc(houseName(x.o.hid))} 가정(식구 ${nf}명${nv ? ` · 심방 ${nv}건` : ''})은 그대로이며, ${esc(kdParTxt(x))} 두 가정의 심방 기록은 옮기지 않습니다.</div>
@@ -1369,10 +1383,14 @@ Object.assign(ACT, {
       mv += toNote.length + stayN; dupN += pl.note.length - toNote.length; del += pl.drop.length - stay.length;
       p.society = societyOf(p); DROPPED.forEach(k => { p[k] = ''; }); n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });
     DB.houses.forEach(h => { if (!h.housing) return; const hd = famOf(h.id).find(q => q.rel === '세대주'); if (!hd) return;   /* 세대주가 없는 가정의 주거환경은 받을 카드가 없어 이번에는 지우지 않는다(11차 발견 265) */ if (keepH.has(h.id)) { const was = hd.note || ''; hd.note = tidyNote([hd.note, `예전 주거환경: ${h.housing}`].filter(Boolean).join(' / ')); if ((hd.note || '') !== was) mv++; else dupN++; } h.housing = ''; h.updated = nowISO(); n++; }); const ok = await commit(); renderData(); if (ok) toast(`${n}곳의 내용을 지웠습니다${mv || tr || del ? ` — 기타로 옮긴 글 ${mv}건 · 교육내용으로 옮긴 글 ${tr}건 · 지운 수상경력 ${del}건` : ''}${dupN ? ` · 이미 기타에 있어 다시 적지 않은 글 ${dupN}건` : ''}${hsSkip ? ` · 세대주가 없어 그대로 둔 주거환경 ${hsSkip}가정` : ''}.`, '', 6000); },
+  'd-tidy-pray': async () => { let n = 0; DB.people.forEach(p => { if (p.shadow) return; const m = prayOf(p.note); if (!m.pray) return; p.pray = [p.pray, m.pray].filter(Boolean).join('\n'); p.note = m.note; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); }); if (!n) return; const done = commit(); if ($('#pv-tidy')) ACT['d-tidy'](); if (await done) toast(`${n}명의 기도제목을 기도제목 칸으로 옮겼습니다.`); },
   'd-tidy-faith': async () => { let n = 0; DB.people.forEach(p => { const m = faithMove(p); if (m) { p.faith = m.faith; p.career = m.career; p.note = m.note; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`${n}장을 옮겨 적었습니다.`); },
   'd-tidy-note': async () => { let n = 0; DB.people.forEach(p => { const t = tidyNote(p.note); if (p.note && t !== p.note) { p.note = t; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`기타 칸 ${n}장을 정리했습니다.`); },
   'd-tidy-left': async () => { const on = new Set($$('#pv-tidy [data-fix]').filter(c => c.checked).map(c => c.dataset.fix)), L = tidyFixes().filter(x => on.has(x.p.id)); if (!L.length) return toast('바로잡을 분을 고르세요.', 'bad'); L.forEach(tidyFix); const ok = await commit(); renderData(); if (ok) toast(`${L.length}명의 소속 · 상태를 바로잡았습니다.`); },
-  'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); mergeHouses(x.to, x.from); drawCands(); toast('합쳤습니다.'); },
+  'd-apart': async el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x) return drawCands(); const a = ownerOf(x.from), b = ownerOf(x.to); if (!a || !b) return drawCands();
+    a.links = capLinks([...(a.links || []).filter(v => v !== 'xh~' + x.to), 'xh~' + x.to]); b.links = capLinks([...(b.links || []).filter(v => v !== 'xh~' + x.from), 'xh~' + x.from]);
+    [x.from, x.to].forEach(hid => { const h = IDX.house.get(hid); if (h) h.updated = nowISO(); }); const done = commit(); drawCands(); if (await done) toast(`${houseName(x.from)} · ${houseName(x.to)} 두 가정을 다른 가정으로 두었습니다. 다시 권하지 않습니다.`); },
+  'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); const to = houseName(x.to), from = houseName(x.from); mergeHouses(x.to, x.from); drawCands(); toast(`${from} 가정을 ${to} 가정으로 합쳤습니다.`); },
   'd-lists': async () => { Object.keys(LIST_LABEL).forEach(k => { const v = $('#ls-' + k).value.split(',').map(s => s.trim()).filter(Boolean); if (v.length) DB.lists[k] = [...new Set(v)]; }); const ok = await commit(); render(); if (ok) toast('목록을 저장했습니다.'); },
   /* 월간 계획: 주소를 적으면 먼저 그쪽 캘린더의 이번 달 일정을 읽어 보고, 읽히면 저장한다(data-side: a 장년부 · e 교육부). 다른 쪽 주소는 그대로 둔다 */
   'd-cal-save': async el => {

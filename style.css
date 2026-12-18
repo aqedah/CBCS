@@ -1,8 +1,8 @@
 /* 중앙성서교회 교적부 — 색은 종이 교적부(연두 · 초록)를 따른다. 위쪽 메뉴 + 본문. 교적 카드는 종이 교인기록카드와 같은 칸을 같은 자리에 둔다. 인쇄할 때는 종이 꼴만 남긴다. */
-:root{--bg:#f3f6ee;--panel:#fff;--ink:#1a1f18;--muted:#5f6a59;--line:#cdd7c2;--line-soft:#e5ebdd;--tint:#e2eed3;--accent:#2f6f3a;--accent-soft:#e6f1e1;--warn:#7a5a12;--warn-soft:#f7f0dc;--bad:#a3282f;--bad-soft:#f8e8e8;--label:#3c4a35;--label2:#4a5547;--dim:#f8faf4;--rule:#b9c4b0;--bar2:#a6cf96;--display:"Noto Serif KR","Nanum Myeongjo",serif;--body:"Noto Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color-scheme:light}
+:root{--ph:#6d7666;--bg:#f3f6ee;--panel:#fff;--ink:#1a1f18;--muted:#5f6a59;--line:#cdd7c2;--line-soft:#e5ebdd;--tint:#e2eed3;--accent:#2f6f3a;--accent-soft:#e6f1e1;--warn:#7a5a12;--warn-soft:#f7f0dc;--bad:#a3282f;--bad-soft:#f8e8e8;--label:#3c4a35;--label2:#4a5547;--dim:#f8faf4;--rule:#b9c4b0;--bar2:#a6cf96;--display:"Noto Serif KR","Nanum Myeongjo",serif;--body:"Noto Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color-scheme:light}
 /* 교육부 쪽(주황): 교육부의 다른 자료(출석 통계 · 예산 슬라이드)에 쓰는 벽돌색 #A8521A 계열. 장년부 쪽은 위의 초록 그대로.
    색은 "지금 보고 있는 쪽"을 뜻한다 — body.side-e는 js/core.js의 paintSide가 붙인다. 인쇄는 색을 쓰지 않는다. */
-body.side-e{--bg:#f7f2ea;--ink:#211a13;--muted:#6d5f50;--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--accent:#a8521a;--accent-soft:#fcefe1;--label:#5a3a1c;--label2:#5c4a38;--dim:#fbf7f1;--rule:#d8c3ab;--bar2:#e8b98a}
+body.side-e{--ph:#7a6655;--bg:#f7f2ea;--ink:#211a13;--muted:#6d5f50;--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--accent:#a8521a;--accent-soft:#fcefe1;--label:#5a3a1c;--label2:#5c4a38;--dim:#fbf7f1;--rule:#d8c3ab;--bar2:#e8b98a}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -13,7 +13,7 @@ h1,h2,h3,p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* 로그인 */
-#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+#login{min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:max(24px, calc(50vh - 300px)) 24px 24px}   /* 상자의 윗자리를 고정 — 공용 계정을 펼쳐도 누른 줄이 올라가지 않는다(15차 발견 375) */
 .login-card{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:34px 30px 26px;text-align:center;box-shadow:0 18px 50px rgba(26,31,24,.08)}
 .login-mark{display:block;width:auto;height:80px;margin:0 auto}   /* 교회 로고(찬양 콘티 앱 CBWP에서 쓰는 것과 같은 그림) */
 .login-card h1{font:700 23px/1.35 var(--display);margin:12px 0 22px}
@@ -39,6 +39,7 @@ h1,h2,h3,p{margin:0}
 /* 잠금: 화면의 자료는 보이지도 · 눌리지도 · 인쇄되지도 않는다(js/lock.js) */
 body.locked #app,body.locked #modal,body.locked #print,body.locked #toast,body.locked #login{display:none!important}
 #lock{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+@media (max-height:560px){#lock{align-items:flex-start;overflow-y:auto;padding:12px}.lock-card{padding:16px 20px 14px}.lock-card img{display:none}.lock-card h1{margin-top:0}}   /* 낮은 가로 화면: 위에 맞추고 그 안을 내려 읽는다 — 버릴지 정하는 단추가 화면 밖에 있던 것(15차 발견 377) */
 #lock[hidden]{display:none}
 .lock-card{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px 26px 22px;text-align:center;box-shadow:0 18px 50px rgba(26,31,24,.08)}
 .lock-card h1{font:700 21px/1.35 var(--display);margin:10px 0 8px}
@@ -95,7 +96,9 @@ table.slog td:nth-child(3){white-space:normal}
 .fam td.x .tag{font-size:10.5px;padding:0 4px;letter-spacing:-.02em}
 .xside{margin:10px 12px 2px;padding:6px 10px;font-size:12px;font-weight:600;color:var(--label);background:var(--line-soft);border-radius:6px}
 .tabs{display:flex;gap:2px;height:100%}
-.tab{display:flex;align-items:center;gap:7px;padding:0 14px;border:0;background:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab{display:flex;align-items:center;gap:7px;padding:0 14px;border:0;background:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+/* 861~1100px: 위쪽 줄이 한 줄에 들어가게 — 재적 숫자는 처음 화면에만 있고(위쪽에서는 뺌), 프로필은 사진 · 첫 글자만, 메뉴 간격을 좁힌다(15차 발견 378 — "교적 카드"가 네 줄로 갈라지던 것) */
+@media (min-width:861px) and (max-width:1100px){#top-info{display:none}.me-nm{display:none}.me-chip{padding:0 3px}.tab{padding:0 9px;gap:5px}.top{gap:12px}}
 .tab svg{width:17px;height:17px;flex:none}
 .tab:hover{color:var(--ink)}
 .tab.on{color:var(--accent);font-weight:700;border-bottom-color:var(--accent)}
@@ -149,6 +152,7 @@ table.slog td:nth-child(3){white-space:normal}
 .pane-list{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel);min-height:0}
 .list-head{padding:14px 14px 8px;border-bottom:1px solid var(--line-soft)}
 .search{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);outline:none}
+.search::placeholder,.filters input::placeholder{color:var(--ph)}   /* 흐린 예문도 4.5:1 넘게(15차 발견 391) */
 .search:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 2px var(--accent-soft)}
 .list-top{display:flex;gap:8px;align-items:center}
 .list-top .search{flex:1;min-width:0;width:auto;padding-left:10px;padding-right:8px}
@@ -177,7 +181,8 @@ table.slog td:nth-child(3){white-space:normal}
 .li .sub{grid-column:1;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .li .cnt{grid-row:1/3;grid-column:2;align-self:center;font-size:12px;color:var(--muted);background:var(--bg);border-radius:999px;padding:1px 8px}
 .li mark{background:none;color:var(--accent);font-weight:700}
-.list-foot{padding:10px 14px;border-top:1px solid var(--line-soft)}
+.list-foot{padding:10px 14px;border-top:1px solid var(--line-soft);order:2}   /* 차례(Tab)는 찾기 바로 다음, 자리는 목록 아래 그대로(15차 발견 392 — Tab 52번 → 4번) */
+.list-body{order:1}
 .empty-s{padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}
 /* 스크롤 막대가 생겼다 없어졌다 해도 카드 · 표의 너비가 달라지지 않게, 막대 자리를 늘 비워 둔다 */
 .pane-card{overflow-x:auto;overflow-y:scroll;min-height:0;padding:20px 24px 64px}
@@ -249,7 +254,7 @@ select.f{appearance:none;-webkit-appearance:none}
 .card.edit .f{border-color:var(--line);background:#fff}
 .card.edit select.f{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236f6b62' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 7px center/9px;padding-right:20px}
 .card.edit .f:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
-.card.edit .f::placeholder{color:#aab3a2}
+.card.edit .f::placeholder{color:var(--ph)}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 14px}
 .fld{display:flex;flex-direction:column;min-width:0}
 .fld>span:first-child{font-size:12px;color:var(--muted);padding-left:7px}
@@ -278,6 +283,18 @@ select.f{appearance:none;-webkit-appearance:none}
 .kv .sub.wide{flex:1.5 1 0}
 .kv a.addr{display:flex;align-items:center;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kv a.addr:hover{color:var(--accent);text-decoration:underline}
+/* 카드 자리가 좁으면(목록을 뺀 카드 폭이 680px 아래 — 861px 창 등) 휴대폰처럼 이름표 하나 + 값 하나로 편다. 이름 · 나이가 잘리거나 사진 뒤로 가던 것(15차 발견 383) */
+#pane-card.stack .kgrid{grid-template-columns:82px minmax(0,1fr)}
+#pane-card.stack .kgrid .kl,#pane-card.stack .kgrid .kv,#pane-card.stack .kgrid .photo,#pane-card.stack .kfam .tw{grid-area:auto!important}
+#pane-card.stack .kgrid .kv{grid-column:2!important}
+#pane-card.stack .kgrid .kl{grid-column:1!important}
+#pane-card.stack .kform .photo{grid-column:1/-1!important;order:-1;height:128px}
+#pane-card.stack .kform .photo img{height:118px}
+#pane-card.stack .kfam .k-vert{grid-column:1/-1!important;writing-mode:horizontal-tb;padding:0}
+#pane-card.stack .kfam .tw{grid-column:1/-1!important}
+/* 좁은 카드의 주소는 두 줄 자리 — 끝의 동 · 호수까지 읽힌다(보기 · 고치기 같은 높이 — 15차 발견 389) */
+#pane-card.stack .kv.addr2{min-height:56px}
+#pane-card.stack .kv a.addr{height:auto;min-height:44px;white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding-top:6px;padding-bottom:6px;align-self:center}
 /* 인도자: 볼 때는 이름을 누르면 그분의 카드로 간다(칸의 모양 · 높이는 그대로) */
 .kv button.lkf{display:block;width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kv button.lkf:hover,.kv button.lkf:focus-visible{color:var(--accent);text-decoration:underline}
@@ -307,7 +324,7 @@ select.f{appearance:none;-webkit-appearance:none}
 .kmng .kl{background:var(--line-soft);color:var(--label2)}
 .kmng .kv,.kmng .kl{min-height:36px}
 .kl.l2{font-size:11px;line-height:1.25;white-space:normal;text-align:center}
-.kmng .f::placeholder{color:#a9b3a4;font-size:12px}
+.kmng .f::placeholder{color:var(--ph);font-size:12px}
 .kfam .k-vert{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.35em;padding:8px 0}
 .kfam .tw{grid-column:2/span 9}
 .age{flex:none;align-self:center;font-style:normal;color:var(--muted);font-size:12.5px;padding:0 9px 0 4px;white-space:nowrap}
@@ -315,7 +332,7 @@ select.f{appearance:none;-webkit-appearance:none}
 .kv.bd .f,.card.edit .kv.bd .f{flex:0 0 auto;width:88px;padding-right:0}
 .kv.bd .lun{margin-left:2px}
 .kv.bd .age{margin-left:auto}
-.lun{flex:none;align-self:center;font-style:normal;font-size:11.5px;line-height:20px;min-width:22px;text-align:center;border:0;border-radius:5px;padding:0 5px;color:#93a089;background:var(--line-soft)}
+.lun{flex:none;align-self:center;font-style:normal;font-size:13px;line-height:20px;min-width:22px;text-align:center;border:0;border-radius:5px;padding:0 5px;color:var(--muted);background:var(--line-soft)}
 .lun.on{color:var(--warn);background:var(--warn-soft);font-weight:700}
 i.lun{background:none;color:var(--muted)}
 i.lun.on{background:var(--warn-soft);color:var(--warn)}
@@ -380,7 +397,13 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .cols{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}
 .cols label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
 .pv-from{font-size:12.5px;color:var(--label);margin-bottom:4px}
+.pv-scroll{max-height:220px;overflow-y:auto;margin:6px 0;padding-right:6px}
 .pv-res{margin:6px 0 2px;padding:6px 10px;background:var(--tint);border-radius:6px;font-size:13px}
+/* 파일 고르기: 숨기지 않고 단추 위에 보이지 않게 덮는다 — Tab으로 가서 Enter로 열 수 있게(15차 발견 412) */
+label.btn{position:relative}
+input[type=file].vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+label.btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:860px){.pv-res{min-height:52px;box-sizing:border-box}.pv-near select,.pv-live select{min-height:44px}.pv [data-go],.pv [data-x]{min-height:44px}}   /* 가져오기 단추가 오르내리지 않게 · 누르기 쉽게(15차 발견 414 · 415) */
 .pv-near{margin:8px 0;padding:8px 10px;border:1px solid #d9c07a;background:#fffaf0;border-radius:6px;font-size:13px}
 .pv-near label{display:block;padding:3px 0;cursor:pointer}
 .pv-near input{margin-right:6px;vertical-align:-2px}
@@ -402,6 +425,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .srow .sw{flex:1 1 220px;min-width:0;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .srow .sw span{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .srow .row{display:flex;gap:6px}
+@media (max-width:860px){.srow .row{flex:1 1 100%;justify-content:space-between}.srow .row .btn{min-height:44px;min-width:76px}.srow select,.srow label{min-height:44px}}   /* 휴대폰: 승인 · 바꾸기는 왼쪽, 거절 · 지우기는 오른쪽 끝 — 붙어 있어 잘못 누르지 않게(15차 발견 419) */
 .srow.ask{background:var(--warn-soft);border-radius:8px;padding:9px 10px;border-top:0;margin-bottom:6px}
 .scope{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
 .scope label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
@@ -424,6 +448,21 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .bulk .only{color:#7a5a12;font-weight:500;margin-right:6px}
 .bulk{background:var(--warn-soft);border:1px solid #e6d9b3;border-radius:10px;padding:8px 12px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .sheet{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px 10px 0 0}
+/* 고른 뒤의 일(한꺼번에 바꾸기 · 제적 …)은 표 아래쪽에 겹쳐 둔다 — 고르기 전후로 표의 자리 · 높이가 그대로(15차 발견 405). 표 끝에는 그만큼 빈자리(tfoot.pad) */
+.sheet-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.sheet-wrap .sheet{flex:1}
+.bulk.pin{position:absolute;left:10px;right:10px;bottom:10px;z-index:5;margin:0;box-shadow:0 6px 22px rgba(30,40,30,.16)}
+.roster tfoot.pad td{padding:0;border:0;background:transparent!important}
+/* 휴대폰 · 낮은 화면: 명단 화면 전체를 한 번에 내려 읽는다(표 본문이 0px이 되던 것 — 15차 발견 404). 묶음 단추는 가로 한 줄, 고른 뒤의 일은 화면 아래에 붙는다 */
+@media (max-width:860px),(max-height:560px){
+  .page.fixed{display:block;overflow-x:hidden;overflow-y:auto}
+  .page.fixed .chips-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .page.fixed .chips-row .chip{flex:none}
+  .sheet-wrap{display:block}
+  .sheet-wrap .sheet{overflow-x:auto;overflow-y:hidden}
+  .bulk.pin{position:sticky;left:auto;right:auto;bottom:8px;margin-top:-1px}
+  .roster tfoot.pad{display:none}
+}
 .roster{table-layout:auto;width:100%}
 .roster th{position:sticky;top:0;background:#fff;z-index:2;cursor:pointer;user-select:none;padding:8px 10px;box-shadow:inset 0 -1px 0 var(--line);border-bottom:0}
 .roster th.s::after{content:" ▲";font-size:9px;color:var(--accent)}
@@ -479,7 +518,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .modal .lead{font-size:13px;color:var(--muted);margin:-4px 0 12px}
 .modal.ped{max-width:380px}
 .ped-stage{display:flex;justify-content:center;background:var(--line-soft);border-radius:10px;padding:10px}
-.ped-stage canvas{width:270px;height:360px;max-width:100%;border-radius:4px;cursor:grab;touch-action:none;box-shadow:0 0 0 1px var(--line)}
+.ped-stage canvas{width:270px;height:auto;aspect-ratio:3/4;max-width:100%;border-radius:4px;cursor:grab;touch-action:none;box-shadow:0 0 0 1px var(--line)}
 .ped-stage canvas:active{cursor:grabbing}
 .ped-zoom{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--muted)}
 .ped-zoom input{flex:1;accent-color:var(--accent)}
@@ -543,6 +582,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
   #print table{table-layout:fixed;width:100%;border-collapse:collapse}
   #print th,#print td{border:.6pt solid #000;padding:.8mm 1.5mm;height:6.1mm;font-size:9.5pt;color:#000;text-align:center;vertical-align:middle;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
   #print th{background:#e2eed3;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print .pedu th{background:#f8e3cb}   /* 교육부 출력물은 화면과 같은 벽돌색 계열(15차 발견 424) */
   #print td.l{text-align:left}
   #print td.nw,#print th{white-space:nowrap}
   #print .plist th,#print .plist td{height:5.4mm;padding:.5mm 1.4mm;font-size:9pt}
@@ -550,7 +590,9 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
   #print td.b{font-weight:700}
   #print tr{break-inside:avoid}
   #print thead{display:table-header-group}
-  .keep{break-inside:avoid}
+  .pkeep{break-inside:avoid;display:block}   /* 로그인 화면의 .keep(가운데 맞춤)과 이름이 겹쳐 심방카드 아래 제목 · 출력일이 밀리던 것(15차 발견 421) */
+  .pmore{display:inline-block;margin-left:1mm;font-size:7pt;color:#444;border:.4pt solid #666;border-radius:1mm;padding:0 .8mm}
+  .pblank{height:1mm}
   .pnote{border:.6pt solid #000;min-height:12mm;padding:1.6mm 2mm;font-size:9.5pt;white-space:pre-wrap}
   .pfoot{margin-top:2.5mm;text-align:right;font-size:8.5pt;color:#444}
   .ptiles{display:flex;gap:3mm;margin-bottom:3mm}
@@ -593,6 +635,7 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 
 /* 가족 관계: 윗대부터 아랫대까지 한 줄씩. 같은 집 가족은 옅은 칩, 다른 가정의 친척은 테두리 칩(가정 이름이 붙는다) */
 .kinblk .blk-head{flex-wrap:wrap;gap:6px 10px}
+.kin-tools{display:contents}.kin-tools.ed>*{opacity:.45}   /* 고치는 동안에는 부모 잇기를 누를 수 없지만 자리는 그대로 */
 .kinblk .kpar{font-size:12px;color:var(--muted)}.kinblk .kpar b{color:var(--ink);margin:0 4px}
 .kinblk .lnk{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:0 3px;text-decoration:underline}
 .kin{border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -650,9 +693,10 @@ button.kchip:hover{border-color:var(--accent)}
 .kinpane{position:fixed;top:0;right:0;bottom:0;width:430px;max-width:100vw;background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.10);z-index:40;display:flex;flex-direction:column;font-size:13px}
 .kp-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}.kp-head h2{font:700 17px/1.3 var(--display)}
 .kp-focus{padding:0 16px 10px;border-bottom:1px solid var(--line)}.kp-name b{font-size:16px}.kp-name span{color:var(--accent);font-size:12px;margin-left:4px}.kp-name small{display:block;color:var(--muted);margin-top:2px}
-.kp-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.kp-acts{display:flex;flex-wrap:nowrap;gap:6px;margin-top:8px;min-width:0}.kp-acts .btn{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* 기준을 옮겨도 한 줄 그대로(15차 발견 397) */
+.kp-head kbd{font:inherit;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:2px}
 .kp-stat{padding:8px 16px;background:var(--bg);color:var(--label);line-height:1.5}
-.kp-find{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:8px 16px 4px}.kp-find span{color:var(--muted);font-size:12px;margin-right:2px}
+.kp-find{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;align-items:center;gap:5px;padding:8px 16px 4px}.kp-find>*{flex:none}.kp-find span{color:var(--muted);font-size:12px;margin-right:2px}
 .kp-chip{border:1px solid var(--line);background:#fff;border-radius:12px;padding:1px 9px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink)}.kp-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}.kp-chip:disabled{opacity:.45;cursor:default}
 .kp-body{flex:1;overflow:auto;padding:4px 16px 12px}
 .kp-home{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.kp-home.mine{border-color:var(--accent)}
@@ -679,6 +723,13 @@ button.kchip:hover{border-color:var(--accent)}
   .vis tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 9px;background:#fff;position:relative}
   .vis td{display:block;border:0;padding:0;min-width:0;height:auto}.vis td .f{padding-left:0}.card.edit .vis td .f{padding-left:7px}.vis td::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:1px}
   .vis td:nth-child(5),.vis td:nth-child(6){grid-column:1/-1}.vis td.x{position:absolute;top:4px;right:4px}.vis td.x::before{content:none}.vis td.x:empty{display:none}}
+/* 카드 자리가 좁을 때(가족 관계 창을 연 PC 등, 760px 아래)도 심방표는 한 건씩 세로로 — 옆으로 넘치지 않게(15차 발견 394) */
+#pane-card.narrow .vis{min-width:0;display:block;border:0}#pane-card.narrow .vis colgroup,#pane-card.narrow .vis thead{display:none}#pane-card.narrow .vis tbody{display:block}
+#pane-card.narrow .vis tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 9px;background:#fff;position:relative}
+#pane-card.narrow .vis td{display:block;border:0;padding:0;min-width:0;height:auto}#pane-card.narrow .vis td .f{padding-left:0}#pane-card.narrow .card.edit .vis td .f{padding-left:7px}#pane-card.narrow .vis td::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:1px}
+#pane-card.narrow .vis td:nth-child(5),#pane-card.narrow .vis td:nth-child(6){grid-column:1/-1}#pane-card.narrow .vis td.x{position:absolute;top:4px;right:4px}#pane-card.narrow .vis td.x::before{content:none}#pane-card.narrow .vis td.x:empty{display:none}
+/* 낮은 가로 화면(휴대폰을 돌림): 제목 · 닫기만 위에 두고 나머지는 명단과 함께 내려 읽는다(15차 발견 398) */
+@media (max-height:520px){.kinpane{overflow-y:auto;display:block}.kinpane .kp-head{position:sticky;top:0;z-index:2;background:var(--panel);box-shadow:0 1px 0 var(--line)}.kinpane .kp-body{overflow:visible}}
 @media print{.kinpane,.kinsum{display:none}}
 
 /* 다듬기: 카드 두 장을 한 가족씩 정하기 */
@@ -722,3 +773,22 @@ span.rip{font-weight:700;color:var(--rip);margin-right:.18em;font-style:normal} 
 .card.rip{--line:#d3d4d0;--line-soft:#e9eae7;--tint:#e8e9e6;--label:#55584f;--label2:#5d6058;--rule:#bfc1bb;--accent-soft:#eeefec}
 .card.rip .kfam{--line:#cdd7c2;--line-soft:#e5ebdd;--tint:#e2eed3;--label:#3c4a35;--label2:#4a5547;--rule:#b9c4b0;--accent-soft:#e6f1e1}
 body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--label:#5a3a1c;--label2:#5c4a38;--rule:#d8c3ab;--accent-soft:#fcefe1}
+
+/* 손가락으로 누르는 휴대폰: 프로필 · 장년부 | 교육부 · 가정 | 사람 · 부서 단추 · 작은 단추 · 전화를 누르기 쉽게(15차 발견 379 · 390) */
+@media (max-width:860px) and (pointer:coarse){
+  .me-chip{min-width:44px;min-height:44px;justify-content:center}
+  #side{height:40px}
+  .list-head .seg button,.seg.dtabs button{min-height:40px}
+  .btn.sm{min-height:40px}
+  .card-head .tel{display:inline-block;padding:12px 4px;margin:-12px -4px}
+  .kv a.addr{min-height:44px}
+}
+
+/* 카드 위의 단추 세 자리: 보기 = 수정 · 인쇄 · 정리, 고치기 = 저장 · (다음 카드) · 취소 — 같은 자리 같은 너비(15차 발견 384 — 수정과 저장이 79px 떨어지던 것) */
+.card-actions .ca1{min-width:62px}.card-actions .ca2{min-width:62px}.card-actions .ca3{min-width:74px}
+.card-actions .btn.ph{visibility:hidden}
+
+/* 기도제목(심방카드 위) — 보기 · 고치기 같은 높이 */
+.prayblk textarea.f{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 10px;min-height:44px;font-size:14px}
+.card.edit .prayblk textarea.f{background:#fffef4}
+.card.ro .prayblk textarea.f:placeholder-shown{border-style:dashed}

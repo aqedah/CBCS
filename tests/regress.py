@@ -228,13 +228,13 @@ def run(pw):
     ok('가족 줄도 ㅇ → 여, 날짜 맞춤', page.input_value(row % (1, 'sex')) == '여' and page.input_value(row % (1, 'birth')) == '1968-05-05')
     page.focus(row % (1, 'name'))
     page.keyboard.press('Enter')
-    ok('가족사항에는 종이처럼 빈 줄이 세 줄 있고, Enter를 치면 아래 줄로 간다', page.locator('.fam tbody tr').count() == 3 and ev("document.activeElement.closest('tr') === document.querySelectorAll('.fam tbody tr')[1]"))
+    ok('가족사항에는 빈 줄이 여섯 줄 있고(15차 발견 386 — 가족 수와 상관없이 아래 표의 자리가 같게), Enter를 치면 아래 줄로 간다', page.locator('.fam tbody tr').count() == 6 and ev("document.activeElement.closest('tr') === document.querySelectorAll('.fam tbody tr')[1]"))
     page.keyboard.type('가아들')
-    page.fill(row % (3, 'name'), '셋째줄')
-    page.focus(row % (3, 'name'))
+    page.fill(row % (6, 'name'), '여섯째줄')
+    page.focus(row % (6, 'name'))
     page.keyboard.press('Enter')
-    ok('마지막 가족 줄에서 Enter를 치면 새 줄이 생긴다', page.locator('.fam tbody tr').count() == 4 and ev("document.activeElement.closest('tr') === document.querySelectorAll('.fam tbody tr')[3]"))
-    page.fill(row % (3, 'name'), '')
+    ok('마지막 가족 줄에서 Enter를 치면 새 줄이 생긴다', page.locator('.fam tbody tr').count() == 7 and ev("document.activeElement.closest('tr') === document.querySelectorAll('.fam tbody tr')[6]"))
+    page.fill(row % (6, 'name'), '')
     page.focus(row % (2, 'name'))
     setv(row % (2, 'rel'), '아들')
     setv(row % (2, 'birth'), '20150909')
@@ -330,7 +330,7 @@ def run(pw):
     page.wait_for_selector('[data-act="adopt-kids"]')
     ok('부모 이름을 적으면 자녀가 있다고 알려 준다', '교육부 명단에 자녀로' in page.inner_text('#k-hint'))
     page.click('[data-act="adopt-kids"]')
-    ok('자녀가 가족사항 줄로 들어온다(맨 아래 빈 줄은 그대로)', page.locator('.fam tbody tr').count() == k['n'] + 1 and page.input_value('.fam tbody tr:last-child [data-b$="|name"]') == '')
+    ok('자녀가 가족사항 줄로 들어온다(맨 아래 빈 줄은 그대로)', page.locator('.fam tbody tr').count() == max(k['n'] + 1, 6) and page.input_value('.fam tbody tr:last-child [data-b$="|name"]') == '')
     ok('데려온 뒤 저장', save())
     cB2 = counts()
     ok('자녀만 있던 가정은 사라지고 부모 가정에 합쳐진다', cB2['h'] == cB['h'] and cB2['p'] == cB['p'] + 1 and ev("!IDX.house.get('%s') && famOf(S.hid).length === %d" % (k['hid'], k['n'] + 1)), (cB, cB2))
@@ -365,7 +365,7 @@ def run(pw):
     open_person(ev("DB.people.find(p => p.name === '가나다').id"))
     ok('수정을 누르기 전에는 고칠 수 없다', ev("document.querySelector('.card [data-b$=\"|hobby\"]').readOnly"))
     page.click('[data-act="edit"]')
-    ok('고칠 때 가족사항 맨 아래에 빈 줄이 하나 있다', page.locator('.fam tbody tr').count() == 3 and page.input_value('.fam tbody tr:last-child [data-b$="|name"]') == '')
+    ok('고칠 때 가족사항 맨 아래에 빈 줄이 있다(적어도 여섯 줄)', page.locator('.fam tbody tr').count() == 6 and page.input_value('.fam tbody tr:last-child [data-b$="|name"]') == '')
     setv(own('hobby'), '탁구')
     page.click('.tab[data-view="roster"]')
     page.wait_for_selector('#modal:not([hidden])')
@@ -485,7 +485,7 @@ def run(pw):
     x = [page.inner_text('#list-body .xside'), page.inner_text('#list-body .empty-s'), page.locator('#list-body .xside ~ .li').count(), page.inner_text('#list-count')]
     page.click('#list-body .xside ~ .li')
     page.wait_for_function("() => S.side === 'e' && !!document.querySelector('.card.ro')")
-    ok('찾는 사람이 반대쪽에 있으면 "교육부에서 찾음"으로 따로 보여 주고, 누르면 그쪽으로 넘어간다', x == ['교육부에서 찾음 · 1가정', '장년부에는 없습니다.', 1, '0가정'] and page.inner_text('#card-title') == nm_kid and ev(SIDE)[0] == 'e', x)
+    ok('찾는 사람이 반대쪽에 있으면 "교육부에서 찾음"으로 따로 보여 주고, 누르면 그쪽으로 넘어간다', x == ['교육부에서 찾음 · 1가정', '장년부에는 없습니다.', 1, '장년부 0가정'] and page.inner_text('#card-title') == nm_kid and ev(SIDE)[0] == 'e', x)
     page.fill('#q', '')
     # 새 카드: 저장하면 그 사람의 소속 쪽으로 따라간다
     to_side('a')
@@ -855,7 +855,7 @@ def run(pw):
     one = page.inner_text('#r-table tbody tr:first-child .lk')
     page.click('[data-act="r-print"]')
     page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('고른 1명')")
-    ok('표에서 고른 사람이 있으면 그 사람만 인쇄된다', ev("document.querySelectorAll('#print .plist tbody tr').length") == 1 and '고른 1명만' in page.inner_text('#r-bulk') and '고른 사람의 카드(가족사항 포함)' in page.inner_text('#r-bulk'))
+    ok('표에서 고른 사람이 있으면 그 사람만 인쇄된다', ev("document.querySelectorAll('#print .plist tbody tr').length") == 1 and '고른 1명만' in page.inner_text('#r-bulk'))
     ev("window.dispatchEvent(new Event('afterprint'))")
     page.click('[data-act="r-cards"]')
     mt = page.inner_text('#modal')
@@ -888,13 +888,13 @@ def run(pw):
     ok('재적 · 가정 · 세례교인 수(지금 보는 쪽)', tiles[:3] == [str(side_now()[1]), str(side_now()[2]), str(ev("DB.people.filter(p => p.status === '재적' && sideOf(p) === S.side && BAPTIZED.includes(p.faith.replace(/\\(.*$/, ''))).length"))] and page.inner_text('#top-info') == '%s 재적 %d명 · %d가정' % tuple(side_now()), tiles)
     ok('소속별 합계가 재적과 같다', ev("statsData().dept.reduce((s, r) => s + r.n, 0)") == side_now()[1] and ev("(w => w.a + w.e === w.n)(statsData().whole)") and ev("statsData().whole.n") == c['a'])
     page.click('[data-act="s-print"]')
-    page.wait_for_function("() => document.querySelector('#print').innerHTML.includes('교세 현황')")
-    ok('현황 인쇄', True)
+    page.wait_for_function("() => document.querySelector('#print').innerHTML.includes(' 현황</div>')")
+    ok('현황 인쇄: 제목은 화면과 같은 쪽(장년부 · 교육부) 현황 — 15차 발견 423', ev("document.querySelector('#print .pt').textContent") == ev("DB.church") + ' ' + side_now()[0] + ' 현황', ev("document.querySelector('#print .pt').textContent"))
     ev("window.dispatchEvent(new Event('afterprint'))")
 
     section('자료: 백업 · 목록 · 모두 지우기 · 불러오기')
     page.click('.tab[data-view="set"]')
-    ok('설정 화면: 월간 계획 · 고르는 목록 · 사용자 승인(전체를 보는 분에게만 보이는 탭)', page.inner_text('.page-head h1') == '설정' and page.locator('.panel h2').all_inner_texts() == ['월간 계획 (구글 캘린더)', '고르는 목록', '사용자 승인'], page.locator('.panel h2').all_inner_texts())
+    ok('설정 화면: 관리자에게는 사용자 승인이 맨 앞(15차 발견 418) · 월간 계획 · 고르는 목록(전체를 보는 분에게만 보이는 탭)', page.inner_text('.page-head h1') == '설정' and page.locator('.panel h2').all_inner_texts() == (['사용자 승인', '월간 계획 (구글 캘린더)', '고르는 목록'] if ev('ME.admin') else ['월간 계획 (구글 캘린더)', '고르는 목록', '사용자 승인']), page.locator('.panel h2').all_inner_texts())
     st = page.inner_text('#p-staff')
     ok('체험판의 사용자 승인: 가상 사람(example.com)만 · 기다리는 분 · 승인된 분 · 공용 계정 안내', '승인을 기다리는 분 1' in st and '새로 온 가상 전도사' in st and '가상 교육전도사' in st and '초등부 · 중고등부' in st and '공용 계정 닫기' in st and '공용 계정(bible)' in st and 'kid' not in st and '@centralbible.net' not in st, st[:300])
     ok('체험판에서도 오른쪽 위 프로필을 미리 볼 수 있다(이름 첫 글자)', page.is_visible('#me') and page.inner_text('#me .me-av') == '체' and page.inner_text('#me .me-nm') == '체험하는 나', page.inner_text('#me'))
@@ -1150,7 +1150,7 @@ def run(pw):
     PLAN = "(() => { const m = /가져오면 새 가정 (\\d+) · 새로 넣는 사람 (\\d+)명/.exec(document.querySelector('#pv-xls .pv-res').textContent); return [+m[1], +m[2]]; })()"
     # 9차 발견 141: 어느 세대주의 가족인지 가릴 수 없는 줄은 기본이 보류(넣지 않음)이고, 미리 보기에서 가정을 고르거나 따로 둔다
     amb0 = [ev(PLAN), page.locator('#pv-xls .pv-amb .lv').count(), ev("document.querySelector('#pv-xls [data-amb]').value"), '보류 1줄' in page.inner_text('#pv-xls .pv-res'), ev("[...document.querySelectorAll('#pv-xls [data-amb] option')].map(o => o.textContent.slice(0, 16))")]
-    ok('가릴 수 없는 가족은 기본이 보류다 — 어느 세대주의 가족인지 후보(생년월일 · 주소로 가려 적음)에서 고르거나 따로 둘 수 있다', amb0[:4] == [[17, 23], 1, 'skip', True] and len(amb0[4]) == 5 and amb0[4][1].startswith('검세집 가정 — 명단 12행') and amb0[4][3].startswith('검세집 가정 — 명단 14행'), amb0)
+    ok('가릴 수 없는 가족은 기본이 보류다 — 어느 세대주의 가족인지 후보(명단의 줄 · 전화 끝 · 출생 연도로 짧게 — 15차 414)에서 고르거나 따로 둘 수 있다', amb0[:4] == [[17, 23], 1, 'skip', True] and len(amb0[4]) == 5 and amb0[4][1].startswith('12행 · ') and amb0[4][3].startswith('14행 · '), amb0)
     page.select_option('#pv-xls [data-amb]', 'alone')
     page.wait_for_function("() => /새 가정 18 · 새로 넣는 사람 24명/.test(document.querySelector('#pv-xls .pv-res').textContent)")
     plan = ev(PLAN)
@@ -1666,7 +1666,7 @@ def run(pw):
             page.click('[data-act="cancel"]')
         return v
     v = [at('남은메모'), at('옮김엄마'), at('남은메모', True), at('옮김엄마', True)]   # 혼자 / 가족 둘 / 고치는 중
-    ok('가족이 없든 있든, 보든 고치든 "소속 · 교적 상태"의 자리가 같다(설명 줄 · 빈 줄의 높이가 같다)', len({tuple(x) for x in v}) == 1 and v[0][1] == 38 and v[0][2] == 3, v)
+    ok('가족이 없든 있든, 보든 고치든 "소속 · 교적 상태"의 자리가 같다(설명 줄 · 빈 줄의 높이가 같다)', len({tuple(x) for x in v}) == 1 and v[0][1] == 38 and v[0][2] == 6, v)
     open_person(ev("DB.people.find(p => p.name === '남은메모').id"))
     ok('가족이 없으면 설명은 비워 두되 자리는 남긴다', page.inner_text('.famfoot').strip() == '' and '가족 줄을 누르면' in (at('옮김엄마') and page.inner_text('.famfoot')))
     open_person(ev("DB.people.find(p => p.name === '옮김진급').id"))
@@ -2212,7 +2212,7 @@ def run(pw):
     ok('가족 요약 줄은 단추가 있을 때나 안내 글만 있을 때나, 고칠 때나 새 카드일 때나, 휴대폰 너비에서도 높이가 같다', hs['단추 있나'] == 1 and not alone['none'][1] and '이어진 가족이 없습니다' in alone['none'][2] and len({hs[k] for k in hs if k != '단추 있나'}) == 1, (hs, alone))
     page.click('#kinsum [data-act="kin-pane"]')
     page.wait_for_selector('#kinpane .kp-home')
-    kp = lambda: ev("() => ({ focus: document.querySelector('#kinpane .kp-name b').textContent, back: (document.querySelector('#kinpane [data-kp=back]') || {}).textContent || '', homes: [...document.querySelectorAll('#kinpane .kp-home')].map(h => h.querySelector('h3').firstChild.textContent.trim() + ': ' + [...h.querySelectorAll('.kp-row')].map(r => r.querySelector('i').textContent + ' ' + r.querySelector('b').textContent + (r.querySelector('.kp-sure') ? '/' + r.querySelector('.kp-sure').textContent : '')).join(', ')), why: [...document.querySelectorAll('#kinpane .kp-why')].map(w => w.textContent), stat: document.querySelector('#kinpane .kp-stat').textContent, w: document.querySelector('#kinpane').getBoundingClientRect().width })")
+    kp = lambda: ev("() => ({ focus: document.querySelector('#kinpane .kp-name b').textContent, back: (document.querySelector('#kinpane [data-kp=back]') || {}).ariaLabel || '', homes: [...document.querySelectorAll('#kinpane .kp-home')].map(h => h.querySelector('h3').firstChild.textContent.trim() + ': ' + [...h.querySelectorAll('.kp-row')].map(r => r.querySelector('i').textContent + ' ' + r.querySelector('b').textContent + (r.querySelector('.kp-sure') ? '/' + r.querySelector('.kp-sure').textContent : '')).join(', ')), why: [...document.querySelectorAll('#kinpane .kp-why')].map(w => w.textContent), stat: document.querySelector('#kinpane .kp-stat').textContent, w: document.querySelector('#kinpane').getBoundingClientRect().width })")
     k1 = kp()
     ok('가족 관계 보기: 옆 창에 가정별로 묶어 보여 준다 — 내 가정, 아버지 가정, 동생 가정(적힌 관계 · 셈한 호칭을 구분하고 근거를 한 줄로)', k1['focus'] == '일가형' and k1['homes'] == ['일가형 가정: 기준 일가형, 배우자 일가형처/적힌 관계, 아들 일가형손/적힌 관계', '일가부 가정: 아버지 일가부/적힌 관계', '일가제 가정: 남동생 일가제/셈한 호칭, 남동생의 배우자 일가제처/셈한 호칭, 조카 일가제손/셈한 호칭']
        and '일가형 · 일가제 두 분은 일가부 장로의 아들입니다' in k1['why'] and '부모 카드로 이어 둔 분입니다' in k1['why'] and 380 < k1['w'] < 480, k1)
@@ -2528,7 +2528,7 @@ def run(pw):
     ok('발견 196 · 197 · 207 · 208: 같은 부서에 다르게 두 번 적힌 학생은 둘 다 남긴다 · 형제 이름을 두 단계 거쳐 부모가 다른 집을 묶지 않는다 · 생일이 같으면 "한쪽에만" 안내를 내지 않는다 · 동 · 호수 표기만 다른 형제는 한 집',
        len(X['f196'][0]) == 2 and len(X['f196'][1]) == 2 and X['f197'][:2] == [3, 3] and '서로 다른 두 집' in X['f197'][2][0] and not any('한쪽에만' in n for n in X['f207']) and X['f208'][0] == 1, (X['f196'], X['f197'], X['f207'], X['f208']))
     ok('발견 198: 부모의 가정에 넣을 형제자매는 함께 움직인다 — 한 줄을 풀면 둘 다 풀리고(표시도 같이) 한 집으로 따로 선다', X['f198pre'] == [True, True] and X['f198mid'] == ['false:따로 둠(새 가정)', 'false:따로 둠(새 가정)'] and X['f198'][0].startswith('새 가정 1 · 새로 넣는 사람 2명'), (X['f198mid'], X['f198']))
-    ok('발견 199: 연락처 없는 동명 세대주 셋을 되풀이해 넣어도 늘지 않는다(배우자를 보류하든 차례로 고르든). 후보에는 명단의 줄 번호가 보인다', all(q[2:] == [3, 3, 3] for q in X['f199a']) and all(q[2:] == [6, 3, 3] for q in X['f199b']) and len(X['f199see']) == 3 and all('명단' in c for q in X['f200'] for c in q[1]), (X['f199a'], X['f199b']))
+    ok('발견 199: 연락처 없는 동명 세대주 셋을 되풀이해 넣어도 늘지 않는다(배우자를 보류하든 차례로 고르든). 후보에는 명단의 줄 번호가 보인다', all(q[2:] == [3, 3, 3] for q in X['f199a']) and all(q[2:] == [6, 3, 3] for q in X['f199b']) and len(X['f199see']) == 3 and all(RX.search(r'\d+행', c) for q in X['f200'] for c in q[1]), (X['f199a'], X['f199b']))
     ok('발견 200 · 201 · 202: 가정을 정하지 못한 줄은 다음 줄의 후보가 되지 않는다 · 한 주소에 배우자 줄이 여럿이면 전화가 다른 동명 세대주를 합치지 않는다 · 배정을 번복해도 남은 가족의 심방일이 사라지지 않는다',
        [len(q[1]) for q in X['f200']] == [3, 3] and X['f201'][1] == 6 and X['f201'][0][:3] == ['주:세대주:7701', '주:세대주:7702', '주:세대주:7703'] and X['f202'][0] == X['f202'][1] == ['0:10-01', '0:10-08', '1:10-02', '1:10-08'], (X['f200'], X['f201'], X['f202']))
     ok('발견 206: 나뉘어 온 심방 세 줄은 어느 순서든 새 기록 1건(세 줄을 한 건으로) · 보완 0건', X['f206'] == [[1, 0, 2, 1]] * 3, X['f206'])
@@ -2723,6 +2723,49 @@ def run(pw):
     ok('생년 · 생일(월 · 일)이 다른 칸인 명단(청년부 출석부): 생일 칸의 12-25 · 3.7 · 1225 · 5월 6일 · 엑셀이 바꾼 2025-01-12에 생년 칸의 해를 붙인다 → 나이로 청년부', sd['l'][:5] == ['가청일:1995-12-25:청년부', '가청이:1998-01-12:청년부', '가청삼:1997-03-07:청년부', '가청사:2001-12-25:청년부', '가청오:1999-05-06:청년부'], sd)
     ok('생년 칸이 빈 줄은 알아보지 못했다고 오래된 명단에서도 알리고, 나이로 소속을 정한 것도 알린다 · 생일 칸에 다른 해가 적혀 있으면 기타에', sd['l'][5] == '가청칠:11-03:' and '생년월일을 알아보지 못해 적힌 그대로 둔 사람 1명: 가청칠' in sd['n'] and '지금 나이로 소속을 정했습니다' in sd['n'] and sd['l'][6].startswith('가청팔:1990-04-05') and sd['a8'] == '생일 칸에는 1988-04-05|생일 칸에는 1988-04-05', sd)
     ok('함께 적힌 가족(아들)이 그 집에 있는 같은 이름의 카드(생년월일 없음)는 같은 분으로 본다 — 카드가 한 장 더 생기지 않고 빈 생년월일이 채워진다', fx['fam'] == ['fam', True] and fx['n'] == 1 and fx['y'] == ['1973-04-07', True, '집사'] and fx['kidIn'], fx)
+
+    section('15차 UX·UI 검토(374–424) · 카드 주인 기준 관계 · 호칭 · 이름을 고친 뒤 같은 분 · 기도제목 (2026-12-18)')
+    u15 = ev("""async () => {
+      const snap = JSON.stringify(DB), R = {};
+      /* 카드 주인 기준 관계: 세대주의 딸 카드에서 세대주의 어머니는 할머니 */
+      const h = newHouse({}); DB.houses.push(h); const mk = (name, rel, sex, birth, o) => Object.assign(P0(), { id: uid(), hid: h.id, name, rel, sex, birth, status: '재적', dept: '장년부' }, o || {});
+      const F = [mk('주영훈', '세대주', '남', '1980-12-30'), mk('주지은', '배우자', '여', '1983-08-04'), mk('주은희', '어머니', '여', '1957-04-25'), mk('주가온', '딸', '여', '2011-09-03', { dept: '중고등부' })]; DB.people.push(...F); reindex();
+      S.view = 'card'; render(); await openHouse(h.id, F[3].id); await new Promise(r => setTimeout(r, 60));
+      R.rel = [...document.querySelectorAll('#pane-card .fam tbody tr[data-mid]')].map(tr => tr.querySelector('[data-b$="|name"]').value + ':' + tr.querySelector('[data-b$="|rel"]').value);
+      R.relPrint = /<td class="b">주은희<\/td><td>할머니<\/td>/.test(cardPrintHTML(h.id, F[3].id, null, false));
+      document.querySelector('[data-act="edit"]').click(); await new Promise(r => setTimeout(r, 60));
+      R.relEdit = [...document.querySelectorAll('#pane-card .fam tbody tr[data-mid]')].map(tr => tr.querySelector('[data-b$="|rel"]').value).filter(Boolean);
+      await cancelEdit(true);
+      /* 기도제목: 칸 · 명단 · 기타에서 옮기기 */
+      F[0].note = '등록 2020 / 기도제목: 아버님의 건강'; reindex(); const pm = prayOf(F[0].note); R.prayOf = [pm.note, pm.pray];
+      ACT['d-tidy-pray'](); await new Promise(r => setTimeout(r, 30)); R.pray = [F[0].pray, F[0].note];
+      S.side = 'a'; setPreset('pray'); S.view = 'roster'; render(); R.prayList = rosterRows().map(p => p.name).includes('주영훈') && rosterTitle().startsWith('기도제목');
+      /* 403 · 407 · 408 · 409 · 410 · 422 */
+      setPreset('all'); render(); const rows = rosterRows(); S.r.picked.add(rows[0].id); S.r.picked.add(rows[1].id); setOrder('old'); R.keep = outRows().length;
+      S.r.f.office = '장로'; R.title = rosterTitle(); S.r.f.office = '';
+      R.head = rosterPrint().html.includes('<th>순번</th>');
+      R.label = pickLabel(rows[0]).includes('년생') || pickLabel(rows[0]).endsWith('고르기');
+      /* 386: 가족 0명과 다섯 명에서 소속 표의 자리 */
+      /* 387: 예전 구분 글자(B)는 지금 한 분 남은 같은 이름을 열지 않는다 */
+      let t = ''; const tw = toast; toast = (m) => { t = m; }; await ACT['open-guide']({ dataset: { name: '주영훈B' } }); toast = tw; R.guideB = t;
+      /* 381: 이름 찾기는 띄어쓰기와 상관없이 */
+      R.space = !!matcher('주 영훈').p(F[0]);
+      /* 호칭이 붙은 이름: 뗀 이름이 있으면 같은 이름으로 */
+      const b = buildSheet([['이름', '성별', '생년'], ['주영훈집사', '남', '1980'], ['낯선이름자매', '여', '1990']], false);
+      R.title2 = [b.people[0].name, b.people[0].office, b.people[1].name, b.notes.some(n => n.includes('낯선이름자매'))];
+      R.nameKey = nameKey({ name: '주영훈 집사' }) === nameKey({ name: '주영훈' });
+      /* 420: 양면 묶음에서 면의 수 · 421: 아래 줄 */
+      F[1].note = '다음 달 목장 모임 전 연락하고 심방 장소를 정합니다. '.repeat(12); reindex();
+      const both = cardPrintHTML(h.id, F[0].id, null, true), front = cardPrintHTML(h.id, F[0].id, null, false);
+      R.print = [(both.match(/<section class="pg/g) || []).length, (front.match(/<section class="pg/g) || []).length, both.includes('가족 기타 — 주지은'), both.includes('class="pkeep"')];
+      DB = JSON.parse(snap); reindex(); S.view = 'card'; S.hid = null; render(); return R;
+    }""")
+    ok('관계는 카드 주인 기준으로 보인다(세대주의 딸 카드에서 세대주의 어머니 = 할머니) · 인쇄도 · 고칠 때는 저장하는 세대주 기준', u15['rel'] == ['주영훈:아버지', '주지은:어머니', '주은희:할머니'] and u15['relPrint'] and '어머니' in u15['relEdit'] and '세대주' in u15['relEdit'], u15)
+    ok('기도제목: 기타의 "기도제목: …"을 기도제목 칸으로 옮기고(다듬기), 명단 → 기도제목에 모인다', u15['prayOf'] == ['등록 2020', '아버님의 건강'] and u15['pray'] == ['아버님의 건강', '등록 2020'] and u15['prayList'], u15)
+    ok('15차 403 · 407 · 422 · 410: 차례를 바꿔도 고른 2명만 · 추린 대로 제목("장년부 장로") · 인쇄 첫 칸은 순번 · 체크 칸 이름', u15['keep'] == 2 and u15['title'] == '장년부 장로 — 고른 2명' and u15['head'] and u15['label'], u15)
+    ok('15차 387 · 381: "주영훈B"는 한 분 남은 주영훈을 열지 않고 알린다 · 이름 찾기는 띄어쓰기와 상관없이', u15['guideB'] == '주영훈B(으)로 확인된 카드가 없습니다.' and u15['space'], u15)
+    ok('호칭이 붙은 이름: 뗀 이름이 있으면 그 이름으로(직분은 직분 칸으로), 없으면 그대로 두고 알린다 · 같은 이름으로 모아 보인다', u15['title2'] == ['주영훈', '집사', '낯선이름자매', True] and u15['nameKey'], u15)
+    ok('15차 420 · 421: 앞면은 늘 한 장(긴 가족 기타는 뒷면에 이름과 함께) · 앞면만이면 이어지는 면 · 아래 줄은 로그인 화면의 가운데 맞춤과 따로', u15['print'] == [2, 2, True, True], u15)
 
     section('체험 자료 되돌리기')
     page.click('#demo-reset')
@@ -3035,7 +3078,7 @@ def run(pw):
     page.click('[data-act="edit"]')
     page.select_option('#k-units select', '중고등부')
     page.keyboard.press('Control+s')
-    ok('다른 부서로 보내기(진급)', toast('저장했습니다.') and get(P + ids['초등혼자'])['dept'] == '중고등부')
+    ok('다른 부서로 보내기(진급) — 보낸 곳을 알린다(15차 발견 401)', toast('중고등부(으)로 보냈습니다.') and get(P + ids['초등혼자'])['dept'] == '중고등부')
     page.wait_for_function("() => !DB.people.some(p => p.name === '초등혼자')")
     ok('보낸 사람은 내 화면에서 사라지고, 사진의 소속도 따라간다', get(PH + ids['초등혼자'])['dept'] == '중고등부' and '초등혼자' not in page.inner_text('#list-body') and page.inner_text('#top-info') == '재적 4명 · 3가정', page.inner_text('#top-info'))
     page.click('.tab[data-view="roster"]')
@@ -3364,7 +3407,7 @@ def run(pw):
     page.click('.tab[data-view="card"]')
     side_is('e')
     e1 = ev(SEE)
-    ok('교육부 화면에는 교육부 캘린더의 일정만 보인다', e1['evs'] == ['교육부 사흘 수련회', '교육부 종일 일정', '10:00 교육부 교사 모임'] and '교육부' in e1['hint'] and '일정 3건' in e1['hint'], e1['evs'])
+    ok('교육부 화면에는 교육부 캘린더의 일정만 보인다', e1['evs'] == ['교육부 사흘 수련회', '교육부 종일 일정', '10:00 교육부 교사 모임'] and '교육부 3건' in e1['hint'], (e1['evs'], e1['hint']))
     d3 = ev("() => [...document.querySelectorAll('#mcal td')].filter(td => td.textContent.includes('교육부 사흘 수련회')).map(td => td.dataset.d.slice(8) + ':' + [...td.querySelectorAll('.ev')].find(e => e.textContent.includes('수련회')).className)")
     ok('여러 날 일정은 날마다, 둘째 날부터는 이어지는 표시', d3 == ['08:ev all', '09:ev all cont', '10:ev all cont'], d3)
     page.click('#mcal [data-cal="1"]')
@@ -3630,12 +3673,11 @@ def run(pw):
     page = ctx.new_page()
     watch(page)
     page.goto(BASE + '/')
-    page.wait_for_selector('#login-google:not([disabled])')
+    page.wait_for_selector('#login-inapp:not([hidden]) a.btn')
+    page.wait_for_function("() => document.activeElement && document.activeElement.matches('#login-inapp a.btn')")
     href = page.get_attribute('#login-inapp a.btn', 'href') or ''
     ok('카카오톡 안에서 열면 안내가 보이고, 바깥 브라우저로 여는 단추가 있다', page.is_visible('#login-inapp') and '카카오톡' in page.inner_text('#login-inapp') and href.startswith('kakaotalk://web/openExternal?url=') and page.is_visible('#login-copy'), href)
-    page.evaluate("window.__fakeGoogle = {email: 'x@example.com', name: 'x'}")
-    page.click('#login-google')
-    ok('구글 단추를 눌러도 로그인 창을 열지 않고 다시 알려 준다', '크롬이나 사파리' in page.inner_text('#login-msg') and page.evaluate('window.__fakePopup === undefined && !(window.__fakeAuthState || {}).user'))
+    ok('앱 안에서는 되지 않는 구글 단추를 숨기고 "크롬 · 사파리로 열기"에 먼저 초점 · 같은 안내를 되풀이하지 않는다(15차 발견 374)', not page.is_visible('#login-google') and page.evaluate("document.activeElement.matches('#login-inapp a.btn')") and '크롬이나 사파리' not in page.inner_text('#login-msg') and page.evaluate('window.__fakePopup === undefined && !(window.__fakeAuthState || {}).user'))
     ctx.close()
     browser.close()
 

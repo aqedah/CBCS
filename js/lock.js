@@ -49,7 +49,7 @@ async function drawLock(msg) {
   box.innerHTML = `<div class="lock-card" role="dialog" aria-modal="true" aria-labelledby="lk-t"><img src="church-logo.png" alt="" width="30" height="38"><h1 id="lk-t">화면을 잠갔습니다</h1>
     <p>${LOCK.pre ? '잠긴 채 새로 고친 창입니다.' : `한 시간 동안 쓰지 않아 화면을 가려 두었습니다.${dirty ? ' <b>적던 내용은 그대로 있습니다.</b>' : ''}`}</p>
     <p class="lock-who"><b>${esc(nm)}</b><span>${esc(u.email || '')}</span></p>
-    ${dev ? '<button type="button" class="btn primary wide" id="lk-dev">이 기기의 지문 · 얼굴 · PIN으로 풀기</button>' : ''}
+    ${dev ? '<button type="button" class="btn primary wide" id="lk-dev" title="지문 · 얼굴 · PIN">이 기기로 풀기</button>' : ''}
     ${g ? `<button type="button" class="btn ${dev ? '' : 'primary '}wide" id="lk-g">구글 계정으로 풀기</button>`
       : '<form id="lk-pwf" class="lock-pw"><input type="password" id="lk-pw" autocomplete="current-password" placeholder="공용 계정 비밀번호" aria-label="공용 계정 비밀번호"><button class="btn primary">풀기</button></form>'}
     <button type="button" class="btn ghost wide" id="lk-out">로그아웃${dirty ? '(적던 내용은 버립니다)' : ''}</button>
@@ -61,7 +61,7 @@ async function drawLock(msg) {
   $('#lk-out').onclick = async () => { if (dirty && !(await lockAsk())) return; unlockDone(true, true); S.editing = false; S.dirty = false; S.draft = null; logout(''); };
 }
 /* 잠금 화면 위의 "적던 것을 버릴까요" — 잠금 화면 안에서 묻는다(모달은 잠금 아래에 있다) */
-function lockAsk() { return new Promise(res => { const m = $('#lk-msg'); m.innerHTML = '적던 내용을 버리고 로그아웃할까요? <button type="button" class="btn sm danger" id="lk-y">버리고 로그아웃</button> <button type="button" class="btn sm ghost" id="lk-n">그대로</button>'; $('#lk-y').onclick = () => res(true); $('#lk-n').onclick = () => { m.textContent = ''; res(false); }; }); }
+function lockAsk() { return new Promise(res => { const m = $('#lk-msg'); m.innerHTML = '적던 내용을 버리고 로그아웃할까요? <button type="button" class="btn sm danger" id="lk-y">버리고 로그아웃</button> <button type="button" class="btn sm ghost" id="lk-n">그대로</button>'; m.scrollIntoView({ block: 'nearest' }); $('#lk-y').onclick = () => res(true); $('#lk-n').onclick = () => { m.textContent = ''; res(false); }; }); }
 /* 풀었다: quiet = 다른 탭에서 풀었거나 로그아웃하는 길(다른 탭에 알리지 않는다) */
 function unlockDone(quiet, out) {
   const pre = LOCK.pre; LOCK.on = false; LOCK.pre = false; LOCK.seen = Date.now(); LOCK.saved = 0; ssSet(LOCK_KEY, null);

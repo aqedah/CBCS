@@ -285,7 +285,8 @@ function showLogin(msg, busy) {
   $('#app').hidden = true; $('#login').hidden = false; $('#login-msg').textContent = msg || ''; $('#login-msg').className = msg && !busy ? 'err' : '';
   $('#login-start').hidden = false; $('#login-old').hidden = false; $('#login-wait').hidden = true; $('#login-wait').innerHTML = '';
   ['#login-google', '#login-go', '#login-id', '#login-pw'].forEach(s => { $(s).disabled = !!busy; });
-  if (!busy) { if ($('#login-old').open) $($('#login-id').value ? '#login-pw' : '#login-id').focus(); else $('#login-google').focus(); }
+  if (INAPP) $('#login-google').hidden = true;   // 앱 안에서는 눌러도 되지 않는 단추 — 숨기고 "크롬 · 사파리로 열기"(없으면 주소 복사)를 먼저(15차 발견 374)
+  if (!busy) { if ($('#login-old').open) $($('#login-id').value ? '#login-pw' : '#login-id').focus(); else (INAPP ? $('#login-inapp .btn') : $('#login-google')).focus(); }
 }
 /* 구글로 들어왔지만 아직 승인되지 않은 분: 이메일을 보여 주고 승인을 기다린다(승인되면 저절로 넘어간다) */
 function showWait(u, msg, bad) {
@@ -328,7 +329,7 @@ function drawMe() {
   devRow();
 }
 function closeMe() { if ($('#me-pop').hidden) return; $('#me-pop').hidden = true; $('#me').setAttribute('aria-expanded', 'false'); }
-function markSetTab() { const t = $('.tab[data-view="set"]'); if (t) t.classList.toggle('dot', !!ME.admin && ADM.on && ADM.ask.size > 0); }
+function markSetTab() { const t = $('.tab[data-view="set"]'); if (!t) return; const n = ME.admin && ADM.on ? ADM.ask.size : 0; t.classList.toggle('dot', n > 0); if (n) t.setAttribute('aria-label', `설정, 승인 대기 ${n}명`); else t.removeAttribute('aria-label'); }   // 읽는 이름에도(15차 발견 418)
 /* 구글로 들어온 분: 내 승인 줄을 지켜본다. 지워지면 로그아웃, 범위가 바뀌면 다시 불러온다 */
 function watchRole() {
   const key = r => JSON.stringify([r.all, [...r.depts].sort(), r.admin]);
@@ -387,7 +388,7 @@ async function boot() {
   document.addEventListener('click', e => { if (!e.target.closest('#me, #me-pop')) closeMe(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMe(); });
   $('#login-google').onclick = async () => {
-    if (INAPP) return showLogin('앱 안의 브라우저에서는 구글 로그인이 되지 않습니다. 위의 안내대로 크롬이나 사파리로 열어 주세요.');
+    if (INAPP) return showLogin('');   // 위의 안내가 같은 말을 한다(되풀이하지 않는다)
     showLogin('구글 로그인 창에서 계정을 골라 주세요…', true);
     try { await FireStore.google($('#login-keep').checked); LOCK.fresh = true; lockSeen(); enter(); }
     catch (er) { const c = (er && er.code) || ''; showLogin(QUIET.has(c) ? '' : LOGIN_ERR[c] || `구글로 로그인하지 못했습니다(${c || '알 수 없음'}). 홈 화면에 둔 앱이면 크롬이나 사파리에서 열어 다시 해 주세요.`); }
