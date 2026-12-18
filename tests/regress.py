@@ -64,6 +64,12 @@ def old_rows(a):
     ]
 
 
+def cbcs_load(ev, path):
+    """예전 CBCS 백업 파일 읽기 — 화면의 칸은 2026-12-18에 뺐다. 같은 함수(legacyFromFile · buildCBCS)와 미리 보기로 가져오기 엔진의 교육부 명단 방식을 본다."""
+    ev("""(t) => { let el = document.querySelector('#pv-cbcs'); if (!el) { el = document.createElement('div'); el.id = 'pv-cbcs'; document.body.appendChild(el); }   // 자료 화면을 다시 그려도 남게
+      const bd = buildCBCS(legacyFromFile(JSON.parse(t))); bd.ok = () => true; previewBundle('#pv-cbcs', bd); }""", pathlib.Path(path).read_text(encoding='utf-8'))
+
+
 def run(pw):
     kw = {'args': ['--no-sandbox']}
     if os.environ.get('CBCS_CHROME'):
@@ -930,7 +936,7 @@ def run(pw):
     page.click('[data-act="d-lists"]')
     ok('고르는 목록 고치기(설정)', toast('목록을 저장했습니다') and ev("DB.lists.depts.includes('새가족부')") and ev("S.view") == 'set')
     page.click('.tab[data-view="data"]')
-    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '교육부 명단 옮겨 오기', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
+    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
     ok('백업은 묻는 것 없이 바로 받는다(암호를 넣지 않는다)', not page.is_visible('#modal'))
@@ -1542,7 +1548,7 @@ def run(pw):
         'young': {'students': [{'name': '옮김청년', 'sex': '여', 'birth': '1999-09-09', 'classId': '믿음 목장', 'phone': '01000005678', 'faith': '세례', 'faithYear': 2015}]}}}
     (TMP / 'legacy.txt').write_text(json.dumps(legacy, ensure_ascii=False), encoding='utf-8')
     c = counts()
-    page.set_input_files('#d-cbcs', str(TMP / 'legacy.txt'))
+    cbcs_load(ev, TMP / 'legacy.txt')
     page.wait_for_selector('#pv-cbcs [data-go]')
     pv = page.inner_text('#pv-cbcs')
     ok('미리 보기: 3가정 · 4명, 두 부서에 있던 사람은 한 번만', '3가정 · 4명' in pv and '1명은 한 번만' in pv and '심방 카드' in pv, pv[:300])
@@ -1579,7 +1585,7 @@ def run(pw):
             {'name': '남은메모', 'sex': '남', 'birth': '1993-11-11', 'classId': '믿음 팸', 'note': '23년 등록 / 찬양팀장 / 임원 / 청년부 임원(찬양팀장) / 임원 / 세례 / 유아세례 받음'}]}}}
     (TMP / 'legacy2.txt').write_text(json.dumps(legacy2, ensure_ascii=False), encoding='utf-8')
     page.click('.tab[data-view="data"]')
-    page.set_input_files('#d-cbcs', str(TMP / 'legacy2.txt'))
+    cbcs_load(ev, TMP / 'legacy2.txt')
     page.wait_for_selector('#pv-cbcs [data-go]')
     pvn = page.inner_text('#pv-cbcs')
     page.click('#pv-cbcs [data-go]')
@@ -1593,7 +1599,7 @@ def run(pw):
     r = P2('떠남보관')
     ok('예전 명단에서 보관해 둔 분은 보관으로(떠난 날 · 까닭 그대로)', r[:2] + r[4:6] == ['청년부', '보관', '2021-12-26', '제적 · 장기 결석'], r)
     ev("(() => { DB.people.find(p => p.name === '떠남보관').status = '제적'; reindex(); })()")   # 보관 기능이 생기기 전에 제적으로 들어와 있던 자료 흉내
-    page.set_input_files('#d-cbcs', str(TMP / 'legacy2.txt'))
+    cbcs_load(ev, TMP / 'legacy2.txt')
     page.wait_for_selector('#pv-cbcs [data-go]')
     pvn = page.inner_text('#pv-cbcs .pv-res')
     page.click('#pv-cbcs [data-x]')
@@ -2858,11 +2864,11 @@ def run(pw):
     ev('__fake.deny = false')
 
     page.click('.tab[data-view="data"]')
-    ok('서버 모드의 자료 화면 — 서버에서 바로 가져오기 단추는 없다(예전 명단은 백업 파일로만)', '교회 전용 서버' in page.inner_text('.page-head') and page.locator('[data-act="d-legacy"]').count() == 0 and '서버에서' not in page.inner_text('#main'))
+    ok('서버 모드의 자료 화면 — "교육부 명단 옮겨 오기" 칸 · 서버에서 바로 가져오기 단추는 없다', '교회 전용 서버' in page.inner_text('.page-head') and page.locator('[data-act="d-legacy"], #d-cbcs').count() == 0 and '교육부 명단 옮겨 오기' not in page.inner_text('#main') and '서버에서' not in page.inner_text('#main'))
     (TMP / 'old-cbcs.json').write_text(json.dumps({'depts': {'kinder': {'students': [{'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'}]}, 'elem': {'students': [{'name': '서버첫째', 'sex': '남', 'birth': '2015-06-07', 'classId': '4학년', 'siblings': ['서버막내']}]}}}, ensure_ascii=False), encoding='utf-8')
-    page.set_input_files('#d-cbcs', str(TMP / 'old-cbcs.json'))
+    cbcs_load(ev, TMP / 'old-cbcs.json')
     page.wait_for_selector('#pv-cbcs [data-go]')
-    ok('예전 교육부 명단은 백업 파일로 가져온다 · 서버의 예전 자료(depts/…)는 읽지 않는다', '1가정 · 2명' in page.inner_text('#pv-cbcs') and not ev("[...__fake.served].some(p => p.startsWith('depts/'))"), page.inner_text('#pv-cbcs')[:120])
+    ok('예전 교육부 명단을 읽는 함수로 넣어도 서버의 예전 자료(depts/…)는 읽지 않는다', '1가정 · 2명' in page.inner_text('#pv-cbcs') and not ev("[...__fake.served].some(p => p.startsWith('depts/'))"), page.inner_text('#pv-cbcs')[:120])
     page.click('#pv-cbcs [data-go]')
     ok('가져오면 서버에 올라간다', toast('가져왔습니다') and len(paths(H)) == 4 and len(paths(P)) == 5 and len(paths('depts/')) == 2 and ev("(p => p.dept === '영유치부' && p.note.includes('부: 서버아빠'))(DB.people.find(p => p.name === '서버막내'))"))
     ok('가정 문서에 그 집 사람들의 소속이 모인다', sorted(get(H + ev("DB.people.find(p => p.name === '서버막내').hid"))['depts']) == ['영유치부', '초등부'])

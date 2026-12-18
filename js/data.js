@@ -7,8 +7,6 @@ function renderData() {
   <div class="panels">
     <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
       <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" hidden></label></div><div id="pv-restore"></div></div>
-    <div class="panel"><h2>교육부 명단 옮겨 오기</h2><p>예전 CBCS(교육부 화면)에 있던 영유치부 · 초등부 · 중고등부 · 청년부 명단을 옮겨 옵니다. 형제자매이거나 주소가 같은 학생은 한 가정으로 묶고, 부모 이름은 "기타"에 적어 둡니다. 나중에 부모의 종이 카드를 적으면 자녀를 가족사항으로 데려올 수 있습니다.</p>
-      <div class="row"><label class="btn">예전 백업 파일로 가져오기<input type="file" id="d-cbcs" accept=".json,application/json" hidden></label></div><div id="pv-cbcs"></div></div>
     <div class="panel"><h2>엑셀 명단 가져오기</h2><p>첫 줄에 칸 이름(이름 · 성별 · 생년월일 · 직분 · 세대주 · 관계 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p>
       <label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계만 가져오기</label>
       <div class="row"><label class="btn">엑셀 파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" data-act="d-template">빈 양식 받기</button></div>
@@ -39,7 +37,7 @@ function renderData() {
   const showXls = (aoa, from) => { S.data.xls = aoa; S.data.xlsFrom = from || S.data.xlsFrom || ''; const bd = buildSheet(aoa, xlsLite()); bd.from = `${S.data.xlsFrom}${S.data.xlsFrom ? ' · ' : ''}사람 ${bd.rows}줄 · ${xlsLite() ? '오래된 명단 방식' : '모든 칸 가져오기'}`; bd.done = () => { S.data.xls = null; S.data.xlsFrom = ''; }; previewBundle('#pv-xls', bd); };
   onFile('#d-xls', '#pv-xls', async (fs, fresh) => { S.data.xls = null; S.data.xlsFrom = ''; const aoa = await readSheetFile(fs[0]); if (fresh()) showXls(aoa, fs[0].name); });
   $('#d-xls-lite').onchange = e => { try { localStorage.setItem('cbcs-xls', e.target.checked ? 'lite' : 'all'); } catch (er) { /* 기억하지 못해도 이번에는 고른 대로 */ } S.data.lite = e.target.checked; if (S.data.xls && $('#pv-xls').innerHTML) { try { showXls(S.data.xls); } catch (er) { $('#pv-xls').innerHTML = `<div class="pv w">${esc(er.message)}</div>`; } } };
-  onFile('#d-cbcs', '#pv-cbcs', async (fs, fresh) => { const j = JSON.parse(await fs[0].text()); if (!fresh()) return; const bd = buildCBCS(legacyFromFile(j)); bd.ok = fresh; previewBundle('#pv-cbcs', bd); });
+  /* "교육부 명단 옮겨 오기"(예전 CBCS 백업 파일) 칸은 뺐다(2026-12-18 교역자). 읽는 함수(legacyFromFile · buildCBCS)는 남겨 둔다 — 시험이 교육부 명단 방식(같은 부서의 같은 이름 등)을 이것으로 본다 */
   $('#d-paste').addEventListener('input', e => {
     (S.data.turn = S.data.turn || {})['#d-xls'] = ((S.data.turn || {})['#d-xls'] || 0) + 1;   // 표를 붙여 넣으면 읽고 있던 파일의 결과는 받지 않는다
     const t = e.target.value; if (!t.trim()) { $('#pv-xls').innerHTML = ''; return; }
