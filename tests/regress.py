@@ -140,7 +140,9 @@ def run(pw):
     section('시작 · 찾기')
     c0 = counts()
     ok('체험 자료가 들어 있다', c0['h'] > 50 and c0['p'] > 120, c0)
-    ok('이름은 "중앙성서교회 교적부"', page.title() == '중앙성서교회 교적부' and page.inner_text('.brand').split() == ['중앙성서교회', '교적부'], page.title())
+    ok('이름은 "중앙성서교회 교적부"(창 제목) · 위쪽 줄에는 "중앙성서교회"만', page.title() == '중앙성서교회 교적부' and page.inner_text('.brand').split() == ['중앙성서교회'], page.title())
+    al = ev("(() => { const R = q => document.querySelector(q).getBoundingClientRect(); return [R('.brandlogo').left, R('#q').left, R('#side').right, R('.list-top .seg').right, R('#side').height, R('.list-top .seg').height]; })()")
+    ok('위쪽 줄: 로고는 찾기 칸의 왼쪽 끝, 장년부 | 교육부는 "가정 | 사람"의 오른쪽 끝과 같은 줄 · 같은 높이', abs(al[0] - al[1]) < 0.6 and abs(al[2] - al[3]) < 0.6 and abs(al[4] - al[5]) < 0.6, al)
     ok('체험판 띠가 보이고 로그아웃 단추는 숨는다', page.is_visible('#demo-bar') and not page.is_visible('#logout'))
     live = lambda: ev("new Set(DB.people.filter(p => p.status === '재적').map(p => p.hid)).size")   # 재적 교인이 있는 가정
     ok('위쪽에 지금 보는 쪽의 재적 · 가정 수가 보인다(재적 교인이 있는 가정)', page.inner_text('#top-info') == '%s 재적 %d명 · %d가정' % tuple(side_now()) and top_all() == f"재적 {c0['a']}명 · {live()}가정", page.inner_text('#top-info'))

@@ -48,13 +48,25 @@ h1,h2,h3,p{margin:0}
 .brand:hover{background:var(--accent-soft)}
 .brand:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .brand b{font:700 17px/1 var(--display);color:#2f6f3a;letter-spacing:.02em}   /* 교회 이름은 어느 쪽에서나 초록 */
-.brand span{font-weight:700;font-size:15px}
 /* 장년부 | 교육부 단추(전체 계정만 보인다). 켜진 쪽은 그쪽의 색으로 채워서, 단추만 봐도 어느 색이 어느 쪽인지 알 수 있다 */
-.side{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:#fff;flex:none;margin:0 -6px}
-.side button{display:flex;align-items:center;gap:6px;border:0;background:none;padding:5px 14px 5px 11px;border-radius:999px;font-weight:600;font-size:13px;color:#5f6a59;white-space:nowrap}
-.side button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
-.side .a{--c:#2f6f3a}.side .e{--c:#a8521a}
-.side button.on{background:var(--c);color:#fff}.side button.on::before{background:#fff}
+/* 교회 이름 + 장년부 | 교육부: 넓은 화면에서는 아래 왼쪽 목록과 같은 너비의 한 칸 — 로고는 찾기 칸의 왼쪽 끝, 단추는 "가정 | 사람"의 오른쪽 끝에 맞춘다 */
+.top-left{display:flex;align-items:center;gap:8px;flex:none}
+/* 장년부 | 교육부: 목록의 "가정 | 사람"과 같은 높이 · 모양. 고른 쪽은 그쪽 색(장년부 초록 · 교육부 주황), 고르지 않은 쪽은 글자만 그 색 */
+#side{display:flex;align-items:stretch;height:35px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;flex:none}
+#side button{display:flex;align-items:center;border:0;background:#fff;padding:0 10px;font-weight:600;font-size:13px;color:var(--c);white-space:nowrap}
+#side button+button{border-left:1px solid var(--line-soft)}
+#side .a{--c:#2f6f3a}#side .e{--c:#a8521a}
+#side button.on{background:var(--c);color:#fff;font-weight:700}
+.tag.side{margin:0 -6px}   /* 가족사항 줄 끝의 "교육부 · 장년부" 꼬리표: 전과 같은 자리(예전에는 위의 단추 규칙에서 이 여백을 받았다) */
+@media (min-width:861px){
+  .top{padding-left:0;gap:10px}
+  .top-left{--lw:300px;box-sizing:border-box;min-width:var(--lw);padding:0 15px 0 14px;justify-content:space-between}   /* 목록 칸 300px: 안쪽 14px, 오른쪽은 테두리 1px + 14px */
+}
+@media (min-width:861px) and (max-width:1180px){
+  .top-left{--lw:260px;margin-right:-10px}   /* 목록 칸 260px. 메뉴는 목록 칸 바로 옆에서(카드의 안쪽 여백과 같은 줄) */
+  .top-left .brand{gap:6px}.top-left .brand b{font-size:15px}.top-left .brandlogo{height:28px}
+  #side button{padding:0 8px;font-size:12px}
+}
 .side button:not(.on):hover{background:#f1f1ec}
 .side button:focus-visible{outline:2px solid var(--c);outline-offset:1px}
 /* 반대쪽은 색이 아니라 글자로 알린다 — 초록과 주황을 한 화면에 섞지 않는다(두 색이 함께 보이는 곳은 위의 단추뿐)
@@ -84,7 +96,7 @@ h1,h2,h3,p{margin:0}
 .me-pop dt{font-size:12px;color:var(--label)}
 .me-pop dd{margin:1px 0 0;font-weight:600}
 .me-pop .hint{margin:9px 0 0;font-size:12px}
-@media (max-width:860px){.top-right.has-me #who{display:none}.brand{flex:0 1 auto;min-width:0;overflow:hidden}.brand b,.brand span{overflow:hidden;text-overflow:ellipsis}.top-right{flex:none}.me-chip{height:auto;padding:0;border:0;background:none}.me-chip:hover,.me-chip[aria-expanded="true"]{background:none}.me-nm{display:none}}
+@media (max-width:860px){.top-right.has-me #who{display:none}.brand{flex:0 1 auto;min-width:0;overflow:hidden}.brand b{overflow:hidden;text-overflow:ellipsis}.top-right{flex:none}.me-chip{height:auto;padding:0;border:0;background:none}.me-chip:hover,.me-chip[aria-expanded="true"]{background:none}.me-nm{display:none}}
 .who-tag{font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:3px 10px}
 .demo-bar{flex:none;background:var(--warn-soft);color:var(--warn);border-bottom:1px solid #e6d9b3;padding:7px 20px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .demo-bar a{color:var(--warn)}
@@ -463,8 +475,8 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 @media (max-width:1100px){.khead{display:flex;flex-wrap:wrap;justify-content:space-between;row-gap:9px}.khead .k-title{flex:0 0 100%;order:-1;padding-bottom:0}.kmeta{flex-wrap:wrap}}
 @media (max-width:1180px){.k-title{font-size:21px;letter-spacing:.26em;padding-left:.26em}.khead{column-gap:12px}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:260px minmax(0,1fr)}.pane-card{padding:16px 14px 60px}.card-head{top:-16px}}
 @media (max-width:860px){
-  .top{height:48px;padding:0 12px;gap:10px}
-  .side{margin:0}.side button{padding:4px 10px 4px 8px;font-size:12px}
+  .top{height:48px;padding:0 12px 0 14px;gap:10px}
+  .top-left{flex:0 1 auto;min-width:0;gap:10px}#side{height:32px}#side button{padding:0 9px;font-size:12px}
   #top-info{display:none}
   .tabs{position:fixed;left:0;right:0;bottom:0;height:auto;z-index:40;background:var(--panel);border-top:1px solid var(--line);padding:2px 4px calc(2px + env(safe-area-inset-bottom,0px))}
   .tab{flex:1;flex-direction:column;gap:2px;font-size:11px;padding:6px 2px;justify-content:center;border-bottom:0;margin:0}
@@ -667,4 +679,4 @@ button.kchip:hover{border-color:var(--accent)}
 /* 10차 발견 232: 좁은 화면에서 가져오기 미리 보기의 표가 칸(패널)을 밀어 넓히지 않게 — 가로로 움직이는 것은 표 안쪽뿐, 고르는 칸 · 합계 · 단추는 화면 안에 */
 .panels>.panel{min-width:0}.pv{min-width:0;max-width:100%}.pv-all{max-width:100%}.pv-near label,.pv-live .lv,.pv-res{overflow-wrap:anywhere}.pv-near .pick{flex-wrap:wrap;max-width:100%}
 .pv-off .lv,.pv-xp .lv{line-height:1.6}.pv-off{border-color:#d9a0a0;background:#fff6f5}
-@media (max-width:360px){.top{gap:6px;padding:0 8px}.brand{flex:0 1 auto;min-width:0;overflow:hidden}.brand b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.brand .brandlogo{height:26px}.side button{padding:4px 7px 4px 6px;gap:4px}.top-right{gap:6px;min-width:0}.top-right .btn.sm{padding-left:7px;padding-right:7px}}   /* 320px 휴대폰: 맨 위 줄이 화면을 넘지 않게 */
+@media (max-width:360px){.top{gap:6px;padding:0 8px}.brand{flex:0 1 auto;min-width:0;overflow:hidden}.brand b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.brand .brandlogo{height:26px}.top-left{gap:6px}#side button{padding:0 7px}.top-right{gap:6px;min-width:0}.top-right .btn.sm{padding-left:7px;padding-right:7px}}   /* 320px 휴대폰: 맨 위 줄이 화면을 넘지 않게 */
