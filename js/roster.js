@@ -39,6 +39,7 @@ const PRESETS = {
   left: { label: '제적', cols: ['statusDate', 'name', 'sex', 'birth', 'age', 'dept', 'mok', 'statusNote', 'phone'], f: { status: '제적' }, sort: ['statusDate', -1] },   // 제적한 분: 고르면 복적 · 보관으로
   kept: { label: '보관', cols: ['statusDate', 'name', 'sex', 'birth', 'age', 'dept', 'mok', 'statusNote', 'phone'], f: { status: '보관' }, sort: ['name', 1] },   // 제적한 지 오래되어 치워 둔 분: 고르면 복적 · 제적 명단으로
   todo: { label: '번호 없는 카드', cols: ['name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'office', 'head'], f: { noNo: '1' }, sort: ['name', 1] },
+  soc: { label: '전도회별', cols: ['society', 'name', 'sex', 'birth', 'age', 'phone', 'mok', 'office'], f: {}, sort: ['society', 1] },
   pray: { label: '기도제목', cols: ['name', 'dept', 'mok', 'cell', 'pray', 'phone'], f: { pray: '1' }, sort: ['name', 1] },   // 기도제목이 적힌 분(2026-12-18 교역자: 기도제목 리스트)
   kin: { label: '친척이 함께', cols: ['name', 'age', 'dept', 'head', 'gens', 'kin'], f: { status: '재적', kin: '1', dept: '' }, sort: ['name', 1] },   // 다른 가정에 재적 친척이 있는 분(부모 카드 잇기 · 분가로 이어진 선)
   same: { label: '같은 이름', cols: ['name', 'birth', 'age', 'sex', 'dept', 'mok', 'status', 'statusDate', 'phone', 'twin', 'head', 'note'], f: { status: '', dup: '1', dept: '' }, sort: ['name', 1] },   // 이름이 같은 카드(모든 상태): 같은 사람이면 골라서 한 장으로 합친다
