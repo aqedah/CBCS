@@ -48,9 +48,9 @@ function renderList() {
   let html = '', label = '', xhtml = '';
   /* 거꾸로 찾기: "○○○ 자녀" · "○○○ 부모"처럼 이름 뒤에 관계를 적으면 그분의 그 가족을 보여 준다(다른 가정에 있어도). 부서 계정은 자기에게 보이는 사람들 안에서만 */
   { const kq = kinQuery(S.q); if (kq) { let n = 0;
-      body.innerHTML = kq.groups.map(g => { n += g.list.length; return `<div class="xside kq">${esc(g.p.name)}${g.p.office ? ' ' + esc(officeKind(g.p.office)) : ''}(${esc(houseName(g.p.hid))} 가정)의 ${esc(/^(시부모|처부모)$/.test(kq.rel) ? (g.p.sex === '여' ? '시부모' : g.p.sex === '남' ? '처부모' : '배우자의 부모') : kq.rel)} · ${g.list.length}명</div>` + (g.list.map(x => `<button class="li ${x.p.id === S.mid ? 'on' : ''}" data-hid="${x.p.hid}" data-mid="${x.p.id}"><span><b>${esc(x.p.name)}</b><i>${esc([x.term + (x.sure === 'ask' ? '(확인 필요)' : ''), ageText(x.p.birth), x.p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([x.p.dept, houseName(x.p.hid) + ' 가정' + (x.far ? '(다른 가정)' : '')].filter(Boolean).join(' · '))}&nbsp;</span>${x.p.status !== '재적' ? `<span class="cnt">${esc(x.p.status)}</span>` : ''}</button>`).join('') || '<div class="empty-s">이어진 분이 없습니다.</div>'); }).join('') + (ME.all ? '' : '<div class="empty-s">맡은 부서의 카드 안에서만 찾습니다. 다른 부서 · 장년부의 가족은 카드의 가족사항에 보입니다.</div>');
+      body.innerHTML = kq.groups.map(g => { n += g.list.length; return `<div class="xside kq">${esc(g.p.name)}${g.p.office ? ' ' + esc(officeKind(g.p.office)) : ''}(${esc(houseName(g.p.hid))} 가정)의 ${esc(/^(시부모|처부모)$/.test(kq.rel) ? (g.p.sex === '여' ? '시부모' : g.p.sex === '남' ? '처부모' : '배우자의 부모') : kq.rel)} · ${g.list.length}명</div>` + (g.list.map(x => `<button class="li ${x.p.id === S.mid ? 'on' : ''}${isRip(x.p) ? ' rip' : ''}" data-hid="${x.p.hid}" data-mid="${x.p.id}"><span><b>${ripMark(x.p)}${esc(x.p.name)}</b><i>${esc([x.term + (x.sure === 'ask' ? '(확인 필요)' : ''), ageText(x.p.birth), x.p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([x.p.dept, houseName(x.p.hid) + ' 가정' + (x.far ? '(다른 가정)' : '')].filter(Boolean).join(' · '))}&nbsp;</span>${x.p.status !== '재적' ? `<span class="cnt">${esc(x.p.status)}</span>` : ''}</button>`).join('') || '<div class="empty-s">이어진 분이 없습니다.</div>'); }).join('') + (ME.all ? '' : '<div class="empty-s">맡은 부서의 카드 안에서만 찾습니다. 다른 부서 · 장년부의 가족은 카드의 가족사항에 보입니다.</div>');
       $('#list-count').textContent = `${n}명`; return; } }
-  const drawP = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${esc(p.name)}</b><i>${esc([p.sex, ageText(p.birth), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
+  const drawP = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}${isRip(p) ? ' rip' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${ripMark(p)}${esc(p.name)}</b><i>${esc([p.sex, agePText(p), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
   /* 찾을 때는 목록에 나오지 않는 분(제적 · 이명 · 별세 · 보관)도 이름으로 찾아 맨 아래에 따로 보여 준다 — 이미 카드가 있는 분의 카드를 또 만들지 않게 */
   const hidden = shown => { if (!mt) return ''; const xr = DB.people.filter(p => !p.shadow && !act(p) && p.status !== '비교인' && mt.p(p) && !shown(p)).sort((a, b) => ko(a.name, b.name)); return xr.length ? `<div class="xside">${S.gone ? '보관해 둔 분' : '재적이 아닌 분'}에서 찾음 · ${xr.length}명</div>` + drawP(xr) : ''; };
   if (S.mode === 'house') {
@@ -73,14 +73,14 @@ function renderList() {
       return rows.sort((a, b) => ko(a.front ? a.front.name : '', b.front ? b.front.name : ''));
     };
     const draw = (rows, sc) => rows.slice(0, CAP).map(({ h, fam, hit, head, mine, front }) => {
-      const nm = p => (hit.includes(p) ? `<mark>${esc(p.name)}</mark>` : esc(p.name));
+      const nm = p => { const t = ripMark(p) + (hit.includes(p) ? `<mark>${esc(p.name)}</mark>` : esc(p.name)); return isRip(p) ? `<span class="ks-rip">${t}</span>` : t; };   // 고인은 이름 앞에 ✝ · 회색(같은 줄의 다른 가족은 그대로)
       const tag = p => ((sc === EDU || typeof sc === 'function') && isSchool(p) ? [p.dept, p.group].filter(Boolean).join(' ') : unitText(p) || p.dept);   // 교육부 전체를 볼 때는 어느 부서인지도 함께
       if (front !== head) {   // 그 범위의 사람이 이름인 줄: 누르면 그 사람의 카드가 열린다
         const mh = hit.filter(p => !p.shadow && inDept(p, sc)), go = mh.length ? mh[0] : hit.length && !hit[0].shadow ? hit[0] : front, rest = mine.filter(p => p !== front).map(nm).join(' · ');
-        return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}" data-mid="${go.id}"><span><b>${nm(front)}</b><i>${esc(tag(front))}</i></span><span class="sub">${head && head.name ? nm(head) + ' 가정' : ''}${rest ? ' · ' + rest : ''}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
+        return `<button class="li ${h.id === S.hid ? 'on' : ''}${isRip(front) ? ' riph' : ''}" data-hid="${h.id}" data-mid="${go.id}"><span><b>${nm(front)}</b><i>${esc(tag(front))}</i></span><span class="sub">${head && head.name ? nm(head) + ' 가정' : ''}${rest ? ' · ' + rest : ''}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
       }
       const others = fam.filter(p => p !== head && (act(p) || hit.includes(p))).map(p => (p.rel ? esc(p.rel) + ' ' : '') + nm(p)).join(' · ');
-      return `<button class="li ${h.id === S.hid ? 'on' : ''}" data-hid="${h.id}"${hit.length && hit[0] !== head && !hit[0].shadow ? ` data-mid="${hit[0].id}"` : ''}><span><b>${head ? nm(head) : '(이름 없음)'}</b><i>${esc(head ? tag(head) : '')}</i></span><span class="sub">${others || esc(h.address || '')}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
+      return `<button class="li ${h.id === S.hid ? 'on' : ''}${isRip(head) ? ' riph' : ''}" data-hid="${h.id}"${hit.length && hit[0] !== head && !hit[0].shadow ? ` data-mid="${hit[0].id}"` : ''}><span><b>${head ? nm(head) : '(이름 없음)'}</b><i>${esc(head ? tag(head) : '')}</i></span><span class="sub">${others || esc(h.address || '')}&nbsp;</span><span class="cnt">${fam.filter(p => p.status === '재적').length}</span></button>`;
     }).join('');
     const rows = build(scope), got = new Set(rows.map(r => r.h.id));
     html = draw(rows, scope); outs.forEach(o => { const xr = build(o.sc, true, got); xr.forEach(r => got.add(r.h.id)); if (xr.length) xhtml += xhead(o, xr.length, '가정') + draw(xr, o.sc); });
@@ -124,7 +124,7 @@ const grow = t => { t.style.height = 'auto'; t.style.height = Math.max(32, t.scr
 const growAll = r => $$('textarea.f', r).forEach(grow);
 const dl = (id, arr) => `<datalist id="${id}">${arr.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
 const lunBtn = p => (S.editing ? `<button type="button" class="lun ${p.lunar ? 'on' : ''}" data-act="lunar" data-id="${p.id}" title="음력 생일이면 누르세요" aria-pressed="${p.lunar}">${p.lunar ? '음' : '양'}</button>` : `<i class="lun ${p.lunar ? 'on' : ''}">${p.birth ? (p.lunar ? '음' : '양') : ''}</i>`);
-const chipsOf = p => { return [p.dept, p.office, ageText(p.birth)].filter(Boolean).map(esc).join(' · ') + (p.status !== '재적' ? ` <span class="tag warn">${esc(p.status)}</span>` : ''); };
+const chipsOf = p => { return [p.dept, p.office, agePText(p)].filter(Boolean).map(esc).join(' · ') + (isRip(p) ? ` <span class="tag rip">✝ 별세${p.statusDate ? ' ' + esc(p.statusDate) : ''}</span>` : p.status !== '재적' ? ` <span class="tag warn">${esc(p.status)}</span>` : ''); };   // 고인: 별세한 날 · 향년
 
 /* 색과 단추는 지금 보는 카드의 주인을 따라간다(전체 계정). 고치는 중에는 바꾸지 않고, 저장하고 나서 따라간다. 명단에서 고르던 것은 그대로 둔다 */
 function followSide() { if (!ME.all || S.editing || !S.hid) return false; const p = IDX.person.get(S.mid) || ownerOf(S.hid); if (!p || p.shadow || sideOf(p) === S.side) return false; setSide(sideOf(p), true); S.fDept = ''; return true; }
@@ -187,10 +187,10 @@ function cardHTML(vm) {
   const ed = S.editing, h = vm.h, p = vm.fam.find(x => x.id === S.mid) || vm.fam[0], others = vm.fam.filter(x => x !== p), b = k => `p|${p.id}|${k}`, age = ageOf(p.birth);
   const head = vm.fam.find(x => x.rel === '세대주') || vm.fam[0], newD = !ME.all && !IDX.person.get(p.id);
   const noHead = !vm.fam.some(x => x.rel === '세대주') && vm.fam.some(x => relChild(x.rel));   // 자녀만 있는 가정(부모의 카드가 아직 없음): 관계 "아들 · 딸"은 부모 기준
-  return `<article class="card ${ed ? 'edit' : 'ro'}">
+  return `<article class="card ${ed ? 'edit' : 'ro'}${isRip(p) ? ' rip' : ''}">
   <header class="card-head">
     <button class="btn ghost sm back" data-act="back">‹ 목록</button>
-    <div class="who"><h1 id="card-title">${esc(p.name || '새 카드')}</h1><span class="chips" id="card-chips">${chipsOf(p)}</span>${!ed && p.phone ? `<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : ''}</div>
+    <div class="who"><h1 id="card-title">${ripMark(p)}${esc(p.name || '새 카드')}</h1><span class="chips" id="card-chips">${chipsOf(p)}</span>${!ed && p.phone ? `<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : ''}</div>
     <div class="card-actions">${ed ? `${vm.isNew ? `<button class="btn" data-act="save-next" title="Ctrl+Enter">저장하고 다음 카드</button>` : ''}<button class="btn primary" data-act="save" title="Ctrl+S">저장</button><button class="btn" data-act="cancel">취소</button>` : `<button class="btn primary" data-act="edit">수정</button><button class="btn" data-act="print-card">인쇄</button><button class="btn" data-act="card-menu">정리 ▾</button>`}</div>
   </header>
   ${kinSumHTML(p)}
@@ -204,7 +204,7 @@ function cardHTML(vm) {
     <div class="kgrid kform">
       ${L('이름')}${V(1, sub('한글', inp(b('name'), p.name, { cls: 'nm', label: '이름(한글)' })) + sub('한문', inp(b('hanja'), p.hanja, { label: '이름(한문)' })))}
       ${L('성별')}${V(1, inp(b('sex'), p.sex, { n: 'sex', ph: '남 여', label: '성별' }))}
-      ${L('생년월일')}${V(3, `${inp(b('birth'), p.birth, { n: 'date', label: '생년월일', ph: '650312' })}${lunBtn(p)}<em class="age" id="own-age">${ageText(p.birth)}</em>`, 'bd')}
+      ${L('생년월일')}${V(3, `${inp(b('birth'), p.birth, { n: 'date', label: '생년월일', ph: '650312' })}${lunBtn(p)}<em class="age" id="own-age">${agePText(p)}</em>`, 'bd')}
       ${photoCell(p)}
       ${L('휴대폰')}${V(3, inp(b('phone'), p.phone, { n: 'phone', label: '휴대폰' }))}
       ${L('신급')}${V(1, inp(b('faith'), p.faith, { list: 'dl-faiths', label: '신급(연도)', n: 'faith', ph: '세례(연도)', cls: fyCls(p.faith), tip: true }))}
@@ -245,7 +245,7 @@ function kinBlock(p) {
   if (!IDX.person.get(p.id)) return '';   // 아직 저장하지 않은 새 카드
   const L = kinOf(p.id), gens = kinGens(p.id, L), far = L.filter(x => x.far), G = kinGraph(), nm = id => { const q = G.P.get(id); return q ? q.name : ''; };
   const GEN = g => (g >= 3 ? '증조부모 대' : g === 2 ? '조부모 대' : g === 1 ? '부모 대' : g === 0 ? '같은 대' : g === -1 ? '자녀 대' : g === -2 ? '손주 대' : '증손 대'), rows = new Map(); L.forEach(x => { if (!rows.has(x.gen)) rows.set(x.gen, []); rows.get(x.gen).push(x); });
-  const chip = x => `<button type="button" class="kchip${x.far ? ' far' : ''}${x.p.status !== '재적' ? ' off' : ''}${x.sure === 'ask' ? ' ask' : ''}" data-act="kin-open" data-hid="${x.p.hid}" data-mid="${x.p.id}" title="${esc([x.sure === 'ask' && x.w && x.kind !== 'inlaw' && x.kind !== 'side' ? (!/또는/.test(x.term) ? `${x.chon}촌쯤(확인 필요)` : {  '2,1': '1촌 또는 3촌(확인 필요)', '1,2': '1촌 또는 3촌(확인 필요)', '2,2': '2촌 또는 4촌(확인 필요)' }[x.w.u + ',' + x.w.d] || '촌수 확인 필요') : x.sure === 'ask' ? '확인 필요' : x.chon ? x.chon + '촌' : '', x.p.dept, x.p.office, x.p.status !== '재적' ? x.p.status : '', x.far ? houseName(x.p.hid) + ' 가정' : '같은 집'].filter(Boolean).join(' · '))}"><i>${esc(x.term)}${x.sure === 'ask' ? ' ?' : ''}</i>${esc(x.p.name)}${x.far ? `<small>${esc(houseName(x.p.hid) === x.p.name ? '다른 가정' : houseName(x.p.hid) + ' 가정')}</small>` : ''}</button>`;
+  const chip = x => `<button type="button" class="kchip${x.far ? ' far' : ''}${x.p.status !== '재적' ? ' off' : ''}${x.sure === 'ask' ? ' ask' : ''}" data-act="kin-open" data-hid="${x.p.hid}" data-mid="${x.p.id}" title="${esc([x.sure === 'ask' && x.w && x.kind !== 'inlaw' && x.kind !== 'side' ? (!/또는/.test(x.term) ? `${x.chon}촌쯤(확인 필요)` : {  '2,1': '1촌 또는 3촌(확인 필요)', '1,2': '1촌 또는 3촌(확인 필요)', '2,2': '2촌 또는 4촌(확인 필요)' }[x.w.u + ',' + x.w.d] || '촌수 확인 필요') : x.sure === 'ask' ? '확인 필요' : x.chon ? x.chon + '촌' : '', x.p.dept, x.p.office, x.p.status !== '재적' ? x.p.status : '', x.far ? houseName(x.p.hid) + ' 가정' : '같은 집'].filter(Boolean).join(' · '))}"><i>${esc(x.term)}${x.sure === 'ask' ? ' ?' : ''}</i>${ripMark(x.p)}${esc(x.p.name)}${x.far ? `<small>${esc(houseName(x.p.hid) === x.p.name ? '다른 가정' : houseName(x.p.hid) + ' 가정')}</small>` : ''}</button>`;
   const mine = [...(G.par.get(p.id) || [])].map(id => G.P.get(id)).filter(Boolean), has = { pa: mine.some(q => q.sex === '남') && !candSays(p, 'pa'), ma: mine.some(q => q.sex === '여') && !candSays(p, 'ma') };   // 합칠 때 후보가 여럿이었던 자리는 잇기 단추를 낸다(13차 발견 289)   // 이미 알고 있는 부모(같은 집의 세대주 부부 등)가 있으면 잇기 단추를 내지 않는다
   const mateOf = k => { const o = k === 'pa' ? 'ma' : 'pa', a = p[o] && G.P.get(p[o]), m = a && G.mate.get(a.id) && G.P.get(G.mate.get(a.id)); return m && m.id !== p.id && m.sex !== (k === 'pa' ? '여' : '남') && gapOver15(m.birth, p.birth, m.lunar, p.lunar) !== false ? m : null; };   // 나이(음력 포함)가 맞지 않으면 권하지 않는다(12차 발견 293)   // 이어 둔 한쪽 부모의 배우자(저절로 잇지 않고 권하기만 한다)
   const can = ME.all && !S.editing, sug = can ? kinSuggest(p) : [], gue = can ? kinGuess(p) : [], par = k => (p[k] && G.P.get(p[k]) ? `<span class="kpar">${k === 'pa' ? '아버지' : '어머니'} 카드 <b>${esc(nm(p[k]))}</b>${can ? `<button type="button" class="lnk" data-act="kin-link" data-k="${k}">바꾸기</button><button type="button" class="lnk" data-act="kin-unlink" data-k="${k}">끊기</button>` : ''}</span>` : can && has[k] ? `${(g => (g ? `<button type="button" class="btn sm primary" data-act="kin-sug" data-k="${k}" data-id="${g.parent.id}" title="기타 칸에는 ${k === 'pa' ? '부' : '모'}가 ${esc(g.parent.name)}(으)로 적혀 있습니다. 같은 집의 세대주 배우자가 친부모가 아니면 이으세요">기타의 ${k === 'pa' ? '부' : '모'} ${esc(g.parent.name)} 카드 잇기</button>` : ''))(sug.find(x => x.k === k))}` : can && !has[k] ? `${(g => (g ? `<button type="button" class="btn sm primary" data-act="kin-sug" data-k="${k}" data-id="${g.parent.id}" title="기타 칸에 적힌 이름과 같은 카드가 하나 있습니다${mateOf(k) && mateOf(k).id === g.parent.id ? ` · 이어 둔 ${k === 'pa' ? '어머니' : '아버지'}의 배우자이기도 합니다` : ''}">기타의 ${k === 'pa' ? '부' : '모'} ${esc(g.parent.name)} 카드 잇기</button>` : ''))(sug.find(x => x.k === k))}${(g => (g ? `<button type="button" class="btn sm primary" data-act="kin-sug" data-k="${k}" data-id="${g.parent.id}" title="같은 집에 ${esc(g.parent.rel)}이(가) 한 분뿐이라 권합니다. 이분의 자녀가 맞을 때만 이으세요">같은 집의 ${esc(g.parent.rel)} ${esc(g.parent.name)} 카드 잇기</button>` : ''))(gue.find(x => x.k === k && !sug.some(y => y.k === k && y.parent.id === x.parent.id)))}${(q => (q && !gue.some(x => x.k === k && x.parent.id === q.id) && !sug.some(x => x.k === k && x.parent.id === q.id) ? `<button type="button" class="btn sm" data-act="kin-sug" data-k="${k}" data-id="${q.id}" title="이어 둔 ${k === 'pa' ? '어머니' : '아버지'}의 배우자입니다. 친부모가 맞을 때만 이으세요">${k === 'pa' ? '어머니' : '아버지'}의 배우자 ${esc(q.name)} 카드 잇기</button>` : ''))(mateOf(k))}<button type="button" class="btn sm" data-act="kin-link" data-k="${k}">${k === 'pa' ? '아버지' : '어머니'} 카드 잇기</button>` : '');
@@ -255,7 +255,7 @@ function kinBlock(p) {
 /* 이름 아래의 가족 요약 — 카드를 볼 때도 고칠 때도 늘 같은 자리에 한 줄(레이아웃이 달라지지 않게). 배우자 · 자녀, 그리고 다른 가정에 있는 부모 · 형제자매 */
 function kinSumHTML(p) {
   if (!p || !IDX.person.get(p.id)) return '<div class="kinsum" id="kinsum"><span class="ks-none">저장하면 가족 관계가 여기에 보입니다.</span></div>';
-  const L = kinOf(p.id), nm = x => `${esc(x.p.name)}${x.sure === 'ask' ? '?' : ''}`, pick = f => L.filter(f), list = (label, a) => (a.length ? `<span class="ks-g"><i>${label}</i>${a.slice(0, 4).map(nm).join(', ')}${a.length > 4 ? ` 외 ${a.length - 4}` : ''}</span>` : '');
+  const L = kinOf(p.id), nm = x => `<span class="${isRip(x.p) ? 'ks-rip' : ''}">${ripMark(x.p)}${esc(x.p.name)}</span>${x.sure === 'ask' ? '?' : ''}`, pick = f => L.filter(f), list = (label, a) => (a.length ? `<span class="ks-g"><i>${label}</i>${a.slice(0, 4).map(nm).join(', ')}${a.length > 4 ? ` 외 ${a.length - 4}` : ''}</span>` : '');
   /* 부모와 배우자 쪽 부모(시부모 · 처부모)는 따로 센다. 여기에 이름이 나오지 않는 다른 가정의 친척(조부모 · 삼촌 · 사촌 …)도 있다는 것은 알린다 */
   const mate = pick(x => x.kind === 'mate'), kids = pick(x => x.kind === 'blood' && x.gen === -1 && x.chon === 1), par = pick(x => x.far && x.gen === 1 && x.chon === 1 && x.kind !== 'side' && !/의 배우자$/.test(x.term)), sib = pick(x => x.far && x.kind === 'blood' && x.gen === 0 && x.chon === 2 && x.sure !== 'ask'), inl = pick(x => x.far && x.kind === 'side' && x.gen === 1 && x.chon === 1);
   const told = new Set([...mate, ...kids, ...par, ...sib, ...inl]), rest = pick(x => x.far && !told.has(x)), farN = pick(x => x.far).length, askN = pick(x => x.sure === 'ask').length;
@@ -279,11 +279,11 @@ function kinPaneHTML() {
   const L = kinOf(me.id), st = kinGroupStat(me.id, L), homes = new Map(); [{ p: me, self: true }, ...L].forEach(x => { if (!homes.has(x.p.hid)) homes.set(x.p.hid, []); homes.get(x.p.hid).push(x); });
   const order = [me.hid, ...[...homes.keys()].filter(h => h !== me.hid).sort((a, b) => Math.max(...homes.get(b).map(x => x.gen || 0)) - Math.max(...homes.get(a).map(x => x.gen || 0)) || ko(houseName(a), houseName(b)))];   // 내 가정 먼저, 그다음 윗대의 가정부터
   const SURE = { ok: ['적힌 관계', '교적 카드에 적힌 그대로입니다(배우자 · 부모 · 자녀 · 같은 집의 형제자매)'], calc: ['셈한 호칭', '적힌 관계를 따라가 셈한 호칭입니다'], ask: ['확인 필요', '근거가 모자라 정하지 않았습니다'] };
-  const row = x => { const q = x.p, why = x.self ? '' : kinWhy(me.id, x); return `<li class="kp-row${q.status !== '재적' ? ' off' : ''}${x.self ? ' self' : ''}"><button type="button" class="kp-who" data-kp="go" data-id="${q.id}"${x.self ? ' disabled' : ''} title="${x.self ? '' : '이분을 기준으로 보기'}"><i>${esc(x.self ? '기준' : x.term)}</i><b>${esc(q.name)}</b><small>${esc([q.office, q.dept, ageText(q.birth), q.status !== '재적' ? q.status : ''].filter(Boolean).join(' · '))}</small></button>${x.self ? '' : `<span class="kp-sure ${x.sure}" title="${SURE[x.sure][1]}">${SURE[x.sure][0]}</span>`}${why ? `<div class="kp-why">${esc(why)}</div>` : ''}</li>`; };
+  const row = x => { const q = x.p, why = x.self ? '' : kinWhy(me.id, x); return `<li class="kp-row${q.status !== '재적' ? ' off' : ''}${x.self ? ' self' : ''}"><button type="button" class="kp-who" data-kp="go" data-id="${q.id}"${x.self ? ' disabled' : ''} title="${x.self ? '' : '이분을 기준으로 보기'}"><i>${esc(x.self ? '기준' : x.term)}</i><b>${ripMark(q)}${esc(q.name)}</b><small>${esc([q.office, q.dept, ageText(q.birth), q.status !== '재적' ? q.status : ''].filter(Boolean).join(' · '))}</small></button>${x.self ? '' : `<span class="kp-sure ${x.sure}" title="${SURE[x.sure][1]}">${SURE[x.sure][0]}</span>`}${why ? `<div class="kp-why">${esc(why)}</div>` : ''}</li>`; };
   const home = hid => { const f = homes.get(hid).slice().sort((a, b) => (b.gen || 0) - (a.gen || 0) || (a.chon || 0) - (b.chon || 0) || ko(a.p.birth || '9', b.p.birth || '9')), h = IDX.house.get(hid) || {}, nv = (IDX.vis.get(hid) || []).length;
     return `<section class="kp-home${hid === me.hid ? ' mine' : ''}"><h3>${esc(houseName(hid))} 가정<small>${hid === me.hid ? '기준이 되는 분의 가정' : '다른 가정'}${ME.all && h.address ? ' · ' + esc(h.address) : ''}${ME.all && nv ? ` · 심방 기록 ${nv}건` : ''}</small></h3><ul>${f.map(row).join('')}</ul></section>`; };
   return `<header class="kp-head"><h2>가족 관계</h2><button type="button" class="btn ghost sm" data-kp="close">닫기</button></header>
-    <div class="kp-focus"><div class="kp-name"><b>${esc(me.name)}</b>${me.office ? ' ' + esc(officeKind(me.office)) : ''} <span>기준</span><small>${esc([me.dept, ageText(me.birth), me.status !== '재적' ? me.status : '', houseName(me.hid) + ' 가정'].filter(Boolean).join(' · '))}</small></div>
+    <div class="kp-focus"><div class="kp-name"><b>${ripMark(me)}${esc(me.name)}</b>${me.office ? ' ' + esc(officeKind(me.office)) : ''} <span>기준</span><small>${esc([me.dept, ageText(me.birth), me.status !== '재적' ? me.status : '', houseName(me.hid) + ' 가정'].filter(Boolean).join(' · '))}</small></div>
       <div class="kp-acts">${org && org.id !== me.id ? `<button type="button" class="btn sm primary" data-kp="back">${esc(org.name)} 기준으로 돌아가기</button>` : ''}<button type="button" class="btn sm" data-kp="card" data-id="${me.id}">${esc(me.name)}의 교적 카드 열기</button></div></div>
     <div class="kp-stat">${L.length ? `이어진 가족 <b>${st.homes}가정 · ${st.n}명</b> · 재적 ${st.act}명${st.n - st.act ? ` · 재적 아님 ${st.n - st.act}명` : ''} · ${st.gens}대${st.depts.length ? ' · ' + st.depts.map(([d, n]) => `${esc(d)} ${n}`).join(' · ') : ''}` : '이어진 가족이 없습니다.'}</div>
     <div class="kp-find"><span>찾기</span>${[0, 1, 2, 3, 5, 4].map(i => { const n = L.filter(KP_ONLY[i]).length, t = i === 5 ? (me.sex === '여' ? '시부모' : me.sex === '남' ? '처부모' : '배우자 부모') : KP_NAME[i]; return i === 5 && !n ? '' : `<button type="button" class="kp-chip${KP.only === i ? ' on' : ''}" data-kp="only" data-i="${i}"${n ? '' : ' disabled'}>${t} ${n}</button>`; }).join('')}</div>
@@ -346,7 +346,7 @@ function pickPerson(title, exclude) {
     openModal(`<h2>${esc(title)}</h2><input id="pk-q" class="search" type="search" placeholder="이름 · 전화 뒷자리" autofocus autocomplete="off"><div class="pk-list" id="pk-list"></div><div class="modal-btns"><button class="btn ghost" id="pk-x">닫기</button></div>`);
     modalResolve = res;
     const draw = () => { const mt = matcher($('#pk-q').value), rows = mt ? DB.people.filter(q => !q.shadow && q.id !== exclude && q.name && mt.p(q)).sort((a, b) => ko(a.name, b.name) || ko(a.birth || '9', b.birth || '9')).slice(0, 40) : [];
-      $('#pk-list').innerHTML = pickRows(rows).map(([q, t]) => `<button class="li" data-pk="${q.id}"><span><b>${esc(q.name)}</b><i>${esc(t)}</i></span><span class="sub">${esc(houseName(q.hid))} 가정${q.rel ? '의 ' + esc(q.rel) : ''}&nbsp;</span></button>`).join('') || `<div class="empty-s">${mt ? '찾는 분이 없습니다.' : '이름을 적어 찾으세요.'}</div>`; };
+      $('#pk-list').innerHTML = pickRows(rows).map(([q, t]) => `<button class="li${isRip(q) ? ' rip' : ''}" data-pk="${q.id}"><span><b>${ripMark(q)}${esc(q.name)}</b><i>${esc(t)}</i></span><span class="sub">${esc(houseName(q.hid))} 가정${q.rel ? '의 ' + esc(q.rel) : ''}&nbsp;</span></button>`).join('') || `<div class="empty-s">${mt ? '찾는 분이 없습니다.' : '이름을 적어 찾으세요.'}</div>`; };
     $('#pk-q').oninput = draw; $('#pk-x').onclick = () => closeModal(null);
     $('#pk-list').onclick = e => { const b = e.target.closest('[data-pk]'); if (b) closeModal(b.dataset.pk); };
     draw();
@@ -356,13 +356,13 @@ function pickPerson(title, exclude) {
 function famRow(p) {
   const b = k => `p|${p.id}|${k}`, ro = !!p.shadow, o = x => Object.assign({ ro }, x);   // 그림자(부서 계정에서 요약만 보이는 가족)는 고칠 수 없다
   const canDel = S.editing && !ro && (ME.all || !IDX.person.get(p.id));   // 부서 계정은 이미 저장된 사람을 지울 수 없다
-  return `<tr data-mid="${p.id}" class="${GONE.includes(p.status) ? 'gone' : ''}${ro ? ' shadow' : ''}">
+  return `<tr data-mid="${p.id}" class="${GONE.includes(p.status) ? 'gone' : ''}${isRip(p) ? ' rip' : ''}${ro ? ' shadow' : ''}">
     <td>${inp(b('name'), p.name, o({ cls: 'nm', label: '가족 이름' }))}</td><td>${inp(b('rel'), p.rel, o({ list: 'dl-rels', label: '관계' }))}</td><td>${inp(b('sex'), p.sex, o({ n: 'sex', label: '성별' }))}</td>
     <td>${inp(b('birth'), p.birth, o({ n: 'date', label: '생년월일' }))}</td><td class="c">${ro ? '' : lunBtn(p)}</td>
     <td>${inp(b('faith'), p.faith, o({ list: 'dl-faiths', label: '신급(연도)', n: 'faith', cls: fyCls(p.faith), tip: true }))}</td><td>${inp(b('office'), p.office, o({ list: 'dl-offices', label: '직분(받은 해)', n: 'office' }))}</td>
     <td>${inp(b('job'), p.job, o({ label: '직업' }))}</td><td>${inp(b('religion'), p.religion, o({ list: 'dl-religion', label: '종교' }))}</td>
     <td>${inp(b('note'), ro ? (p.dept || '') : p.note, o({ label: ro ? '소속' : '기타' }))}</td><td>${inp(b('phone'), p.phone, o({ n: 'phone', label: '휴대폰' }))}</td>
-    <td class="x">${canDel ? `<button type="button" class="xbtn" data-act="del-person" title="이 줄 지우기" aria-label="${esc(p.name)} 줄 지우기">×</button>` : (!S.editing && p.status !== '재적' ? `<span class="tag warn">${esc(p.status)}</span>` : !S.editing && ME.all && sideOf(p) !== S.side ? `<span class="tag side">${sideName(sideOf(p))}</span>` : '')}</td></tr>`;   // 반대쪽 가족은 색이 아니라 글자 꼬리표로 알린다(초록과 주황을 한 화면에 섞지 않는다)
+    <td class="x">${canDel ? `<button type="button" class="xbtn" data-act="del-person" title="이 줄 지우기" aria-label="${esc(p.name)} 줄 지우기">×</button>` : (!S.editing && p.status !== '재적' ? `<span class="tag warn${isRip(p) ? ' rip' : ''}">${isRip(p) ? '✝ ' : ''}${esc(p.status)}</span>` : !S.editing && ME.all && sideOf(p) !== S.side ? `<span class="tag side">${sideName(sideOf(p))}</span>` : '')}</td></tr>`;   // 반대쪽 가족은 색이 아니라 글자 꼬리표로 알린다(초록과 주황을 한 화면에 섞지 않는다)
 }
 function visitsHTML(vm) {
   const ed = S.editing; if (!vm.visits.length) return `<div class="hint pad">아직 기록이 없습니다.</div>`;
@@ -530,9 +530,9 @@ function setBound(b, val) {
 function afterField(el, typing) {   // 고친 칸에 따라 옆에 보이는 것만 살짝 맞춘다(화면을 다시 그리지 않음). typing = 아직 치는 중(칸을 떠나기 전)
   const [t, id, k] = el.dataset.b.split('|'); if (t !== 'p' || id !== S.mid) return;
   const p = S.draft.fam.find(x => x.id === id); if (!p) return;
-  if (k === 'name') { $('#card-title').textContent = p.name || '새 카드'; drawHint(); }
+  if (k === 'name') { $('#card-title').innerHTML = ripMark(p) + esc(p.name || '새 카드'); drawHint(); }
   if (k === 'birth') {
-    $('#own-age').textContent = ageText(p.birth);
+    $('#own-age').textContent = agePText(p);
     if (!p.dept && p.status !== '비교인' && ME.all && !youthAge(p)) { p.dept = guessDept(p, S.draft.fam); deptChanged(p); }   // 만 19~39세는 가족사항까지 적은 뒤(저장할 때) 정한다
   }
   if (k === 'dept') deptChanged(p);
@@ -540,7 +540,8 @@ function afterField(el, typing) {   // 고친 칸에 따라 옆에 보이는 것
     p.dept = p.parish; p.parish = ''; deptChanged(p); setTimeout(() => focusSel(`[data-b="p|${p.id}|group"]`), 0);
   }
   if (k === 'status') { const sd = $(`[data-b="p|${id}|statusDate"]`); if (GONE.includes(p.status) && !p.statusDate) { p.statusDate = today(); if (sd) sd.value = p.statusDate; } if (!GONE.includes(p.status)) { p.statusDate = ''; if (sd) sd.value = ''; } }
-  if (['birth', 'dept', 'office', 'status'].includes(k)) $('#card-chips').innerHTML = chipsOf(p);
+  if (['birth', 'dept', 'office', 'status', 'statusDate'].includes(k)) $('#card-chips').innerHTML = chipsOf(p);
+  if (k === 'status' || k === 'statusDate') { $('#own-age').textContent = agePText(p); $('#card-title').innerHTML = ripMark(p) + esc(p.name || '새 카드'); const c = $('#pane-card .card'); if (c) c.classList.toggle('rip', isRip(p)); }   // 별세로 바꾸면 곧바로 ✝ · 향년 · 회색(자리는 그대로)
 }
 
 /* ---------- 가정 정리: 합치기 · 분가 · 옮기기 · 지우기 ---------- */
@@ -702,7 +703,7 @@ const ACT = {
   'kin-pane': () => { if (S.mid && IDX.person.get(S.mid)) openKinPane(S.mid); },
   /* 가계도: 맨 윗대 어른부터 아래로 다섯 대까지 그림으로(부부는 한 칸, 그 아래 자녀). 이름을 누르면 그분의 카드로 */
   'kin-tree': async () => {
-    const me = IDX.person.get(S.mid); if (!me) return; const one = (q, cls) => (q ? `<button type="button" class="ftp${q.id === me.id ? ' me' : ''}${q.status !== '재적' ? ' off' : ''} ${cls || ''}" data-ft="${q.id}" title="${esc([q.birth, q.dept, q.status !== '재적' ? q.status : '', houseName(q.hid) + ' 가정'].filter(Boolean).join(' · '))}"><b>${esc(q.name)}</b><small>${esc([q.office, faithKind(q.faith)].filter(Boolean).join(' · ') || (q.status === '비교인' ? '비교인' : q.dept || ''))}</small></button>` : '<span class="ftp none"><b>부모 미상</b><small>카드가 이어져 있지 않음</small></span>');
+    const me = IDX.person.get(S.mid); if (!me) return; const one = (q, cls) => (q ? `<button type="button" class="ftp${q.id === me.id ? ' me' : ''}${q.status !== '재적' ? ' off' : ''} ${cls || ''}" data-ft="${q.id}" title="${esc([q.birth, q.dept, q.status !== '재적' ? q.status : '', houseName(q.hid) + ' 가정'].filter(Boolean).join(' · '))}"><b>${ripMark(q)}${esc(q.name)}</b><small>${esc([q.office, faithKind(q.faith)].filter(Boolean).join(' · ') || (q.status === '비교인' ? '비교인' : q.dept || ''))}</small></button>` : '<span class="ftp none"><b>부모 미상</b><small>카드가 이어져 있지 않음</small></span>');
     const half = kn => `<span class="ftp none"><b>한쪽 부모 미확인</b><small>${esc(kn.sex === '여' ? '어머니' : '아버지')} ${esc(kn.name)} 카드만 이어짐</small></span>`;
     const pair = t => `<span class="ftp none"><b>${esc(t.pair.map(q => q.name).join(' · '))}의 자녀</b>${t.not ? `<small>${esc(t.not.name)}의 자녀로 이어져 있지 않음</small>` : ''}</span>`;
     const node = t => `<li><div class="ftn">${!t.p && t.pair ? pair(t) : !t.p && t.known ? half(t.known) : one(t.p)}${t.mate ? one(t.mate, 'mate') : ''}</div>${t.op ? `<div class="ftop">${t.op.map(q => `${q.sex === '여' ? '어머니' : q.sex === '남' ? '아버지' : '부모'} ${one(q, 'sm')}`).join(' ')}</div>` : ''}${t.kids.length ? `<ul>${t.kids.map(node).join('')}</ul>` : t.more ? '<div class="ftmore">… 아래 세대가 더 있습니다</div>' : ''}</li>`;
@@ -876,7 +877,7 @@ function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인
   const front = `<section class="pg kc">
   <div class="kc-head"><div class="kc-m"><span><i>번호</i><b>${e(s.no)}</b></span><span><i>작성일</i><b>${e(s.made)}</b></span></div><div class="pt">교인기록카드</div><div class="kc-m r"><span><i>${u1}</i><b>${e(v1)}</b></span><span><i>${u2}</i><b>${e(v2)}</b></span></div></div>
   <table class="kc-t"><colgroup>${KCOLS.map(w => `<col style="width:${w}%">`).join('')}</colgroup>
-    <tr><th>이름</th><td class="l"><span class="h2"><small>한글</small><b>${e(s.name)}</b></span><span class="h2"><small>한문</small>${e(s.hanja)}</span></td><th>성별</th><td>${e(s.sex)}</td><th>생년월일</th><td colspan="3">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="2" rowspan="4" class="photo">${photo ? `<img src="${photo}" alt="">` : '사진'}</td></tr>
+    <tr><th>이름</th><td class="l"><span class="h2"><small>한글</small><b>${e(ripName(s))}</b></span><span class="h2"><small>한문</small>${e(s.hanja)}</span></td><th>성별</th><td>${e(s.sex)}</td><th>생년월일</th><td colspan="3">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="2" rowspan="4" class="photo">${photo ? `<img src="${photo}" alt="">` : '사진'}</td></tr>
     <tr><th>휴대폰</th><td colspan="3" class="l">${e(s.phone)}</td><th>신급</th><td>${e(s.faith)}</td><th>직분</th><td>${e(s.office)}</td></tr>
     <tr><th>전화(집)</th><td colspan="3" class="l">${e(h.tel)}</td><th>전도회</th><td colspan="3" class="l">${e(s.society)}</td></tr>
     <tr><th>주소</th><td colspan="3" class="l">${e(h.address)}</td><th>교육내용</th><td colspan="3" class="l">${e(s.training)}</td></tr>
@@ -884,7 +885,7 @@ function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인
   </table>
   <table class="kc-f"><colgroup><col style="width:${KCOLS[0]}%"><col style="width:9%"><col style="width:7%"><col style="width:4.5%"><col style="width:10.5%"><col style="width:4.5%"><col style="width:9.5%"><col style="width:6.5%"><col style="width:9.5%"><col style="width:6.5%"><col></colgroup>
     <tr><th rowspan="${Math.max(others.length, 8) + 1}" class="vert">가<br>족<br>사<br>항</th><th>이름</th><th>관계</th><th>성별</th><th>생년월일</th><th>음양</th><th>신급</th><th>직분</th><th>직업</th><th>종교</th><th>기타</th></tr>
-    ${others.map(p => `<tr><td class="b">${e(p.name)}</td><td>${e(p.rel)}</td><td>${e(p.sex)}</td><td class="nw">${e(p.birth)}</td><td>${p.birth ? (p.lunar ? '음' : '양') : ''}</td><td>${e(p.faith)}</td><td>${e(p.office)}</td><td>${e(p.job)}</td><td>${e(p.religion || '')}</td><td class="l">${e(etc(p))}</td></tr>`).join('')}${blank(8 - others.length, 10)}
+    ${others.map(p => `<tr${isRip(p) ? ' class="rip"' : ''}><td class="b">${e(ripName(p))}</td><td>${e(p.rel)}</td><td>${e(p.sex)}</td><td class="nw">${e(p.birth)}</td><td>${p.birth ? (p.lunar ? '음' : '양') : ''}</td><td>${e(p.faith)}</td><td>${e(p.office)}</td><td>${e(p.job)}</td><td>${e(p.religion || '')}</td><td class="l">${e(etc(p))}</td></tr>`).join('')}${blank(8 - others.length, 10)}
   </table><div class="pfoot">${e(DB.church)} · 출력 ${today()}</div></section>`;
   if (back === false || (back !== true && !visits.length && !memo)) return front;
   return front + `<section class="pg kc">

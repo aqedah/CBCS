@@ -44,6 +44,9 @@ function ageOf(b) {
 }
 /* 화면에 보이는 나이는 늘 "만 n세". 생년만 있고 월 · 일이 없으면 생일이 지났는지 모르므로 "만 60~61세"로 적는다 */
 const ageText = b => { const a = ageOf(b); return a === '' ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(b)) ? `만 ${a}세` : `만 ${Math.max(a - 1, 0)}~${a}세`; };
+/* 고인의 나이는 지금 나이가 아니라 별세한 날의 나이(향년 만 n세). 별세한 날이나 생년월일을 다 모르면 적지 않는다 */
+const ageAtText = (b, d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || ''), k = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m || !k) return ''; let a = +k[1] - +m[1]; if (+k[2] < +m[2] || (+k[2] === +m[2] && +k[3] < +m[3])) a--; return a < 0 || a > 130 ? '' : `향년 만 ${a}세`; };
+const agePText = p => (isRip(p) ? ageAtText(p.birth, p.statusDate) : ageText(p.birth));
 function normPhone(s) {
   const t = String(s || '').trim(), d = t.replace(/\D/g, '');
   if (!d || /[^\d\s\-().]/.test(t)) return t;
@@ -67,6 +70,11 @@ const LISTS0 = {
 const LIST_LABEL = { depts: '소속', faiths: '신급', offices: '직분', rels: '관계' };
 const STATUSES = ['재적', '이명', '별세', '제적', '보관', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
 const GONE = ['이명', '별세', '제적', '보관'];
+/* 고인(별세하신 분): 이름 앞에 십자가(✝)를 붙이고, 연락처 · 주소 같은 개인정보는 회색으로 — 목록 · 카드 · 가족사항 · 가족 관계 · 가계도 · 명단 · 인쇄 어디서나 같다(2026-12-18 교역자).
+   표시는 화면에만 쓰고 저장하는 이름에는 넣지 않는다(엑셀 · 백업도 그대로) */
+const isRip = p => !!p && p.status === '별세';
+const ripMark = p => (isRip(p) ? '<span class="rip" title="고인(별세)" aria-label="고인">✝</span>' : '');
+const ripName = p => (isRip(p) ? '✝ ' : '') + ((p && p.name) || '');
 /* 제적 · 보관 · 복적 — 떠난 사람은 지우지 않고 상태를 바꾼다.
    제적(out) = 교적에서 뺀 사람. 날짜와 까닭을 남긴다.
    보관(keep) = 제적한 지 오래되어 따로 치워 둔 사람. 제적한 날 · 까닭은 그대로 둔다. 교적 카드 목록에는 나오지 않고 명단 → 보관에서 본다.

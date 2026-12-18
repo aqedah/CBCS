@@ -2669,6 +2669,48 @@ def run(pw):
     ok('발견 287: "한 가정으로"를 골라도 열 살 남짓 차이의 아들 줄을 형제로 바꾸지 않는다(손주 · 확인 필요)', '손:손자<1991>' in Q['f287'][1][0] and Q['f287'][2] == ['부:할아버지/ok', '형:아버지 또는 삼촌/ask'], Q['f287'])
     ok('발견 373: 한글 학생 표 — 상태를 바꿀 수 없는(제적) 부친은 "정해 주세요"로 세지 않고 그대로 둔다고 한 번 알린다', Q['f373'] == [False, True, False, '제적'], Q['f373'])
 
+    section('고인(별세): 이름 앞에 십자가 · 개인정보는 회색 · 향년 — 칸의 자리는 그대로')
+    rip = ev("""async () => {
+      const h = newHouse({ address: '가상시 고인로 7' }); DB.houses.push(h);
+      const mk = (name, rel, sex, birth, o) => Object.assign(P0(), { id: uid(), hid: h.id, name, rel, sex, birth, dept: '장년부', status: '재적', phone: '010-0000-7070' }, o || {});
+      const A = mk('고인가상', '세대주', '남', '1940-05-01', { status: '별세', statusDate: '2025-03-02' }), B = mk('고인배우', '배우자', '여', '1945-01-01'); DB.people.push(A, B); reindex();
+      S.view = 'card'; render(); openHouse(h.id, A.id); await new Promise(r => setTimeout(r, 80));
+      const M = () => [...document.querySelectorAll('#pane-card .card-head, #pane-card .paper, #pane-card .kgrid, #pane-card .fam tr, #pane-card .fam td, #pane-card .kform > *')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }).join('|');
+      const card = document.querySelector('#pane-card .card'), m1 = M(), t = [card.classList.contains('rip'), !!document.querySelector('#card-title span.rip'), document.querySelector('#card-chips').textContent, document.querySelector('#own-age').textContent, getComputedStyle(document.querySelector('.kform [data-b$="|phone"]')).color];
+      document.querySelectorAll('.rip').forEach(e => e.classList.remove('rip')); const same = M() === m1;
+      openHouse(h.id, B.id); await new Promise(r => setTimeout(r, 80)); const row = document.querySelector('.fam tr[data-mid="' + A.id + '"]'), sumTxt = (document.querySelector('#kinsum') || {}).textContent || '';
+      S.q = '고인가'; S.gone = true; renderList(); const li0 = [...document.querySelectorAll('#list-body .li')].find(x => x.textContent.includes('고인가상')), liOk = !!li0 && /\\brip/.test(li0.className) && li0.textContent.includes('✝') && getComputedStyle(li0.querySelector('.ks-rip')).color === 'rgb(118, 122, 115)';
+      const pr = cardPrintHTML(h.id, A.id, null, false); A.status = '재적'; reindex(); const pr2 = cardPrintHTML(h.id, A.id, null, false); A.status = '별세'; reindex();
+      DB.people = DB.people.filter(q => q.hid !== h.id); DB.houses = DB.houses.filter(x => x !== h); reindex(); S.q = ''; S.gone = false; S.hid = null; render();
+      return { t, same, row: !!row && row.classList.contains('rip'), sum: sumTxt.includes('✝'), li: liOk, pr: pr.includes('✝ 고인가상') && !pr2.includes('✝'), name: A.name };
+    }""")
+    ok('고인: 카드 머리에 ✝ · "✝ 별세 날짜" · 향년 만 n세, 개인정보 칸은 회색', rip['t'][:2] == [True, True] and '✝ 별세 2025-03-02' in rip['t'][2] and rip['t'][3] == '향년 만 84세' and rip['t'][4] == 'rgb(118, 122, 115)', rip)
+    ok('고인: 표시를 붙여도 표 · 줄 · 칸의 자리와 크기는 그대로', rip['same'], rip)
+    ok('고인: 가족사항 줄 · 이름 아래 가족 요약 · 왼쪽 목록 · 인쇄에도 ✝, 저장하는 이름에는 넣지 않는다', rip['row'] and rip['sum'] and rip['li'] and rip['pr'] and rip['name'] == '고인가상', rip)
+
+    section('예전 교적 엑셀: 신앙세대주 · 오기 · 세대주 칸 둘 · 가족관계 칸 · 함께 적힌 가족으로 같은 분 알아보기 (2026-12-18)')
+    fx = ev("""async () => {
+      const snap = JSON.stringify(DB), show = b => b.houses.map(h => b.people.filter(p => p.hid === h.id).map(p => `${p.name}:${p.rel || '-'}${p.note ? '[' + p.note + ']' : ''}`).join(' + '));
+      const H = ['이름', '성별', '생년', '월', '일', '나이', '교회직분', '세대주', '신앙세대주', '세대주와의관계', '지번 주소', '가족관계(나이,전체)'];
+      const R = [['다상철', '남', '1961', '10', '19', '62', '장로', '다상철', '다상철', '신앙세대주', '가상시 갑로 1', '처(57) 자(22) 자(30)'],
+        ['다상정', '여', '1966', '9', '30', '', '권사', '다상철', '다상철', '처', '가상시 을로 9', ''], ['다상현', '여', '2001', '9', '27', '', '학생', '다상철', '다상철', '', '', ''],
+        ['나상수', '남', '1955', '1', '1', '', '집사', '', '나상수', '신앙시대주', '가상시 나로 5', ''], ['라여사', '여', '1950', '1', '1', '73', '권사', '라남편', '라여사', '본인', '가상시 병로 3', '']];
+      const lite = buildSheet([H, ...R], true), all = buildSheet([H, ...R], false);
+      const H2 = ['이름', '성별', '생년', '월', '일', '교회직분', '신앙세대주', '세대주와의관계'], R2 = [['다영주', '남', '1973', '4', '7', '서리집사', '다영주', '신앙세대주'], ['다정진', '남', '2002', '9', '29', '학생', '다영주', '자']];
+      const hp = newHouse({}), hq = newHouse({ address: '가상시 정로 4' }); DB.houses.push(hp, hq);
+      const mk = o => Object.assign(P0(), { id: uid(), status: '재적', dept: '장년부' }, o);
+      DB.people.push(mk({ hid: hp.id, name: '다정진', sex: '남', birth: '2002-09-29', dept: '청년부', rel: '아들', note: '부: 다영주' }), mk({ hid: hq.id, name: '다영주', sex: '남', office: '집사', rel: '세대주', ord: 0 }),
+        mk({ hid: hq.id, name: '성은미', sex: '여', office: '집사', rel: '배우자', ord: 1 }), mk({ hid: hq.id, name: '다정진', sex: '남', status: '비교인', dept: '', rel: '아들', ord: 2 })); reindex();
+      const b2 = buildSheet([H2, ...R2], true), { trace } = dryRun(b2), t = trace.get(b2.people.find(p => p.name === '다영주').id) || {};
+      applyBundle(b2); reindex(); const ys = DB.people.filter(p => p.name === '다영주'), kid = DB.people.find(p => p.name === '다정진' && p.birth);
+      const out = { lite: show(lite), all: show(all), notes: lite.notes.join(' | '), fam: [t.how, JSON.stringify(t).includes('함께 적힌 가족(다정진)')], n: ys.length, y: ys[0] && [ys[0].birth, ys[0].hid === hq.id, ys[0].office], kidIn: !!kid && kid.hid === hq.id };
+      DB = JSON.parse(snap); reindex(); return out;
+    }""")
+    ok('관계 칸의 "신앙세대주" · 오기 "신앙시대주" · "본인"은 모두 세대주 — "명단에 없음"이 붙지 않고, 주소가 다른 배우자도 그 가정으로', fx['lite'][0].startswith('다상철:세대주 + 다상정:처') and fx['lite'][1] == '나상수:세대주' and fx['lite'][2] == '라여사:세대주' and '명단에 없음' not in ' '.join(fx['all']), fx)
+    ok('세대주 칸이 둘이면 신앙세대주를 쓰고 이어 붙이지 않는다(다른 이름은 기타에 "세대주 칸 …")', '라여사:세대주[세대주 칸 라남편]' in fx['all'] and '다상철 다상철' not in ' '.join(fx['all']), fx['all'])
+    ok('가족관계 칸: 관계가 빈 가족은 나이가 맞는 관계로 채우고, 그 가정에 없는 가족은 미리 보기에 알린다(합치지는 않는다)', '다상현:자' in fx['lite'][0] and '다상철 가정의 자(30)' in fx['notes'] and '합치지는 않습니다' in fx['notes'], fx)
+    ok('함께 적힌 가족(아들)이 그 집에 있는 같은 이름의 카드(생년월일 없음)는 같은 분으로 본다 — 카드가 한 장 더 생기지 않고 빈 생년월일이 채워진다', fx['fam'] == ['fam', True] and fx['n'] == 1 and fx['y'] == ['1973-04-07', True, '집사'] and fx['kidIn'], fx)
+
     section('체험 자료 되돌리기')
     page.click('#demo-reset')
     modal('처음으로')
@@ -2814,10 +2856,11 @@ def run(pw):
     ev('__fake.deny = false')
 
     page.click('.tab[data-view="data"]')
-    ok('서버 모드의 자료 화면', '교회 전용 서버' in page.inner_text('.page-head') and page.locator('[data-act="d-legacy"]').count() == 1)
-    page.click('[data-act="d-legacy"]')
+    ok('서버 모드의 자료 화면 — 서버에서 바로 가져오기 단추는 없다(예전 명단은 백업 파일로만)', '교회 전용 서버' in page.inner_text('.page-head') and page.locator('[data-act="d-legacy"]').count() == 0 and '서버에서' not in page.inner_text('#main'))
+    (TMP / 'old-cbcs.json').write_text(json.dumps({'depts': {'kinder': {'students': [{'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'}]}, 'elem': {'students': [{'name': '서버첫째', 'sex': '남', 'birth': '2015-06-07', 'classId': '4학년', 'siblings': ['서버막내']}]}}}, ensure_ascii=False), encoding='utf-8')
+    page.set_input_files('#d-cbcs', str(TMP / 'old-cbcs.json'))
     page.wait_for_selector('#pv-cbcs [data-go]')
-    ok('예전 교육부 명단을 서버에서 바로 읽는다(읽기만)', '1가정 · 2명' in page.inner_text('#pv-cbcs'), page.inner_text('#pv-cbcs')[:120])
+    ok('예전 교육부 명단은 백업 파일로 가져온다 · 서버의 예전 자료(depts/…)는 읽지 않는다', '1가정 · 2명' in page.inner_text('#pv-cbcs') and not ev("[...__fake.served].some(p => p.startsWith('depts/'))"), page.inner_text('#pv-cbcs')[:120])
     page.click('#pv-cbcs [data-go]')
     ok('가져오면 서버에 올라간다', toast('가져왔습니다') and len(paths(H)) == 4 and len(paths(P)) == 5 and len(paths('depts/')) == 2 and ev("(p => p.dept === '영유치부' && p.note.includes('부: 서버아빠'))(DB.people.find(p => p.name === '서버막내'))"))
     ok('가정 문서에 그 집 사람들의 소속이 모인다', sorted(get(H + ev("DB.people.find(p => p.name === '서버막내').hid"))['depts']) == ['영유치부', '초등부'])

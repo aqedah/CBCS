@@ -257,12 +257,6 @@ const FireStore = {
     /* 받던 자료를 서버가 더는 내주지 않는다(승인 · 범위 · 공용 계정이 바뀜): 전에 받은 자료를 화면 · 인쇄에 남기지 않고 로그아웃한다(14차 발견 341 · 342) */
     if (e && e.code === 'permission-denied') return logout('볼 수 있는 권한이 바뀌어 화면을 비우고 로그아웃했습니다. 다시 들어와 주세요.');
     toast('서버와 연결이 끊겼습니다. 새로고침해 주세요. ' + ((e && e.code) || ''), 'bad'); },
-  /* 예전 CBCS(교육부 화면)의 학생 명단을 서버에서 읽는다 — 읽기만 한다(전체 계정) */
-  async legacyStudents() {
-    const f = this.f, out = [];
-    for (const d of ['kinder', 'elem', 'youth', 'young']) { const s = await f.getDocs(f.collection(this.db, 'depts', d, 'students')); s.forEach(x => out.push({ d, s: x.data() })); }
-    return out;
-  },
 };
 let Store = DEMO ? LocalStore : FireStore;
 

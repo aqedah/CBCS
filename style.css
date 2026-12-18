@@ -699,3 +699,22 @@ button.kchip:hover{border-color:var(--accent)}
 .panels>.panel{min-width:0}.pv{min-width:0;max-width:100%}.pv-all{max-width:100%}.pv-near label,.pv-live .lv,.pv-res{overflow-wrap:anywhere}.pv-near .pick{flex-wrap:wrap;max-width:100%}
 .pv-off .lv,.pv-xp .lv{line-height:1.6}.pv-off{border-color:#d9a0a0;background:#fff6f5}
 @media (max-width:360px){.top{gap:6px;padding:0 8px}.brand{flex:0 1 auto;min-width:0;overflow:hidden}.brand b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.brand .brandlogo{height:26px}.top-left{gap:6px}#side button{padding:0 7px}.top-right{gap:6px;min-width:0}.top-right .btn.sm{padding-left:7px;padding-right:7px}}   /* 320px 휴대폰: 맨 위 줄이 화면을 넘지 않게 */
+
+/* 고인(별세하신 분): 이름 앞의 십자가(✝)와 회색 글씨. 자리 · 크기는 그대로 두고 색만 바꾼다(2026-12-18). 회색은 초록 · 벽돌색 어느 쪽에도 섞이지 않는 무채색 */
+:root{--rip:#767a73}
+span.rip{font-weight:700;color:var(--rip);margin-right:.18em;font-style:normal}   /* 십자가 글자만(카드 · 줄 전체에 붙는 .rip과 헷갈리지 않게) */
+.ftp.me span.rip{color:inherit}
+.tag.rip{background:#ececea;color:#55584f}
+.li.rip b,.li.rip i,.li.rip .sub{color:var(--rip)}
+.li.riph>span:first-child i{color:var(--rip)}   /* 가정 줄: 고인의 이름 · 부서만 회색, 아래 줄의 다른 가족은 그대로 */
+.ks-rip{color:var(--rip)}
+.card.rip .who h1{color:var(--rip)}
+.card.rip .tel{color:var(--rip)}
+.card.rip.ro .kform .f,.card.rip.ro .kform a.f,.card.rip.ro .kform .age,.card.rip.ro .kmeta .f{color:var(--rip);-webkit-text-fill-color:var(--rip)}
+.card.rip #k-photo img{filter:grayscale(1);opacity:.85}
+.fam tr.rip td:first-child{position:relative}
+.card.ro .fam tr.rip td:first-child .f{padding-left:1.25em}
+.card.ro .fam tr.rip td:first-child::before{content:'✝';position:absolute;left:.45em;top:50%;transform:translateY(-50%);color:var(--rip);font-weight:700;font-size:13px;pointer-events:none}
+#r-table tr.rip td,#r-table tr.rip .lk{color:var(--rip)}
+#print tr.rip td{color:#666}
+.fam tr.rip .f{color:var(--rip);-webkit-text-fill-color:var(--rip)}

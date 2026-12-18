@@ -83,6 +83,10 @@ await t('두부서 승인 명단', getDocs(collection(two, R + 'staff')), false)
 await t('두부서 자기 줄', getDoc(doc(two, R + 'staff/two@example.com')), true);
 await t('두부서 자기 범위 넓히기', setDoc(doc(two, R + 'staff/two@example.com'), { all: true }), false);
 await t('두부서 예전 학생 명단', getDoc(doc(two, 'depts/kinder/students/s1')), false);
+// 예전 교육부 명단(depts/…)은 아무도 읽지 못한다 — 서버에서 바로 가져오기를 뺐다(2026-12-18)
+await t('관리자 예전 학생 명단', getDoc(doc(g('boss@example.com'), 'depts/kinder/students/s1')), false);
+await t('관리자 예전 학생 목록', getDocs(collection(g('boss@example.com'), 'depts/kinder/students')), false);
+await t('bible 예전 학생 명단', getDoc(doc(pw('bible@centralbible.net'), 'depts/kinder/students/s1')), false);
 // 부서인데 admin 표시: 관리자가 아니다
 const fake = g('fake@example.com');
 await t('부서+admin 표시 승인 명단', getDocs(collection(fake, R + 'staff')), false);

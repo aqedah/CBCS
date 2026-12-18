@@ -2,7 +2,7 @@
 /* ---------- 명단: 조건으로 추려 보고, 인쇄하고, 엑셀로 받고, 한꺼번에 바꾸기 · 현황 ---------- */
 const hOf = p => IDX.house.get(p.hid) || {};
 const COLS = {
-  no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['만 나이', p => ageOf(p.birth)],
+  no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['만 나이', p => (isRip(p) ? ageAtText(p.birth, p.statusDate) : ageOf(p.birth))],
   bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], society: ['전도회'],
   training: ['교육내용'], job: ['직장'], hobby: ['취미'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''],
   religion: ['종교'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
@@ -120,7 +120,7 @@ function renderRoster() {
 function drawRoster() {
   const rows = rosterRows(), cols = S.r.cols, [sk, dir] = S.r.sort, CAP = 1500;
   $('#r-table').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="r-all" aria-label="모두 고르기" ${rows.length && rows.every(p => S.r.picked.has(p.id)) ? 'checked' : ''}></th>${cols.map(k => `<th data-act="r-sort" data-k="${k}" class="${sk === k ? 's' + (dir < 0 ? ' d' : '') : ''}">${COLS[k][0]}</th>`).join('')}</tr></thead>
-  <tbody>${rows.slice(0, CAP).map((p, i) => `<tr${S.r.f.dup && i && nameKey(rows[i - 1]) !== nameKey(p) ? ' class="grp"' : ''}><td class="ck"><input type="checkbox" data-pick="${p.id}" aria-label="${esc(p.name)} 고르기" ${S.r.picked.has(p.id) ? 'checked' : ''}></td>${cols.map(k => (k === 'name' ? `<td><button class="lk" data-act="r-open" data-hid="${p.hid}" data-mid="${p.id}">${esc(p.name)}</button></td>` : `<td>${esc(colVal(p, k))}</td>`)).join('')}</tr>`).join('')}</tbody>`;
+  <tbody>${rows.slice(0, CAP).map((p, i) => `<tr${(c => (c ? ` class="${c}"` : ''))([S.r.f.dup && i && nameKey(rows[i - 1]) !== nameKey(p) ? 'grp' : '', isRip(p) ? 'rip' : ''].filter(Boolean).join(' '))}><td class="ck"><input type="checkbox" data-pick="${p.id}" aria-label="${esc(p.name)} 고르기" ${S.r.picked.has(p.id) ? 'checked' : ''}></td>${cols.map(k => (k === 'name' ? `<td><button class="lk" data-act="r-open" data-hid="${p.hid}" data-mid="${p.id}">${ripMark(p)}${esc(p.name)}</button></td>` : `<td>${esc(colVal(p, k))}</td>`)).join('')}</tr>`).join('')}</tbody>`;
   const m = rows.filter(p => p.sex === '남').length, w = rows.filter(p => p.sex === '여').length;
   $('#r-foot').innerHTML = rows.length ? `<b>${rows.length}명</b> (남 ${m} · 여 ${w}${rows.length - m - w ? ` · 성별 빈 칸 ${rows.length - m - w}` : ''}) · ${new Set(rows.map(p => p.hid)).size}가정${rows.length > CAP ? ` · 화면에는 ${CAP}명까지만 보입니다(인쇄·엑셀에는 모두 들어갑니다)` : ''}` : '조건에 맞는 사람이 없습니다.';
   drawBulk();
@@ -155,7 +155,7 @@ function rosterTitle() {
 function rosterPrint() {
   const t = rosterTable();
   return { land: t.keys.length > 7, html: `<section class="pg"><div class="pt n">${esc(rosterTitle())}</div><div class="pmeta"><span>${esc(DB.church)}</span><span>${t.rows.length}명 · 출력 ${today()}</span></div>
-    <table class="plist"><thead><tr><th>번호</th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr><td>${i + 1}</td>${r.map((c, j) => `<td${['address', 'note', 'statusNote', 'service', 'career'].includes(t.keys[j]) ? ' class="l"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` };
+    <table class="plist"><thead><tr><th>번호</th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr${isRip(t.people[i]) ? ' class="rip"' : ''}><td>${i + 1}</td>${r.map((c, j) => `<td${['address', 'note', 'statusNote', 'service', 'career'].includes(t.keys[j]) ? ' class="l"' : ''}>${esc(t.keys[j] === 'name' && isRip(t.people[i]) ? '✝ ' + c : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` };
 }
 Object.assign(ACT, {
   'r-preset': el => { setPreset(el.dataset.k); renderRoster(); },

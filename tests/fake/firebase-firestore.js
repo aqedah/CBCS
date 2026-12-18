@@ -34,7 +34,6 @@ function allow(path, op, old, neu) {
     return false;
   }
   if (!r) return false;
-  if (/^depts\/\w+\/students\/[^/]+$/.test(path)) return !!r.all && op === 'get';
   if (path === 'member/main') return op === 'get' || !!r.all;
   const m = /^member\/main\/(people|houses|visits|photos)\/[^/]+$/.exec(path); if (!m) return false;
   if (r.all) return true;
@@ -51,7 +50,6 @@ function allowList(q) {
   if (q.path === 'member/main/staff' || q.path === 'member/main/ask') return !!(r && r.admin) && !q.where;
   if (q.path === 'member/main/log') return !!(r && r.admin);
   if (!r) return false;
-  if (/^depts\/\w+\/students$/.test(q.path)) return !!r.all;
   const m = /^member\/main\/(people|houses|visits|photos)$/.exec(q.path); if (!m) return false;
   if (r.all) return true;
   const col = m[1], w = q.where; if (!w || col === 'visits') return false;
