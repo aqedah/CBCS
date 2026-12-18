@@ -955,7 +955,7 @@ def run(pw):
     ok('모두 지우기', toast('모두 지웠습니다') and counts() == {'h': 0, 'p': 0, 'a': 0, 'v': 0})
     ok('모두 지우면 사진도 지워진다', ev('Object.keys(LocalStore.photos()).length') == 0)
     page.click('.tab[data-view="card"]')
-    ok('빈 교적부는 무엇을 할지 알려 준다', '아직 카드가 없습니다' in page.inner_text('#pane-card'))
+    ok('빈 교적부는 무엇을 할지 알려 준다(카드가 있을 때와 같은 배치 — 숫자 자리에 새 카드 · 자료 가져오기)', '카드가 없습니다' in page.inner_text('#pane-card') and page.locator('.empty-card [data-act="new-card"]').count() == 1)
     v1 = {'kind': 'cbcs-gyojeok-backup', 'v': 1, 'saved': '2026-12-16T00:00:00.000Z', 'db': {
         'houses': [{'id': 'h1', 'no': '12', 'made': '2001-02-03', 'address': '가상시 옛구 옛길 1', 'tel': '', 'note': '가정 메모'}],
         'people': [{'id': 'p1', 'hid': 'h1', 'ord': 0, 'rel': '세대주', 'name': '옛사람', 'sex': '남', 'birth': '1950-01-01', 'regDate': '2001-02-03', 'bapDate': '1970-04-05', 'bapChurch': '옛교회', 'status': '재적'}],
@@ -2820,6 +2820,93 @@ def run(pw):
       return R; }""")
     ok('교육부 카드는 학교 · 직장 두 칸(학교는 이름 칸, 직장은 성별 칸과 같은 세로줄) · 장년부는 직장 한 칸 · 부모 카드의 가족사항 직업 칸에는 자녀의 학교 · 고치다 소속을 바꾸면 칸이 바뀌고 적은 것은 그대로 · 인쇄도 · 다듬기에서 직장 칸의 학교를 학교 칸으로(청년부는 학교 이름일 때만)', sw == {'kid': ['학교||직장|', True, True, True, True], 'adult': 2, 'fam': True, 'youth': [4, '가상회사'], 'back': [2, '가상회사'], 'print': True, 'cands': 2, 'moved': [True, '', '가상대', '', '가상회사', '']}, sw)
 
+    # ── 가정 합치기 · 지우기(명단 → 가정별), 명단 표의 칸 자리, 처음 화면, 창 색 ──
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    hj = ev("""async () => {
+  const w = ms => new Promise(r => setTimeout(r, ms)), R = {};
+  const mk = (h, o) => { const p = Object.assign(P0(), { id: uid(), hid: h.id, dept: '장년부', status: '재적' }, o); DB.people.push(p); return p; };
+  const H = a => { const h = newHouse({ address: a }); DB.houses.push(h); return h; };
+  const make = () => { const k = H('가상시 합동 1'), o = H('가상시 합동 2'), x = H('');
+    const A = mk(k, { name: '합가갑', sex: '남', birth: '1950-01-01', rel: '세대주' }), A2 = mk(k, { name: '합가을', sex: '여', birth: '1952-01-01', rel: '배우자' });
+    const B = mk(o, { name: '합가병', sex: '남', birth: '1980-01-01', rel: '세대주' }), C = mk(o, { name: '합가정', sex: '여', birth: '1982-01-01', rel: '배우자' }), D = mk(o, { name: '합가무', sex: '남', birth: '2010-01-01', rel: '아들' }), E = mk(o, { name: '합가기', sex: '', birth: '2012-01-01', rel: '딸' });
+    const F = mk(x, { name: '합가경', sex: '여', birth: '1985-01-01', rel: '딸' });
+    DB.visits.push({ id: uid(), hid: o.id, date: '2026-11-01', by: '가상', bible: '', hymn: '', note: '가상 심방', pray: '' });
+    reindex(); return { k, o, x, A, A2, B, C, D, E, F }; };
+  const rels = t => [t.A, t.A2, t.B, t.C, t.D, t.E, t.F].map(p => p.rel || '-').join(','), t = (me, x) => ((kinOf(me.id).find(q => q.p.id === x.id) || {}).term || '').replace(/\(.*\)/, '');
+  const wipe = tt => { const ids = new Set([tt.k.id, tt.o.id, tt.x.id]); DB.people = DB.people.filter(p => !ids.has(p.hid)); DB.houses = DB.houses.filter(h => !ids.has(h.id)); DB.visits = DB.visits.filter(v => !ids.has(v.hid)); reindex(); };
+  for (const via of ['kid', 'sp', 'par', 'sib', '']) {
+    const tt = make(); R['pairs_' + via] = joinPairs(tt.k.id, [tt.o.id, tt.x.id]).map(x => x.B.name + '>' + x.A.name).join();
+    await joinHouses(tt.k.id, [tt.o.id, tt.x.id], { [tt.o.id]: via });
+    R[via || 'none'] = [rels(tt), famOf(tt.k.id).length, (IDX.vis.get(tt.k.id) || []).length, !!IDX.house.get(tt.o.id), tt.D.pa === tt.B.id, tt.E.pa === tt.B.id, (tt.C.links || []).join(), t(tt.D, tt.A), t(tt.A, tt.C), t(tt.D, tt.B), t(tt.B, tt.A)];
+    wipe(tt);
+  }
+  /* 남길 가정에 세대주가 없으면 처음 오는 세대주가 남는다 */
+  { const tt = make(); R.headless = joinPairs(tt.x.id, [tt.o.id, tt.k.id]).map(x => x.B.name + '>' + x.A.name).join(); await joinHouses(tt.x.id, [tt.o.id, tt.k.id], { [tt.k.id]: 'par' }); R.headless2 = rels(tt) + '|' + houseName(tt.x.id) + '|' + (IDX.house.get(tt.x.id).address); wipe(tt); }
+  /* 지우기: 부모 카드로 가리키던 선을 푼다 */
+  { const tt = make(); tt.F.pa = tt.A.id; tt.F.paBy = ''; reindex(); const n0 = DB.people.length; await deleteHouses([tt.k.id, tt.o.id]); R.del = [n0 - DB.people.length, tt.F.pa, !!IDX.house.get(tt.k.id), DB.visits.some(v => v.hid === tt.o.id)]; wipe(tt); }
+  return R;
+}""")
+    ok('가정 합치기 — 옮겨 오는 세대주가 남는 세대주의 아들이면: 아들 · 며느리(누구의 배우자인지 표시) · 손자 · 손녀(아버지 카드로 이음), 가족 · 심방이 옮겨 오고 옛 가정은 없어진다', hj['kid'][0] == '세대주,배우자,아들,며느리,손자,손녀,딸' and hj['kid'][1:6] == [7, 1, False, True, True] and hj['kid'][6].startswith('s~') and hj['kid'][7:] == ['할아버지', '며느리', '아버지', '아버지'], hj['kid'])
+    ok('… 배우자이면 그 자녀는 그대로 · 부모이면 부 · 모 · 형제 · 자매 · 형제자매이면 그 자녀는 조카(부모 카드로 남김) · 모르면 관계 칸을 비우고 부모 카드만 남긴다', hj['sp'][0] == '세대주,배우자,배우자,-,아들,딸,딸' and hj['par'][0] == '세대주,배우자,부,모,형제,자매,딸' and hj['par'][7:] == ['형', '어머니', '아버지', '아들'] and hj['sib'][0] == '세대주,배우자,형제,-,조카,조카,딸' and hj['sib'][7] == '삼촌' and hj['none'][0] == '세대주,배우자,-,-,-,-,딸' and hj['none'][4:6] == [True, True] and hj['none'][9] == '아버지', (hj['sp'], hj['par'], hj['sib'], hj['none']))
+    ok('… 남길 가정에 세대주가 없으면 처음 오는 세대주가 세대주로 남고(주소도 채움), 그다음 세대주부터 관계를 묻는다 · 가정을 지우면 그분을 가리키던 부모 카드도 풀린다', hj['headless'] == '합가갑>합가병' and hj['headless2'] == '부,모,세대주,배우자,아들,딸,딸|합가병|가상시 합동 2' and hj['del'] == [6, '', False, False], (hj['headless'], hj['headless2'], hj['del']))
+    hu = ev("""async () => {
+  const w = ms => new Promise(r => setTimeout(r, ms)), R = {}, q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const mk = (h, o) => { const p = Object.assign(P0(), { id: uid(), hid: h.id, dept: '장년부', status: '재적' }, o); DB.people.push(p); return p; };
+  const H = a => { const h = newHouse({ address: a }); DB.houses.push(h); return h; };
+  const k = H('가상시 합동 1'), o = H('가상시 합동 2'), x = H('가상시 합동 3');
+  const A = mk(k, { name: '합가갑', sex: '남', birth: '1950-01-01', rel: '세대주' }), B = mk(o, { name: '합가병', sex: '남', birth: '1980-01-01', rel: '세대주', pa: A.id }), C = mk(o, { name: '합가정', sex: '여', birth: '1982-01-01', rel: '배우자' }), D = mk(o, { name: '합가무', sex: '남', birth: '2010-01-01', rel: '아들', dept: '중고등부' });
+  const F = mk(x, { name: '합가경', sex: '여', birth: '1952-01-01', rel: '배우자' });
+  reindex(); const nH = DB.houses.length, nP = DB.people.length;
+  S.view = 'roster'; S.r = null; render(); await w(80);
+  q('[data-act="r-preset"][data-k="house"]').click(); await w(80);
+  R.rows = [qa('#r-table tbody tr').length === DB.houses.length, q('#r-foot').textContent, qa('#r-table thead th').map(t => t.textContent.trim()).join('|')];
+  q('#r-filters [data-f="q"]').value = '합가'; q('#r-filters [data-f="q"]').dispatchEvent(new Event('input', { bubbles: true })); await w(60);
+  R.found = qa('#r-table tbody tr').map(tr => tr.children[1].textContent + '/' + tr.children[3].textContent + '/' + tr.children[4].textContent);
+  const pick = n => { const c = qa('#r-table tbody [data-pick]')[n]; c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); };
+  pick(0); await w(30); R.bulk1 = [q('#r-bulk').textContent.replace(/\s+/g, ' ').trim(), q('[data-act="r-hjoin"]').disabled];
+  const bb1 = q('#r-bulk').getBoundingClientRect();
+  pick(1); pick(2); await w(30); const bb3 = q('#r-bulk').getBoundingClientRect(); R.bulk3 = [q('#r-bulk b').textContent, q('[data-act="r-hjoin"]').disabled, Math.round(bb1.top) === Math.round(bb3.top) && Math.round(bb1.height) === Math.round(bb3.height), Math.round(q('[data-act="r-hjoin"]').getBoundingClientRect().left)];
+  q('[data-act="r-hjoin"]').click(); await w(60);
+  R.ask1 = [q('#modal h2').textContent, qa('#modal [data-mv]').map(b => b.textContent)];
+  qa('#modal [data-mv]').find(b => b.textContent.startsWith('합가갑')).click(); await w(60);
+  R.ask2 = [q('#modal h2').textContent, q('#modal .modal-body p').textContent, qa('#modal .hj-list li').map(li => li.textContent), qa('#modal [data-via]').map(s => s.closest('label').textContent.replace(/\s+/g, ' ').slice(0, 40) + '=' + s.value)];
+  { const m = q('#modal .modal').getBoundingClientRect(); R.inside = qa('#modal .modal *').every(e => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= m.left - 1 && r.right <= m.right + 1); }); }
+  qa('#modal [data-mv]')[0].click(); await w(200);
+  R.after = [DB.houses.length - nH, DB.people.length - nP, famOf(k.id).map(p => p.name + ':' + (p.rel || '-')).join(' '), D.pa === B.id, q('#toast').textContent, q('#r-bulk').hidden, qa('#r-table tbody tr').length];
+  /* 지우기 */
+  pick(0); await w(30); q('[data-act="r-hdel"]').click(); await w(60);
+  R.del1 = [q('#modal h2').textContent, q('#modal .modal-body').textContent.replace(/\s+/g, ' '), qa('#modal [data-mv]').map(b => b.textContent + ':' + b.className.replace('btn ', ''))];
+  qa('#modal [data-mv]')[0].click(); await w(200);
+  R.del2 = [DB.houses.length - nH, DB.people.length - nP, q('#toast').textContent, qa('#r-table tbody tr').length];
+  /* 모든 가정을 고르면 받지 않는다 */
+  q('#r-filters [data-f="q"]').value = ''; q('#r-filters [data-f="q"]').dispatchEvent(new Event('input', { bubbles: true })); await w(60);
+  q('#r-all').checked = true; q('#r-all').dispatchEvent(new Event('change', { bubbles: true })); await w(60); q('[data-act="r-hdel"]').click(); await w(60);
+  R.all = [q('#modal').hidden, q('#toast').textContent, DB.houses.length - nH];
+  q('[data-act="r-hjoin"]').click(); await w(60); R.cap = [q('#modal').hidden, q('#toast').textContent];
+  return R;
+}""")
+    ok('명단 → 가정별: 한 줄이 한 가정(세대주 · 가족 수 · 가족 · 주소) · 가족 이름으로도 찾는다', hu['rows'][0] and '가정' in hu['rows'][1] and hu['rows'][2] == '|세대주|생년월일|가족 수|가족|주소|전화(집)' and hu['found'] == ['합가갑/1/', '합가경/1/', '합가병/3/합가정(배우자) · 합가무(아들)'], (hu['rows'], hu['found']))
+    ok('… 한 가정만 고르면 합치기 단추는 꺼진 채 그 자리에 · 더 골라도 줄의 자리와 높이가 같다', hu['bulk1'][1] is True and '1가정 고름' in hu['bulk1'][0] and hu['bulk3'][:3] == ['3가정 고름', False, True], (hu['bulk1'], hu['bulk3']))
+    ok('… 합치기: 남길 가정을 고르고 → 옮겨 오는 가정 · 세대주끼리의 관계(부모 카드로 이어 둔 사이는 미리 골라 둠)를 보고 → 합친다. 창 안의 것은 창 밖으로 나가지 않는다', hu['ask1'][0] == '어느 가정으로 합칠까요?' and len(hu['ask1'][1]) == 4 and hu['ask2'][0] == '이렇게 합칩니다' and '2가정 4명' in hu['ask2'][1] and hu['ask2'][3][0].endswith('=kid') and hu['inside'] and hu['after'][:4] == [-2, 0, '합가갑:세대주 합가경:배우자 합가병:아들 합가정:며느리 합가무:손자', True] and '합쳤습니다' in hu['after'][4] and hu['after'][5:] == [True, 1], (hu['ask1'], hu['ask2'], hu['after']))
+    ok('… 지우기: 몇 가정 · 몇 명인지 보이고 단추에도 수를 적는다 · 모든 가정을 고르면 받지 않는다(자료 → 모두 지우기) · 합치기는 한 번에 여섯 가정까지', '1가정을 지울까요' in hu['del1'][0] and '사람 5명(재적 5명)' in hu['del1'][1] and hu['del1'][2][0] == '1가정 지우기:danger' and hu['del2'][:2] == [-3, -5] and hu['all'][0] is True and '모두 지우기' in hu['all'][1] and hu['all'][2] == -3 and '여섯 가정' in hu['cap'][1], (hu['del1'], hu['del2'], hu['all'], hu['cap']))
+    rw = ev("""async () => { const w = ms => new Promise(r => setTimeout(r, ms)), R = {};
+      S.view = 'roster'; S.r = null; render(); await w(80);
+      const heads = () => { const t = document.querySelector('#r-table').getBoundingClientRect(); return [...document.querySelectorAll('#r-table thead th')].map(th => Math.round((th.getBoundingClientRect().left - t.left) * 10) / 10).join(','); };
+      const full = heads(); S.r.f.q = '없는이름없는이름'; drawRoster(); await w(40); R.empty = heads() === full && document.querySelectorAll('#r-table tbody tr').length === 0;
+      S.r.f.q = '김'; drawRoster(); await w(40); R.some = heads() === full; S.r.f.q = ''; drawRoster(); await w(40);
+      R.clip = [...document.querySelectorAll('#r-table tbody td:not(.ck)')].filter(td => td.scrollWidth > td.clientWidth + 1).length; R.over = document.querySelector('.sheet').scrollWidth > document.querySelector('.sheet').clientWidth;
+      return R; }""")
+    ok('명단 표의 칸 자리는 사람이 있든 없든 같다(칸 너비는 내용이 아니라 정해 둔 비율) — 기본 명단에서 잘리는 칸 · 가로 넘침 없음', rw == {'empty': True, 'some': True, 'clip': 0, 'over': False}, rw)
+    hm = ev("""async () => { const w = ms => new Promise(r => setTimeout(r, ms)), R = {}, keep = JSON.stringify([DB.people, DB.houses, DB.visits]);
+      const geo = () => { const r = s => { const e = document.querySelector(s).getBoundingClientRect(); return [Math.round(e.top), Math.round(e.height)]; }; return JSON.stringify([r('.empty-card'), r('#home-cal')[0]]); };
+      const tint = () => document.querySelector('meta[name="theme-color"]').content;
+      setSide('a'); Object.assign(S, { view: 'card', hid: null, mid: null, q: '', fDept: '' }); render(); await w(300); const g0 = geo(); R.a = [tint(), !!document.querySelector('.empty-card .nums b')];
+      DB.people = DB.people.filter(q => sideOf(q) === 'a'); reindex(); DB.houses = DB.houses.filter(h => famOf(h.id).length); reindex();
+      setSide('e'); render(); await w(300); R.e = [tint(), geo() === g0, document.querySelector('.empty-card p').textContent.includes('아직 교육부 카드가 없습니다'), document.querySelectorAll('.empty-card .nums.acts button').length, document.querySelector('#list-body').textContent.trim()];
+      setSide('a'); render(); await w(300); R.back = [tint(), geo() === g0, document.querySelector('.empty-card p').textContent.includes('왼쪽에서 고르면')];
+      [DB.people, DB.houses, DB.visits] = JSON.parse(keep); reindex(); render(); return R; }""")
+    ok('처음 화면: 카드가 없는 쪽도 카드가 있을 때와 같은 배치(달력이 같은 자리) · 없는지는 쪽마다 따진다 — 장년부에 카드가 있어도 교육부(0명)는 "아직 교육부 카드가 없습니다" · 창 색(theme-color)은 장년부 초록, 교육부 주황', hm == {'a': ['#2f6f3a', True], 'e': ['#a8521a', True, True, 2, '아직 교육부 카드가 없습니다.'], 'back': ['#2f6f3a', True, True]}, hm)
+
     section('체험 자료 되돌리기')
     page.click('#demo-reset')
     modal('처음으로')
@@ -2907,7 +2994,7 @@ def run(pw):
     page.wait_for_selector('.card.ro')
     menu('이 가정 모두 지우기')
     modal('가정 지우기')
-    ok('처음에는 비어 있다', toast('지웠습니다') and '아직 카드가 없습니다' in page.inner_text('#pane-card') and top_all() == '재적 0명 · 0가정' and not paths(P) and not paths(H) and not paths(V))
+    ok('처음에는 비어 있다', toast('지웠습니다') and '카드가 없습니다' in page.inner_text('#pane-card') and top_all() == '재적 0명 · 0가정' and not paths(P) and not paths(H) and not paths(V))
 
     ok('카드를 저장하면 서버에 올라간다', card('1', '서버하나', '700101', '가상시 서버구 서버로 1') and len(paths(P)) == 1 and len(paths(H)) == 1)
     pid1 = pid_of('서버하나')
@@ -2965,7 +3052,7 @@ def run(pw):
     ev('__fake.deny = false')
 
     page.click('.tab[data-view="data"]')
-    ok('서버 모드의 자료 화면 — "교육부 명단 옮겨 오기" 칸 · 서버에서 바로 가져오기 단추는 없다', '교회 전용 서버' in page.inner_text('.page-head') and page.locator('[data-act="d-legacy"], #d-cbcs').count() == 0 and '교육부 명단 옮겨 오기' not in page.inner_text('#main') and '서버에서' not in page.inner_text('#main'))
+    ok('서버 모드의 자료 화면 — "교육부 명단 옮겨 오기" 칸 · 서버에서 바로 가져오기 단추는 없다', '서버' not in page.inner_text('.page-head') and page.locator('[data-act="d-legacy"], #d-cbcs').count() == 0 and '교육부 명단 옮겨 오기' not in page.inner_text('#main') and '서버에서' not in page.inner_text('#main'))
     (TMP / 'old-cbcs.json').write_text(json.dumps({'depts': {'kinder': {'students': [{'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'}]}, 'elem': {'students': [{'name': '서버첫째', 'sex': '남', 'birth': '2015-06-07', 'classId': '4학년', 'siblings': ['서버막내']}]}}}, ensure_ascii=False), encoding='utf-8')
     cbcs_load(ev, TMP / 'old-cbcs.json')
     page.wait_for_selector('#pv-cbcs [data-go]')
@@ -3606,7 +3693,7 @@ def run(pw):
     page.wait_for_selector('#app:not([hidden])')
     page.wait_for_function("() => !!__fake.get('member/main/staff/_lock')")
     logs = lambda: ev("__fake.paths('member/main/log/').map(p => __fake.get(p)).sort((a, b) => a.at.localeCompare(b.at)).map(x => x.act + '|' + x.n + '|' + x.who)")
-    ok('구글 관리자가 두 분이면 공용 계정은 승인하지 못하게 표시가 남는다(staff/_lock) · 로그인은 기록에 남는다', ev("__fake.get('member/main/staff/_lock').by") == '가상 관리자' and logs() == ['로그인|0|boss@example.com'], logs())
+    ok('구글 관리자가 두 분이면 공용 계정은 승인하지 못하게 표시가 남는다(staff/_lock) · 로그인은 기록에 남기지 않는다', ev("__fake.get('member/main/staff/_lock').by") == '가상 관리자' and logs() == [], logs())
     stale = "() => { localStorage.setItem('cbcs-seen', String(Date.now() - 61 * 60000)); LOCK.seen = 0; lockCheck(); }"
     ev("(p => openHouse(p.hid, p.id))(DB.people.find(p => p.name === '잠금하나'))")
     page.wait_for_selector('.card.ro')
@@ -3675,27 +3762,40 @@ def run(pw):
     page.wait_for_selector('#r-table tbody tr')
     with page.expect_download() as d:
         page.click('[data-act="r-xlsx"]')
-    ok('명단 엑셀은 묻는 것 없이 바로 받고, 누가 받았는지만 기록에 남는다', not page.is_visible('#modal') and d.value.suggested_filename.endswith('.xlsx') and '명단 엑셀|1|boss@example.com' in logs(), logs())
+    ok('명단 엑셀은 묻는 것 없이 바로 받고, 기록에 남기지 않는다(2026-12-18 — 백업만 남긴다)', not page.is_visible('#modal') and d.value.suggested_filename.endswith('.xlsx') and logs() == [], logs())
     page.click('.tab[data-view="data"]')
     page.click('[data-act="d-wipe"]')
     ok('모두 지우기는 전처럼 확인 글자만(본인 확인 창은 없다)', page.is_visible('#wipe-in'))
     page.click('#wipe-x')
+    with page.expect_download() as d:
+        page.click('[data-act="d-backup"]')
+    page.wait_for_function("() => __fake.paths('member/main/log/').length === 1")
+    ok('백업 파일을 받으면 누가 받았는지 기록에 남는다(기록은 이것뿐)', [x.split('|')[0] + '|' + x.split('|')[2] for x in logs()] == ['백업 받기|boss@example.com'], logs())
     page.click('.tab[data-view="set"]')
     page.wait_for_selector('[data-act="u-log"]')
+    lg0 = ev("(() => { const b = document.querySelector('[data-act=\"u-log-clear\"]').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width)]; })()")
     page.click('[data-act="u-log"]')
     page.wait_for_selector('table.slog')
-    ok('설정 → 사용자 승인에서 관리자는 이번 달 · 지난달 기록을 본다(누가 · 무엇을 · 몇 명)', '명단 엑셀' in page.inner_text('table.slog') and '가상 관리자' in page.inner_text('table.slog') and '공용 계정으로는 사용자 승인을 할 수 없습니다' in page.inner_text('#p-staff'))
+    ok('설정 → 사용자 승인에서 관리자는 이번 달 · 지난달 기록을 본다(누가 · 무엇을 · 몇 명) — 안내는 "백업 파일"만 말한다', '백업 받기' in page.inner_text('table.slog') and '가상 관리자' in page.inner_text('table.slog') and '공용 계정으로는 사용자 승인을 할 수 없습니다' in page.inner_text('#p-staff') and '명단 엑셀 · 많은 인쇄' not in page.inner_text('#p-staff') and '백업 파일' in page.inner_text('#p-staff'))
     rule = ev("""async () => { const f = FireStore.f, put = (id, d) => f.setDoc(FireStore.ref('log', id), d).then(() => 'ok', e => e.code), base = { name: '가상', act: '가상', n: 1, at: nowISO(), ym: today().slice(0, 7) };
         const r = [await put('x1', Object.assign({ who: 'other@example.com' }, base)), await put('x2', Object.assign({ who: 'boss@example.com', extra: 1 }, base)), await put('x3', Object.assign({ who: 'boss@example.com' }, base))];
-        r.push(await f.setDoc(FireStore.ref('log', 'x3'), Object.assign({ who: 'boss@example.com' }, base, { act: '고침' })).then(() => 'ok', e => e.code)); r.push(await f.deleteDoc(FireStore.ref('log', 'x3')).then(() => 'ok', e => e.code)); return r; }""")
-    ok('기록은 자기 이름으로 새로 쓰기만 된다 — 남의 이름 · 다른 칸 · 고치기 · 지우기는 서버가 막는다', rule == ['permission-denied', 'permission-denied', 'ok', 'permission-denied', 'permission-denied'], rule)
+        r.push(await f.setDoc(FireStore.ref('log', 'x3'), Object.assign({ who: 'boss@example.com' }, base, { act: '고침' })).then(() => 'ok', e => e.code)); return r; }""")
+    ok('기록은 자기 이름으로 새로 쓰기만 된다 — 남의 이름 · 다른 칸 · 고치기는 서버가 막는다', rule == ['permission-denied', 'permission-denied', 'ok', 'permission-denied'], rule)
+    page.click('[data-act="u-log-clear"]')
+    page.wait_for_selector('#modal h2')
+    ok('기록 초기화는 한 번 묻는다(되돌릴 수 없다고 알린다)', '기록을 모두 지울까요' in page.inner_text('#modal h2') and '되돌릴 수 없습니다' in page.inner_text('#modal'))
+    page.click('#modal .btn.danger')
+    page.wait_for_function("() => __fake.paths('member/main/log/').length === 0")
+    lg1 = ev("(() => { const b = document.querySelector('[data-act=\"u-log-clear\"]').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width)]; })()")
+    ok('기록 초기화(관리자): 남은 기록을 모두 지우고 알린다 · 단추는 같은 크기', logs() == [] and toast('기록 2건을 지웠습니다') and '기록이 없습니다' in page.inner_text('#p-staff') and lg0[1] == lg1[1], (logs(), lg0, lg1))
     ev("logout('')")
     page.wait_for_selector('#login-google:not([disabled])')
     ev("window.__fakeGoogle = {email: 'edu.y@example.com', name: '가상 초등부'}")
     page.click('#login-google')
     page.wait_for_selector('#app:not([hidden])')
     dr = ev("async () => { const f = FireStore.f; try { await f.getDocs(f.query(FireStore.col('log'), f.where('ym', '==', today().slice(0, 7)))); return 'read'; } catch (e) { return e.code; } }")
-    ok('부서만 보는 분의 로그인도 기록에 남지만, 그분은 기록을 읽지 못한다', '로그인|0|edu.y@example.com' in logs() and dr == 'permission-denied', (logs(), dr))
+    dd = ev("async () => { const f = FireStore.f, d = { who: 'edu.y@example.com', name: '가상', act: '백업 받기', n: 1, at: nowISO(), ym: today().slice(0, 7) }; const a = await f.setDoc(FireStore.ref('log', 'y1'), d).then(() => 'ok', e => e.code); const b = await f.deleteDoc(FireStore.ref('log', 'y1')).then(() => 'ok', e => e.code); return [a, b]; }")
+    ok('부서만 보는 분의 로그인은 기록에 남지 않고, 그분은 기록을 읽지도 지우지도 못한다', '로그인|0|edu.y@example.com' not in logs() and dr == 'permission-denied' and dd == ['ok', 'permission-denied'], (logs(), dr, dd))
     ev("logout('')")
     page.wait_for_selector('#login-google:not([disabled])')
     page.evaluate("document.querySelector('#login-old').open = true")

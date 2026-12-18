@@ -119,7 +119,9 @@ await t('기록의 몇 명이 글자', setDoc(doc(all, R + 'log/l6'), L('all@exa
 await t('기록의 달 꼴', setDoc(doc(all, R + 'log/l7'), L('all@example.com', { ym: '2026-12-18' })), false);
 await t('미승인 기록 쓰기', setDoc(doc(g('nobody@example.com'), R + 'log/l8'), L('nobody@example.com')), false);
 await t('기록 고치기', setDoc(doc(all, R + 'log/l1'), L('all@example.com', { act: '고침' })), false);
-await t('관리자 기록 지우기', deleteDoc(doc(boss, R + 'log/l1')), false);
+await t('관리자가 아닌 분의 기록 지우기', deleteDoc(doc(all, R + 'log/l1')), false);
+await t('두부서 기록 지우기', deleteDoc(doc(two, R + 'log/l2')), false);
+await t('관리자 기록 지우기(기록 초기화)', deleteDoc(doc(boss, R + 'log/l3')), true);
 await t('관리자 기록 읽기', getDocs(query(collection(boss, R + 'log'), where('ym', '==', ym))), true);
 await t('전체(관리자 아님) 기록 읽기', getDocs(query(collection(all, R + 'log'), where('ym', '==', ym))), false);
 await t('두부서 기록 읽기', getDoc(doc(two, R + 'log/l2')), false);

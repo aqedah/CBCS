@@ -6,7 +6,6 @@
          푸는 길: 같은 구글 계정 창 · 이 기기의 지문 · 얼굴 · PIN(켜 둔 경우 — WebAuthn) · 공용 계정은 비밀번호.
    알아 둘 것: 자리를 비운 사이 지나가는 사람에게 화면을 가려 두는 정도다(창을 새로 열거나 개발자 도구를 쓰면 비켜 간다). */
 const LOCK = { on: false, pre: false, at: 0, seen: Date.now(), saved: 0, MIN: 60, iv: 0, busy: false };
-const LOG_N = 20;   // 이보다 많은 사람을 인쇄할 때만 기록에 남긴다(몇 사람의 카드 · 명단 인쇄는 남기지 않는다)
 const SEEN_KEY = 'cbcs-seen', LOCK_KEY = 'cbcs-locked', OK_KEY = 'cbcs-ok', DEV_KEY = 'cbcs-dev';
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 저장 공간이 없으면 그냥 둔다 */ } };
 const ssGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, ssSet = (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* 무시 */ } };
@@ -121,7 +120,7 @@ async function devRow() {
   else $('#me-dev-on').onclick = async e => { e.stopPropagation(); if (!(await confirmBox('이 기기로 잠금을 풀까요?', '<p>이 기기의 <b>지문 · 얼굴 · PIN</b>으로 잠금을 풀고 본인을 확인합니다. <b>내 기기에서만</b> 켜세요.</p>', '켜기'))) return; try { if (await devAdd()) toast('이 기기로 잠금을 풀 수 있게 했습니다.'); } catch (er) { toast('켜지 못했습니다. ' + ((er && er.name) || ''), 'bad'); } devRow(); };
 }
 
-/* ---------- 기록: 누가 · 언제 · 무엇을 · 몇 명(교인 이름 · 내용은 적지 않는다). 관리자만 보고, 아무도 고치거나 지우지 못한다 ---------- */
+/* ---------- 기록: 누가 · 언제 백업 파일을 받았는지만(2026-12-18 교역자: "로그인 내역까지 남기는건 좀 별로 … 백업만 남기세요"). 관리자만 보고, 관리자가 "기록 초기화"로 모두 지울 수 있다 ---------- */
 function logAct(act, n) {
   if (DEMO) { if (LocalStore.logPut) LocalStore.logPut(act, n); return; }
   const u = FireStore.user(); if (Store.kind !== 'fire' || !u) return;

@@ -3,7 +3,7 @@
 function renderData() {
   const fire = Store.kind === 'fire';
   $('#main').innerHTML = `<div class="page">
-  <header class="page-head"><h1>자료</h1><span class="note">${fire ? '자료는 교회 전용 서버에 저장되고, 승인된 분만 볼 수 있습니다.' : '체험판입니다. 자료는 이 브라우저에만 저장됩니다.'}</span></header>
+  <header class="page-head"><h1>자료</h1>${fire ? '' : '<span class="note">체험판입니다. 자료는 이 브라우저에만 저장됩니다.</span>'}</header>
   <div class="panels">
     <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
       <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" class="vh"></label></div><div id="pv-restore"></div></div>
@@ -119,7 +119,7 @@ function previewRestore(j, fname, fresh, locked) {
     const has = DB.people.length > 0;
     const a = await ask('백업으로 바꿀까요?', `<p>지금 교적부(${DB.houses.length}가정 · ${DB.people.length}명 · 심방 ${DB.visits.length}건)를 <b>모두 지우고</b> ${fname ? `<b>${esc(fname)}</b> — ` : ''}${esc(dayOf(j.saved))}에 받은 백업(<b>${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건</b>)으로 바꿉니다.${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면이 바뀝니다.' : ''}</p>`, [...(has ? [{ label: '지금 것을 백업 받고 바꾸기', cls: 'primary', val: 'b' }] : []), { label: has ? '그냥 바꾸기' : '바꾸기', cls: has ? 'danger' : 'primary', val: 'y' }, { label: '취소', cls: 'ghost', val: null }]);
     if (!a) return; if (fresh && !fresh()) { $('#pv-restore').innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 백업 파일을 다시 고르세요.', 'bad'); } if (a === 'b' && !(await doBackup())) return;
-    DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; DB.shadows = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' }); logAct('백업으로 바꾸기', nd.people.length);
+    DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; DB.shadows = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' });
     PHOTO.clear(); DB.people.forEach(p => { if (!p.photo) return; if (ph[p.id]) { Store.photoQueue(p.id, ph[p.id]); PHOTO.put(p.id, p.photo, ph[p.id]); } else p.photo = ''; });   // 사진: 백업에 든 것만 되살린다
     const ok = await commit(); render(); if (ok) toast('백업 내용으로 바꿨습니다.');
   };
@@ -834,7 +834,7 @@ function previewBundle(sel, b) {
     box.querySelector('[data-x]').onclick = () => { box.innerHTML = ''; };
     box.querySelector('[data-go]').onclick = async e => {
       if (b.ok && !b.ok()) { box.innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 파일을 다시 고르세요.', 'bad'); }   // 마지막으로 고른 파일의 미리 보기가 아니면 넣지 않는다(10차 발견 229)
-      e.target.disabled = true; const r2 = applyBundle(b); let np = 0; if (b.done) b.done(); logAct('명단 가져오기', b.people.length);
+      e.target.disabled = true; const r2 = applyBundle(b); let np = 0; if (b.done) b.done();
       if (b.photos && b.photos.size) {   // 한글 파일의 사진: 사진이 없는 카드에만 넣는다
         reindex(); e.target.textContent = '사진을 넣는 중…';
         for (const [pid, im] of b.photos) { const p = IDX.person.get(r2.ids.get(pid)); if (!p || p.photo) continue; const data = await hwpPhotoData(im); if (!data) continue; p.photo = Date.now().toString(36) + (np++).toString(36); PHOTO.put(p.id, p.photo, data); Store.photoQueue(p.id, data); }
@@ -1417,7 +1417,7 @@ Object.assign(ACT, {
   'd-soc-go': async () => {
     const st = S.data.soc; if (!st) return; const on = $$('#pv-soc [data-soc]').filter(c => c.checked).map(c => st.rows[+c.dataset.soc]).filter(Boolean); if (!on.length) return toast('바꿀 분을 켜 주세요.', 'bad');
     on.forEach(([p, r]) => { p.society = r.name; if (r.office) p.office = r.office; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });   // 켠 줄: 기혼으로 본 것(꺼 둔 줄을 켰으면 사람이 기혼이라고 정한 것)
-    const done = commit(); logAct('전도회 정하기', on.length); ACT['d-soc'](); if (await done) toast(`${on.length}명의 전도회를 ${st.Y}년 기준으로 바꿨습니다.`);
+    const done = commit(); ACT['d-soc'](); if (await done) toast(`${on.length}명의 전도회를 ${st.Y}년 기준으로 바꿨습니다.`);
   },
   'd-tidy-faith': async () => { let n = 0; DB.people.forEach(p => { const m = faithMove(p); if (m) { p.faith = m.faith; p.career = m.career; p.note = m.note; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`${n}장을 옮겨 적었습니다.`); },
   'd-tidy-note': async () => { let n = 0; DB.people.forEach(p => { const t = tidyNote(p.note); if (p.note && t !== p.note) { p.note = t; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`기타 칸 ${n}장을 정리했습니다.`); },
@@ -1466,6 +1466,6 @@ Object.assign(ACT, {
       modalResolve = res; $('#wipe-in').oninput = e => { $('#wipe-go').disabled = e.target.value.trim() !== word; }; $('#wipe-go').onclick = () => closeModal(true); $('#wipe-x').onclick = () => closeModal(null);
     });
     if (!a) return;
-    logAct('모두 지우기', DB.people.length); DB.houses = []; DB.people = []; DB.visits = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' }); const ok = await commit(); render(); if (ok) toast('모두 지웠습니다.');
+    DB.houses = []; DB.people = []; DB.visits = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' }); const ok = await commit(); render(); if (ok) toast('모두 지웠습니다.');
   },
 });

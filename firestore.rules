@@ -35,9 +35,9 @@ service cloud.firestore {
                   || (id == '_off' && via() == 'password' && email() == 'bible@centralbible.net');   // _off는 공용 계정이 닫혔는지 알려고 읽는다(닫히면 이미 열어 둔 창도 곧바로 비운다)
       allow write: if gAdmin();
     }
-    // 기록: 누가 · 언제 · 무엇을 · 몇 명(교인 이름 · 내용은 적지 않는다). 들어온 사람이 자기 이름으로 한 건씩 새로 쓰고, 관리자만 읽는다. 아무도 고치거나 지우지 못한다
+    // 기록: 누가 · 언제 백업 파일을 받았는지(교인 이름 · 내용은 적지 않는다). 들어온 사람이 자기 이름으로 한 건씩 새로 쓰고, 관리자만 읽는다. 고칠 수는 없고, 관리자만 지운다(기록 초기화)
     match /member/main/log/{id} {
-      allow read: if gAdmin();
+      allow read, delete: if gAdmin();
       allow create: if (gAll() || gDepts().size() > 0)
                     && request.resource.data.keys().hasOnly(['who', 'name', 'act', 'n', 'at', 'ym'])
                     && request.resource.data.who == email()

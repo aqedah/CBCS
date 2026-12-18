@@ -219,7 +219,9 @@ const EDU = '@edu', ADU = '@adu', inDept = (p, d) => !d || (typeof d === 'functi
    색은 "지금 보고 있는 쪽"이다: 반대쪽 사람의 카드를 열면 단추와 색이 따라간다(card.js의 followSide). */
 const sideOf = p => (isSchool(p) ? 'e' : 'a'), sideName = s => (s === 'e' ? '교육부' : ADULT);
 const savedSide = () => { try { return localStorage.getItem('cbcs-side') === 'e' ? 'e' : 'a'; } catch (e) { return 'a'; } };   // 마지막에 본 쪽(화면 설정일 뿐, 교인 자료가 아니다)
-function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+/* 앱으로 설치했을 때(웨일 · 크롬의 "페이지를 앱으로 설치")의 창 위쪽 색 · 휴대폰의 주소 줄 색도 지금 보는 쪽을 따른다: 장년부 초록, 교육부 주황(2026-12-18 교역자) */
+const SIDE_TINT = { a: '#2f6f3a', e: '#a8521a' };
+function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', SIDE_TINT[S.side === 'e' ? 'e' : 'a']); } $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
 function setSide(s, keep) { S.side = s === 'e' ? 'e' : 'a'; if (!keep) S.r = null; try { localStorage.setItem('cbcs-side', S.side); } catch (e) { /* 기억하지 못해도 쓰는 데는 지장 없다 */ } paintSide(); topInfo(); }
 /* 지금 보는 범위: 전체 계정은 고른 쪽(교육부 쪽에서는 고른 부서가 있으면 그 부서), 부서 계정은 자기 부서 */
 const scopeNow = () => (ME.all ? (S.side === 'e' ? (S.fDept || EDU) : ADU) : S.fDept && ME.depts.includes(S.fDept) ? S.fDept : ME.depts.length > 1 ? EDU : ME.dept);   // 부서를 둘 이상 맡은 분: 맡은 부서 전체(서버가 맡은 부서 사람만 내주므로 교육부 전체 = 맡은 부서들)

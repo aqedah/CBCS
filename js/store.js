@@ -79,6 +79,7 @@ const LocalStore = {
   /* 기록(체험판): 이 브라우저에만, 최근 200건 */
   logPut(act, n) { const a = this.adm(), at = nowISO(); a.log = (a.log || []).concat({ who: ME.email || 'demo@example.com', name: ME.name || '', act: String(act).slice(0, 40), n: Math.max(0, Math.round(+n || 0)), at, ym: today().slice(0, 7) }).slice(-200); try { localStorage.setItem(this.SKEY, JSON.stringify(a)); } catch (e) { /* 무시 */ } },
   logList(ym) { return Promise.resolve((this.adm().log || []).filter(x => x.ym === ym).map(x => clone(x))); },
+  logClear() { const a = this.adm(), n = (a.log || []).length; a.log = []; this.admSave(); return Promise.resolve(n); },
 };
 
 const FireStore = {
@@ -142,6 +143,8 @@ const FireStore = {
   /* 기록: 한 건씩 새로 쓴다(고치거나 지우지 못한다 — 규칙). 관리자는 달마다 읽는다 */
   logPut(d) { return this.f.setDoc(this.ref('log', uid()), d); },
   async logList(ym) { const s = await this.f.getDocs(this.f.query(this.col('log'), this.f.where('ym', '==', ym))); const out = []; s.forEach(d => out.push(d.data())); return out; },
+  /* 기록 초기화(관리자): 남아 있는 기록을 모두 지운다 — 400건씩 묶어서 */
+  async logClear() { const s = await this.f.getDocs(this.col('log')), ids = []; s.forEach(d => ids.push(d.id)); for (let i = 0; i < ids.length; i += 400) { const b = this.f.writeBatch(this.db); ids.slice(i, i + 400).forEach(id => b.delete(this.ref('log', id))); await b.commit(); } return ids.length; },
   async login(id, pw, keep) {
     const key = String(id || '').trim().toLowerCase(), r = LOGINS[key] || Object.values(LOGINS).find(x => String(x.email).toLowerCase() === key);
     if (!r) { const e = new Error('unknown id'); e.code = 'app/unknown-id'; throw e; }
@@ -358,7 +361,7 @@ async function enter() {
   if (r.none) return waitApproval('승인은 되었지만 볼 수 있는 범위(전체 · 부서)가 비어 있습니다. 관리자에게 알려 주세요.');
   if (!r.old) { const u = FireStore.user(), ph = (u && u.photoURL) || ''; r.photo = /^https:\/\//.test(ph) ? ph : ''; }   // 프로필 사진(구글 계정의 것)
   ME = r; showLogin('자료를 불러오는 중…', true);
-  try { await FireStore.start(); if (FireStore.old) await commit(); showApp(); lockSeen(); lockWatch(); if (!ME.old) watchRole(); else FireStore.watchOff(() => logout('공용 계정이 닫혀 화면을 비우고 로그아웃했습니다. 구글 계정으로 들어와 주세요.')); if (LOCK.fresh) { LOCK.fresh = false; logAct('로그인', 0); } }   // 첫 판의 짜임으로 저장된 것이 있으면 새 짜임으로 다시 저장해 둔다
+  try { await FireStore.start(); if (FireStore.old) await commit(); showApp(); lockSeen(); lockWatch(); if (!ME.old) watchRole(); else FireStore.watchOff(() => logout('공용 계정이 닫혀 화면을 비우고 로그아웃했습니다. 구글 계정으로 들어와 주세요.')); }   // 첫 판의 짜임으로 저장된 것이 있으면 새 짜임으로 다시 저장해 둔다
   catch (e) {
     const c = (e && e.code) || '', old = ME.old; await FireStore.logout();
     showLogin(c !== 'permission-denied' ? '자료를 불러오지 못했습니다. 인터넷을 확인해 주세요. ' + c
@@ -390,14 +393,14 @@ async function boot() {
   $('#login-google').onclick = async () => {
     if (INAPP) return showLogin('');   // 위의 안내가 같은 말을 한다(되풀이하지 않는다)
     showLogin('구글 로그인 창에서 계정을 골라 주세요…', true);
-    try { await FireStore.google($('#login-keep').checked); LOCK.fresh = true; lockSeen(); enter(); }
+    try { await FireStore.google($('#login-keep').checked); lockSeen(); enter(); }
     catch (er) { const c = (er && er.code) || ''; showLogin(QUIET.has(c) ? '' : LOGIN_ERR[c] || `구글로 로그인하지 못했습니다(${c || '알 수 없음'}). 홈 화면에 둔 앱이면 크롬이나 사파리에서 열어 다시 해 주세요.`); }
   };
   $('#login-form').addEventListener('submit', async e => {
     e.preventDefault(); const id = $('#login-id').value.trim(), pw = $('#login-pw').value;
     if (!id) return showLogin('ID를 적어 주세요.'); if (!pw) return showLogin('비밀번호를 적어 주세요.');
     showLogin('확인하는 중…', true);
-    try { await FireStore.login(id, pw, $('#login-keep').checked); $('#login-pw').value = ''; LOCK.fresh = true; lockSeen(); enter(); }
+    try { await FireStore.login(id, pw, $('#login-keep').checked); $('#login-pw').value = ''; lockSeen(); enter(); }
     catch (er) { showLogin(LOGIN_ERR[er && er.code] || '로그인하지 못했습니다. ' + ((er && er.code) || '')); $('#login-pw').select(); }
   });
   if (DEMO) { Object.assign(ME, { email: 'demo@example.com', name: '체험하는 나' }); DB = LocalStore.load(); if (!DB) { DB = makeDemo(); reindex(); LocalStore.push(); } reindex(); showApp(); return; }

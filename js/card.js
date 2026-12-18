@@ -93,7 +93,7 @@ function renderList() {
     xhtml += hidden(() => false);
     label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   }
-  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length ? (ME.all ? '아직 카드가 없습니다.' : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`) : xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : '찾는 사람이 없습니다.'}</div>`) + xhtml;
+  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length || (ME.all && !S.q && !S.fDept && !xhtml && !DB.people.some(p => sideOf(p) === S.side)) ? (ME.all ? `아직 ${DB.houses.length ? sideName(S.side) + ' ' : ''}카드가 없습니다.` : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`) : xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : '찾는 사람이 없습니다.'}</div>`) + xhtml;
   $('#list-count').textContent = ME.all && xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)} ${label}` : label;   // 아래에 반대쪽에서 찾은 것이 있으면 위의 숫자가 어느 쪽 것인지 적는다(15차 발견 382)
 }
 function markList() { $$('#list-body .li').forEach(b => b.classList.toggle('on', b.dataset.hid === S.hid && (S.mode === 'house' || b.dataset.mid === S.mid))); }
@@ -151,13 +151,16 @@ function focusSel(s) { const el = $(s); if (el) { el.focus(); if (el.select && e
 function emptyCardHTML() {
   const act = DB.people.filter(p => p.status === '재적' && (!ME.all || sideOf(p) === S.side)), nh = new Set(act.map(p => p.hid)).size;   // 위쪽 · 현황과 같은 기준: 재적 교인이 있는 가정. 전체 계정은 지금 보는 쪽만
   const cal = Cal.on(), logo = '<img class="home-logo" src="church-logo.png" alt="" width="77" height="100">', calBox = cal ? '<div id="home-cal" class="home-cal"></div>' : '';   // 월간 계획(js/cal.js)
-  if (!DB.houses.length && !ME.all) return `<div class="empty-card">${logo}<h1>${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다</h1><div class="row" style="justify-content:center;margin-top:18px"><button class="btn" data-act="new-card">+ 새 카드</button></div></div>`;   // 부서 계정: 마지막 학생을 다른 부서로 보낸 뒤에 "옮겨 적기 시작하세요"라고 하지 않는다(15차 발견 401)
-  if (!DB.houses.length) return `<div class="empty-card">${logo}<h1>아직 카드가 없습니다</h1><p>종이 교인기록카드를 옆에 두고 "새 카드"로 옮겨 적기 시작하세요.${ME.all ? '<br>교육부 명단이나 엑셀이 있으면 "자료"에서 먼저 가져올 수 있습니다.' : ''}</p><div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">자료 가져오기</button>' : ''}</div></div>${calBox}`;
-  const nums = `<div class="nums"><span><b>${act.length}</b>${ME.all ? sideName(S.side) + ' 재적' : '재적 교인'}</span><span><b>${nh}</b>가정</span></div>`;
+  /* 카드가 하나도 없을 때도 카드가 있을 때와 같은 배치다(2026-12-18 교역자: 큰 로고 화면 때문에 달력이 아래로 밀렸다 — "교적 있을 때 화면으로").
+     없는지는 **지금 보는 쪽**으로 따진다 — 장년부에 한 명을 넣었다고 교육부(0명)의 화면이 바뀌지 않게. 숫자 자리에는 "새 카드" · "자료 가져오기" 단추 */
+  const none = ME.all ? !DB.people.some(p => sideOf(p) === S.side) : !DB.houses.length;
+  const say = !none ? '왼쪽에서 고르면 교인기록카드가 열립니다.' : ME.all ? `아직 ${sideName(S.side)} 카드가 없습니다. "새 카드"로 옮겨 적거나 "자료"에서 가져옵니다.` : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`;   // 부서 계정: 마지막 학생을 다른 부서로 보낸 뒤에 "옮겨 적기 시작하세요"라고 하지 않는다(15차 발견 401)
+  const nums = none ? `<div class="nums acts"><button class="btn${ME.all ? ' primary' : ''}" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">자료 가져오기</button>' : ''}</div>`
+    : `<div class="nums"><span><b>${act.length}</b>${ME.all ? sideName(S.side) + ' 재적' : '재적 교인'}</span><span><b>${nh}</b>가정</span></div>`;
   const tips = '<ul><li>찾기 칸에 <b>이름</b>, <b>초성</b>(ㄱㅎㄷ), <b>카드 번호</b>, <b>전화 뒷자리</b>, <b>주소</b>를 적으면 바로 좁혀집니다.</li><li><b>새 카드</b>는 종이 카드와 같은 순서로 칸이 놓여 있습니다. Tab으로 옆 칸, Enter로 다음 칸, <b>Ctrl+Enter</b>로 저장하고 다음 카드.</li><li>카드는 보기만 되고, <b>수정</b>을 눌러야 고칠 수 있습니다. 고친 뒤에는 <b>저장</b>을 누르세요.</li></ul>';
   /* 월간 계획이 있으면: 위에 이름 · 숫자를 한 줄로 줄이고, 달력을 가운데 크게, 쓰는 법은 아래로 */
-  if (cal) return `<div class="empty-card with-cal">${logo}<div class="home-name"><h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p></div>${nums}</div>${calBox}<div class="home-tips">${tips}</div>`;
-  return `<div class="empty-card">${logo}<h1>${esc(DB.church)} 교적부</h1><p>왼쪽에서 고르면 교인기록카드가 열립니다.</p>
+  if (cal) return `<div class="empty-card with-cal">${logo}<div class="home-name"><h1>${esc(DB.church)} 교적부</h1><p>${say}</p></div>${nums}</div>${calBox}<div class="home-tips">${tips}</div>`;
+  return `<div class="empty-card">${logo}<h1>${esc(DB.church)} 교적부</h1><p>${say}</p>
     ${nums}${tips}<p class="hint home-calhint">${ME.all ? '월간 계획은 아직 연결되지 않았습니다. <b>설정 → 월간 계획</b>에서 연결하면 이 화면에 이번 달 계획이 보입니다.' : '월간 계획은 아직 연결되지 않았습니다. 교육부 캘린더 연결은 전체 계정을 쓰는 교역자(교육총괄)에게 요청해 주세요.'}</p></div>`;   // 양쪽 다 연결되지 않았을 때: 부서 계정에도 그 상태를 알린다(9차 발견 179)
 }
 /* 종이의 "교구 · 구역(속)" 두 칸: 장년은 목장 · 셀, 교회학교(장년부가 아닌 소속)는 부서 · 목장 */
@@ -602,6 +605,47 @@ function mergeHouses(keep, other) {
   ['address', 'tel', 'housing'].forEach(f => { if (!k[f]) k[f] = o[f]; });
   k.updated = nowISO(); DB.houses = DB.houses.filter(h => h.id !== other); return commit();
 }
+/* ── 고른 가정들을 한 가정으로(명단 → 가정별 — 2026-12-18 교역자: "체크해서 가정들 통합을 하거나 체크한 가정 삭제") ──
+   옮겨 오는 가정에 세대주가 따로 있으면, 그분이 남는 세대주의 누구인지(via)에 맞춰 그 가족의 관계를 **남는 세대주 기준**으로 바꿔 적는다
+   (그대로 두면 옮겨 온 세대주의 배우자가 남는 세대주의 배우자로, 그 자녀가 남는 세대주의 자녀로 읽힌다).
+   via: sp 배우자 · kid 아들 · 딸 · par 부모 · sib 형제자매 · '' 모름(관계 칸을 비운다).
+   관계 칸을 바꾸거나 비워도 "누구의 자녀였는지"는 부모 카드(pa · ma)로, 며느리 · 사위가 누구의 배우자인지는 카드 표시(s~)로 남긴다 */
+const KIN_VIA = [['', '모름(비워 둠)'], ['sp', '배우자'], ['kid', '아들 · 딸'], ['par', '부모'], ['sib', '형제자매']];
+/* 이미 아는 사이면 그것으로(부모 카드로 이어 둔 사이), 모르면 '' */
+const viaGuess = (B, A) => { const sp = famOf(A.hid).find(p => REL_SPOUSE.includes(p.rel)); return [B.pa, B.ma].some(x => x && (x === A.id || (sp && x === sp.id))) ? 'kid' : A.pa === B.id || A.ma === B.id ? 'par' : ''; };
+function reRel(B, A, via, fam) {
+  const sb = sexOf(B), sa = sexOf(A), slot = sb === '남' ? 'pa' : sb === '여' ? 'ma' : '', by = (s, m, f, x) => (s === '남' ? m : s === '여' ? f : x);
+  const keepPar = m => { if (slot && !m[slot] && m.pa !== B.id && m.ma !== B.id) { m[slot] = B.id; m[slot + 'By'] = ''; } };   // B의 자녀였다는 것을 카드에 남긴다
+  B.rel = via === 'sp' ? '배우자' : via === 'kid' ? by(sb, '아들', '딸', '자녀') : via === 'par' ? by(sb, '부', '모', '') : via === 'sib' ? by(sb, '형제', '자매', '') : '';
+  fam.filter(m => m !== B).forEach(m => {
+    const r = relWord(m.rel), sm = sexOf(m), kid = isKid(r), spz = REL_SPOUSE.includes(r), g = kidSex(r) || sm;
+    if (via === 'sp') m.rel = kid ? m.rel : /^(부|아버지)$/.test(r) ? by(sa, '장인', '시부', '') : /^(모|어머니)$/.test(r) ? by(sa, '장모', '시모', '') : '';   // 배우자의 자녀는 그대로, 배우자의 부모는 장인 · 장모(시부 · 시모)
+    else if (via === 'kid') {
+      if (spz) { m.rel = by(sb, '며느리', '사위', by(sm, '사위', '며느리', '')); if (m.rel) m.links = [...(m.links || []).filter(v => !v.startsWith('s~')), 's~' + B.id]; }
+      else if (kid) { m.rel = (sb === '여' ? '외' : '') + by(g, '손자', '손녀', '손주'); keepPar(m); }
+      else m.rel = '';
+    } else if (via === 'par') m.rel = spz ? by(sb, '모', '부', by(sm, '부', '모', '')) : kid ? by(g, '형제', '자매', '') : '';   // 부모의 배우자는 다른 쪽 부모, 부모의 자녀는 형제자매
+    else { if (kid) keepPar(m); m.rel = via === 'sib' && kid ? '조카' : ''; }   // 형제자매 · 모름: 그 자녀는 부모 카드로 남기고 관계 칸은 비운다(형제자매의 자녀는 조카)
+  });
+}
+/* 어느 세대주끼리의 관계를 물어야 하는지: [{ other, B(옮겨 오는 세대주), A(남는 세대주) }] — 남길 가정에 세대주가 없으면 처음 오는 세대주가 세대주로 남는다 */
+function joinPairs(keep, others) { let A = famOf(keep).find(p => p.rel === '세대주') || null; const out = []; others.forEach(o => { const B = famOf(o).find(p => p.rel === '세대주'); if (!B) return; if (A) out.push({ other: o, B, A }); else A = B; }); return out; }
+function joinHouses(keep, others, vias) {
+  const k = IDX.house.get(keep); if (!k) return Promise.resolve(false); vias = vias || {};
+  others.filter(o => o !== keep && IDX.house.get(o)).forEach(other => {
+    const o = IDX.house.get(other), fam = famOf(other).slice(), into = DB.people.filter(p => p.hid === keep);   // 앞서 옮겨 온 분까지 넣어서 본다
+    [...into, ...fam].forEach(dropHouseNote);
+    const A = into.find(p => p.rel === '세대주'), B = fam.find(p => p.rel === '세대주'); if (A && B) reRel(B, A, vias[other] || '', fam);
+    let ord = into.length; fam.forEach(p => { p.hid = keep; p.ord = ord++; });
+    moveVisitsTo(other, keep);
+    ['address', 'tel', 'housing'].forEach(f => { if (!k[f]) k[f] = o[f]; });
+    DB.houses = DB.houses.filter(h => h.id !== other);
+  });
+  k.updated = nowISO(); return commit();
+}
+/* 지운 사람을 가리키던 부모 카드 · 배우자 표시를 푼다(없는 카드를 가리키는 선이 남으면 "부모 카드 잇기"가 막힌다) */
+function unlinkGone(gone) { DB.people.forEach(p => { ['pa', 'ma'].forEach(k => { if (p[k] && gone.has(p[k])) { p[k] = ''; p[k + 'By'] = ''; } }); if (p.links && p.links.some(v => v.startsWith('s~') && gone.has(v.slice(2)))) p.links = p.links.filter(v => !(v.startsWith('s~') && gone.has(v.slice(2)))); }); }
+function deleteHouses(hids) { const H = new Set(hids), gone = new Set(DB.people.filter(p => H.has(p.hid)).map(p => p.id)); DB.houses = DB.houses.filter(h => !H.has(h.id)); DB.people = DB.people.filter(p => !H.has(p.hid)); DB.visits = DB.visits.filter(v => !H.has(v.hid)); unlinkGone(gone); return commit(); }
 /* 같은 사람의 카드가 두 장 이상일 때(생년월일을 잘못 적어 따로 들어온 경우 등) 한 장으로 합친다.
    남기는 카드(keep)에 적힌 것이 우선이고, 빈 칸만 다른 카드에서 채운다. 서로 다른 생년월일 · 휴대폰은 기타 칸에 적어 둔다.
    · 생년월일을 채우면 음 · 양도 함께 가져온다.
@@ -729,8 +773,8 @@ function movePerson(mid, to) {
   reindex(); if (!famOf(old).length) DB.visits.forEach(v => { if (v.hid === old) v.hid = to; });
   return commit();
 }
-function deletePerson(mid) { const p = IDX.person.get(mid); if (!p) return; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); DB.people = DB.people.filter(x => x.id !== mid); return commit(); }
-function deleteHouse(hid) { DB.houses = DB.houses.filter(h => h.id !== hid); DB.people = DB.people.filter(p => p.hid !== hid); DB.visits = DB.visits.filter(v => v.hid !== hid); return commit(); }
+function deletePerson(mid) { const p = IDX.person.get(mid); if (!p) return; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); DB.people = DB.people.filter(x => x.id !== mid); unlinkGone(new Set([mid])); return commit(); }
+function deleteHouse(hid) { return deleteHouses([hid]); }
 function afterStructure(hid, mid, msg) { S.hid = hid; S.mid = mid || null; if ($('#list-body')) renderList(); renderCard(); markList(); toast(msg); }
 
 /* ---------- 누름 동작 ---------- */

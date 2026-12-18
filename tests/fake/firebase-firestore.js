@@ -22,7 +22,7 @@ function allow(path, op, old, neu) {
   const u = user(), r = role(), own = !!u && google() && idOf(path) === u.email;
   if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own || (idOf(path) === '_lock' && !!(r && r.all)) || (idOf(path) === '_off' && !!u && !google() && u.email === 'bible@centralbible.net') : !!(r && r.admin);   // _off: 공용 계정이 닫혔는지 지켜본다
   if (path.startsWith(LOG)) {
-    if (op === 'get') return !!(r && r.admin);
+    if (op === 'get' || op === 'delete') return !!(r && r.admin);   // 관리자만 읽고 지운다(기록 초기화)
     if (op !== 'create' || !r || !(r.all || r.depts.length)) return false;
     const d = neu || {}; return Object.keys(d).every(k => ['who', 'name', 'act', 'n', 'at', 'ym'].includes(k)) && d.who === u.email && typeof d.name === 'string' && d.name.length <= 60 && typeof d.act === 'string' && d.act.length <= 40
       && Number.isInteger(d.n) && d.n >= 0 && typeof d.at === 'string' && d.at.length <= 40 && typeof d.ym === 'string' && d.ym.length === 7;
