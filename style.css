@@ -25,6 +25,20 @@ h1,h2,h3,p{margin:0}
 #login-msg{min-height:20px;margin-top:12px;font-size:13px;color:var(--muted);line-height:1.5}
 #login-msg.err{color:var(--bad)}
 .login-card a{display:inline-block;margin-top:10px;font-size:12px;color:var(--muted)}
+/* 구글 로그인 · 공용 계정 · 승인 대기 · 앱 안 브라우저 안내 */
+.login-old{margin-top:14px;text-align:left;font-size:13px}
+.login-old summary{cursor:pointer;color:var(--muted);text-align:center;list-style-position:inside}
+.login-old form{margin-top:10px}
+.login-old .btn{margin-top:8px}
+.login-old .hint{margin:8px 0 0;text-align:center;line-height:1.5}
+.inapp{margin-bottom:14px;padding:10px 12px;border:1px solid #e6d9b3;background:var(--warn-soft);border-radius:10px;font-size:13px;color:#4f3d0c;line-height:1.55;text-align:left}
+.inapp p{margin:0 0 8px}
+.inapp .btn{display:block;margin:6px 0 0;text-align:center;text-decoration:none;color:inherit}
+.login-card .inapp a.btn{margin-top:6px;font-size:14px;color:var(--ink)}
+.wait-who{margin:0 0 10px;display:flex;flex-direction:column;gap:2px}
+.wait-who b{font-size:16px}
+.wait-who span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.wait-note{margin:0 0 14px;font-size:13.5px;line-height:1.6;color:var(--ink)}
 
 /* 틀 */
 #app{display:flex;flex-direction:column;height:100vh}
@@ -334,6 +348,22 @@ td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .acc{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
 .acc span{border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:#fff}
 .acc b{color:var(--label);margin-right:3px}
+/* 설정 → 사용자 승인 */
+#p-staff h3{font-size:13.5px;margin:14px 0 6px;color:var(--label)}
+#p-staff h3 b{color:var(--accent)}
+.srow{border-top:1px solid var(--line-soft);padding:9px 0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.srow .sw{flex:1 1 220px;min-width:0;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.srow .sw span{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.srow .row{display:flex;gap:6px}
+.srow.ask{background:var(--warn-soft);border-radius:8px;padding:9px 10px;border-top:0;margin-bottom:6px}
+.scope{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.scope label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.scope label.adm{color:var(--label)}
+.scope input:disabled+span,.scope label:has(input:disabled){color:var(--muted)}
+.snew{display:grid;gap:6px;margin-top:8px}
+.snew input[type=email],.snew input[type=text]{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.tab{position:relative}
+.tab.dot::after{content:'';position:absolute;top:9px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--bad)}
 .pstack{display:flex;flex-direction:column;gap:16px;min-width:0}
 .pv ul.fixes{list-style:none;padding-left:0}
 .pv ul.fixes li{padding:2px 0}

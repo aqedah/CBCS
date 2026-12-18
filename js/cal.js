@@ -76,7 +76,7 @@ const Cal = {
   pend: new Map(),     // 같은 열쇠로 읽는 중인 것(같은 것을 두 번 묻지 않는다)
   seq: 0,              // 그리기로 한 차례 — 가장 나중 것만 화면에 그린다
   gen: 0,              // 연결이 바뀐 차례 — 바뀌기 전에 묻던 답은 읽어 둔 것에 넣지 않는다
-  side() { return ME.all ? (S.side === 'e' ? 'e' : 'a') : (ME.dept === ADULT ? 'a' : 'e'); },   // 지금 보는 쪽
+  side() { return ME.all ? (S.side === 'e' ? 'e' : 'a') : ((ME.depts[0] || ME.dept) === ADULT ? 'a' : 'e'); },   // 지금 보는 쪽
   addr(side) { const p = calParts(DB && DB.cal); return side === 'e' ? p.e : p.a; },
   source(side) { return DEMO ? 'demo' : this.addr(side || this.side()); },   // 체험판은 늘 지어낸 일정만 쓴다(주소가 적혀 있어도 읽지 않는다)
   on() { return DEMO || !!(this.addr('a') || this.addr('e')); },   // 어느 한쪽이라도 연결돼 있으면 달력 자리를 둔다(이쪽이 비었으면 "연결되지 않았다"고 알린다)

@@ -45,9 +45,8 @@ function renderData() {
   });
 }
 
-/* ---------- 설정(전체 계정) ---------- 처음 화면의 월간 계획 연결, 고르는 목록, 계정 안내. 자료를 넣고 빼는 일은 "자료"에 둔다 */
+/* ---------- 설정(전체를 보는 분) ---------- 처음 화면의 월간 계획 연결, 고르는 목록, 사용자 승인(js/staff.js). 자료를 넣고 빼는 일은 "자료"에 둔다 */
 function renderSettings() {
-  const L = window.CBCS_LOGINS || {};
   $('#main').innerHTML = `<div class="page">
   <header class="page-head"><h1>설정</h1></header>
   <div class="panels">
@@ -62,8 +61,7 @@ function renderSettings() {
     <div class="panel"><h2>고르는 목록</h2><p>쉼표로 나눠 적습니다. 적은 순서대로 화면에 나옵니다.</p>
       <div class="lists">${Object.keys(LIST_LABEL).map(k => `<label for="ls-${k}">${LIST_LABEL[k]}</label><input id="ls-${k}" value="${esc(DB.lists[k].join(', '))}" autocomplete="off">`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn" data-act="d-lists">목록 저장</button></div></div>
-    <div class="panel"><h2>계정</h2><p>ID마다 볼 수 있는 범위입니다.</p>
-      <div class="acc">${Object.entries(L).map(([id, a]) => `<span><b>${esc(id)}</b> ${a.all ? '전체' : esc(a.dept || '')}</span>`).join('')}</div></div>
+    <div class="panel" id="p-staff">${staffHTML()}</div>
     </div>
   </div></div>`;
 }

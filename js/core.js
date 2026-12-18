@@ -208,7 +208,7 @@ const savedSide = () => { try { return localStorage.getItem('cbcs-side') === 'e'
 function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
 function setSide(s, keep) { S.side = s === 'e' ? 'e' : 'a'; if (!keep) S.r = null; try { localStorage.setItem('cbcs-side', S.side); } catch (e) { /* 기억하지 못해도 쓰는 데는 지장 없다 */ } paintSide(); topInfo(); }
 /* 지금 보는 범위: 전체 계정은 고른 쪽(교육부 쪽에서는 고른 부서가 있으면 그 부서), 부서 계정은 자기 부서 */
-const scopeNow = () => (ME.all ? (S.side === 'e' ? (S.fDept || EDU) : ADU) : ME.dept);
+const scopeNow = () => (ME.all ? (S.side === 'e' ? (S.fDept || EDU) : ADU) : S.fDept && ME.depts.includes(S.fDept) ? S.fDept : ME.depts.length > 1 ? EDU : ME.dept);   // 부서를 둘 이상 맡은 분: 맡은 부서 전체(서버가 맡은 부서 사람만 내주므로 교육부 전체 = 맡은 부서들)
 const moksIn = dept => (dept && dept !== '@none' ? [...new Set(DB.people.filter(p => inDept(p, dept)).map(mokOf).filter(Boolean))].sort(ko) : allMoks());   // 그 소속에서 쓰는 목장 이름
 const allOf = k => [...new Set(DB.people.map(p => p[k]).filter(Boolean))].sort(ko);
 /* 소속 짐작 — 소속 칸이 비어 있을 때만 쓴다. 적혀 있는 소속은 건드리지 않는다(검정고시 · 조기 졸업처럼 나이와 다른 경우는 교육총괄이 확인해 소속을 직접 정한다).

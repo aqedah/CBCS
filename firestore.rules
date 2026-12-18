@@ -2,46 +2,82 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function email() { return request.auth != null ? request.auth.token.email : ''; }
+    function via() { return request.auth != null ? request.auth.token.firebase.sign_in_provider : ''; }
 
-    // ── 교적부 ──
-    // 계정: 이 주소들은 config.js의 CBCS_LOGINS와 같아야 하고, 부서 이름은 교적부의 "소속" 이름과 글자까지 같아야 한다.
-    //   전체 계정 = 장년부까지 전부.   부서 계정 = 자기 부서 사람만(다른 부서 · 장년 · 심방카드는 서버가 내주지 않는다).
-    // Authentication에서 "가입(새 계정 만들기)"은 꺼 둔다. 아래 주소의 계정은 관리자가 콘솔에서 직접 만든 것만 있어야 한다.
-    function gAll() { return email() == 'bible@centralbible.net'; }
-    function gDept() {
+    // ── 교적부: 누가 들어오는가 ──
+    // 1) 구글 계정: 관리자가 승인한 사람만. 승인 명단은 서버의 member/main/staff/{이메일}에 있다(공개 저장소에는 이메일을 적지 않는다).
+    //      { name, all: 전체(장년 포함)이면 true, depts: 맡은 부서들(교육부 부서 이름 — 교적부의 "소속" 이름과 글자까지 같다), admin: 승인하는 사람이면 true }
+    //    승인을 지우면 그 사람의 다음 요청부터 서버가 거절한다.
+    // 2) 예전 공용 계정(ID + 비밀번호): 관리자가 앱의 설정에서 "공용 계정 닫기"를 누르면(member/main/staff/_off) 더는 들어오지 못한다.
+    function google() { return via() == 'google.com' && request.auth.token.email_verified == true && email() != ''; }
+    function staffAt(id) { return /databases/$(database)/documents/member/main/staff/$(id); }
+    function staff() { return google() && exists(staffAt(email())); }
+    function me() { return get(staffAt(email())).data; }
+    function old() { return via() == 'password' && !exists(staffAt('_off')); }
+    function oldDept() {
       return email() == 'kid@centralbible.net'   ? '영유치부'
            : email() == 'youth@centralbible.net' ? '초등부'
            : email() == 'teen@centralbible.net'  ? '중고등부'
            : email() == 'flame@centralbible.net' ? '청년부'
            : '';
     }
-    // 고르는 목록 · 마지막 백업 날짜: 교적부 계정이면 읽고, 전체 계정만 고친다
-    match /member/main { allow read: if gAll() || gDept() != ''; allow write: if gAll(); }
-    // 사람(교인기록카드): 부서 계정은 자기 부서 사람만 읽고 · 자기 부서 사람으로만 새로 만들고 · 자기 부서 사람만 고친다. 지우기는 전체 계정만
+    function gAll() { return (staff() && me().get('all', false) == true) || (old() && email() == 'bible@centralbible.net'); }
+    // 승인하는 사람: 전체를 보는 사람 가운데 admin인 사람(공용 계정을 닫기 전까지는 bible 계정도 — 처음 관리자를 승인하려고)
+    function gAdmin() { return (staff() && me().get('all', false) == true && me().get('admin', false) == true) || (old() && email() == 'bible@centralbible.net'); }
+    // 부서만 보는 사람의 부서들(전체를 보는 사람과 들어올 수 없는 사람은 빈 목록)
+    function gDepts() {
+      return staff() ? (me().get('all', false) == true ? [] : me().get('depts', []))
+           : (old() && oldDept() != '') ? [oldDept()] : [];
+    }
+    function inD(d) { return gDepts().size() > 0 && d in gDepts(); }
+    // 가정의 소속 목록(depts)에 내 부서가 하나라도 있는가 — 부서마다 따로 묻는 목록 요청(array-contains)도 서버가 확인할 수 있게 하나씩 적는다
+    function hasD(ds) {
+      let g = gDepts();
+      return (g.size() > 0 && g[0] in ds) || (g.size() > 1 && g[1] in ds) || (g.size() > 2 && g[2] in ds) || (g.size() > 3 && g[3] in ds) || (g.size() > 4 && g[4] in ds);
+    }
+
+    // 승인 명단: 관리자만 읽고 고친다. 본인은 자기 줄만 읽는다(승인되었는지 · 무엇을 볼 수 있는지)
+    match /member/main/staff/{id} {
+      allow read: if gAdmin() || (google() && id == email());
+      allow write: if gAdmin();
+    }
+    // 승인 요청: 구글로 처음 들어온 사람이 자기 이메일로 하나만 남긴다(이름 · 시각만). 관리자가 보고 승인하거나 지운다
+    match /member/main/ask/{id} {
+      allow read: if gAdmin() || (google() && id == email());
+      allow create: if google() && id == email() && !exists(staffAt(email()))
+                    && request.resource.data.keys().hasOnly(['name', 'at'])
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 60
+                    && request.resource.data.at is string && request.resource.data.at.size() <= 40;
+      allow delete: if gAdmin() || (google() && id == email());
+    }
+
+    // 고르는 목록 · 마지막 백업 날짜: 교적부에 들어온 사람이면 읽고, 전체를 보는 사람만 고친다
+    match /member/main { allow read: if gAll() || gDepts().size() > 0; allow write: if gAll(); }
+    // 사람(교인기록카드): 부서만 보는 사람은 자기 부서 사람만 읽고 · 자기 부서 사람으로만 새로 만들고 · 자기 부서 사람만 고친다. 지우기는 전체를 보는 사람만
     match /member/main/people/{id} {
-      allow read:   if gAll() || (gDept() != '' && resource.data.dept == gDept());
-      allow create: if gAll() || (gDept() != '' && request.resource.data.dept == gDept());
-      allow update: if gAll() || (gDept() != '' && resource.data.dept == gDept());
+      allow read:   if gAll() || inD(resource.data.dept);
+      allow create: if gAll() || inD(request.resource.data.dept);
+      allow update: if gAll() || inD(resource.data.dept);
       allow delete: if gAll();
     }
-    // 가정(주소 · 전화 · 가족 요약): 부서 계정은 자기 부서 사람이 있는 집만. 지우기는 전체 계정만
+    // 가정(주소 · 전화 · 가족 요약): 부서만 보는 사람은 자기 부서 사람이 있는 집만. 지우기는 전체를 보는 사람만
     match /member/main/houses/{id} {
-      allow read:   if gAll() || (gDept() != '' && gDept() in resource.data.depts);
-      allow create: if gAll() || (gDept() != '' && gDept() in request.resource.data.depts);
-      allow update: if gAll() || (gDept() != '' && gDept() in resource.data.depts);
+      allow read:   if gAll() || hasD(resource.data.depts);
+      allow create: if gAll() || hasD(request.resource.data.depts);
+      allow update: if gAll() || hasD(resource.data.depts);
       allow delete: if gAll();
     }
-    // 심방카드: 전체 계정만
+    // 심방카드: 전체를 보는 사람만
     match /member/main/visits/{id} { allow read, write: if gAll(); }
     // 사진: 사람과 같다(자기 부서 사람의 사진은 지울 수 있다)
     match /member/main/photos/{id} {
-      allow read, delete: if gAll() || (gDept() != '' && resource.data.dept == gDept());
-      allow create: if gAll() || (gDept() != '' && request.resource.data.dept == gDept());
-      allow update: if gAll() || (gDept() != '' && resource.data.dept == gDept());
+      allow read, delete: if gAll() || inD(resource.data.dept);
+      allow create: if gAll() || inD(request.resource.data.dept);
+      allow update: if gAll() || inD(resource.data.dept);
     }
 
     // ── 예전 교육부 자료(depts/… 등) ──
-    // 예전 계정(…@cbcs.app)을 지웠으므로 예전 규칙도 뺐다. 전체 계정이 예전 학생 명단을 교적부로 옮겨 올 때 읽는 것만 남긴다.
+    // 예전 계정(…@cbcs.app)을 지웠으므로 예전 규칙도 뺐다. 전체를 보는 사람이 예전 학생 명단을 교적부로 옮겨 올 때 읽는 것만 남긴다.
     // 그 밖의 예전 자료는 여기 적히지 않았으므로 아무도 읽거나 쓸 수 없다(자료 자체는 서버에 그대로 있다).
     match /depts/{d}/students/{docId} { allow read: if gAll(); }
   }

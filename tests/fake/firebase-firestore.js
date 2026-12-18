@@ -1,21 +1,38 @@
 // 시험용 가짜 Firestore: 문서를 localStorage('fake-fs')에 두고, 듣는 쪽에 바뀐 것을 알려 준다. 실제 서버에 닿지 않는다.
-// firestore.rules의 교적부 규칙을 그대로 흉내 낸다(전체 계정 / 부서 계정). 규칙을 바꾸면 여기도 함께 바꾼다.
+// firestore.rules의 교적부 규칙을 그대로 흉내 낸다(승인 명단 · 공용 계정 · 여러 부서). 규칙을 바꾸면 여기도 함께 바꾼다(진짜 규칙은 tests/rules가 따로 시험한다).
 const KEY = 'fake-fs', clone = o => JSON.parse(JSON.stringify(o));
 const F = window.__fake || (window.__fake = { docs: new Map(Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))), ls: new Set(), deny: false, writes: 0, batches: 0, served: new Set() });
 const save = () => localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(F.docs)));
 const user = () => (window.__fakeAuthState || {}).user;
 const ROLES = { 'bible@centralbible.net': { all: true }, 'kid@centralbible.net': { dept: '영유치부' }, 'youth@centralbible.net': { dept: '초등부' }, 'teen@centralbible.net': { dept: '중고등부' }, 'flame@centralbible.net': { dept: '청년부' } };
-const role = () => { const u = user(); return (u && ROLES[u.email]) || null; };
+const STAFF = 'member/main/staff/', ASK = 'member/main/ask/';
+const google = () => { const u = user(); return !!u && (u.providerData || []).some(p => p.providerId === 'google.com') && u.emailVerified === true; };
+/* 들어온 사람의 범위 { all, depts, admin } — 구글: 승인 명단(staff/{이메일}), 비밀번호: 예전 공용 계정(staff/_off 가 없을 때만) */
+const role = () => {
+  const u = user(); if (!u) return null;
+  if (google()) { const d = F.docs.get(STAFF + u.email); if (!d) return null; const all = d.all === true, depts = all ? [] : d.depts || []; return all || depts.length ? { all, depts, admin: all && d.admin === true } : null; }
+  if (F.docs.has(STAFF + '_off')) return null;
+  const r = ROLES[u.email]; return r ? { all: !!r.all, depts: r.dept ? [r.dept] : [], admin: !!r.all } : null;
+};
 const denied = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; };
 const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/').pop();
 /* 문서 하나: op = get | create | update | delete,  old = 지금 문서, neu = 새 문서 */
 function allow(path, op, old, neu) {
-  const r = role(); if (!r || F.deny) return false;
+  if (F.deny) return false;
+  const u = user(), r = role(), own = !!u && google() && idOf(path) === u.email;
+  if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own : !!(r && r.admin);
+  if (path.startsWith(ASK)) {
+    if (op === 'get') return !!(r && r.admin) || own;
+    if (op === 'delete') return !!(r && r.admin) || own;
+    if (op === 'create') return own && !F.docs.has(STAFF + u.email) && Object.keys(neu || {}).every(k => k === 'name' || k === 'at') && typeof neu.name === 'string' && neu.name.length <= 60 && typeof neu.at === 'string';
+    return false;
+  }
+  if (!r) return false;
   if (/^depts\/\w+\/students\/[^/]+$/.test(path)) return !!r.all && op === 'get';
   if (path === 'member/main') return op === 'get' || !!r.all;
   const m = /^member\/main\/(people|houses|visits|photos)\/[^/]+$/.exec(path); if (!m) return false;
   if (r.all) return true;
-  const col = m[1], mine = d => !!d && (col === 'houses' ? (d.depts || []).includes(r.dept) : d.dept === r.dept);
+  const col = m[1], mine = d => !!d && (col === 'houses' ? (d.depts || []).some(x => r.depts.includes(x)) : r.depts.includes(d.dept));
   if (col === 'visits') return false;
   if (op === 'create') return mine(neu);
   if (op === 'delete') return col === 'photos' && mine(old);
@@ -23,12 +40,16 @@ function allow(path, op, old, neu) {
 }
 /* 목록: "규칙은 거르개가 아니다" — 물음의 조건만으로 모든 결과가 허락되는 것이어야 한다 */
 function allowList(q) {
-  const r = role(); if (!r || F.deny) return false;
+  if (F.deny) return false;
+  const r = role();
+  if (q.path === 'member/main/staff' || q.path === 'member/main/ask') return !!(r && r.admin) && !q.where;
+  if (!r) return false;
   if (/^depts\/\w+\/students$/.test(q.path)) return !!r.all;
   const m = /^member\/main\/(people|houses|visits|photos)$/.exec(q.path); if (!m) return false;
   if (r.all) return true;
   const col = m[1], w = q.where; if (!w || col === 'visits') return false;
-  return col === 'houses' ? w[0] === 'depts' && w[1] === 'array-contains' && w[2] === r.dept : w[0] === 'dept' && w[1] === '==' && w[2] === r.dept;
+  F.asked = (F.asked || []).concat([col + ':' + w[2]]);
+  return col === 'houses' ? w[0] === 'depts' && w[1] === 'array-contains' && r.depts.includes(w[2]) : w[0] === 'dept' && w[1] === '==' && r.depts.includes(w[2]);
 }
 const hit = (q, d) => !q.where || (q.where[1] === '==' ? d[q.where[0]] === q.where[2] : (d[q.where[0]] || []).includes(q.where[2]));
 const docSnap = path => ({ id: idOf(path), exists: () => F.docs.has(path), data: () => (F.docs.has(path) ? clone(F.docs.get(path)) : undefined) });
@@ -80,6 +101,8 @@ export function writeBatch() {
     },
   };
 }
+export async function setDoc(ref, data) { const old = F.docs.get(ref.path); if (!allow(ref.path, old ? 'update' : 'create', old, data)) throw denied(); apply([[ref.path, data]]); F.writes++; }
+export async function deleteDoc(ref) { if (!allow(ref.path, 'delete', F.docs.get(ref.path))) throw denied(); apply([[ref.path, null]]); F.writes++; }
 export async function getDoc(ref) { if (!allow(ref.path, 'get', F.docs.get(ref.path))) throw denied(); if (F.docs.has(ref.path)) F.served.add(ref.path); return docSnap(ref.path); }
 export async function getDocs(ref) {
   if (!allowList(ref)) throw denied();

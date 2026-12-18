@@ -3,7 +3,7 @@
    가정 한 집이 한 묶음이고, 그 안의 한 사람이 카드의 주인이다. 나머지 가족은 가족사항 줄로 보인다.
    가족 줄을 누르면 그 사람이 주인인 카드로 바뀐다(종이로 치면 그 사람의 카드를 꺼내는 것). */
 function renderCardView() {
-  const school = DB.lists.depts.filter(d => d !== ADULT);   // 교육부서(장년부가 아닌 소속)
+  const school = ME.all ? DB.lists.depts.filter(d => d !== ADULT) : ME.depts.length > 1 ? ME.depts : [];   // 교육부서(장년부가 아닌 소속). 부서를 둘 이상 맡은 분은 맡은 부서들
   $('#main').innerHTML = `<div class="split">
     <section class="pane-list">
       <div class="list-head">
@@ -11,7 +11,7 @@ function renderCardView() {
           <input id="q" class="search" type="search" placeholder="이름·번호·전화·주소" value="${esc(S.q)}" autocomplete="off" aria-label="찾기(이름 · 초성 · 번호 · 전화 · 주소)">
           <div class="seg" id="seg-mode"><button data-mode="house" class="${S.mode === 'house' ? 'on' : ''}">가정</button><button data-mode="person" class="${S.mode === 'person' ? 'on' : ''}">사람</button></div>
         </div>
-        ${ME.all && S.side === 'e' && school.length ? `<div class="seg dtabs row2" id="f-sub" role="group" aria-label="교육부서"><button type="button" data-d="">전체</button>${school.map(d => `<button type="button" data-d="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''}
+        ${(ME.all ? S.side === 'e' : ME.depts.length > 1) && school.length ? `<div class="seg dtabs row2" id="f-sub" role="group" aria-label="교육부서"><button type="button" data-d="">전체</button>${school.map(d => `<button type="button" data-d="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''}
         <div class="list-meta"><span id="list-count"></span><label><input type="checkbox" id="f-gone" ${S.gone ? 'checked' : ''}> 재적 아닌 분 포함</label></div>
       </div>
       <div class="list-body" id="list-body"></div>
@@ -61,7 +61,7 @@ function renderList() {
         if (skip && skip.has(h.id)) continue;
         const fam = famOf(h.id);
         if (!S.gone && fam.length && !fam.some(p => p.status === '재적')) continue;
-        if (ME.all && !fam.some(p => inDept(p, sc) && act(p))) continue;
+        if ((ME.all || S.fDept) && !fam.some(p => !p.shadow && inDept(p, sc) && act(p))) continue;   /* 부서를 둘 이상 맡은 분이 한 부서를 골랐으면 그 부서 사람이 있는 집만 */
         if (!ME.all && fam.length && !fam.some(p => !p.shadow && act(p))) continue;   /* 부서 계정: 보이는 사람 가운데 목록에 낼 사람(보관이 아닌)이 있어야 한다 */
         let hit = [];
         if (mt) { hit = fam.filter(p => mt.p(p)); if (only ? !hit.some(p => inDept(p, sc)) : !hit.length && !mt.h(h)) continue; }
@@ -88,7 +88,7 @@ function renderList() {
     label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   } else {
     const draw = drawP;
-    const rows = DB.people.filter(p => act(p) && (!ME.all || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
+    const rows = DB.people.filter(p => act(p) && ((!ME.all && !S.fDept) || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
     html = draw(rows); outs.forEach(o => { const xr = DB.people.filter(p => act(p) && inDept(p, o.sc) && mt.p(p)).sort((a, b) => ko(a.name, b.name)); if (xr.length) xhtml += xhead(o, xr.length, '명') + draw(xr); });
     xhtml += hidden(() => false);
     label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
@@ -154,8 +154,8 @@ function emptyCardHTML() {
 /* 종이의 "교구 · 구역(속)" 두 칸: 장년은 목장 · 셀, 교회학교(장년부가 아닌 소속)는 부서 · 목장 */
 function unitsHTML(p) {
   const b = k => `p|${p.id}|${k}`, school = isSchool(p), mates = DB.people.filter(x => x.id !== p.id && isSchool(x) === school && (!school || x.dept === p.dept));
-  const uniq = k => [...new Set(mates.map(x => x[k]).filter(Boolean))].sort(ko), lock = !ME.all && !IDX.person.get(p.id), [n1, n2] = unitNames(p);   // 부서 계정이 새로 적는 사람은 그 부서로 고정
-  return `${M(n1, school ? sel(b('dept'), p.dept, DB.lists.depts, '부서', lock) : inp(b('parish'), p.parish, { list: 'dl-parish', label: '목장' }), 'u1')}
+  const uniq = k => [...new Set(mates.map(x => x[k]).filter(Boolean))].sort(ko), nw = !ME.all && !IDX.person.get(p.id), [n1, n2] = unitNames(p);   // 부서만 보는 분이 새로 적는 사람은 맡은 부서 가운데서만(하나면 고정)
+  return `${M(n1, school ? sel(b('dept'), p.dept, nw ? ME.depts : DB.lists.depts, '부서', nw && ME.depts.length < 2) : inp(b('parish'), p.parish, { list: 'dl-parish', label: '목장' }), 'u1')}
     ${M(n2, inp(b('group'), p.group, { list: 'dl-groups', label: n2 }), 'u2')}${school ? '' : dl('dl-parish', uniq('parish'))}${dl('dl-groups', uniq('group'))}`;
 }
 /* 소속이 바뀌면 위의 두 칸 이름을 맞춘다(목장 · 셀 ↔ 부서 · 목장).
@@ -185,7 +185,7 @@ function photoCell(p) {
 }
 function cardHTML(vm) {
   const ed = S.editing, h = vm.h, p = vm.fam.find(x => x.id === S.mid) || vm.fam[0], others = vm.fam.filter(x => x !== p), b = k => `p|${p.id}|${k}`, age = ageOf(p.birth);
-  const head = vm.fam.find(x => x.rel === '세대주') || vm.fam[0], lockDept = !ME.all && !IDX.person.get(p.id);
+  const head = vm.fam.find(x => x.rel === '세대주') || vm.fam[0], newD = !ME.all && !IDX.person.get(p.id);
   const noHead = !vm.fam.some(x => x.rel === '세대주') && vm.fam.some(x => relChild(x.rel));   // 자녀만 있는 가정(부모의 카드가 아직 없음): 관계 "아들 · 딸"은 부모 기준
   return `<article class="card ${ed ? 'edit' : 'ro'}">
   <header class="card-head">
@@ -224,9 +224,9 @@ function cardHTML(vm) {
     </div>
     <div class="famfoot">${ed ? `<button class="btn sm add" data-act="add-person">+ 가족 줄</button><span class="hint tip">Tab 옆 칸 · Enter 다음 칸(가족사항에서는 아래 칸, 마지막 줄에서는 새 줄) · 날짜는 650312처럼 · 성별은 ㄴ/ㅇ만 쳐도 됩니다${ME.all ? '' : ' · 가족 줄에는 같은 부서의 형제자매만 더할 수 있습니다(부모는 기타 칸에)'}</span>` : `<span class="hint tip">${[others.length ? '가족 줄을 누르면 그 사람의 카드가 열립니다.' + (ME.all ? (others.some(x => sideOf(x) !== S.side) ? ` "${sideName(S.side === 'e' ? 'a' : 'e')}"라고 표시된 가족은 누르면 그쪽으로 넘어갑니다.` : '') : ' 다른 부서 · 장년 가족은 이름 · 관계 · 휴대폰만 보입니다.') : '', noHead ? '세대주(부모)의 카드가 아직 없어, 관계는 부모를 기준으로 적혀 있습니다.' : ''].filter(Boolean).join(' ')}</span>`}</div>
   </section>
-  <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 별세 · 제적 · 보관) · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명</span></div>
+  <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 별세 · 제적 · 보관) · ${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명${!ed && p.upBy ? ` · 마지막 저장 ${esc(p.upBy)}${p.upAt ? ' ' + esc(String(p.upAt).slice(0, 10)) : ''}` : ''}</span></div>
     <div class="kgrid kmng">
-      ${L('소속')}${V(1, sel(b('dept'), p.dept, DB.lists.depts, '소속', lockDept))}
+      ${L('소속')}${V(1, sel(b('dept'), p.dept, newD ? ME.depts : DB.lists.depts, '소속', newD && ME.depts.length < 2))}
       <div class="kl l2">세대주와의<br>관계</div>${V(1, inp(b('rel'), p.rel, { list: 'dl-rels', label: '세대주와의 관계' }))}
       ${L('교적 상태')}${V(1, `<select class="f" data-b="${b('status')}"${ed ? '' : ' disabled tabindex="-1"'} aria-label="교적 상태">${STATUSES.map(st => `<option${st === p.status ? ' selected' : ''}>${st}</option>`).join('')}</select>`)}
       ${L('변동일')}${V(3, inp(b('statusDate'), p.statusDate, { n: 'date', label: '변동일', hint: '이명 · 별세 · 제적한 날' }))}
@@ -468,7 +468,7 @@ async function saveCard2(d, next) {
   const youth = [], deacon = [], wed = [];   // 미혼으로 보아 청년부에 넣은 사람 · 집사 임명으로 장년부로 옮긴 사람 · 혼인으로 장년부로 옮긴 사람(저장한 뒤에 알려 준다)
   real().forEach(p => {
     if (!STATUSES.includes(p.status)) p.status = '재적';
-    if (!ME.all && isNewP(p)) { p.dept = ME.dept; if (p.status === '비교인') p.status = '재적'; }   // 부서 계정이 새로 적는 사람은 그 부서 사람이다
+    if (!ME.all && isNewP(p)) { if (!ME.depts.includes(p.dept)) p.dept = [owner && owner.dept, S.fDept].concat(ME.depts).find(d => d && ME.depts.includes(d)) || ME.dept; if (p.status === '비교인') p.status = '재적'; }   // 부서만 보는 분이 새로 적는 사람은 맡은 부서 사람이다(고른 부서가 맡은 부서가 아니면 카드 주인의 부서 → 고른 부서 → 첫 부서)
     else if (p !== owner && isNewP(p) && !adopted.has(p.id) && p.status === '재적' && p.religion && p.religion !== '기독교') p.status = '비교인';   // 가족사항 종교 칸에 다른 종교를 적은 사람
     { const was = IDX.person.get(p.id);   // 저장하기 전의 모습
       if (GONE.includes(p.status)) { if (!p.statusDate && !(was && was.status === p.status)) p.statusDate = today(); }   // 이번에 제적 · 이명 … 이 된 사람만 오늘 날짜. 전부터 그 상태이고 날짜를 모르면 모르는 채로
@@ -528,7 +528,7 @@ function afterField(el, typing) {   // 고친 칸에 따라 옆에 보이는 것
     if (!p.dept && p.status !== '비교인' && ME.all && !youthAge(p)) { p.dept = guessDept(p, S.draft.fam); deptChanged(p); }   // 만 19~39세는 가족사항까지 적은 뒤(저장할 때) 정한다
   }
   if (k === 'dept') deptChanged(p);
-  if (k === 'parish' && !typing && !p.dept && DB.lists.depts.includes(p.parish) && (ME.all || p.parish === ME.dept)) {   // 교구 자리에 부서 이름(청년부, 초등부 …)을 적고 칸을 떠나면 그 소속이 된다(치는 도중에는 바꾸지 않는다 — 한글을 조합하는 중일 수 있다)
+  if (k === 'parish' && !typing && !p.dept && DB.lists.depts.includes(p.parish) && (ME.all || ME.depts.includes(p.parish))) {   // 교구 자리에 부서 이름(청년부, 초등부 …)을 적고 칸을 떠나면 그 소속이 된다(치는 도중에는 바꾸지 않는다 — 한글을 조합하는 중일 수 있다)
     p.dept = p.parish; p.parish = ''; deptChanged(p); setTimeout(() => focusSel(`[data-b="p|${p.id}|group"]`), 0);
   }
   if (k === 'status') { const sd = $(`[data-b="p|${id}|statusDate"]`); if (GONE.includes(p.status) && !p.statusDate) { p.statusDate = today(); if (sd) sd.value = p.statusDate; } if (!GONE.includes(p.status)) { p.statusDate = ''; if (sd) sd.value = ''; } }
@@ -670,7 +670,7 @@ const ACT = {
   'go-data': () => go('data'),
   'new-card': async () => {
     if (!(await guard())) return;
-    const h = H0(), p = P0(); p.hid = h.id; if (ME.all) { p.rel = '세대주'; if (S.side === 'e' && S.fDept) p.dept = S.fDept; } else p.dept = ME.dept;   // 부서 계정이 적는 카드는 그 부서 사람. 전체 계정이 교육부 쪽에서 부서를 골라 두었으면 그 부서
+    const h = H0(), p = P0(); p.hid = h.id; if (ME.all) { p.rel = '세대주'; if (S.side === 'e' && S.fDept) p.dept = S.fDept; } else p.dept = [S.fDept].concat(ME.depts).find(d => d && ME.depts.includes(d)) || ME.dept;   // 부서만 보는 분이 적는 카드는 맡은 부서 사람(둘 이상이면 고른 부서, 안 골랐으면 첫 부서). 전체 계정이 교육부 쪽에서 부서를 골라 두었으면 그 부서
     S.prev = S.editing ? S.prev : { hid: S.hid, mid: S.mid }; /* 보던 가정과 보던 사람을 함께 기억한다 — 취소하면 그 사람의 카드로(세대주 카드나 반대쪽으로 넘어가지 않게) */ S.draft = { h, fam: [p], visits: [], isNew: true }; spareRows(S.draft); S.hid = h.id; S.mid = p.id; S.editing = true; S.dirty = false;
     if (S.view !== 'card') { S.view = 'card'; render(); } else { renderCard(); markList(); }
     $('#pane-card').scrollTop = 0; focusSel(`[data-b="p|${p.id}|no"]`);

@@ -4,3 +4,4 @@ raw/
 !manifest.webmanifest
 __pycache__/
 !.eslintrc.json
+!tests/rules/*.json

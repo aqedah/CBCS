@@ -1,19 +1,33 @@
 'use strict';
 /* ---------- 저장소와 로그인 ----------
-   실제: Firebase 로그인(ID + 비밀번호) + Firestore.  누가 무엇을 보는지는 서버 규칙(firestore.rules)이 막는다 — 화면에서만 가리는 것이 아니다.
+   실제: Firebase 로그인 + Firestore.  누가 무엇을 보는지는 서버 규칙(firestore.rules)이 막는다 — 화면에서만 가리는 것이 아니다.
+         로그인: 구글 계정(관리자가 승인한 사람만) · 예전 공용 계정(ID + 비밀번호, 관리자가 "공용 계정 닫기"를 누르기 전까지만)
          member/main                 고르는 목록 · 마지막 백업 날짜
-         member/main/people/{사람}   사람 한 명(교인기록카드의 칸 + 가정 hid · 순서 ord).  부서 계정은 자기 부서(dept) 사람만 읽는다
+         member/main/staff/{이메일}  승인 명단: 이름 · 전체(all) 또는 맡은 부서들(depts) · 관리자(admin).  관리자만 읽고 고친다(본인은 자기 줄만 읽는다)
+                                      staff/_off 가 있으면 예전 공용 계정은 닫힌 것
+         member/main/ask/{이메일}    승인 요청(이름 · 시각).  구글로 처음 들어온 사람이 남기고 관리자가 승인하거나 지운다
+         member/main/people/{사람}   사람 한 명(교인기록카드의 칸 + 가정 hid · 순서 ord + 마지막으로 저장한 사람 upBy · 때 upAt).  부서만 보는 사람은 자기 부서(dept) 사람만 읽는다
          member/main/houses/{가정}   주소 · 전화(집) · 주거환경 + 가족 요약 fam[](이름 · 관계 · 휴대폰 · 소속) + 그 집에 있는 소속 depts[].
-                                      부서 계정은 자기 부서 사람이 있는 집만 읽는다(부모는 요약으로만 보인다)
-         member/main/visits/{가정}   심방카드 items[].  전체 계정만
+                                      부서만 보는 사람은 자기 부서 사람이 있는 집만 읽는다(부모는 요약으로만 보인다)
+         member/main/visits/{가정}   심방카드 items[].  전체를 보는 사람만
          member/main/photos/{사람}   사진 한 장(줄인 JPEG) + 소속.  카드를 열 때만 읽는다
    체험(?demo=1 또는 파일을 직접 연 경우): 가상 자료, 이 브라우저에만 저장 */
 const DEMO = new URLSearchParams(location.search).has('demo') || location.protocol === 'file:';
 const LOGINS = window.CBCS_LOGINS || {};
 const ROOT = 'member';   // 서버에서 교적부가 놓인 자리(member/main/…). firestore.rules의 match /member/… 와 같아야 한다
-/* 지금 들어온 계정: all = 전체(장년 포함), dept = 그 부서만 */
-let ME = { id: 'demo', all: true, dept: '', label: '체험' };
-const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) return { id, all: !!r.all, dept: r.all ? '' : r.dept || '', label: r.all ? '전체' : r.dept || id }; } return null; };
+/* 지금 들어온 사람: all = 전체(장년 포함), depts = 맡은 부서들(부서만 보는 사람), admin = 사용자를 승인하는 사람, old = 예전 공용 계정 */
+let ME = { id: 'demo', all: true, dept: '', depts: [], admin: true, label: '체험', name: '체험', email: '', old: false };
+/* 예전 공용 계정: config.js의 CBCS_LOGINS 주소로 가린다 */
+const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) { const all = !!r.all, d = all ? '' : r.dept || ''; return { id, all, dept: d, depts: d ? [d] : [], admin: all, label: all ? '전체' : d || id, name: '공용 계정 ' + id, email: e, old: true }; } } return null; };
+/* 구글 계정: 승인 명단의 한 줄 → 볼 수 있는 범위.  전체도 부서도 없으면 null(승인은 되었지만 범위가 비었다) */
+const staffRole = (email, d) => {
+  const all = !!d && d.all === true, depts = all || !d || !Array.isArray(d.depts) ? [] : [...new Set(d.depts.filter(x => typeof x === 'string' && x))];
+  if (!all && !depts.length) return null;
+  return { id: email, all, dept: depts[0] || '', depts, admin: all && d.admin === true, label: all ? '전체' : depts.join(' · '), name: String(d.name || '').trim().slice(0, 40) || String(email).split('@')[0], email, old: false };
+};
+const isStaffId = id => String(id).includes('@');   // staff/_off 같은 표시는 사람이 아니다
+/* 승인 명단을 다루는 관리자 화면이 보는 것(관리자만 채워진다) */
+const ADM = { on: false, staff: new Map(), ask: new Map(), off: null };
 
 const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
@@ -24,6 +38,12 @@ const houseDoc = hid => {
 };
 const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '', cal: DB.cal || '' });   // cal: 월간 계획을 읽어 오는 주소(js/cal.js)
 const photoIds = () => new Map(DB.people.filter(p => p.photo).map(p => [p.id, p.dept || '']));
+
+/* 체험판의 승인 명단: 가상 사람 · 가상 주소(example.com)뿐이다 */
+const demoStaff = () => ({
+  staff: { 'demo@example.com': { name: '체험하는 나', all: true, admin: true }, 'pastor.b@example.com': { name: '가상 부목사', all: true, admin: true },
+    'pastor.c@example.com': { name: '가상 전도사', all: true }, 'edu.d@example.com': { name: '가상 교육전도사', all: false, depts: ['초등부', '중고등부'] } },
+  ask: { 'new.e@example.com': { name: '새로 온 가상 전도사', at: new Date(Date.now() - 36e5).toISOString() } }, off: null });
 
 const LocalStore = {
   kind: 'demo', KEY: 'cbcs-gyojeok-demo-v3', PKEY: 'cbcs-gyojeok-demo-photos', pq: new Map(), mem: null,
@@ -40,10 +60,25 @@ const LocalStore = {
   photoGet(id) { return Promise.resolve(this.photos()[id] || null); },
   photoAll() { return Promise.resolve(Object.assign({}, this.photos())); },
   why() { return '저장하지 못했습니다.'; },
+  /* 승인 명단(체험판): 이 브라우저에만 남는다 */
+  SKEY: 'cbcs-gyojeok-demo-staff', am: null, acb: null,
+  adm() { if (!this.am) { let d = null; try { d = JSON.parse(localStorage.getItem(this.SKEY) || 'null'); } catch (e) { d = null; } this.am = d && d.staff && d.ask ? d : demoStaff(); } return this.am; },
+  admSave() {
+    try { localStorage.setItem(this.SKEY, JSON.stringify(this.am)); } catch (e) { /* 체험판은 저장이 안 되어도 계속 쓴다 */ }
+    ADM.on = true; ADM.staff = new Map(Object.entries(clone(this.am.staff))); ADM.ask = new Map(Object.entries(clone(this.am.ask))); ADM.off = this.am.off || null; if (this.acb) this.acb();
+  },
+  admReset() { this.am = demoStaff(); this.admSave(); },
+  watchAdmin(cb) { this.acb = cb; this.adm(); this.admSave(); },
+  stopAdmin() { this.acb = null; },
+  approve(email, d) { const a = this.adm(); a.staff[email] = d; delete a.ask[email]; this.admSave(); return Promise.resolve(); },
+  staffPut(email, d) { this.adm().staff[email] = d; this.admSave(); return Promise.resolve(); },
+  staffDel(email) { delete this.adm().staff[email]; this.admSave(); return Promise.resolve(); },
+  askDel(email) { delete this.adm().ask[email]; this.admSave(); return Promise.resolve(); },
+  closeOld(by) { this.adm().off = { by, at: nowISO() }; this.admSave(); return Promise.resolve(); },
 };
 
 const FireStore = {
-  kind: 'fire', f: null, auth: null, db: null, unsub: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(),
+  kind: 'fire', f: null, auth: null, db: null, unsub: [], unsubMe: [], unsubA: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(), qP: [], qH: [],
   syncP: new Map(), syncH: new Map(), syncV: new Map(), meta: '', pq: new Map(), photoDept: new Map(),
   async load() {
     if (this.f) return;
@@ -53,39 +88,84 @@ const FireStore = {
     this.f = Object.assign({}, b, c); this.auth = b.getAuth(app); this.db = c.getFirestore(app);
     if (this.auth.authStateReady) await this.auth.authStateReady(); else await new Promise(ok => { const off = b.onAuthStateChanged(this.auth, () => { off(); ok(); }); });
   },
-  role() { const u = this.auth && this.auth.currentUser; return u ? roleOf(u.email) : null; },
+  user() { return (this.auth && this.auth.currentUser) || null; },
+  /* 구글로 들어왔는가(아니면 예전 공용 계정) */
+  isGoogle() { const u = this.user(); return !!u && (u.providerData || []).some(x => x && x.providerId === 'google.com'); },
+  /* 지금 들어온 사람의 범위. 구글: 서버의 승인 명단에서 자기 줄을 읽는다 — 없으면 null(승인 전), 있지만 범위가 비었으면 { none: true } */
+  async role() {
+    const u = this.user(); if (!u) return null;
+    if (!this.isGoogle()) return roleOf(u.email);
+    const s = await this.f.getDoc(this.ref('staff', u.email));
+    return s.exists() ? staffRole(u.email, s.data()) || { none: true } : null;
+  },
+  /* 구글 로그인: 작은 창(팝업)에서 계정을 고른다. 고를 계정을 늘 묻는다(한 컴퓨터를 여럿이 쓸 때 다른 사람 계정으로 들어가지 않게) */
+  async google(keep) {
+    const f = this.f; await f.setPersistence(this.auth, keep ? f.browserLocalPersistence : f.browserSessionPersistence);
+    const pv = new f.GoogleAuthProvider(); pv.setCustomParameters({ prompt: 'select_account' });
+    await f.signInWithPopup(this.auth, pv);
+  },
+  /* 승인 요청을 남긴다(이미 있으면 그대로) */
+  async askFor() {
+    const u = this.user(), f = this.f, r = this.ref('ask', u.email);
+    try { if ((await f.getDoc(r)).exists()) return; } catch (e) { /* 아래에서 다시 해 본다 */ }
+    await f.setDoc(r, { name: String(u.displayName || '').trim().slice(0, 60), at: nowISO() });
+  },
+  /* 내 승인 줄을 지켜본다: 승인되면 · 범위가 바뀌면 · 지워지면 알린다 */
+  watchMe(cb) { const u = this.user(); if (!u) return; this.unsubMe.push(this.f.onSnapshot(this.ref('staff', u.email), s => cb(s.exists() ? s.data() : null), () => cb(undefined))); },
+  stopMe() { this.unsubMe.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsubMe = []; },
+  /* 관리자: 승인 명단과 요청을 듣는다 */
+  watchAdmin(cb) {
+    const f = this.f, seen = { s: false, a: false }, raw = new Map(); this.stopAdmin(); ADM.on = true;
+    const on = (k, col, map) => this.unsubA.push(f.onSnapshot(this.col(col), snap => {
+      snap.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, ch.doc.data()); });
+      if (k === 's') { ADM.off = raw.get('_off') || null; ADM.staff = new Map([...raw].filter(([id]) => isStaffId(id))); }
+      seen[k] = true; if (seen.s && seen.a) cb();
+    }, () => { ADM.on = false; cb(); }));
+    on('s', 'staff', raw); on('a', 'ask', ADM.ask);
+  },
+  stopAdmin() { this.unsubA.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsubA = []; ADM.on = false; ADM.staff = new Map(); ADM.ask = new Map(); ADM.off = null; },
+  async approve(email, d) { const b = this.f.writeBatch(this.db); b.set(this.ref('staff', email), d); b.delete(this.ref('ask', email)); await b.commit(); },
+  staffPut(email, d) { return this.f.setDoc(this.ref('staff', email), d); },
+  staffDel(email) { return this.f.deleteDoc(this.ref('staff', email)); },
+  askDel(email) { return this.f.deleteDoc(this.ref('ask', email)); },
+  closeOld(by) { return this.f.setDoc(this.ref('staff', '_off'), { by, at: nowISO() }); },
   async login(id, pw, keep) {
     const key = String(id || '').trim().toLowerCase(), r = LOGINS[key] || Object.values(LOGINS).find(x => String(x.email).toLowerCase() === key);
     if (!r) { const e = new Error('unknown id'); e.code = 'app/unknown-id'; throw e; }
     const f = this.f; await f.setPersistence(this.auth, keep ? f.browserLocalPersistence : f.browserSessionPersistence);
     await f.signInWithEmailAndPassword(this.auth, r.email, pw);
   },
-  async logout() { this.stop(); try { await this.f.signOut(this.auth); } catch (e) { /* 이미 나간 상태 */ } },
+  async logout() { this.stop(); this.stopMe(); this.stopAdmin(); try { await this.f.signOut(this.auth); } catch (e) { /* 이미 나간 상태 */ } },
   stop() {
     clearTimeout(this.timer); this.unsub.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsub = []; this.rawM = null;
-    [this.rawP, this.rawH, this.rawV, this.syncP, this.syncH, this.syncV, this.pq, this.photoDept].forEach(m => m.clear()); this.meta = '';
+    [this.rawP, this.rawH, this.rawV, this.syncP, this.syncH, this.syncV, this.pq, this.photoDept].forEach(m => m.clear()); this.qP = []; this.qH = []; this.meta = '';
   },
   col(name) { return this.f.collection(this.db, ROOT, 'main', name); },
   ref(name, id) { return this.f.doc(this.db, ROOT, 'main', name, id); },
   /* 서버 자료를 듣기 시작한다. 처음 한 번 다 받으면 끝나고, 그 뒤로는 누가 고칠 때마다 화면이 따라 바뀐다.
-     부서 계정은 자기 부서 사람 · 자기 부서 사람이 있는 집만 달라고 한다(그 밖의 것은 서버가 내주지 않는다) */
+     부서만 보는 사람은 맡은 부서마다 그 부서 사람 · 그 부서 사람이 있는 집만 달라고 한다(그 밖의 것은 서버가 내주지 않는다).
+     두 부서에 걸친 집은 두 물음에서 다 올 수 있어, 부서마다 따로 받아 두고 합친다(한쪽에서 빠져도 다른 쪽에 있으면 남는다) */
   start() {
     const f = this.f; this.stop(); DB = blankDB(); reindex();
-    const qP = ME.all ? this.col('people') : f.query(this.col('people'), f.where('dept', '==', ME.dept));
-    const qH = ME.all ? this.col('houses') : f.query(this.col('houses'), f.where('depts', 'array-contains', ME.dept));
+    const ds = ME.all ? [''] : ME.depts; this.qP = ds.map(() => new Map()); this.qH = ds.map(() => new Map());
     return new Promise((res, rej) => {
-      const need = new Set(['meta', 'people', 'houses'].concat(ME.all ? ['visits'] : [])); let done = false;
+      const need = new Set(['meta'].concat(ds.map((d, i) => 'p' + i), ds.map((d, i) => 'h' + i), ME.all ? ['visits'] : [])); let done = false;
       const got = k => { if (done) return this.soon(); need.delete(k); if (!need.size) { done = true; this.rebuild(); res(); } };
       const fail = e => { if (!done) { done = true; rej(e); } else this.lost(e); };
       const listen = (k, q, raw) => this.unsub.push(f.onSnapshot(q, snap => { snap.docChanges().forEach(ch => { if (ch.type === 'removed') raw.delete(ch.doc.id); else raw.set(ch.doc.id, ch.doc.data()); }); got(k); }, fail));
       this.unsub.push(f.onSnapshot(f.doc(this.db, ROOT, 'main'), s => { this.rawM = s.exists() ? s.data() : null; got('meta'); }, fail));
-      listen('people', qP, this.rawP); listen('houses', qH, this.rawH); if (ME.all) listen('visits', this.col('visits'), this.rawV);
+      ds.forEach((d, i) => {
+        listen('p' + i, d ? f.query(this.col('people'), f.where('dept', '==', d)) : this.col('people'), this.qP[i]);
+        listen('h' + i, d ? f.query(this.col('houses'), f.where('depts', 'array-contains', d)) : this.col('houses'), this.qH[i]);
+      });
+      if (ME.all) listen('visits', this.col('visits'), this.rawV);
     });
   },
   /* 여러 묶음(사람 · 가정 · 심방)의 알림이 잇달아 와도 화면은 한 번만 다시 짠다 */
   soon() { clearTimeout(this.timer); this.timer = setTimeout(() => { this.rebuild(); refreshView(); }, 0); },
   rebuild() {
-    const m = this.rawM;
+    const m = this.rawM, merge = (to, from) => { to.clear(); from.forEach(q => q.forEach((d, id) => to.set(id, d))); };
+    merge(this.rawP, this.qP); merge(this.rawH, this.qH);
     if (m) { DB.church = m.church || DB.church; DB.lists = Object.assign(clone(LISTS0), m.lists || {}); for (const k in DB.lists) if (!LISTS0[k]) delete DB.lists[k]; DB.backupAt = m.backupAt || ''; DB.cal = typeof m.cal === 'string' ? m.cal : ''; }
     const people = [], houses = [], visits = [], shadows = [], hs = new Set(), old = new Set();
     this.rawP.forEach((d, id) => people.push(Object.assign(P0(), d, { id })));
@@ -137,18 +217,23 @@ const FireStore = {
     /* 한 번에 보낼 수 있는 양에 맞춰 나눈다(문서 200개 · 약 2.5MB) */
     const jobs = []; let b = null, n = 0, bytes = 0;
     const flush = () => { if (b) jobs.push(b.commit()); b = null; n = 0; bytes = 0; };
+    const stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() };   // 누가 · 언제 마지막으로 저장했는지(사람 · 가정 · 심방카드). 견줄 때는 빼고 본다
     for (const [col, id, d, size, merge] of ops) {
       if (b && (n >= 200 || bytes + size > 2500000)) flush();
       if (!b) b = f.writeBatch(this.db);
       const ref = col === '@meta' ? f.doc(this.db, ROOT, 'main') : this.ref(col, id);
-      if (!d) b.delete(ref); else if (merge) b.set(ref, d, { merge: true }); else b.set(ref, d);
+      if (!d) b.delete(ref); else if (merge) b.set(ref, d, { merge: true }); else b.set(ref, col === 'people' || col === 'houses' || col === 'visits' ? Object.assign({}, d, stamp) : d);
       n++; bytes += size;
     }
     flush(); return Promise.all(jobs);
   },
   photoQueue(id, data) { this.pq.set(id, data); },
   async photoGet(id) { const s = await this.f.getDoc(this.ref('photos', id)); return s.exists() ? s.data().data || null : null; },
-  async photoAll() { const f = this.f, out = {}, s = await f.getDocs(ME.all ? this.col('photos') : f.query(this.col('photos'), f.where('dept', '==', ME.dept))); s.forEach(x => { out[x.id] = x.data().data; }); return out; },
+  async photoAll() {
+    const f = this.f, out = {};
+    for (const d of ME.all ? [''] : ME.depts) { const s = await f.getDocs(d ? f.query(this.col('photos'), f.where('dept', '==', d)) : this.col('photos')); s.forEach(x => { out[x.id] = x.data().data; }); }
+    return out;
+  },
   why(e) {
     const c = (e && e.code) || '';
     if (c === 'permission-denied') return '서버가 저장을 받아 주지 않았습니다(권한 없음). 고친 내용은 반영되지 않았습니다.';
@@ -170,27 +255,89 @@ const LOGIN_ERR = {
   'auth/invalid-credential': 'ID나 비밀번호가 맞지 않습니다.', 'auth/wrong-password': 'ID나 비밀번호가 맞지 않습니다.', 'auth/invalid-login-credentials': 'ID나 비밀번호가 맞지 않습니다.',
   'auth/user-not-found': '이 ID의 계정이 아직 없습니다. 관리자가 Firebase에 계정을 만들어야 합니다.', 'auth/missing-password': '비밀번호를 적어 주세요.', 'app/unknown-id': '없는 ID입니다.',
   'auth/too-many-requests': '여러 번 틀려 잠시 막혔습니다. 조금 뒤에 다시 해 주세요.', 'auth/network-request-failed': '인터넷 연결을 확인해 주세요.', 'auth/user-disabled': '이 계정은 사용이 중지되어 있습니다.',
+  'auth/popup-blocked': '로그인 창(팝업)이 막혔습니다. 이 사이트의 팝업을 허용하고 다시 눌러 주세요.',
+  'auth/operation-not-allowed': 'Firebase에서 구글 로그인이 아직 켜지지 않았습니다. 관리자가 Authentication → 로그인 방법에서 Google을 켜야 합니다.',
+  'auth/admin-restricted-operation': '처음 들어오는 구글 계정을 Firebase가 받지 않습니다. 관리자가 Authentication → 설정 → 사용자 작업에서 "만들기(가입)"를 켜야 합니다.',
+  'auth/unauthorized-domain': '이 주소가 Firebase의 승인된 도메인에 없습니다. 관리자가 Authentication → 설정 → 승인된 도메인에 넣어야 합니다.',
+  'auth/web-storage-unsupported': '이 브라우저 설정으로는 로그인할 수 없습니다. 크롬이나 사파리로 열어 주세요.',
+  'auth/internal-error': '로그인 창과 연결하지 못했습니다. 크롬이나 사파리로 열어 다시 해 주세요.',
 };
+const QUIET = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']);   // 로그인 창을 스스로 닫은 것: 알릴 것이 없다
+/* 카카오톡 · 밴드 같은 앱 안의 브라우저: 구글이 로그인을 막는다(앱 밖의 크롬 · 사파리로 열어야 한다) */
+const INAPP = (ua => (/KAKAOTALK/i.test(ua) ? 'kakao' : /NAVER\(inapp|BAND\/|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(ua) ? 'app' : ''))(navigator.userAgent || '');
+function inappBox() {
+  const url = location.href.split('#')[0], and = /Android/i.test(navigator.userAgent || '');
+  const open = INAPP === 'kakao' ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url) : and ? 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end' : '';
+  return `<p><b>카카오톡 · 밴드 같은 앱 안에서 열렸습니다.</b> 여기서는 구글 로그인이 되지 않으니 크롬이나 사파리로 열어 주세요.${open ? '' : ' 화면 위나 아래의 ⋯ 단추에서 "다른 브라우저로 열기"를 누릅니다.'}</p>
+    ${open ? `<a class="btn wide" href="${esc(open)}">크롬 · 사파리로 열기</a>` : ''}<button type="button" class="btn ghost wide" id="login-copy">주소 복사</button>`;
+}
 function showLogin(msg, busy) {
   $('#app').hidden = true; $('#login').hidden = false; $('#login-msg').textContent = msg || ''; $('#login-msg').className = msg && !busy ? 'err' : '';
-  ['#login-go', '#login-id', '#login-pw'].forEach(s => { $(s).disabled = !!busy; }); if (!busy) $($('#login-id').value ? '#login-pw' : '#login-id').focus();
+  $('#login-start').hidden = false; $('#login-old').hidden = false; $('#login-wait').hidden = true; $('#login-wait').innerHTML = '';
+  ['#login-google', '#login-go', '#login-id', '#login-pw'].forEach(s => { $(s).disabled = !!busy; });
+  if (!busy) { if ($('#login-old').open) $($('#login-id').value ? '#login-pw' : '#login-id').focus(); else $('#login-google').focus(); }
+}
+/* 구글로 들어왔지만 아직 승인되지 않은 분: 이메일을 보여 주고 승인을 기다린다(승인되면 저절로 넘어간다) */
+function showWait(u, msg, bad) {
+  $('#app').hidden = true; $('#login').hidden = false; $('#login-start').hidden = true; $('#login-old').hidden = true;
+  const w = $('#login-wait'); w.hidden = false;
+  w.innerHTML = `<p class="wait-who"><b>${esc((u && u.displayName) || '구글 계정')}</b><span>${esc((u && u.email) || '')}</span></p>
+    <p class="wait-note">관리자의 승인을 기다리고 있습니다. 승인되면 이 화면이 저절로 넘어갑니다.</p><button type="button" class="btn wide" id="login-other">다른 계정으로 로그인</button>`;
+  $('#login-other').onclick = async () => { FireStore.stopMe(); await FireStore.logout(); showLogin(''); };
+  $('#login-msg').textContent = msg || ''; $('#login-msg').className = bad ? 'err' : '';
+}
+async function waitApproval(note) {
+  const u = FireStore.user(); FireStore.stopMe();
+  showWait(u, note || '승인 요청을 남기는 중…', !!note);
+  if (!note) { try { await FireStore.askFor(); showWait(u, '승인 요청을 남겼습니다.'); } catch (e) { showWait(u, '승인 요청을 남기지 못했습니다. 새로고침해 다시 해 주세요. ' + ((e && e.code) || ''), true); } }
+  FireStore.watchMe(d => { if (d && staffRole(u.email, d)) { FireStore.stopMe(); enter(); } });
 }
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
-  $('#who').textContent = DEMO ? '' : ME.label; $('#who').hidden = DEMO; $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all;   // 자료(백업 · 가져오기 · 모두 지우기)는 전체 계정만
+  $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
+  $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all;   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
-  $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.dept }));   // 부서 계정은 자기 쪽으로 고정(단추 없음)
-  PHOTO.clear(); topInfo(); render();
+  $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
+  PHOTO.clear(); topInfo(); render(); adminWatch();
+}
+/* 관리자: 승인 명단 · 요청을 듣는다. 기다리는 분이 있으면 설정 탭에 점을 찍는다 */
+function adminWatch() {
+  if (!ME.admin) { if (Store.stopAdmin) Store.stopAdmin(); return markSetTab(); }
+  Store.watchAdmin(() => { markSetTab(); if (S.view === 'set' && $('#p-staff') && !(document.activeElement && document.activeElement.matches('#p-staff input'))) drawStaff(); });   // 고르거나 적는 중이면 그대로 둔다(단추를 누른 뒤에는 다시 그린다)
+}
+function markSetTab() { const t = $('.tab[data-view="set"]'); if (t) t.classList.toggle('dot', !!ME.admin && ADM.on && ADM.ask.size > 0); }
+/* 구글로 들어온 분: 내 승인 줄을 지켜본다. 지워지면 로그아웃, 범위가 바뀌면 다시 불러온다 */
+function watchRole() {
+  const key = r => JSON.stringify([r.all, [...r.depts].sort(), r.admin]);
+  FireStore.watchMe(d => {
+    if (d === undefined) return;   // 못 읽음(인터넷 등): 그대로 둔다
+    const r = d ? staffRole(ME.email, d) : null;
+    if (!r) { FireStore.stopMe(); return logout('승인이 지워져 로그아웃했습니다. 다시 쓰려면 관리자의 승인을 받아야 합니다.'); }
+    if (key(r) === key(ME)) { if (r.name !== ME.name) ME.name = r.name; return; }
+    if (S.editing && S.dirty) return toast('볼 수 있는 범위가 바뀌었습니다. 저장한 뒤 새로고침해 주세요.', 'bad', 8000);
+    toast('볼 수 있는 범위가 바뀌어 다시 불러옵니다.'); FireStore.stopMe(); enter();
+  });
 }
 async function enter() {
-  ME = FireStore.role(); showLogin('자료를 불러오는 중…', true);
-  try { await FireStore.start(); if (FireStore.old) await commit(); showApp(); idleWatch(); }   // 첫 판의 짜임으로 저장된 것이 있으면 새 짜임으로 다시 저장해 둔다
+  showLogin('확인하는 중…', true);
+  let r = null;
+  try { r = await FireStore.role(); }
   catch (e) {
     const c = (e && e.code) || ''; await FireStore.logout();
-    showLogin(c === 'permission-denied' ? '로그인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 Firebase에 새 규칙(firestore.rules)을 올려야 합니다.' : '자료를 불러오지 못했습니다. 인터넷을 확인해 주세요. ' + c);
+    return showLogin(c === 'permission-denied' ? '서버 규칙이 아직 예전 것입니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올려야 합니다.' : '승인 명단을 읽지 못했습니다. 인터넷을 확인해 주세요. ' + c);
+  }
+  if (!r) { if (FireStore.isGoogle()) return waitApproval(); await FireStore.logout(); return showLogin('교적부 계정이 아닙니다.'); }
+  if (r.none) return waitApproval('승인은 되었지만 볼 수 있는 범위(전체 · 부서)가 비어 있습니다. 관리자에게 알려 주세요.');
+  ME = r; showLogin('자료를 불러오는 중…', true);
+  try { await FireStore.start(); if (FireStore.old) await commit(); showApp(); idleWatch(); if (!ME.old) watchRole(); }   // 첫 판의 짜임으로 저장된 것이 있으면 새 짜임으로 다시 저장해 둔다
+  catch (e) {
+    const c = (e && e.code) || '', old = ME.old; await FireStore.logout();
+    showLogin(c !== 'permission-denied' ? '자료를 불러오지 못했습니다. 인터넷을 확인해 주세요. ' + c
+      : old ? '이 계정으로는 자료를 읽을 권한이 없습니다. 공용 계정이 닫혔으면 구글 계정으로 로그인해 주세요. (처음 설치하는 중이면 관리자가 새 규칙(firestore.rules)을 올려야 합니다.)'
+        : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { clearTimeout(idleT); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 한 시간 동안 아무것도 누르지 않으면 로그아웃한다(적던 것이 있으면 기다린다) */
 let idleT = 0;
 function idleWatch() {
@@ -211,7 +358,14 @@ async function boot() {
   $('#logout').onclick = async () => { if (await guard()) logout(''); };
   $('#demo-reset').onclick = async () => {
     if (!(await confirmBox('체험 자료를 처음으로 되돌릴까요?', '<p>체험판에서 고친 것을 모두 버리고 처음의 가상 자료로 돌아갑니다.</p>', '처음으로'))) return;
-    S.editing = false; S.draft = null; S.dirty = false; DB = makeDemo(); reindex(); await commit(); showApp(); toast('체험 자료를 처음으로 되돌렸습니다.');
+    S.editing = false; S.draft = null; S.dirty = false; DB = makeDemo(); reindex(); await commit(); LocalStore.admReset(); showApp(); toast('체험 자료를 처음으로 되돌렸습니다.');
+  };
+  if (INAPP) { const box = $('#login-inapp'); box.innerHTML = inappBox(); box.hidden = false; $('#login-copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); toast('주소를 복사했습니다. 크롬이나 사파리 주소 칸에 붙여 넣어 주세요.'); } catch (e) { toast('복사하지 못했습니다. 주소 칸을 길게 눌러 복사해 주세요.', 'bad'); } }; }
+  $('#login-google').onclick = async () => {
+    if (INAPP) return showLogin('앱 안의 브라우저에서는 구글 로그인이 되지 않습니다. 위의 안내대로 크롬이나 사파리로 열어 주세요.');
+    showLogin('구글 로그인 창에서 계정을 골라 주세요…', true);
+    try { await FireStore.google($('#login-keep').checked); enter(); }
+    catch (er) { const c = (er && er.code) || ''; showLogin(QUIET.has(c) ? '' : LOGIN_ERR[c] || `구글로 로그인하지 못했습니다(${c || '알 수 없음'}). 홈 화면에 둔 앱이면 크롬이나 사파리에서 열어 다시 해 주세요.`); }
   };
   $('#login-form').addEventListener('submit', async e => {
     e.preventDefault(); const id = $('#login-id').value.trim(), pw = $('#login-pw').value;
@@ -220,9 +374,9 @@ async function boot() {
     try { await FireStore.login(id, pw, $('#login-keep').checked); $('#login-pw').value = ''; enter(); }
     catch (er) { showLogin(LOGIN_ERR[er && er.code] || '로그인하지 못했습니다. ' + ((er && er.code) || '')); $('#login-pw').select(); }
   });
-  if (DEMO) { DB = LocalStore.load(); if (!DB) { DB = makeDemo(); reindex(); LocalStore.push(); } reindex(); showApp(); return; }
-  if (!Object.keys(LOGINS).length || !window.CBCS_FIREBASE) return showLogin('설정 파일(config.js)에 계정 정보가 없습니다.', true);
+  if (DEMO) { Object.assign(ME, { email: 'demo@example.com', name: '체험하는 나' }); DB = LocalStore.load(); if (!DB) { DB = makeDemo(); reindex(); LocalStore.push(); } reindex(); showApp(); return; }
+  if (!window.CBCS_FIREBASE) return showLogin('설정 파일(config.js)에 Firebase 정보가 없습니다.', true);
   showLogin('준비하는 중…', true);
   try { await FireStore.load(); } catch (e) { showLogin('인터넷에 연결되지 않아 시작하지 못했습니다. 연결한 뒤 새로고침해 주세요.', true); return; }
-  if (FireStore.role()) enter(); else { if (FireStore.auth.currentUser) await FireStore.logout(); showLogin(''); }
+  if (FireStore.user()) enter(); else showLogin('');
 }
