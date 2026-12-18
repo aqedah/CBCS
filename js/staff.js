@@ -62,8 +62,8 @@ function drawStaff() { const el = $('#p-staff'); if (el) el.innerHTML = staffHTM
 /* 범위를 읽고 맞는지 본다(전체도 부서도 없으면 승인하지 않는다) */
 const pickScope = sc => { if (!sc) return null; const r = readScope(sc); if (!r.all && !r.depts.length) { toast('전체나 부서를 하나 이상 골라 주세요.', 'bad'); return null; } return r; };
 const staffDoc = (name, r) => ({ name: String(name || '').trim().slice(0, 40), all: r.all, depts: r.depts, admin: r.admin, by: ME.name || '', at: nowISO() });
-/* 승인 명단을 바꾸는 일은 본인을 한 번 더 확인하고 기록에 남긴다(act: 무엇을 — 바뀐 분의 이름까지) */
-async function staffWrite(job, done, act) { if (!(await recheck('사용자 승인을 바꾸기'))) return false; try { await job(); if (act) logAct(act, 0); if (done) toast(done); return true; } catch (e) { toast(Store.why(e), 'bad'); return false; } }
+/* 승인 명단을 바꾸는 일은 기록에 남긴다(act: 무엇을 — 바뀐 분의 이름까지) */
+async function staffWrite(job, done, act) { try { await job(); if (act) logAct(act, 0); if (done) toast(done); return true; } catch (e) { toast(Store.why(e), 'bad'); return false; } }
 
 Object.assign(ACT, {
   'u-ok': async el => {

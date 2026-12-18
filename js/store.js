@@ -362,8 +362,8 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { if (LOCK.on) unlockDone(true, true); LOCK.okAt = 0; ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
-/* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 15분 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로) · 열두 시간 뒤 로그아웃 — js/lock.js */
+async function logout(msg) { if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+/* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 한 시간 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로 · 한 번 눌러 푼다) — js/lock.js */
 
 /* ---------- 시작 ---------- */
 async function boot() {
@@ -386,19 +386,19 @@ async function boot() {
   $('#login-google').onclick = async () => {
     if (INAPP) return showLogin('앱 안의 브라우저에서는 구글 로그인이 되지 않습니다. 위의 안내대로 크롬이나 사파리로 열어 주세요.');
     showLogin('구글 로그인 창에서 계정을 골라 주세요…', true);
-    try { await FireStore.google($('#login-keep').checked); LOCK.okAt = Date.now(); LOCK.fresh = true; lockSeen(); enter(); }
+    try { await FireStore.google($('#login-keep').checked); LOCK.fresh = true; lockSeen(); enter(); }
     catch (er) { const c = (er && er.code) || ''; showLogin(QUIET.has(c) ? '' : LOGIN_ERR[c] || `구글로 로그인하지 못했습니다(${c || '알 수 없음'}). 홈 화면에 둔 앱이면 크롬이나 사파리에서 열어 다시 해 주세요.`); }
   };
   $('#login-form').addEventListener('submit', async e => {
     e.preventDefault(); const id = $('#login-id').value.trim(), pw = $('#login-pw').value;
     if (!id) return showLogin('ID를 적어 주세요.'); if (!pw) return showLogin('비밀번호를 적어 주세요.');
     showLogin('확인하는 중…', true);
-    try { await FireStore.login(id, pw, $('#login-keep').checked); $('#login-pw').value = ''; LOCK.okAt = Date.now(); LOCK.fresh = true; lockSeen(); enter(); }
+    try { await FireStore.login(id, pw, $('#login-keep').checked); $('#login-pw').value = ''; LOCK.fresh = true; lockSeen(); enter(); }
     catch (er) { showLogin(LOGIN_ERR[er && er.code] || '로그인하지 못했습니다. ' + ((er && er.code) || '')); $('#login-pw').select(); }
   });
   if (DEMO) { Object.assign(ME, { email: 'demo@example.com', name: '체험하는 나' }); DB = LocalStore.load(); if (!DB) { DB = makeDemo(); reindex(); LocalStore.push(); } reindex(); showApp(); return; }
   if (!window.CBCS_FIREBASE) return showLogin('설정 파일(config.js)에 Firebase 정보가 없습니다.', true);
   showLogin('준비하는 중…', true);
   try { await FireStore.load(); } catch (e) { showLogin('인터넷에 연결되지 않아 시작하지 못했습니다. 연결한 뒤 새로고침해 주세요.', true); return; }
-  if (FireStore.user()) { if (!lockAtBoot()) enter(); } else showLogin('');   // 로그인이 남아 있어도 오래 쓰지 않았으면 자료를 받기 전에 잠근다
+  if (FireStore.user()) { if (!lockAtBoot()) enter(); } else showLogin('');   // 잠긴 채 새로 고친 창만 잠긴 화면으로(창을 새로 열면 그대로 들어간다)
 }
