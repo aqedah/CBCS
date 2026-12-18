@@ -4,7 +4,7 @@ const hOf = p => IDX.house.get(p.hid) || {};
 const COLS = {
   no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['만 나이', p => (isRip(p) ? ageAtText(p.birth, p.statusDate) : ageOf(p.birth))],
   bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], society: ['전도회'],
-  training: ['교육내용'], job: ['직장'], hobby: ['취미'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''],
+  training: ['교육내용'], job: ['직장'], school: ['학교'], hobby: ['취미'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''],
   religion: ['종교'], pray: ['기도제목'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
   /* 같은 이름 가운데 같은 사람으로 보이는 카드: 휴대폰이 같거나 같은 가정에 있다(한 집에 같은 이름이 둘일 수 없다) — 생년월일이 다르게 적혀 두 장이 된 것을 찾기 쉽게 */
   kin: ['다른 가정의 친척', p => kinOf(p.id).filter(x => x.far && x.p.status === '재적').map(x => `${x.term.replace(/\(.*\)/, '')} ${x.p.name}`).join(' · ')], gens: ['함께하는 세대', p => (n => (n >= 2 ? n + '대' : ''))(kinGens(p.id))],

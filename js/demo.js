@@ -33,7 +33,7 @@ function makeDemo() {
     const group = age <= 6 ? pick(KID) : age <= 12 ? `${age - 6}학년` : age <= 18 ? TEEN[age - 13] : pick(CELLS);
     const faith = age < 14 ? (chance(.6) ? '유아세례' : '') : age < 17 ? pick(['유아세례', '유아세례', '입교', '']) : pick(['세례', '입교', '세례', '']);
     return add(h, Object.assign({ rel: sex === '남' ? '아들' : '딸', name: sur + given(), sex, birth: date(by), phone: age >= 12 ? phone() : '', dept, group, faith: faith ? `${faith}(${Math.min(Y, faith === '유아세례' ? by + 1 : by + 15)})` : '',
-      job: age >= 7 && age <= 18 ? pick(['새봄', '한빛', '푸른']) + (age <= 12 ? '초등학교' : age <= 15 ? '중학교' : '고등학교') : age > 18 ? pick(['대학생', '회사원', '취업 준비']) : '' }, o));
+      ...(w => (age >= 7 && age <= 18 ? { job: '', school: w } : { job: w }))(age >= 7 && age <= 18 ? pick(['새봄', '한빛', '푸른']) + (age <= 12 ? '초등학교' : age <= 15 ? '중학교' : '고등학교') : age > 18 ? pick(['대학생', '회사원', '취업 준비']) : '') }, o));   // 학생의 학교는 학교 칸에(고른 차례는 예전 그대로)
   };
   for (let i = 0; i < 34; i++) {            // 부부와 자녀
     const h = house(), sur = pick(SUR), age = int(31, 58), dad = grown(h, sur, '남', age, '세대주'), mom = grown(h, pick(SUR), '여', age - int(0, 5), '배우자');

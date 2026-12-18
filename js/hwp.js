@@ -235,7 +235,7 @@ function buildHwp(docs, pick) {
       G2.forEach((f, i) => b.people.push(Object.assign(P0(), kinP(f), { hid: h2.id, ord: i, rel: i ? '배우자' : '세대주', sex: f === GR[oth].F ? '남' : '여', note: [kinP(f).note, `학생 ${g.map(x => x.name).join(' · ')}의 ${f.rel}(학생 표) — 함께 적힌 ${was}와 친가 · 외가가 달라 한 집으로 넣지 않았습니다`].filter(Boolean).join(' / ') }))); nSplit++; }
     /* 학생 */
     g.forEach(s => {
-      const p = add({ name: s.name, sex: s.sex, birth: s.birth, phone: s.phone, hobby: s.hobby, job: s.school, faith: normFaith(s.faith), note: s.memo, rel: grand ? gk(s.sex) : s.sex === '여' ? '딸' : s.sex === '남' ? '아들' : '자녀', status: '재적', dept: s.dept });
+      const p = add({ name: s.name, sex: s.sex, birth: s.birth, phone: s.phone, hobby: s.hobby, school: s.school, faith: normFaith(s.faith), note: s.memo, rel: grand ? gk(s.sex) : s.sex === '여' ? '딸' : s.sex === '남' ? '아들' : '자녀', status: '재적', dept: s.dept });
       if (!p.dept) p.dept = guessDept(p, mem, false) || '';
       if (s.img) photos.set(p.id, s.img);
     });

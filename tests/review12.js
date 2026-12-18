@@ -100,7 +100,7 @@ async () => {
   { const pre = '둘서', S = o => st('youth', Object.assign({ name: pre + '별', birth: '2012-01-01', note: '같은메모', classId: '중1' }, o));
     R.f298 = [buildCBCS([S({ address: '가상시 가짜로 101동 202호', phone: T + '1111' }), S({ address: '가상시 가짜로 101-202', phone: '01000001111' })]).people.length];
     const X = S({ school: '가상중', faith: '세례' }), Y = S({ school: '모의중', faith: '입교' }), Z = S({}), perm = [[X, Y, Z], [Z, X, Y], [Y, Z, X], [Z, Y, X], [X, Z, Y], [Y, X, Z]];
-    R.f299 = perm.map(L => { const b = buildCBCS(L); return b.people.length + ':' + b.people[0].job; });
+    R.f299 = perm.map(L => { const b = buildCBCS(L); return b.people.length + ':' + b.people[0].school; });
     const G = (rel, ph) => S({ guardianRel: rel, guardianPhone: T + ph }); R.f300 = [buildCBCS([G('부', '3333'), G('모', '4444')]).people[0].note, buildCBCS([G('모', '4444'), G('부', '3333')]).people[0].note]; }
   /* 301 · 302 — 한글 학생 표의 가족 줄 */
   { const pre = '둘어', h0 = fam(pre, [['부', '세대주', '남', '1980-01-01', { status: '비교인', dept: '' }], ['생', '아들', '남', '2014-01-01', { dept: '초등부' }]], '가상시 둘어길 1');

@@ -177,11 +177,16 @@ function deptChanged(p) {
     t.dept = p.dept;
   }
   if (isSchool(p) && p.parish && !p.group && !DB.lists.depts.includes(p.parish)) { p.group = p.parish; p.parish = ''; }
+  { const ws = $$('.kform > .kw'); if (ws.length && ws.length !== (workSplit(p) ? 4 : 2)) { const f = ws.some(x => x.contains(document.activeElement)) ? document.activeElement.dataset.b : ''; ws[0].insertAdjacentHTML('beforebegin', workCells(p, k => `p|${p.id}|${k}`)); ws.forEach(x => x.remove()); if (f) { const t = $(`.kform [data-b="${f}"]`); if (t) t.focus(); } } }   // 소속이 장년부 ↔ 교육부로 바뀌면 학교 칸을 보이고 숨긴다(적은 값은 그대로)
   const box = $('#k-units'); if (!box) return;
   const had = box.contains(document.activeElement) ? document.activeElement.dataset.b : '';
   box.innerHTML = unitsHTML(p); $$(`.card [data-b="p|${p.id}|dept"]`).forEach(x => { x.value = p.dept; });
   if (had) { const t = box.querySelector(`[data-b="${had}"]`) || box.querySelector('.f'); if (t) t.focus(); }
 }
+/* 직장 줄: 교육부(장년부가 아닌 소속) 카드는 학교 · 직장 두 칸(2026-12-18 교역자: "교육부 카드에서 직장은 학교로 변경하고, 그 옆에 칸을 추가해서 직장을 따로").
+   장년부 카드는 직장 한 칸 — 학교가 적힌 분만 두 칸. 세로줄 자리는 위 줄(이름 · 성별)과 같다 */
+const workSplit = p => isSchool(p) || !!String(p.school || '').trim();
+const workCells = (p, b) => (workSplit(p) ? `${L('학교')}${V(1, inp(b('school'), p.school, { label: '학교' }))}${L('직장')}${V(1, inp(b('job'), p.job, { label: '직장' }))}` : `${L('직장')}${V(3, inp(b('job'), p.job, { label: '직장' }))}`).replace(/class="k([lv])/g, 'class="kw k$1');   // kw: 소속이 바뀌면 이 칸들만 바꿔 그린다
 const sub = (tag, html, cls) => `<label class="sub ${cls || ''}"><i>${tag}</i>${html}</label>`;
 /* 표 위의 줄(번호 · 작성일 · 목장 · 셀): 표의 칸이 아니라 밑줄 그은 빈칸 — 표는 반듯한 네모로 두고, 자주 비어 있는 번호 · 작성일이 눈에 걸리지 않게 */
 const M = (t, html, cls) => `<label class="mf ${cls}"><span>${t}</span>${html}</label>`;
@@ -222,7 +227,7 @@ function cardHTML(vm) {
       ${L('전도회')}${V(3, inp(b('society'), p.society, { list: 'dl-societies', label: '전도회' }))}
       ${L('주소')}${V(3, !ed && h.address ? `<a class="f addr" href="${esc(mapURL(h.address))}" target="_blank" rel="noopener noreferrer" title="구글 지도에서 보기(동 · 호수는 보내지 않습니다)">${esc(h.address)}</a>` : inp('h|address', h.address, { label: '주소' }), 'addr2')}
       ${L('교육내용')}${V(3, area(b('training'), p.training, '교육내용', { n: 'train', ph: '새가족 수료(26)' }))}
-      ${L('직장')}${V(3, inp(b('job'), p.job, { label: '직장' }))}
+      ${workCells(p, b)}
       ${L('취미')}${V(3, inp(b('hobby'), p.hobby, { label: '취미' }))}
       ${L('인도자')}${V(1, !ed && p.guide ? `<button type="button" class="f lkf" data-act="open-guide" data-name="${esc(p.guide)}" title="${esc(p.guide)}의 카드 열기">${esc(p.guide)}</button>` : inp(b('guide'), p.guide, { label: '인도자' }))}
     </div>
@@ -377,7 +382,7 @@ function famRow(p, terms) {
     <td>${inp(b('name'), p.name, o({ cls: 'nm', label: '가족 이름' }))}</td><td>${inp(b('rel'), rv, o({ list: 'dl-rels', label: '관계' }))}</td><td>${inp(b('sex'), p.sex, o({ n: 'sex', label: '성별' }))}</td>
     <td>${inp(b('birth'), p.birth, o({ n: 'date', label: '생년월일' }))}</td><td class="c">${ro ? '' : lunBtn(p)}</td>
     <td>${inp(b('faith'), p.faith, o({ list: 'dl-faiths', label: '신급(연도)', n: 'faith', cls: fyCls(p.faith), tip: true }))}</td><td>${inp(b('office'), p.office, o({ list: 'dl-offices', label: '직분(받은 해)', n: 'office' }))}</td>
-    <td>${inp(b('job'), p.job, o({ label: '직업' }))}</td><td>${inp(b('religion'), p.religion, o({ list: 'dl-religion', label: '종교' }))}</td>
+    <td>${inp(b('job'), S.editing ? p.job : p.job || p.school, o({ label: '직업', ph: !p.job && p.school ? '학교 ' + p.school : '' }))}</td><td>${inp(b('religion'), p.religion, o({ list: 'dl-religion', label: '종교' }))}</td>
     <td>${inp(b('note'), ro ? (p.dept || '') : p.note, o({ label: ro ? '소속' : '기타' }))}</td><td>${inp(b('phone'), p.phone, o({ n: 'phone', label: '휴대폰' }))}</td>
     <td class="x">${canDel ? `<button type="button" class="xbtn" data-act="del-person" title="이 줄 지우기" aria-label="${esc(p.name)} 줄 지우기">×</button>` : (!S.editing && p.status !== '재적' ? `<span class="tag warn${isRip(p) ? ' rip' : ''}">${isRip(p) ? '✝ ' : ''}${esc(p.status)}</span>` : !S.editing && ME.all && sideOf(p) !== S.side ? `<span class="tag side">${sideName(sideOf(p))}</span>` : '')}</td></tr>`;   // 반대쪽 가족은 색이 아니라 글자 꼬리표로 알린다(초록과 주황을 한 화면에 섞지 않는다)
 }
@@ -451,7 +456,7 @@ async function guard() {
   backToField(); return false;
 }
 const keepVisit = v => [v.by, v.bible, v.hymn, v.text, v.pray].some(x => String(x || '').trim()) || (!!String(v.date || '').trim() && v.date !== v.auto);   // "+ 심방 기록"이 넣어 준 오늘 날짜만 있는 줄은 빈 줄
-const blankPerson = p => !['name', 'rel', 'sex', 'birth', 'phone', 'note', 'job', 'faith', 'office', 'religion'].some(k => String(p[k] || '').trim());
+const blankPerson = p => !['name', 'rel', 'sex', 'birth', 'phone', 'note', 'job', 'school', 'faith', 'office', 'religion'].some(k => String(p[k] || '').trim());
 let saving = false;
 async function saveCard(next) {
   const d = S.draft; if (!d || saving) return !d;
@@ -934,11 +939,11 @@ function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인
     <tr><th>휴대폰</th><td colspan="3" class="l">${e(s.phone)}</td><th>신급</th><td>${e(s.faith)}</td><th>직분</th><td>${e(s.office)}</td></tr>
     <tr><th>전화(집)</th><td colspan="3" class="l">${e(h.tel)}</td><th>전도회</th><td colspan="3" class="l">${e(s.society)}</td></tr>
     <tr><th>주소</th><td colspan="3" class="l">${e(h.address)}</td><th>교육내용</th><td colspan="3" class="l">${e(s.training)}</td></tr>
-    <tr><th>직장</th><td colspan="3" class="l">${e(s.job)}</td><th>취미</th><td colspan="3" class="l">${e(s.hobby)}</td><th>인도자</th><td>${e(s.guide)}</td></tr>
+    <tr>${workSplit(s) ? `<th>학교</th><td class="l">${e(s.school)}</td><th>직장</th><td class="l">${e(s.job)}</td>` : `<th>직장</th><td colspan="3" class="l">${e(s.job)}</td>`}<th>취미</th><td colspan="3" class="l">${e(s.hobby)}</td><th>인도자</th><td>${e(s.guide)}</td></tr>
   </table>
   <table class="kc-f"><colgroup><col style="width:${KCOLS[0]}%"><col style="width:9%"><col style="width:7%"><col style="width:4.5%"><col style="width:10.5%"><col style="width:4.5%"><col style="width:9.5%"><col style="width:6.5%"><col style="width:9.5%"><col style="width:6.5%"><col></colgroup>
     <tr><th rowspan="${Math.max(others.length, 8) + 1}" class="vert">가<br>족<br>사<br>항</th><th>이름</th><th>관계</th><th>성별</th><th>생년월일</th><th>음양</th><th>신급</th><th>직분</th><th>직업</th><th>종교</th><th>기타</th></tr>
-    ${(tm => others.map(p => { const t = etc(p), cut = pLen(t) > FAM_CAP; return `<tr${isRip(p) ? ' class="rip"' : ''}><td class="b">${e(ripName(p))}</td><td>${e(tm.get(p.id) || p.rel)}</td><td>${e(p.sex)}</td><td class="nw">${e(p.birth)}</td><td>${p.birth ? (p.lunar ? '음' : '양') : ''}</td><td>${e(p.faith)}</td><td>${e(p.office)}</td><td>${e(p.job)}</td><td>${e(p.religion || '')}</td><td class="l">${e(cut ? pCut(t, FAM_CAP - 6) : t)}${cut ? `<small class="pmore">${back === false ? '이어서' : '뒷면'}</small>` : ''}</td></tr>`; }).join(''))(ownTerms(s))}${blank(8 - others.length, 10)}
+    ${(tm => others.map(p => { const t = etc(p), cut = pLen(t) > FAM_CAP; return `<tr${isRip(p) ? ' class="rip"' : ''}><td class="b">${e(ripName(p))}</td><td>${e(tm.get(p.id) || p.rel)}</td><td>${e(p.sex)}</td><td class="nw">${e(p.birth)}</td><td>${p.birth ? (p.lunar ? '음' : '양') : ''}</td><td>${e(p.faith)}</td><td>${e(p.office)}</td><td>${e(p.job || p.school)}</td><td>${e(p.religion || '')}</td><td class="l">${e(cut ? pCut(t, FAM_CAP - 6) : t)}${cut ? `<small class="pmore">${back === false ? '이어서' : '뒷면'}</small>` : ''}</td></tr>`; }).join(''))(ownTerms(s))}${blank(8 - others.length, 10)}
   </table>${foot}</section>`;
   /* 이어지는 면: 이름 · 번호를 위에 적는다 */
   const cont = (title, body) => `<section class="pg kc${isSchool(s) ? ' pedu' : ''}"><div class="kc-head"><span class="kc-who">${who}</span><div class="pt">${title}</div><span class="kc-who"></span></div>${body}${foot}</section>`;

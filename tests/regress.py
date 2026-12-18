@@ -1556,7 +1556,7 @@ def run(pw):
     toast('가져왔습니다')
     g = ev("""(() => { const P = n => DB.people.find(p => p.name === n); return {a: P('옮김첫째'), b: P('옮김막내'), j: P('옮김진급'), y: P('옮김청년'), same: P('옮김첫째').hid === P('옮김막내').hid, addr: IDX.house.get(P('옮김막내').hid).address}; })()""")
     ok('형제자매는 한 가정, 부모 이름은 기타', g['same'] and g['addr'] == '가상시 옮김구 옮김로 5' and '모: 옮김엄마' in g['a']['note'] and '보호자 010-0000-1234 (모)' in g['b']['note'], g)
-    ok('반 · 소속 · 관계 · 학교', [g['a']['dept'], g['a']['group'], g['a']['rel'], g['a']['job'], g['a']['faith'], g['b']['dept'], g['b']['rel']] == ['초등부', '3학년', '아들', '새봄초등학교', '유아세례', '영유치부', '딸'], (g['a'], g['b']))
+    ok('반 · 소속 · 관계 · 학교', [g['a']['dept'], g['a']['group'], g['a']['rel'], g['a']['school'], g['a']['faith'], g['b']['dept'], g['b']['rel']] == ['초등부', '3학년', '아들', '새봄초등학교', '유아세례', '영유치부', '딸'], (g['a'], g['b']))
     ok('진급한 학생은 지금 부서로 한 번만, 청년은 세대주', g['j']['dept'] == '중고등부' and g['j']['status'] == '재적' and [g['y']['dept'], g['y']['rel'], g['y']['career'], g['y']['faith'], '세례 2015' in g['y']['note'], g['y']['phone']] == ['청년부', '세대주', '', '세례(2015)', False, '010-0000-5678'], (g['j'], g['y']))
     page.click('.tab[data-view="card"]')
     new_card()
@@ -1753,7 +1753,7 @@ def run(pw):
     ok('.hwpx: 학생 표를 양식 그대로 읽는다 — 형제는 한 가정으로, 빈 표는 건너뛰고, 제목에서 부서를 안다', '1가정 · 5명' in pv and '새 가정 1 · 새로 넣는 사람 5명' in pv and '사진: 파일에 1장 · 새로 넣음 1장' in pv and '함께 가져옵니다' not in pv and '이름이 비어 있는 표 1개는 건너뛰었습니다' in pv and '나이로 소속을 정했습니다' not in pv, pv[:260])
     page.click('#pv-hwp [data-go]')
     toast('가져왔습니다')
-    FAM = "(n => famOf(DB.people.find(p => p.name === n).hid).map(p => [p.name, p.rel, p.sex, p.birth, p.status, p.dept, p.office, p.phone, p.hobby, p.job, p.faith, p.note]))('한글하나')"
+    FAM = "(n => famOf(DB.people.find(p => p.name === n).hid).map(p => [p.name, p.rel, p.sex, p.birth, p.status, p.dept, p.office, p.phone, p.hobby, p.school, p.faith, p.note]))('한글하나')"
     r = ev(FAM)
     ok('… 칸마다 제자리에: 관계는 세대주 기준으로 바꾸고, 가족 줄은 직분이 적힌 분만 재적', r == [['한글아빠', '세대주', '남', '1985', '재적', '장년부', '집사', '', '', '', '', ''], ['한글엄마', '배우자', '여', '', '비교인', '', '', '', '', '', '', '등록 안 하심'],
         ['한글하나', '아들', '남', '2015-03-07', '재적', '초등부', '', '010-0000-9001', '축구', '가상초 4학년', '유아세례', '간식 선택에 주의'], ['한글두리', '아들', '남', '2017', '재적', '초등부', '', '', '', '', '', ''], ['한글맏이', '딸', '여', '', '비교인', '', '', '', '', '', '', '중고등부']]
@@ -1842,7 +1842,7 @@ def run(pw):
     ok('.hwp: 같은 양식을 읽는다 — 이미 있는 가족을 찾아 그 가정으로, 사진도 읽는다', '새 가정 0 · 새로 넣는 사람 0명' in pv and '사진: 파일에 1장' in pv and '기존 카드에 이어 적을 사람을 골라 주세요 (확인할 4줄)' in pv and '한글맏이' in pv, pv[:300])
     page.click('#pv-hwp [data-go]')
     toast('가져왔습니다')
-    r = ev("(n => famOf(DB.people.find(p => p.name === n).hid).map(p => [p.name, p.rel, p.birth, p.status, p.dept, p.job, !!p.photo]))('한글하나')")
+    r = ev("(n => famOf(DB.people.find(p => p.name === n).hid).map(p => [p.name, p.rel, p.birth, p.status, p.dept, p.school, !!p.photo]))('한글하나')")
     ok('가족 줄로만 적혀 있던 누나(비교인)가 자기 부서 명단으로 들어오면 재적이 되고, 가족사항은 세대주 · 배우자 · 나이순', r == [['한글아빠', '세대주', '1985', '재적', '장년부', '', False], ['한글엄마', '배우자', '', '비교인', '', '', False], ['한글맏이', '딸', '2010-05-05', '재적', '중고등부', '가상중 1학년', True], ['한글하나', '아들', '2015-03-07', '재적', '초등부', '가상초 4학년', True], ['한글두리', '아들', '2017', '재적', '초등부', '', False]] and counts()['p'] == c1['p'] + 5, r)
     ok('기타 칸은 없는 내용만 덧붙인다(가족 줄에 적혀 있던 메모가 지워지지 않는다)', ev("DB.people.find(p => p.name === '한글맏이').note") == '중고등부')
     page.set_input_files('#d-hwp', files=[{'name': 'memo.txt', 'mimeType': 'text/plain', 'buffer': b'hello'}])
@@ -2795,6 +2795,30 @@ def run(pw):
   return out;
 }""")
     ok('형제자매 호칭: 성별 칸이 비어도 관계(딸 · 아들)로 누나 · 남동생 · 오빠 · 언니 — 같은 해는 생년월일로 위아래, 성별을 끝내 모르면 "손위 형제자매"가 아니라 될 수 있는 호칭을 함께(형 · 누나) · 카드 가족사항도 같다', sib == {'B_A': '누나', 'A_B': '남동생', 'D_C': '오빠', 'C_D': '여동생', 'B_E': '형 · 누나', 'A_E': '오빠 · 언니', 'E_A': '여동생', 'ownA': '누나'}, sib)
+
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    sw = ev("""async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)), R = {}, g = () => document.querySelector('.kform').getBoundingClientRect(), pos = el => { const r = el.getBoundingClientRect(), f = g(); return [Math.round(r.left - f.left), Math.round(r.right - f.left)]; };
+      const kid = DB.people.find(p => p.dept === '초등부' && p.school), adult = DB.people.find(p => p.dept === '장년부' && p.rel === '세대주' && !p.school && famOf(p.hid).some(q => q.dept === '초등부' && q.school && !q.job));
+      openHouse(kid.hid, kid.id); await w(150);
+      const ws = [...document.querySelectorAll('.kform > .kw')], sx = document.querySelector('.kform [data-b$="|sex"]').closest('.kv'), nmL = document.querySelector('.kform > .kl');
+      R.kid = [ws.map(x => x.classList.contains('kl') ? x.textContent : '').join('|'), String(pos(ws[0])) === String(pos(nmL)), String(pos(ws[2])) === String(pos(sx.previousElementSibling)), String(pos(ws[3])) === String(pos(sx)), ws[1].querySelector('input').value === kid.school];
+      openHouse(adult.hid, adult.id); await w(150);
+      R.adult = document.querySelectorAll('.kform > .kw').length;
+      R.fam = [...document.querySelectorAll('.fam tbody tr[data-mid]')].some(tr => { const p = IDX.person.get(tr.dataset.mid); return p.dept === '초등부' && tr.querySelector('[data-b$="|job"]').value === p.school; });
+      document.querySelector('[data-act="edit"]').click(); await w(150);
+      const j = document.querySelector('.kform .kw [data-b$="|job"]'); j.value = '가상회사'; j.dispatchEvent(new Event('input', { bubbles: true }));
+      const set = v => { const d = document.querySelector(`.card [data-b="p|${adult.id}|dept"]`); d.value = v; d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true })); };
+      set('청년부'); await w(60); R.youth = [document.querySelectorAll('.kform > .kw').length, document.querySelector('.kform .kw [data-b$="|job"]').value];
+      set('장년부'); await w(60); R.back = [document.querySelectorAll('.kform > .kw').length, document.querySelector('.kform .kw [data-b$="|job"]').value];
+      S.dirty = false; ACT.cancel ? ACT.cancel() : null; await w(100);
+      const k2 = DB.people.find(p => p.dept === '중고등부' && p.school); R.print = /<th>학교<\/th><td class="l">[^<]+<\/td><th>직장<\/th>/.test(String(cardPrintHTML(k2.hid, k2.id, false, false)));
+      const a = DB.people.find(p => p.dept === '초등부' && p.school && p !== kid), ys = DB.people.filter(p => p.dept === '청년부' && !p.school), y = ys[0], y2 = ys[1], y2j = y2.job, sa = a.school;
+      a.job = a.school; a.school = ''; y.job = '가상대'; y2.job = '가상회사'; reindex();
+      R.cands = schoolMoves().filter(p => [a, y, y2].includes(p)).length;
+      await ACT['d-tidy-school'](); await w(100); R.moved = [a.school === sa, a.job, y.school, y.job, y2.job, y2.school]; y2.job = y2j;
+      return R; }""")
+    ok('교육부 카드는 학교 · 직장 두 칸(학교는 이름 칸, 직장은 성별 칸과 같은 세로줄) · 장년부는 직장 한 칸 · 부모 카드의 가족사항 직업 칸에는 자녀의 학교 · 고치다 소속을 바꾸면 칸이 바뀌고 적은 것은 그대로 · 인쇄도 · 다듬기에서 직장 칸의 학교를 학교 칸으로(청년부는 학교 이름일 때만)', sw == {'kid': ['학교||직장|', True, True, True, True], 'adult': 2, 'fam': True, 'youth': [4, '가상회사'], 'back': [2, '가상회사'], 'print': True, 'cands': 2, 'moved': [True, '', '가상대', '', '가상회사', '']}, sw)
 
     section('체험 자료 되돌리기')
     page.click('#demo-reset')
