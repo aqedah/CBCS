@@ -451,6 +451,7 @@ async function cancelEdit(silent) {
   S.editing = false; S.draft = null; S.dirty = false; keepScroll(renderCard); markList(); return true;
 }
 async function guard() {
+  if (typeof bookGuard === 'function' && !(await bookGuard())) return false;   // 적던 보고서(js/books.js)
   if (!S.editing) return true;
   if (!S.dirty) return cancelEdit(true);
   const a = await ask('저장하지 않은 내용이 있습니다', '<p>적던 카드를 어떻게 할까요?</p>', [{ label: '저장', cls: 'primary', val: 'save' }, { label: '버리기', val: 'drop' }, { label: '계속 적기', cls: 'ghost', val: null }]);

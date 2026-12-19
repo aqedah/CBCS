@@ -309,7 +309,7 @@ async function waitApproval(note) {
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
-  $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all;   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
+  $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all; $('.tab[data-view="att"]').hidden = !BOOKS; $('.tab[data-view="rep"]').hidden = !BOOKS; S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
   PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe();
@@ -403,7 +403,7 @@ async function boot() {
     try { await FireStore.login(id, pw, $('#login-keep').checked); $('#login-pw').value = ''; lockSeen(); enter(); }
     catch (er) { showLogin(LOGIN_ERR[er && er.code] || '로그인하지 못했습니다. ' + ((er && er.code) || '')); $('#login-pw').select(); }
   });
-  if (DEMO) { Object.assign(ME, { email: 'demo@example.com', name: '체험하는 나' }); DB = LocalStore.load(); if (!DB) { DB = makeDemo(); reindex(); LocalStore.push(); } reindex(); showApp(); return; }
+  if (DEMO) { Object.assign(ME, { email: 'demo@example.com', name: '체험하는 나' }); DB = LocalStore.load(); if (!DB) { DB = makeDemo(); reindex(); LocalStore.push(); } else if (BOOKS && !DB.books && !bookSeeded()) { seedBooks(DB); LocalStore.push(); } reindex(); showApp(); return; }   // 예전에 열어 둔 체험 자료에는 출석부 · 보고서 견본만 덧붙인다
   if (!window.CBCS_FIREBASE) return showLogin('설정 파일(config.js)에 Firebase 정보가 없습니다.', true);
   showLogin('준비하는 중…', true);
   try { await FireStore.load(); } catch (e) { showLogin('인터넷에 연결되지 않아 시작하지 못했습니다. 연결한 뒤 새로고침해 주세요.', true); return; }

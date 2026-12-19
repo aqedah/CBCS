@@ -91,7 +91,7 @@ async function doBackup() {
   try { const all = await Store.photoAll(), ids = photoIds(); for (const id in all) if (ids.has(id) && all[id]) photos[id] = all[id]; }
   catch (e) { toast('사진을 읽지 못해 백업을 받지 못했습니다. 인터넷을 확인하고 다시 해 주세요.', 'bad'); return false; }
   DB.backupAt = nowISO(); const done = commit(); logAct('백업 받기', DB.people.length);
-  download(`${DB.church} 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, houses: DB.houses.map(h => ({ id: h.id, address: h.address, tel: h.tel, housing: h.housing, updated: h.updated })), people: DB.people, visits: DB.visits }, photos }), 'application/json');
+  download(`${DB.church} 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, houses: DB.houses.map(h => ({ id: h.id, address: h.address, tel: h.tel, housing: h.housing, updated: h.updated })), people: DB.people, visits: DB.visits, ...(BOOKS ? { att: DB.att, reports: DB.reports, books: 1 } : {}) }, photos }), 'application/json');
   return done;
 }
 /* 12/16 첫 시제품(파일 한 장짜리)의 백업을 지금 짜임으로 바꾼다 */

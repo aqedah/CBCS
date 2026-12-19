@@ -78,5 +78,6 @@ function makeDemo() {
     const y = p.made.slice(0, 4), old = +y !== Y; seq[y] = (seq[y] || 0) + 1; p.no = old && i % 5 < 3 ? '' : `${y.slice(2)}-${seq[y]}`; if (old && i % 4 === 1) p.made = '';
   });
   db.houses.forEach(h => { delete h.mok; delete h.cell; });
+  seedBooks(db);   // 출석부 · 보고서 견본(js/books.js)
   return db;
 }

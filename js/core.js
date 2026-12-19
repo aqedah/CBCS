@@ -153,11 +153,11 @@ const VKEYS = ['date', 'by', 'bible', 'hymn', 'text', 'pray'], vv = (v, k) => St
 const sameVisit = (a, b) => VKEYS.every(k => vv(a, k) === vv(b, k)), coversVisit = (ex, inc) => VKEYS.every(k => !vv(inc, k) || vv(inc, k) === vv(ex, k));
 /* 가정이 합쳐질 때 심방 기록을 옮긴다. 모든 칸이 같은 기록이 이미 있을 때만 하나로 본다 */
 function moveVisitsTo(from, to) { DB.visits = DB.visits.filter(v => { if (v.hid !== from) return true; const o = DB.visits.find(x => x !== v && x.hid === to && sameVisit(x, v)); if (o) { if (o.src && v.src) { const all = [...new Set(o.src.split(',').concat(v.src.split(',')))].sort().join(','); if (all.length <= 300) o.src = all; } return false; } v.hid = to; return true; }); }   // 같은 기록은 하나로 — 두 기록의 출처(src)는 함께 남긴다(14차 발견 349)
-function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], backupAt: '', cal: '', changed: '' }; }
+function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], att: [], reports: [], backupAt: '', cal: '', changed: '' }; }
 function fixDB(d) {
   d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회'; d.cal = typeof d.cal === 'string' ? d.cal : '';
   d.lists = Object.assign(clone(LISTS0), d.lists || {}); for (const k in d.lists) if (!LISTS0[k]) delete d.lists[k];
-  ['houses', 'people', 'visits'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];
+  ['houses', 'people', 'visits', 'att', 'reports'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];   // att · reports = 출석부 · 보고서(js/books.js — 지금은 체험판에서만 쓴다)
   const p0 = P0(), v0 = V0('');
   d.people.forEach(p => { for (const k in p0) if (k !== 'id' && p[k] == null) p[k] = p0[k]; p.no = String(p.no == null ? '' : p.no); });
   d.houses.forEach(h => { ['address', 'tel', 'housing', 'updated'].forEach(k => { if (h[k] == null) h[k] = ''; }); });
@@ -221,7 +221,7 @@ const sideOf = p => (isSchool(p) ? 'e' : 'a'), sideName = s => (s === 'e' ? '교
 const savedSide = () => { try { return localStorage.getItem('cbcs-side') === 'e' ? 'e' : 'a'; } catch (e) { return 'a'; } };   // 마지막에 본 쪽(화면 설정일 뿐, 교인 자료가 아니다)
 /* 앱으로 설치했을 때(웨일 · 크롬의 "페이지를 앱으로 설치")의 창 위쪽 색 · 휴대폰의 주소 줄 색도 지금 보는 쪽을 따른다: 장년부 초록, 교육부 주황(2026-12-18 교역자) */
 const SIDE_TINT = { a: '#2f6f3a', e: '#a8521a' };
-function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', SIDE_TINT[S.side === 'e' ? 'e' : 'a']); } $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', SIDE_TINT[S.side === 'e' ? 'e' : 'a']); } $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); { const t = document.getElementById('tab-rep-w'); if (t) t.textContent = S.side === 'e' ? '주일 ' : '목장 '; } }
 function setSide(s, keep) { S.side = s === 'e' ? 'e' : 'a'; if (!keep) S.r = null; try { localStorage.setItem('cbcs-side', S.side); } catch (e) { /* 기억하지 못해도 쓰는 데는 지장 없다 */ } paintSide(); topInfo(); }
 /* 지금 보는 범위: 전체 계정은 고른 쪽(교육부 쪽에서는 고른 부서가 있으면 그 부서), 부서 계정은 자기 부서 */
 const scopeNow = () => (ME.all ? (S.side === 'e' ? (S.fDept || EDU) : ADU) : S.fDept && ME.depts.includes(S.fDept) ? S.fDept : ME.depts.length > 1 ? EDU : ME.dept);   // 부서를 둘 이상 맡은 분: 맡은 부서 전체(서버가 맡은 부서 사람만 내주므로 교육부 전체 = 맡은 부서들)
@@ -322,8 +322,9 @@ async function commit() {
 
 /* ---------- 화면 상태 · 틀 ---------- */
 const S = { view: 'card', side: savedSide(), q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
-const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings() };
+const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
 function render() {
+  if ((S.view === 'att' || S.view === 'rep') && !BOOKS) S.view = 'card';
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
   VIEWS[S.view]();
   if (typeof KP !== 'undefined' && KP.focus) { if (S.view !== 'card') KP.focus = KP.origin = null; drawKinPane(); }   // 가족 관계 창: 교적 카드가 아닌 화면(명단 · 현황 · 자료 · 설정)으로 가면 닫고, 열려 있으면 바뀐 자료로 다시 그린다
@@ -395,6 +396,8 @@ window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 �
   if (S.view === 'card' && S.hid && IDX.house.get(S.hid)) { $('#print').innerHTML = cardPrintHTML(S.hid, S.mid, PHOTO.peek(IDX.person.get(S.mid))); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'roster') { const d = rosterPrint(); $('#print').innerHTML = d.html; $('#page-style').textContent = pageCSS(d.land); }
   else if (S.view === 'stats') { $('#print').innerHTML = statsPrintHTML(); $('#page-style').textContent = pageCSS(false); }
+  else if (S.view === 'att') { $('#print').innerHTML = attPrintHTML(); $('#page-style').textContent = pageCSS(true); }
+  else if (S.view === 'rep' && repPrintHTML()) { $('#print').innerHTML = repPrintHTML(); $('#page-style').textContent = pageCSS(false); }
   else $('#print').innerHTML = '<p style="font-size:12pt">이 화면은 인쇄용이 아닙니다. 교적 카드 · 명단 · 현황 화면에서 인쇄해 주세요.</p>';
 });
 window.addEventListener('afterprint', () => { $('#print').innerHTML = ''; });
