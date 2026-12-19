@@ -2917,11 +2917,57 @@ def run(pw):
     modal('처음으로')
     ok('처음으로 되돌리기', toast('처음으로 되돌렸습니다') and counts() == c0, counts())
 
-    section('출석부 · 주일 보고서 · 목장 보고서 — 체험판 (2026-12-19 교역자: 목장(반)별 출석부, 카드의 목장과 연동, 목장 보고서 기도제목 ↔ 카드)')
+    section('장년부 쪽에는 출석부 · 목장 보고서가 없다 (2026-12-19 저녁 교역자: "장년부에서 출석부와 목장보고서 항목은 지웁니다(서버에는 둡니다). 교육부는 둡니다.")')
+    VIS = "$$('.tab').filter(b => !b.hidden && getComputedStyle(b).visibility !== 'hidden').map(b => b.textContent.trim())"
+    POS = "JSON.stringify($$('.tab').filter(b => !b.hidden).map(b => [b.dataset.view, Math.round(b.getBoundingClientRect().left), Math.round(b.getBoundingClientRect().width)]))"
+    def go_side(sd):
+        if ev('S.side') != sd:
+            page.click('#side [data-side="%s"]' % sd)
+        page.wait_for_function("s => S.side === s", arg=sd)
+    go_side('a')
+    ta, pa = ev(VIS), ev(POS)
+    go_side('e')
+    te, pe = ev(VIS), ev(POS)
+    page.set_viewport_size({'width': 390, 'height': 800})
+    me = ev(POS)
+    go_side('a')
+    ma, mv = ev(POS), ev(VIS)
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    ok('탭: 장년부 = 교적 카드 · 명단 · 현황 · 자료 · 설정, 교육부 = 그 뒤에 출석부 · 주일 보고서 — 쪽을 바꿔도 탭의 자리 · 너비가 그대로(PC · 휴대폰)',
+       ta == ['교적 카드', '명단', '현황', '자료', '설정'] and te == ta + ['출석부', '주일 보고서'] and pa == pe and ma == me and mv == ta, [ta, te, pa == pe, ma == me])
+    go_side('e')
+    page.click('.tab[data-view="att"]')
+    page.wait_for_selector('#att-table tbody tr')
+    go_side('a')
+    v = ev("[S.view, $('.tab.on').dataset.view, $$('.tab.off').map(b => b.dataset.view + b.disabled).join(), (S.view = 'rep', render(), S.view), (S.view = 'att', render(), S.view), !!$('#att-table')]")
+    ok('교육부 출석부를 보다가 장년부로 가면 교적 카드로 — 장년부에서는 그 화면으로 가라고 해도 가지 않고, 숨긴 탭은 눌리지 않는다', v == ['card', 'card', 'atttrue,reptrue', 'card', 'card', False], v)
+    seed = ev("[DB.att.some(d => d.dept === ADULT), DB.reports.some(r => r.kind === 'mok'), DB.people.some(p => /\\[목장 /.test(p.pray || '')), DB.att.length > 0, DB.reports.filter(r => r.kind === 'sun').length >= 5]")
+    ok('체험 자료의 견본도 교육부 것만 — 장년부 출석 · 목장 보고서 · 카드의 "[목장 …]" 줄은 없다', seed == [False, False, False, True, True], seed)
+    old = ev("""(() => { const p = DB.people.find(x => !isSchool(x) && x.status === '재적' && x.parish); DB.reports.push({ id: 'old-mok', kind: 'mok', mok: p.parish, date: addDays(today(), -3), time: '', place: '', leader: '', rows: [{ pid: p.id, n: p.name, a: 1, note: '', pray: '예전 기도제목' }], op: '', upBy: '', upAt: nowISO() }); p.pray = '[목장 26.12.16] 예전 기도제목\\n손으로 적은 줄'; LocalStore.push(); return p.id; })()""")
+    page.reload()
+    page.wait_for_selector('#app:not([hidden])')
+    t1 = ev("i => [IDX.person.get(i).pray, DB.reports.some(r => r.id === 'old-mok')]", old)
+    page.goto(BASE + '/?demo=1&books=all')
+    page.wait_for_selector('#app:not([hidden])')
+    t2 = ev("i => IDX.person.get(i).pray.split('\\n')", old)
+    go_side('a')
+    t3 = ev(VIS)
+    ok('예전 판에서 목장 보고서를 써 본 브라우저: 장년부 쪽을 끈 동안에는 카드의 "[목장 …]" 줄만 거두고 손으로 적은 줄 · 보고서 자료는 둔다 — 코드는 남아 있어 주소에 books=all 을 붙이면 장년부 쪽 탭과 그 줄이 돌아온다',
+       t1 == ['손으로 적은 줄', True] and len(t2) == 2 and t2[0].startswith('[목장 ') and t2[0].endswith('] 예전 기도제목') and t2[1] == '손으로 적은 줄' and t3 == ['교적 카드', '명단', '현황', '자료', '설정', '출석부', '목장 보고서'], [t1, t2, t3])
+    ctx.close()
+
+    # 아래 두 절은 장년부 쪽도 켠 체험판(?demo=1&books=all)에서 한다 — 꺼 둔 코드(장년부 출석부 · 목장 보고서 · 기도제목 ↔ 카드)가 썩지 않게
+    ctx = new_ctx()
+    page = ctx.new_page()
+    watch(page)
+    ev = page.evaluate
+    page.goto(BASE + '/?demo=1&books=all')
+    page.wait_for_selector('#app:not([hidden])')
+    section('출석부 · 주일 보고서 · 목장 보고서 — 체험판 · 장년부 쪽도 켠 채 (2026-12-19 교역자: 목장(반)별 출석부, 카드의 목장과 연동, 목장 보고서 기도제목 ↔ 카드)')
     side = lambda sd: (page.click('#side [data-side="%s"]' % sd) if ev('S.side') != sd else None, page.wait_for_function("s => S.side === s", arg=sd))
     side('a')
     tabs = ev("$$('.tab').filter(b => !b.hidden && b.offsetParent).map(b => b.textContent.trim())")
-    ok('체험판에는 출석부 · 보고서 탭이 있다(장년부 쪽은 목장 보고서)', tabs == ['교적 카드', '명단', '출석부', '목장 보고서', '현황', '자료', '설정'], tabs)
+    ok('장년부 쪽도 켜면 출석부 · 보고서 탭이 맨 끝에 있다(장년부 쪽은 목장 보고서)', tabs == ['교적 카드', '명단', '현황', '자료', '설정', '출석부', '목장 보고서'], tabs)
     ok('체험 자료에 최근 여덟 주의 출석과 보고서 견본이 들어 있다', ev("DB.att.length === 8 * (DB.lists.depts.filter(d => bkPeople(d).length).length) && DB.reports.filter(r => r.kind === 'sun').length >= 5 && DB.reports.filter(r => r.kind === 'mok').length >= 3"), ev("[DB.att.length, DB.reports.length]"))
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
@@ -3131,7 +3177,7 @@ def run(pw):
         pg = c.new_page()
         watch(pg)
         pg.clock.set_fixed_time(when)
-        pg.goto(BASE + '/?demo=1')
+        pg.goto(BASE + '/?demo=1&books=all')   # 장년부 쪽(목장 보고서)도 켠 채
         pg.wait_for_selector('#app:not([hidden])')
         return c, pg
     # 2027-01-01(금) 오전 8시 — 서울은 새해, 세계 표준시로는 아직 2026-12-31 23시

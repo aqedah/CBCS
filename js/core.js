@@ -221,7 +221,7 @@ const sideOf = p => (isSchool(p) ? 'e' : 'a'), sideName = s => (s === 'e' ? '교
 const savedSide = () => { try { return localStorage.getItem('cbcs-side') === 'e' ? 'e' : 'a'; } catch (e) { return 'a'; } };   // 마지막에 본 쪽(화면 설정일 뿐, 교인 자료가 아니다)
 /* 앱으로 설치했을 때(웨일 · 크롬의 "페이지를 앱으로 설치")의 창 위쪽 색 · 휴대폰의 주소 줄 색도 지금 보는 쪽을 따른다: 장년부 초록, 교육부 주황(2026-12-18 교역자) */
 const SIDE_TINT = { a: '#2f6f3a', e: '#a8521a' };
-function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', SIDE_TINT[S.side === 'e' ? 'e' : 'a']); } $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); { const t = document.getElementById('tab-rep-w'); if (t) t.textContent = S.side === 'e' ? '주일 ' : '목장 '; } }
+function paintSide() { document.body.classList.toggle('side-e', S.side === 'e'); { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', SIDE_TINT[S.side === 'e' ? 'e' : 'a']); } $$('#side [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); bookTabs(); }
 function setSide(s, keep) { S.side = s === 'e' ? 'e' : 'a'; if (!keep) S.r = null; try { localStorage.setItem('cbcs-side', S.side); } catch (e) { /* 기억하지 못해도 쓰는 데는 지장 없다 */ } paintSide(); topInfo(); }
 /* 지금 보는 범위: 전체 계정은 고른 쪽(교육부 쪽에서는 고른 부서가 있으면 그 부서), 부서 계정은 자기 부서 */
 const scopeNow = () => (ME.all ? (S.side === 'e' ? (S.fDept || EDU) : ADU) : S.fDept && ME.depts.includes(S.fDept) ? S.fDept : ME.depts.length > 1 ? EDU : ME.dept);   // 부서를 둘 이상 맡은 분: 맡은 부서 전체(서버가 맡은 부서 사람만 내주므로 교육부 전체 = 맡은 부서들)
@@ -324,7 +324,7 @@ async function commit() {
 const S = { view: 'card', side: savedSide(), q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
 const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
 function render() {
-  if ((S.view === 'att' || S.view === 'rep') && !BOOKS) S.view = 'card';
+  if ((S.view === 'att' || S.view === 'rep') && !bookOn()) S.view = 'card';   // 출석부 · 보고서가 없는 쪽(서버 화면 · 체험판의 장년부)
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
   VIEWS[S.view]();
   if (typeof KP !== 'undefined' && KP.focus) { if (S.view !== 'card') KP.focus = KP.origin = null; drawKinPane(); }   // 가족 관계 창: 교적 카드가 아닌 화면(명단 · 현황 · 자료 · 설정)으로 가면 닫고, 열려 있으면 바뀐 자료로 다시 그린다

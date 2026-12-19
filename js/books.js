@@ -7,6 +7,16 @@
        주일 보고서의 출석 현황 · 반별 출석 · 장기결석자는 출석부에서 셈해 저장할 때 함께 적어 둔다(auto — 나중에 명단이 바뀌어도 낸 보고서는 그대로).
        목장 보고서의 기도제목은 그분 카드의 기도제목 칸 첫 줄에 "[목장 26.12.17] …"로 넣는다(가장 최근 보고서 것 하나 · 연도를 함께). */
 const BOOKS = DEMO;
+/* 2026-12-19 교역자: "장년부에서 출석부와 목장보고서 항목은 지웁니다(서버에는 둡니다). 교육부는 둡니다."
+   → 장년부 쪽에서는 출석부 · 보고서 탭을 보이지 않는다. 코드(장년부 예배 출석부 · 목장 보고서 · 기도제목 ↔ 카드)와 시험은 그대로 둔다.
+     체험판 주소에 &books=all 을 붙이면 장년부 쪽도 켜진다(시험이 그렇게 연다). 다시 살릴 때는 아래 한 줄을 BOOKS 로 바꾸면 된다. */
+const BOOKS_ADULT = BOOKS && new URLSearchParams(location.search).get('books') === 'all';
+const bookOn = () => BOOKS && (S.side === 'e' || BOOKS_ADULT);   // 지금 보는 쪽에서 출석부 · 보고서를 쓰는가
+/* 탭: 서버 화면에는 아예 없고(hidden), 체험판의 장년부 쪽에서는 자리만 남기고 보이지 않게(off) — 두 탭은 맨 끝에 있어 쪽을 바꿔도 다른 탭이 움직이지 않는다 */
+function bookTabs() {
+  ['att', 'rep'].forEach(v => { const t = document.querySelector(`.tab[data-view="${v}"]`); if (!t) return; const off = BOOKS && !bookOn(); t.hidden = !BOOKS; t.classList.toggle('off', off); t.disabled = off; t.setAttribute('aria-hidden', off ? 'true' : 'false'); });
+  const w = document.getElementById('tab-rep-w'); if (w) w.textContent = S.side === 'e' || !BOOKS_ADULT ? '주일 ' : '목장 ';
+}
 const BOOKS_KEY = 'cbcs-gyojeok-demo-books';   // 이 브라우저의 체험 자료에 견본을 넣은 적이 있다(모두 지우기 · 백업으로 바꾸기 뒤에 견본이 다시 끼어들지 않게)
 const bookSeeded = () => { try { return !!localStorage.getItem(BOOKS_KEY); } catch (e) { return true; } };
 const NOGRP = '';   // 목장(반)이 비어 있는 분의 묶음
@@ -333,18 +343,26 @@ document.addEventListener('change', async e => {
 });
 
 /* ───────── 체험 자료: 최근 여덟 주의 출석과 보고서 몇 건(난수를 쓰지 않는다 — 늘 같은 모양) ───────── */
+/* 체험판을 열 때 한 번: 예전 판에서 목장 보고서를 써 본 브라우저에는 카드의 기도제목에 "[목장 …]" 줄이 남아 있다.
+   장년부 쪽을 끈 동안에는 그 줄을 거두고(보고서 자료는 그대로 둔다), 다시 켜면 보고서에서 다시 넣는다. 바뀐 것이 있으면 true */
+function bookTidy() {
+  const moks = DB.reports.filter(r => r.kind === 'mok'), before = JSON.stringify(DB.people.map(p => p.pray || ''));
+  if (BOOKS_ADULT) syncPray(moks.flatMap(r => r.rows.map(x => x.pid)));
+  else DB.people.forEach(p => { if (p.pray && p.pray.includes('[목장 ')) p.pray = p.pray.replace(PRAY_TAG, '').replace(/^\n+|\n+$/g, ''); });
+  return before !== JSON.stringify(DB.people.map(p => p.pray || ''));
+}
 function seedBooks(db) {
   db.att = []; db.reports = []; db.books = 1;
   const DB0 = DB, IDX0 = IDX; DB = db; IDX = { person: new Map(db.people.map(p => [p.id, p])), house: new Map(db.houses.map(h => [h.id, h])) };   // 아래의 셈(bkPeople · sunAuto · syncPray)은 DB · IDX를 본다
   try {
-    const ls = lastSunday(), suns = [7, 6, 5, 4, 3, 2, 1, 0].map(k => addDays(ls, -7 * k)), depts = [...db.lists.depts.filter(d => d !== ADULT), ADULT], of = d => bkPeople(d).sort((x, y) => ko(x.name, y.name));
+    const ls = lastSunday(), suns = [7, 6, 5, 4, 3, 2, 1, 0].map(k => addDays(ls, -7 * k)), depts = [...db.lists.depts.filter(d => d !== ADULT), ...(BOOKS_ADULT ? [ADULT] : [])], of = d => bkPeople(d).sort((x, y) => ko(x.name, y.name));
     depts.forEach(d => { const ps = of(d); suns.forEach((s, w) => { const m = {}; ps.forEach((p, i) => { m[p.id] = i % 17 === 5 && w >= 2 ? 0 : i % 13 === 4 && w >= 6 ? 0 : (i * 7 + w * 3) % 6 === 0 ? 0 : 1; }); if (ps.length) db.att.push({ id: `${d}|${s}`, dept: d, date: s, m }); }); });
     const edu = depts.filter(d => d !== ADULT), plan = [[0, [0]], [1, [0, 1, 2]], [2, [1]], [3, [0, 1]]];   // 부서마다 낸 주(0 = 이번 주일): 한 부서는 이번 주 것이 없다
     plan.forEach(([di, ws]) => { const d = edu[di]; if (!d || !of(d).length) return; ws.forEach(k => { const date = addDays(ls, -7 * k), r = Object.assign(SUN0(), { dept: d, date, writer: '가상 교육전도사', mc: '가상 교육전도사', pray: '가상 학생', text: ['누가복음 2:8–14', '마태복음 1:18–25', '이사야 9:6–7'][k % 3], title: ['기쁜 소식', '임마누엘', '평화의 왕'][k % 3], preacher: '가상 교육전도사', notice: '가상 교사',
       g: ['32000', '', '10000', ''], newc: k === 0 ? [{ k: '새친구', n: '가상친구', s: '남', sc: '가상초', g: '4학년', by: '가상 학생', memo: '같은 반 친구. 보호자 연락처 받음' }] : [{}], care: [{}], tr: '6', ta: '5', tb: '1', tin: '가상 교사 다섯 분', tout: '가상 교사 한 분(출장)',
       act: '성탄 발표회 찬양 연습', meet: '성탄 발표회 순서 확정', note: '발표회 준비가 은혜롭게', nx: ['가상 교육전도사', '가상 학생', '가상 학생', '발표회 의상, 간식'], made: date, upBy: '가상 교육전도사', upAt: new Date(`${date}T14:20:00`).toISOString() }); r.auto = sunAuto(d, date); db.reports.push(r); }); });
     const moks = [...new Set(of(ADULT).map(mokOf))].filter(Boolean).sort(ko), PR = ['자녀의 진학과 믿음', '가족 구원', '건강 회복', '직장과 사업', '새 집에서의 신앙생활', '부모님의 건강'], NT = ['', '이사 준비 중', '새 직장에 출근', '', '자녀가 입시를 마침', ''];
-    moks.slice(0, 3).forEach((mk, mi) => [0, 1].forEach(k => { const date = addDays(ls, -7 * k + 2 + mi); if (date > today()) return; const ps = of(ADULT).filter(p => p.parish === mk);
+    (BOOKS_ADULT ? moks.slice(0, 3) : []).forEach((mk, mi) => [0, 1].forEach(k => { const date = addDays(ls, -7 * k + 2 + mi); if (date > today()) return; const ps = of(ADULT).filter(p => p.parish === mk);
       const rows = ps.map((p, i) => { const a = (i + k * 2 + mi) % 5 === 4 ? 0 : 1; return { pid: p.id, n: p.name, a, note: a ? NT[(i + mi) % NT.length] : '', pray: a ? PR[(i + k + mi) % PR.length] : ['야근', '가족 모임', '병원 진료'][i % 3] }; }); while (rows.length < 10) rows.push({ pid: '', n: '', a: '', note: '', pray: '' });
       db.reports.push({ id: uid(), kind: 'mok', mok: mk, date, time: '19:30', place: `${ps[0] ? ps[0].name : '가상'} 댁`, leader: ps[0] ? ps[0].name : '', rows, op: '한 해 동안 감사했던 일을 한 가지씩 나누었습니다.', upBy: '가상 부목사', upAt: new Date(`${date}T21:00:00`).toISOString() }); }));
     syncPray(db.reports.filter(r => r.kind === 'mok').flatMap(r => r.rows.map(x => x.pid)));
