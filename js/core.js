@@ -386,9 +386,9 @@ function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'application/octet-stream' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-const pageCSS = land => `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:11mm 12mm 13mm;@bottom-center{content:"${DB.church.replace(/["\\]/g, '')} 교적부 · " counter(page) " / " counter(pages);font-size:8.5pt;color:#444}}`;
-function printDoc(html, landscape) {
-  $('#print').innerHTML = html; $('#page-style').textContent = pageCSS(landscape);
+const pageCSS = (land, who) => `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:11mm 12mm 13mm;@bottom-center{content:"${DB.church.replace(/["\\]/g, '')} ${who || '교적부'} · " counter(page) " / " counter(pages);font-size:8.5pt;color:#444}}`;
+function printDoc(html, landscape, who) {
+  $('#print').innerHTML = html; $('#page-style').textContent = pageCSS(landscape, who);
   setTimeout(() => window.print(), 60);
 }
 window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 보는 것이 종이 꼴로 나오게
@@ -397,11 +397,11 @@ window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 �
   else if (S.view === 'roster') { const d = rosterPrint(); $('#print').innerHTML = d.html; $('#page-style').textContent = pageCSS(d.land); }
   else if (S.view === 'stats') { $('#print').innerHTML = statsPrintHTML(); $('#page-style').textContent = pageCSS(false); }
   else if (S.view === 'att') { $('#print').innerHTML = attPrintHTML(); $('#page-style').textContent = pageCSS(true); }
-  else if (S.view === 'rep' && repPrintHTML()) { $('#print').innerHTML = repPrintHTML(); $('#page-style').textContent = pageCSS(false); }
+  else if (S.view === 'rep' && repPrintHTML()) { $('#print').innerHTML = repPrintHTML(); $('#page-style').textContent = pageCSS(false, bkFoot()); }
   else $('#print').innerHTML = '<p style="font-size:12pt">이 화면은 인쇄용이 아닙니다. 교적 카드 · 명단 · 현황 화면에서 인쇄해 주세요.</p>';
 });
 window.addEventListener('afterprint', () => { $('#print').innerHTML = ''; });
-window.addEventListener('beforeunload', e => { if (S.editing && S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if ((S.editing && S.dirty) || (typeof bookDirty === 'function' && bookDirty())) { e.preventDefault(); e.returnValue = ''; } });   // 적던 카드 · 적던 보고서(16차 발견 430)
 
 /* ───────── 가족 관계(친척) ─────────
    심방 전도사의 요청(2026-12-17): 가족관계를 쉽게 파악하게 — 몇 세대가 함께 신앙생활하는지, 다른 가정에 있는 일가친척(조모 · 삼촌 · 조카 · 사촌 · 당숙 …)까지.
