@@ -112,9 +112,14 @@ let IDX = { fam: new Map(), house: new Map(), person: new Map(), vis: new Map() 
 /* 사람: 종이 카드 칸(번호 · 작성일 · 교구 · 구역 · 이름 … 인도자, 가족사항의 종교 · 기타) + 교적 관리 칸(소속 · 세대주와의 관계 · 상태 · 변동일 · 사유)
    종이의 교구 칸 = parish, 구역(속) 칸 = group. 화면에서는 장년은 "목장 · 셀", 교회학교는 "부서(= 소속 dept) · 목장(= group)"이라고 부른다.
    photo = 사진이 있으면 그 사진의 판 번호(사진 자체는 따로 저장하고 카드를 열 때만 읽는다). pos = 직위 */
+/* 기도제목은 세 가지로 나눠 적는다(2026-12-20 교역자: "연초에는 새해 기도제목을 받습니다. 그리고 상시 기도제목이 있고(수능, 배우자 기도 등), 때마다 생기는 기도제목도 있겠죠"):
+   prayY = 새해 기도제목(prayYr = 어느 해의 것) · pray = 상시(전부터 있던 칸 — 적혀 있던 것은 여기) · prayT = 때마다(줄마다 "26.12.20 …"처럼 날짜를 앞에) */
+const prayYearDef = () => { const t = today(); return String(+t.slice(0, 4) + (+t.slice(5, 7) >= 11 ? 1 : 0)); };   // 11 · 12월에 받는 새해 기도제목은 다음 해의 것
+const prayParts = p => [[`새해${p.prayYr ? ' ' + p.prayYr : ''}`, p.prayY], ['상시', p.pray], ['때마다', p.prayT]].filter(x => String(x[1] || '').trim());
+const hasPray = p => prayParts(p).length > 0;
 /* 기도제목(pray): 심방카드 위의 칸. 기타 칸에 "기도제목: …"으로 적혀 있던 것은 자료 → 가져온 자료 다듬기에서 옮긴다 */
 const prayOf = v => { const keep = [], pr = []; String(v || '').split(' / ').forEach(t => { const m = /^\s*기도\s*(?:제목|요청|부탁)?\s*[:：]\s*(.+)$/.exec(t) || /^\s*기도\s*제목\s+(.+)$/.exec(t); if (m) pr.push(m[1].trim()); else if (t.trim()) keep.push(t); }); return { note: keep.join(' / '), pray: pr.join(' / ') }; };
-const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', school: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', pray: '', photo: '', pa: '', ma: '', paBy: '', maBy: '' });   // pa · ma: 아버지 · 어머니의 카드(다른 가정에 있어도 이어 둔다 — 친척을 찾는 데 쓴다) · paBy · maBy: 그 선을 무엇으로 이었나('' = 사람이 카드에서 직접 · 'f' + 줄의 표시 = 가져온 명단의 그 줄 — 그 줄을 "다른 사람"으로 정할 때 이 선만 끊는다, 10차 발견 180)
+const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', school: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', pray: '', prayY: '', prayYr: '', prayT: '', photo: '', pa: '', ma: '', paBy: '', maBy: '' });   // pa · ma: 아버지 · 어머니의 카드(다른 가정에 있어도 이어 둔다 — 친척을 찾는 데 쓴다) · paBy · maBy: 그 선을 무엇으로 이었나('' = 사람이 카드에서 직접 · 'f' + 줄의 표시 = 가져온 명단의 그 줄 — 그 줄을 "다른 사람"으로 정할 때 이 선만 끊는다, 10차 발견 180)
 /* 카드에 남기는 줄의 표시(links)는 개수로 잘라 버리지 않는다 — 사람이 정한 것이 열두 개를 넘어도 처음 정한 것을 잊지 않게(10차 발견 186). 안전을 위한 끝만 둔다 */
 const LINKMAX = 400;
 /* 표시 목록을 줄일 때는 **이 줄로 만들었다는 표시('c…')만** 오래된 것부터 뺀다. 사람이 정한 것(같은 사람으로 이은 줄 · "다른 사람" 표시 'x…')은 몇 개가 쌓여도 지우지 않는다(11차 발견 240) */

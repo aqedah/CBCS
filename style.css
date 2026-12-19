@@ -808,9 +808,14 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .card-actions .btn.ph{visibility:hidden}
 
 /* 기도제목(심방카드 위) — 보기 · 고치기 같은 높이 */
-.prayblk textarea.f{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 10px;min-height:44px;font-size:14px}
-.card.edit .prayblk textarea.f{background:#fffef4}
-.card.ro .prayblk textarea.f:placeholder-shown{border-style:dashed}
+/* 기도제목: 새해 · 상시 · 때마다 세 줄(카드의 다른 표와 같은 세로줄 · 같은 꼴) */
+.kpray .kl,.kpray .kv{min-height:40px}
+.kpray .kl{flex-direction:column;gap:1px;background:var(--line-soft);color:var(--label2)}   /* 이름표 칸은 "소속 · 교적 상태"와 같은 색 */
+.kpray .kv textarea.f{font-size:14px}
+.py-y{font-variant-numeric:tabular-nums;color:var(--muted)}
+.py-sel{height:20px;padding:0 0 0 2px;border:1px solid var(--line);border-radius:5px;background:#fff;font:inherit;font-size:11px;color:var(--ink);max-width:100%}
+.py-add{height:20px;padding:0 6px;border:1px solid var(--line);border-radius:5px;background:#fff;font:inherit;font-size:11px;font-weight:700;color:var(--accent);cursor:pointer;white-space:nowrap}
+.py-add:hover{background:var(--tint)}
 
 /* ── 출석부 · 주일 보고서 · 목장 보고서 (js/books.js · 지금은 체험판에서만) ── */
 .bk-sel{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-weight:700;color:var(--accent);min-width:0}

@@ -193,6 +193,7 @@ const workCells = (p, b) => (workSplit(p) ? `${L('학교')}${V(1, inp(b('school'
 const sub = (tag, html, cls) => `<label class="sub ${cls || ''}"><i>${tag}</i>${html}</label>`;
 /* 표 위의 줄(번호 · 작성일 · 목장 · 셀): 표의 칸이 아니라 밑줄 그은 빈칸 — 표는 반듯한 네모로 두고, 자주 비어 있는 번호 · 작성일이 눈에 걸리지 않게 */
 const M = (t, html, cls) => `<label class="mf ${cls}"><span>${t}</span>${html}</label>`;
+const prayYears = p => { const y = +today().slice(0, 4); return [...new Set([String(y - 1), String(y), String(y + 1), p.prayYr || prayYearDef()])].sort(); };   // 새해 기도제목의 해: 지난해 · 올해 · 내년(+ 적혀 있는 해)
 /* 표의 칸: L = 이름표 칸(두 글자 이름은 종이처럼 벌려 쓴다), V = 적는 칸(n = 차지하는 세로줄 수). 세로줄 자리는 style.css의 .kgrid가 정한다 */
 const L = t => `<div class="kl${t.length === 2 ? ' w2' : ''}">${t}</div>`;
 const V = (n, html, cls) => `<div class="kv${cls ? ' ' + cls : ''}" style="--s:${n}">${html}</div>`;
@@ -252,7 +253,12 @@ function cardHTML(vm) {
       ${L('기타')}${V(5, inp(b('note'), p.note, { label: '기타', hint: '그 밖에 적어 둘 것', tip: true }))}
     </div></section>
   ${kinBlock(p)}
-  <section class="blk prayblk"><div class="blk-head"><h2>기도제목</h2><span class="hint">${ed ? '줄을 바꾸려면 Shift+Enter' : '명단 → 기도제목에서 모아 봅니다'}</span></div>${area(b('pray'), p.pray || '', '기도제목', { ph: '예: 자녀의 진로, 부모님의 건강' })}</section>
+  <section class="blk prayblk"><div class="blk-head"><h2>기도제목</h2><span class="hint">${ed ? '줄을 바꾸려면 Shift+Enter · "+ 오늘"은 때마다 칸 맨 위에 오늘 날짜를 넣습니다' : '새해 · 상시 · 때마다로 나눠 적습니다 — 명단 → 기도제목에서 모아 봅니다'}</span></div>
+    <div class="kgrid kpray">
+      <div class="kl l2">새해<br>${ed ? `<select class="py-sel" data-b="${b('prayYr')}" aria-label="어느 해의 새해 기도제목인지">${prayYears(p).map(y => `<option${y === (p.prayYr || prayYearDef()) ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<span class="py-y">${esc(p.prayYr || prayYearDef())}</span>`}</div>${V(9, area(b('prayY'), p.prayY || '', '새해 기도제목', { ph: '예: 말씀 통독, 가정 예배' }))}
+      ${L('상시')}${V(9, area(b('pray'), p.pray || '', '상시 기도제목', { ph: '예: 자녀의 진로, 부모님의 건강, 배우자를 위한 기도' }))}
+      <div class="kl l2">때마다${ed ? '<button type="button" class="py-add" data-act="pray-today" title="때마다 칸 맨 위에 오늘 날짜로 새 줄을 넣습니다">+ 오늘</button>' : ''}</div>${V(9, area(b('prayT'), p.prayT || '', '때마다 생기는 기도제목', { ph: '예: 26.12.20 아버지 수술' }))}
+    </div></section>
   ${ME.all ? `<section class="blk"><div class="blk-head"><h2>심방카드</h2><span class="hint">${(n => (n ? n + '건' : ''))(vm.visits.filter(v => [v.date, v.by, v.bible, v.hymn, v.text, v.pray].some(Boolean)).length)}</span><span class="sp"></span><button class="btn sm" data-act="add-visit">+ 심방 기록</button></div>${visitsHTML(vm)}</section>` : ''}
   ${dl('dl-rels', DB.lists.rels)}${dl('dl-faiths', DB.lists.faiths)}${dl('dl-offices', [...new Set([...DB.lists.offices, ...OFFICE_NAMES])])}${dl('dl-societies', [...new Set(DB.people.map(q => q.society).filter(Boolean))].sort(ko))}${dl('dl-religion', RELIGIONS)}
   </article>`;
@@ -559,6 +565,7 @@ function setBound(b, val) {
   else if (t === 'p') {
     const p = d.fam.find(x => x.id === id); if (!p || p.shadow) return;
     else p[k] = val;
+    if (k === 'prayY' && String(val).trim() && !p.prayYr) p.prayYr = prayYearDef();   // 새해 기도제목을 적으면 어느 해의 것인지도 함께(고르지 않았으면 기본 해)
   }
   else if (t === 'v') { const v = d.visits.find(x => x.id === id); if (v) v[k] = val; }
   S.dirty = true;
@@ -853,6 +860,10 @@ const ACT = {
     d.fam = d.fam.filter(x => x.id !== id); if (d.adopted) d.adopted = d.adopted.filter(x => x !== id); S.dirty = true; keepScroll(renderCard);
   },
   lunar: el => { const p = S.draft.fam.find(x => x.id === el.dataset.id); if (!p) return; p.lunar = !p.lunar; S.dirty = true; el.classList.toggle('on', p.lunar); el.textContent = p.lunar ? '음' : '양'; el.setAttribute('aria-pressed', p.lunar); },
+  'pray-today': () => {   // 때마다 생기는 기도제목: 맨 위에 "26.12.20 "을 넣고 그 뒤에서 적게 한다(최근 것이 위)
+    if (!S.editing || !S.draft) return; const t = $(`#pane-card [data-b="p|${S.mid}|prayT"]`); if (!t) return;
+    const d = today(), tag = `${d.slice(2, 4)}.${+d.slice(5, 7)}.${+d.slice(8)} `; t.value = tag + (t.value ? '\n' + t.value : ''); setBound(t.dataset.b, t.value); grow(t); t.focus(); t.setSelectionRange(tag.length, tag.length);
+  },
   'add-visit': () => {
     if (!ME.all) return; if (!S.editing) startEdit(); if (!S.draft) return;
     const v = V0(S.draft.h.id); v.date = v.auto = today(); S.draft.visits.push(v); S.dirty = true; keepScroll(renderCard); focusSel(`[data-b="v|${v.id}|date"]`);
@@ -975,7 +986,7 @@ function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인
   /* 앞면은 늘 한 장(15차 발견 420): 가족의 기타는 칸에 두 줄까지만 싣고, 이어지는 글은 그분 이름과 함께 뒷면(또는 이어지는 면)에 */
   const FAM_CAP = 34, more = others.map(p => ({ p, t: etc(p) })).filter(x => pLen(x.t) > FAM_CAP);
   const famNote = more.map(x => `가족 기타 — ${x.p.name}: ${x.t}`);
-  const memo = [s.pray && `기도제목: ${s.pray}`, s.note && `기타: ${s.note}`, s.dept && !isSchool(s) && `소속: ${s.dept}`, ...fam.filter(p => GONE.includes(p.status)).map(p => `${p.name} ${p.status} ${p.statusDate} ${p.statusNote}`.trim())].filter(Boolean).join('\n');
+  const memo = [...prayParts(s).map(([l, t]) => `기도제목(${l}): ${t}`), s.note && `기타: ${s.note}`, s.dept && !isSchool(s) && `소속: ${s.dept}`, ...fam.filter(p => GONE.includes(p.status)).map(p => `${p.name} ${p.status} ${p.statusDate} ${p.statusNote}`.trim())].filter(Boolean).join('\n');
   const who = `${s.no ? `번호 ${e(s.no)} · ` : ''}${e(s.name)}`, foot = `<div class="pfoot">${e(DB.church)} · 출력 ${today()}</div>`;
   const front = `<section class="pg kc${isSchool(s) ? ' pedu' : ''}">
   <div class="kc-head"><div class="kc-m"><span><i>번호</i><b>${e(s.no)}</b></span><span><i>작성일</i><b>${e(s.made)}</b></span></div><div class="pt">교인기록카드</div><div class="kc-m r"><span><i>${u1}</i><b>${e(v1)}</b></span><span><i>${u2}</i><b>${e(v2)}</b></span></div></div>

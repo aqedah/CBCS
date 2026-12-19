@@ -78,6 +78,8 @@ function makeDemo() {
     const y = p.made.slice(0, 4), old = +y !== Y; seq[y] = (seq[y] || 0) + 1; p.no = old && i % 5 < 3 ? '' : `${y.slice(2)}-${seq[y]}`; if (old && i % 4 === 1) p.made = '';
   });
   db.houses.forEach(h => { delete h.mok; delete h.cell; });
+  { const NY = ['말씀 통독 일독', '가정 예배를 다시 시작하기', '새벽기도 주 3회', '전도 대상자 한 분 품기'], ST = ['자녀의 진로', '부모님의 건강', '배우자를 위한 기도', '직장에서의 믿음 생활', '수능 준비'], TM = ['아버지 수술 회복', '이사 갈 집', '면접 결과', '독감 회복'], yr = prayYearDef(), t = today(), tag = `${t.slice(2, 4)}.${+t.slice(5, 7)}.${+t.slice(8)}`;
+    db.people.filter(p => p.status === '재적').forEach((p, i) => { if (i % 3 === 0) { p.prayY = NY[i % NY.length]; p.prayYr = yr; } if (i % 4 === 1 && !p.pray) p.pray = ST[i % ST.length]; if (i % 7 === 2) p.prayT = `${tag} ${TM[i % TM.length]}`; }); }   // 기도제목 견본: 새해 · 상시 · 때마다
   seedBooks(db);   // 출석부 · 보고서 견본(js/books.js)
   return db;
 }

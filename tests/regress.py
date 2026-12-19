@@ -2740,7 +2740,7 @@ def run(pw):
       R.relEdit = [...document.querySelectorAll('#pane-card .fam tbody tr[data-mid]')].map(tr => tr.querySelector('[data-b$="|rel"]').value).filter(Boolean);
       await cancelEdit(true);
       /* 기도제목: 칸 · 명단 · 기타에서 옮기기 */
-      F[0].note = '등록 2020 / 기도제목: 아버님의 건강'; reindex(); const pm = prayOf(F[0].note); R.prayOf = [pm.note, pm.pray];
+      F[0].pray = ''; F[0].note = '등록 2020 / 기도제목: 아버님의 건강'; reindex(); const pm = prayOf(F[0].note); R.prayOf = [pm.note, pm.pray];
       ACT['d-tidy-pray'](); await new Promise(r => setTimeout(r, 30)); R.pray = [F[0].pray, F[0].note];
       S.side = 'a'; setPreset('pray'); S.view = 'roster'; render(); R.prayList = rosterRows().map(p => p.name).includes('주영훈') && rosterTitle().startsWith('기도제목');
       /* 403 · 407 · 408 · 409 · 410 · 422 */
@@ -2765,6 +2765,28 @@ def run(pw):
     }""")
     ok('관계는 카드 주인 기준으로 보인다(세대주의 딸 카드에서 세대주의 어머니 = 할머니) · 인쇄도 · 고칠 때는 저장하는 세대주 기준', u15['rel'] == ['주영훈:아버지', '주지은:어머니', '주은희:할머니'] and u15['relPrint'] and '어머니' in u15['relEdit'] and '세대주' in u15['relEdit'], u15)
     ok('기도제목: 기타의 "기도제목: …"을 기도제목 칸으로 옮기고(다듬기), 명단 → 기도제목에 모인다', u15['prayOf'] == ['등록 2020', '아버님의 건강'] and u15['pray'] == ['아버님의 건강', '등록 2020'] and u15['prayList'], u15)
+    # 2026-12-20 교역자: "기도제목 칸이 너무 덩그러니 … 항목화를 하면 좋겠어요. 연초에는 새해 기도제목 … 상시 기도제목 … 때마다 생기는 기도제목"
+    pid = ev("""(() => { S.side = 'a'; paintSide(); S.view = 'card'; render(); const p = DB.people.find(x => !isSchool(x) && x.status === '재적' && !x.prayY && !x.pray && !x.prayT); openHouse(p.hid, p.id); return p.id; })()""")
+    page.wait_for_selector('#pane-card .kpray')
+    PB = "(() => { const g = $('#pane-card .kpray'), r = g.getBoundingClientRect(); return [Math.round(r.height), Math.round(r.width), Math.round(r.top - $('#pane-card .prayblk').getBoundingClientRect().top), $$('#pane-card .kpray .kl, #pane-card .kpray .kv').map(x => Math.round(x.getBoundingClientRect().height)).join()]; })()"
+    yr = ev("prayYearDef()")
+    lab = ev("[$$('#pane-card .kpray .kl').map(x => x.textContent.replace(/\\s+/g, '')).join('|'), $$('#pane-card .kpray textarea').map(t => t.getAttribute('aria-label')).join('|'), Math.round($('#pane-card .kpray').getBoundingClientRect().width) === Math.round($('#pane-card .kmng').getBoundingClientRect().width)]")
+    pb0 = ev(PB)
+    page.click('#pane-card [data-act="edit"]')
+    page.wait_for_selector('#pane-card .kpray .py-sel')
+    pb1 = ev(PB)
+    page.fill('#pane-card [data-b$="|prayY"]', '말씀 통독')
+    page.fill('#pane-card [data-b$="|pray"]', '자녀의 진로')
+    page.click('#pane-card [data-act="pray-today"]')
+    page.keyboard.type('아버지 수술')
+    tag = ev("(() => { const d = today(); return `${d.slice(2, 4)}.${+d.slice(5, 7)}.${+d.slice(8)} 아버지 수술`; })()")
+    page.keyboard.press('Control+s')
+    page.wait_for_function("() => !S.editing")
+    sv = ev("i => { const p = IDX.person.get(i); return [p.prayY, p.prayYr, p.pray, p.prayT, prayParts(p).map(x => x[0]).join()]; }", pid)
+    pb2 = ev(PB)
+    rl = ev("i => { setPreset('pray'); S.view = 'roster'; render(); return [$$('#main thead th').map(x => x.textContent.trim()).filter(Boolean).join('|'), rosterRows().some(p => p.id === i)]; }", pid)
+    ok('기도제목 칸은 세 줄로 나눠 적는다(2026-12-20 교역자) — 새해(어느 해의 것인지 함께, 11 · 12월에는 다음 해가 기본) · 상시 · 때마다("+ 오늘"이 맨 위에 오늘 날짜를 넣는다) · 카드의 다른 표와 같은 너비이고 볼 때와 고칠 때의 크기가 같다 · 명단 → 기도제목에는 세 칸으로 모인다',
+       lab == ['새해' + yr + '|상시|때마다', '새해 기도제목|상시 기도제목|때마다 생기는 기도제목', True] and pb0 == pb1 == pb2 and sv == ['말씀 통독', yr, '자녀의 진로', tag, '새해 ' + yr + ',상시,때마다'] and rl == ['이름|소속|목장|새해 기도제목|상시 기도제목|때마다 기도제목|휴대폰', True], [lab, pb0, pb1, pb2, sv, rl])
     ok('15차 403 · 407 · 422 · 410: 차례를 바꿔도 고른 2명만 · 추린 대로 제목("장년부 장로") · 인쇄 첫 칸은 순번 · 체크 칸 이름', u15['keep'] == 2 and u15['title'] == '장년부 장로 — 고른 2명' and u15['head'] and u15['label'], u15)
     ok('15차 387 · 381: "주영훈B"는 한 분 남은 주영훈을 열지 않고 알린다 · 이름 찾기는 띄어쓰기와 상관없이', u15['guideB'] == '주영훈B(으)로 확인된 카드가 없습니다.' and u15['space'], u15)
     ok('호칭이 붙은 이름: 뗀 이름이 있으면 그 이름으로(직분은 직분 칸으로), 없으면 그대로 두고 알린다 · 같은 이름으로 모아 보인다', u15['title2'] == ['주영훈', '집사', '낯선이름자매', True] and u15['nameKey'], u15)
@@ -3171,7 +3193,7 @@ def run(pw):
        toast('기도제목을 카드에 넣었습니다') and pr == [M3['tag'] + '부모님의 구원\n손으로 적은 기도제목', M3['tag'] + '새 직장 적응', ''] and ev("i => JSON.parse(localStorage.getItem(LocalStore.KEY)).people.find(p => p.id === i).pray", M3['ids'][1]) == pr[1], pr)
     ev("([h, i]) => openHouse(h, i)", [ev("i => IDX.person.get(i).hid", M3['ids'][1]), M3['ids'][1]])
     page.wait_for_selector('#pane-card .prayblk')
-    ok('그 기도제목이 교적 카드의 기도제목 칸에 보인다', '새 직장 적응' in (page.input_value('#pane-card .prayblk textarea') if page.locator('#pane-card .prayblk textarea').count() else page.inner_text('#pane-card .prayblk')))
+    ok('그 기도제목이 교적 카드의 기도제목 칸에 보인다', '새 직장 적응' in (page.input_value('#pane-card .prayblk textarea[data-b$="|pray"]') if page.locator('#pane-card .prayblk textarea[data-b$="|pray"]').count() else page.inner_text('#pane-card .prayblk')))
     page.click('.tab[data-view="rep"]')
     page.wait_for_selector('.bsheet.bmok')
     page.click('[data-act="b-rep-edit"]')
