@@ -816,6 +816,19 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .py-sel{height:20px;padding:0 0 0 2px;border:1px solid var(--line);border-radius:5px;background:#fff;font:inherit;font-size:11px;color:var(--ink);max-width:100%}
 .py-add{height:20px;padding:0 6px;border:1px solid var(--line);border-radius:5px;background:#fff;font:inherit;font-size:11px;font-weight:700;color:var(--accent);cursor:pointer;white-space:nowrap}
 .py-add:hover{background:var(--tint)}
+.card.ro .py-sel{cursor:pointer}
+/* 새해 기도제목 한꺼번에 넣기(명단 → 기도제목) */
+.pin-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.pin-row label{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.pin-row select.f{width:auto;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
+.pin-row label.btn{cursor:pointer}
+.pin-pv{min-height:120px;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:13.5px;line-height:1.55;background:#fff}
+.pin-pv h4{margin:12px 0 4px;font-size:13.5px}
+.pin-pv ul{margin:0;padding-left:18px}
+.pin-pv li{margin:2px 0}
+.pin-pv .n2{color:var(--muted)}
+.pin-pv .bad{color:var(--bad);font-weight:700}
+.pin-pv select.f{width:100%;max-width:420px;height:32px;margin-top:3px;border:1px solid var(--line);border-radius:6px;background:#fff}
 
 /* ── 출석부 · 주일 보고서 · 목장 보고서 (js/books.js · 지금은 체험판에서만) ── */
 .bk-sel{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-weight:700;color:var(--accent);min-width:0}

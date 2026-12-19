@@ -193,6 +193,18 @@ const workCells = (p, b) => (workSplit(p) ? `${L('학교')}${V(1, inp(b('school'
 const sub = (tag, html, cls) => `<label class="sub ${cls || ''}"><i>${tag}</i>${html}</label>`;
 /* 표 위의 줄(번호 · 작성일 · 목장 · 셀): 표의 칸이 아니라 밑줄 그은 빈칸 — 표는 반듯한 네모로 두고, 자주 비어 있는 번호 · 작성일이 눈에 걸리지 않게 */
 const M = (t, html, cls) => `<label class="mf ${cls}"><span>${t}</span>${html}</label>`;
+/* 새해 기도제목 줄: 이름표에 해를 고르는 칸 — 볼 때는 적힌 해가 둘 이상이면 지난 해 것을 골라 볼 수 있고(S.pyv, 저장하는 것은 없다), 고칠 때는 고른 해의 글을 칸에 올려 적는다(praySwap) */
+function prayYRow(p, ed, b) {
+  const def = prayYearDef(); if (ed && S.pyv && S.pyv.id === p.id) { if (S.pyv.yr !== (p.prayYr || def)) praySwap(p, S.pyv.yr); S.pyv = null; }   // 지난 해 것을 보다가 "수정"을 누르면 그 해를 고친다
+  const all = prayYAll(p), ys = Object.keys(all).sort().reverse(), cur = ed ? (p.prayYr || def) : (S.pyv && S.pyv.id === p.id && all[S.pyv.yr] != null ? S.pyv.yr : (p.prayYr || def));
+  const opts = ed ? [...new Set([...ys, ...prayYears(p)])].sort().reverse() : ys;
+  const sel = ed || ys.length > 1 ? `<select class="py-sel" aria-label="${ed ? '어느 해의 새해 기도제목을 적는지' : '어느 해의 새해 기도제목을 볼지'}"${ed ? '' : ' title="지난 해의 새해 기도제목 보기"'}>${opts.map(y => `<option${y === cur ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<span class="py-y">${esc(cur)}</span>`;
+  return `<div class="kl l2">새해<br>${sel}</div>${V(9, area(b('prayY'), ed ? (p.prayY || '') : (all[cur] || ''), '새해 기도제목', { ph: '예: 말씀 통독, 가정 예배' }))}`;
+}
+document.addEventListener('change', e => { const t = e.target; if (!t.matches || !t.matches('#pane-card .py-sel')) return;
+  if (S.editing && S.draft) { const p = S.draft.fam.find(x => x.id === S.mid); if (!p) return; praySwap(p, t.value); const a = $(`#pane-card [data-b="p|${p.id}|prayY"]`); if (a) { a.value = p.prayY; grow(a); } }
+  else { S.pyv = { id: S.mid, yr: t.value }; keepScroll(renderCard); const s2 = $('#pane-card .py-sel'); if (s2) s2.focus({ preventScroll: true }); }
+});
 const prayYears = p => { const y = +today().slice(0, 4); return [...new Set([String(y - 1), String(y), String(y + 1), p.prayYr || prayYearDef()])].sort(); };   // 새해 기도제목의 해: 지난해 · 올해 · 내년(+ 적혀 있는 해)
 /* 표의 칸: L = 이름표 칸(두 글자 이름은 종이처럼 벌려 쓴다), V = 적는 칸(n = 차지하는 세로줄 수). 세로줄 자리는 style.css의 .kgrid가 정한다 */
 const L = t => `<div class="kl${t.length === 2 ? ' w2' : ''}">${t}</div>`;
@@ -255,7 +267,7 @@ function cardHTML(vm) {
   ${kinBlock(p)}
   <section class="blk prayblk"><div class="blk-head"><h2>기도제목</h2><span class="hint">${ed ? '줄을 바꾸려면 Shift+Enter · "+ 오늘"은 때마다 칸 맨 위에 오늘 날짜를 넣습니다' : '새해 · 상시 · 때마다로 나눠 적습니다 — 명단 → 기도제목에서 모아 봅니다'}</span></div>
     <div class="kgrid kpray">
-      <div class="kl l2">새해<br>${ed ? `<select class="py-sel" data-b="${b('prayYr')}" aria-label="어느 해의 새해 기도제목인지">${prayYears(p).map(y => `<option${y === (p.prayYr || prayYearDef()) ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<span class="py-y">${esc(p.prayYr || prayYearDef())}</span>`}</div>${V(9, area(b('prayY'), p.prayY || '', '새해 기도제목', { ph: '예: 말씀 통독, 가정 예배' }))}
+      ${prayYRow(p, ed, b)}
       ${L('상시')}${V(9, area(b('pray'), p.pray || '', '상시 기도제목', { ph: '예: 자녀의 진로, 부모님의 건강, 배우자를 위한 기도' }))}
       <div class="kl l2">때마다${ed ? '<button type="button" class="py-add" data-act="pray-today" title="때마다 칸 맨 위에 오늘 날짜로 새 줄을 넣습니다">+ 오늘</button>' : ''}</div>${V(9, area(b('prayT'), p.prayT || '', '때마다 생기는 기도제목', { ph: '예: 26.12.20 아버지 수술' }))}
     </div></section>
@@ -475,6 +487,7 @@ async function saveCard(next) {
 async function saveCard2(d, next) {
   const owner = d.fam.find(x => x.id === S.mid) || d.fam[0], name0 = d.isNew ? '' : ((IDX.person.get(owner.id) || {}).name || ''), adopted = new Set(d.adopted || []), fail = (msg, sel) => { keepScroll(renderCard); if (sel) focusSel(sel); toast(msg, 'bad'); return false; };
   d.fam = d.fam.filter(p => p === owner || p.shadow || !blankPerson(p));
+  d.fam.forEach(x => { if (!x.shadow && (x.prayH || String(x.prayY || '').trim() || x.prayYr)) prayYSet(x, prayYAll(x)); });   // 새해 기도제목: 가장 최근 해를 앞에, 나머지 해는 prayH에(해마다 남긴다)
   const real = () => d.fam.filter(p => !p.shadow);   // 그림자(부서 계정에서 요약만 보이는 가족)는 그대로 두고 저장하지 않는다
   real().forEach(p => {
     for (const k in p) if (typeof p[k] === 'string') p[k] = p[k].trim();
@@ -732,7 +745,9 @@ async function mergePeople(keep, others, opt) {
     const diff = [B.birth && A.birth && B.birth !== A.birth && `생년월일 ${B.birth}`, B.phone && A.phone && B.phone !== A.phone && `휴대폰 ${B.phone}`].filter(Boolean);
     ['pa', 'ma'].forEach(k => { const q = B[k] && (A[k] || plan.parMany[k]) && B[k] !== A[k] && B[k] !== A.id ? IDX.person.get(B[k]) : null; if (q) diff.push(`이어 두었던 ${k === 'pa' ? '아버지' : '어머니'} 카드 ${cardLabel(q)}${B[k + 'By'] ? ' — 명단에서 이음' : ' — 카드에서 직접 이음'} [카드 ${q.id} ← 지운 카드 ${B.id}]`); });   /* 카드 표시는 줄이지 않고 전부 — 앞 여섯 자가 같은 두 연결이 한 토막으로 접히지 않게(14차 발견 372) */   // 이름 · 생일 · 가정 · 전화 · 번호가 모두 같아도 두 연결이 한 토막으로 접히지 않게 카드 표시를 함께 적는다(13차 재검증 213 · 264)   // 부모 카드가 서로 다르면 지우는 쪽의 것을 기타에 남긴다(휴대폰 끝자리 · 번호 · 이은 길까지 — 12차 발견 264 · 213)
     const hadBirth = !!A.birth;
+    const pym = Object.assign({}, prayYAll(B), prayYAll(A));   // 새해 기도제목: 두 카드의 해를 모은다(같은 해는 남기는 카드 것)
     for (const k in B) { if (['id', 'hid', 'ord', 'status', 'statusDate', 'statusNote', 'lunar', 'rel', 'photo', 'note', 'dept', 'parish', 'group', 'links', 'pa', 'ma', 'paBy', 'maBy'].includes(k)) continue; if (B[k] && !A[k]) A[k] = B[k]; }
+    prayYSet(A, pym);
     ['pa', 'ma'].forEach(k => { if (B[k] && B[k] !== A.id && !A[k] && !plan.parMany[k]) { A[k] = B[k]; A[k + 'By'] = B[k + 'By'] || ''; } else if (B[k] && B[k] === A[k] && !B[k + 'By'] && A[k + 'By']) A[k + 'By'] = ''; });   // 부모 카드는 무엇으로 이었는지(paBy · maBy)와 함께 넘긴다. 같은 부모를 한쪽이 카드에서 직접 이었으면 어느 카드를 남기든 직접 이은 것으로 남긴다(12차 발견 242)
     /* 가져올 때 알아보는 표시(links)도 남기는 카드로 옮긴다 — 지우는 카드를 만든 명단의 줄('c' + 표시)은 그대로 두고, "사람이 같은 사람으로 정한 줄"(표시)로도 적어 둔다.
        그래야 두 장을 한 장으로 정리한 뒤 같은 명단을 다시 가져와도 카드가 다시 생기지 않는다(독립 검증 우선 2). "다른 사람" 표시('x' + id)도 따라온다 */
