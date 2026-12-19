@@ -158,7 +158,7 @@ function sunSheetHTML(r, ed) {
   const h2 = (t, s) => `<h3>${t}${s ? ` <small>${s}</small>` : ''}</h3>`, num = v => `<td class="n">${v === '' || v == null ? '' : v}</td>`, addRow = k => bkAdd(ed, k);
   const foot = n => `<div class="bft"><span>${n} / 2</span><b>${esc(DB.church)} 교육위원회</b><span></span></div>`;
   const p1 = `<section class="bsheet" aria-label="주일 보고서 1쪽">
-    <div class="bhd"><div class="bttl">${esc(r.dept)} 주일 보고서</div><table class="bt bmeta"><colgroup><col style="width:13%"><col style="width:25%"><col style="width:15%"><col style="width:47%"></colgroup><tbody>
+    <div class="bhd"><div class="bttl">${esc(r.dept)} 주일 보고서</div><table class="bt bmeta"><colgroup><col style="width:11%"><col style="width:30.5%"><col style="width:12.5%"><col style="width:46%"></colgroup><tbody>
       <tr><th>작성일</th><td><div class="bv one">${esc(r.made || r.date)}</div></td><th>주차</th><td><div class="bv one" title="${weekText(r.date)}">${weekText(r.date)}</div></td></tr>
       <tr><th>작성자</th><td>${F('writer', { label: '작성자' })}</td><th>최종수정</th><td><div class="bv one">${esc(atText(r.upAt))}</div></td></tr></tbody></table></div>
     ${h2('1. 예배 현황')}<div class="btwo"><table class="bt"><colgroup><col style="width:27%"><col></colgroup><tbody>
