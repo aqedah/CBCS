@@ -255,7 +255,7 @@ Object.assign(ACT, {
   /* 가정별: 고른 가정을 지운다(가족 · 심방 기록 · 사진까지). 모든 가정을 고른 것은 받지 않는다 — 그것은 자료 → 모두 지우기 */
   'r-hdel': async () => {
     if (!ME.all || !S.r.f.house) return; const hs = [...new Set([...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean).map(p => p.hid))]; if (!hs.length) return;
-    if (hs.length > 1 && hs.length === DB.houses.length) return toast('모든 가정을 고르셨습니다. 모두 지우려면 자료 → 모두 지우기를 쓰세요.', 'bad', 7000);
+    if (hs.length > 1 && hs.length === DB.houses.length) return toast('모든 가정을 고르셨습니다. 모두 지우려면 설정 → 자료 → 모두 지우기를 쓰세요.', 'bad', 7000);
     const ps = hs.flatMap(h => famOf(h)), nv = hs.reduce((n, h) => n + (IDX.vis.get(h) || []).length, 0), nph = ps.filter(p => p.photo).length, act = ps.filter(p => p.status === '재적').length;
     const names = hs.slice(0, 8).map(h => `${houseName(h)}(${famOf(h).length}명)`).join(' · ') + (hs.length > 8 ? ' 등' : '');
     if (!(await confirmBox(`${hs.length}가정을 지울까요?`, `<p><b>${esc(names)}</b></p><p>사람 <b>${ps.length}명</b>${act ? `(재적 ${act}명)` : ''}${nv ? ` · 심방 기록 ${nv}건` : ''}${nph ? ` · 사진 ${nph}장` : ''}을 모두 지웁니다. <b>되돌릴 수 없습니다.</b></p><p class="hint">교회를 떠난 분은 지우지 말고 제적 · 이명으로 바꿔 주세요.</p>`, `${hs.length}가정 지우기`, true))) return;

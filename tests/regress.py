@@ -105,6 +105,9 @@ def run(pw):
         except Exception:
             return False
 
+    def go_data():   # 자료는 설정 안에 있다(2026-12-19 밤 교역자: "자료 탭도 설정 안에 넣어둘 수 있죠")
+        page.click('.tab[data-view="set"]')
+        page.click('#main [data-act="go-sub"][data-view="data"]')
     def modal(label):
         page.locator('#modal').get_by_role('button', name=label, exact=True).click()
 
@@ -935,7 +938,7 @@ def run(pw):
     page.fill('#ls-depts', ev("DB.lists.depts.join(', ')") + ', 새가족부')
     page.click('[data-act="d-lists"]')
     ok('고르는 목록 고치기(설정)', toast('목록을 저장했습니다') and ev("DB.lists.depts.includes('새가족부')") and ev("S.view") == 'set')
-    page.click('.tab[data-view="data"]')
+    go_data()
     ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '전도회 정하기', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
@@ -961,7 +964,7 @@ def run(pw):
         'people': [{'id': 'p1', 'hid': 'h1', 'ord': 0, 'rel': '세대주', 'name': '옛사람', 'sex': '남', 'birth': '1950-01-01', 'regDate': '2001-02-03', 'bapDate': '1970-04-05', 'bapChurch': '옛교회', 'status': '재적'}],
         'visits': [{'id': 'v1', 'hid': 'h1', 'date': '2020-01-01', 'kind': '대심방', 'text': '내용'}], 'lists': {}}}
     (TMP / 'v1.json').write_text(json.dumps(v1, ensure_ascii=False), encoding='utf-8')
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.set_input_files('#d-restore', str(TMP / 'v1.json'))
     page.wait_for_selector('#rs-go')
     page.click('#rs-go')
@@ -1021,7 +1024,7 @@ def run(pw):
     ok('태어난 해만 있어도 받는다', o['엑셀네모']['birth'] == '1975' and o['엑셀네모']['dept'] == '장년부', o['엑셀네모'])
     d5, pa = o['엑셀다섯'], o['엑셀아빠']
     ok('부(연락처) → 가족사항 줄, 이름 없는 모 연락처 → 기타', g['fam5'] == ['엑셀다섯', '엑셀아빠'] and [pa['rel'], pa['sex'], pa['status'], pa['phone']] == ['부', '남', '비교인', '010-0000-6666'] and '모: 010-0000-7777' in d5['note'] and d5['dept'] == '중고등부', (d5, pa))
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.fill('#d-paste', tsv)
     page.wait_for_selector('#pv-xls [data-go]')
     page.click('#pv-xls [data-go]')
@@ -1034,7 +1037,7 @@ def run(pw):
             ['유치부', '청룰세나', '여', str(Y0 - 10), '3', '3', '청룰세나', '본인', '가상시 규칙구 규칙로 3', '', ''],
             ['청년2부', '청룰네모', '여', str(Y0 - 41), '3', '3', '청룰네모', '본인', '가상시 규칙구 규칙로 4', '', ''],
             ['청년2부', '청룰다섯', '남', str(Y0 - 22), '3', '3', '청룰다섯', '본인', '가상시 규칙구 규칙로 5', '', '']]
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.fill('#d-paste', '\n'.join('\t'.join(r) for r in rule))
     page.wait_for_selector('#pv-xls [data-go]')
     pv = page.inner_text('#pv-xls')
@@ -1043,7 +1046,7 @@ def run(pw):
     got = ev("Object.fromEntries(['청룰하나', '청룰두리', '청룰세나', '청룰네모', '청룰다섯'].map(n => { const p = DB.people.find(x => x.name === n); return [n, [p.dept, p.group, p.note.includes('예전 그룹')]]; }))")
     ok('예전 엑셀: 소속은 지금 나이로(만 19~39세 미혼은 청년부, 배우자 칸이 있으면 장년부), 맞지 않는 예전 그룹은 기타로', got == {'청룰하나': ['청년부', '', True], '청룰두리': ['장년부', '7구역', False],
        '청룰세나': ['초등부', '', True], '청룰네모': ['장년부', '', True], '청룰다섯': ['청년부', '청년2부', False]} and '지금 나이로 소속을 정했습니다' in pv, (got, pv[-300:]))
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.fill('#d-paste', '성명 없음\t주소\n가\t나')
     page.wait_for_selector('#pv-xls .pv.w')
     ok('이름 칸이 없으면 알려 준다', '"이름" 칸을 찾지 못했습니다' in page.inner_text('#pv-xls'))
@@ -1084,7 +1087,7 @@ def run(pw):
         print('    (엑셀 도구를 받지 못해 건너뜀: %s)' % str(e)[:80])
     if b64:
         (TMP / 'hard.xlsx').write_bytes(base64.b64decode(b64))
-        page.click('.tab[data-view="data"]')
+        go_data()
         c = counts()
         page.set_input_files('#d-xls', str(TMP / 'hard.xlsx'))
         page.wait_for_selector('#pv-xls [data-go]')
@@ -1111,7 +1114,7 @@ def run(pw):
         ok('한 엑셀 안의 같은 사람 두 줄은 한 사람(한 줄에 생일이 비어도)', g['dup'] == [1, 1, '1980-01-02'], g['dup'])
         ok('동 · 호수를 다르게 적어도 한 가정(101동 1502호 = 101-1502)', g['addr'] == ['깨표기:세대주', '깨표짝:배우자'], g['addr'])
         ok('집사는 마흔이 안 되어도 장년부, 같은 나이의 미혼 성도는 청년부', g['dept'] == ['장년부', '청년부'], g['dept'])
-        page.click('.tab[data-view="data"]')
+        go_data()
         page.set_input_files('#d-xls', str(TMP / 'hard.xlsx'))
         page.wait_for_selector('#pv-xls [data-go]')
         page.click('#pv-xls [data-go]')
@@ -1125,7 +1128,7 @@ def run(pw):
     def Q(name, n, by='', rel='본인', head=None, tel='', wed='', memo='', addr=None):
         return ['', name, '남', by, '1' if by else '', '1' if by else '', '', name if head is None else head, rel, ('010-0000-' + tel) if tel else '', V(n) if addr is None else addr, wed, memo]
     def paste(rows, go=True):
-        page.click('.tab[data-view="data"]')
+        go_data()
         page.fill('#d-paste', '\n'.join('\t'.join(r) for r in [HEAD3] + rows))
         page.wait_for_selector('#pv-xls [data-go]')
         pv = page.inner_text('#pv-xls')
@@ -1359,7 +1362,7 @@ def run(pw):
     section('예전 교적 엑셀 — 6차 검토: 분가 · 혼인 · 가족 자리')
     H4 = HEAD3 + ['최근심방일']
     def paste4(rows, go=True):
-        page.click('.tab[data-view="data"]')
+        go_data()
         page.fill('#d-paste', '\n'.join('\t'.join(r) for r in [H4] + rows))
         page.wait_for_selector('#pv-xls [data-go]')
         pv = page.inner_text('#pv-xls .pv-res')
@@ -1435,7 +1438,7 @@ def run(pw):
     ev("(async () => { DB.people = DB.people.filter(p => !/^(다듬(혼남|혼녀|혼글|홀로)|소속빈칸)$/.test(p.name)); reindex(); await commit(); render(); })()")
     page.click('.tab[data-view="set"]')
     ok('발견 78: 설정의 월간 계획은 연결하는 일(주소 칸 · 코드 · 순서)을 접어 둔다 — 열기 전에는 어려운 말이 보이지 않는다', not page.is_visible('#cal-url') and not page.is_visible('#p-cal .steps') and 'script.google.com' not in page.inner_text('#p-cal') and '연결하기' in page.inner_text('#p-cal'), page.inner_text('#p-cal'))
-    page.click('.tab[data-view="data"]')
+    go_data()
 
     section('카드 합치기 — 5차 검토: 음력 · 목장과 셀 · 가족 · 사진 안내')
     r = ev("""(async () => {
@@ -1481,7 +1484,7 @@ def run(pw):
     ok('6차: 부모 집의 자녀 카드를 남기고 자기 가정의 세대주 카드를 지우면, 남긴 카드가 자기 가정의 세대주로 들어간다', r == ['out', True, '세대주', '합침자녀 합침아내', '합침어른'], r)
     ev("(async () => { DB.people = DB.people.filter(p => !/^합침(양집|솔|별|달|자녀|어른|아내)$/.test(p.name)); reindex(); await commit(); })()")
     ev("(async () => { DB.people = DB.people.filter(p => !['합침사진', '합침목장', '합침짝'].includes(p.name)); reindex(); await commit(); })()")
-    page.click('.tab[data-view="data"]')
+    go_data()
 
     section('휴대폰 너비: 보다가 고쳐도 카드가 오르내리지 않는다')
     page.set_viewport_size({'width': 390, 'height': 844})
@@ -1493,7 +1496,7 @@ def run(pw):
     page.click('[data-act="cancel"]')
     ok('좁은 화면에서도 위쪽 띠(이름 · 단추)의 높이와 "소속 · 교적 상태"의 자리가 보기와 고치기에서 같다', v1 == v2 and v1[1] < 110, (v1, v2))
     page.set_viewport_size({'width': 1440, 'height': 900})
-    page.click('.tab[data-view="data"]')
+    go_data()
 
     section('예전 교적 엑셀 — 파일(.xlsx, "전체" 시트, 날짜 칸)')
     try:
@@ -1515,7 +1518,7 @@ def run(pw):
         ok('미리 보기 맨 위에 어느 파일인지(파일 이름 · 사람 줄 수 · 가져오는 방식)가 보인다', src.startswith('old.xlsx · 사람 5줄 · '), src)
         page.click('#pv-xls [data-go]')
         toast('가져왔습니다')
-        page.click('.tab[data-view="data"]')
+        go_data()
         page.click('#d-xls-lite')
         back = page.locator('#pv-xls [data-go]').count()
         page.click('#d-xls-lite')
@@ -1535,7 +1538,7 @@ def run(pw):
         a = ev("(() => { const p = DB.people.find(p => p.name === '파일하나'); return {p, tel: IDX.house.get(p.hid).tel, vis: (IDX.vis.get(p.hid) || []).map(v => v.date)}; })()")
         ok('숫자 · 날짜로 들어 있는 칸도 맞게 읽는다', [a['p']['birth'], a['p']['phone'], a['tel'], a['p']['faith'], a['p']['career'], a['p']['made'], a['vis']] == ['1960-03-05', '010-0000-1234', '02-0000-1111', '세례(1980)', '', '2015-01-02', ['2021-05-06']], a)
         with page.expect_download() as d:
-            page.click('.tab[data-view="data"]')
+            go_data()
             page.click('[data-act="d-template"]')
         ok('빈 양식 받기', d.value.suggested_filename == '교적부 명단 양식.xlsx', d.value.suggested_filename)
 
@@ -1563,7 +1566,7 @@ def run(pw):
     setv(own('name'), '옮김엄마')
     setv(own('birth'), '850505')
     ok('부모 카드를 따로 저장(데려오지 않고)', save())
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.click('[data-act="d-cands"]')
     ok('합치기 도우미가 자녀 가정 → 부모 가정을 찾아 준다', '옮김첫째 가정' in page.inner_text('#pv-cands') and '옮김엄마 가정' in page.inner_text('#pv-cands'), page.inner_text('#pv-cands')[:200])
     page.locator('#pv-cands .cand', has_text='옮김엄마 가정').locator('[data-act="d-merge"]').click()
@@ -1584,7 +1587,7 @@ def run(pw):
             {'name': '남은권사', 'sex': '여', 'birth': '1990-08-08', 'classId': '믿음 팸', 'churchRole': '권사'},
             {'name': '남은메모', 'sex': '남', 'birth': '1993-11-11', 'classId': '믿음 팸', 'note': '23년 등록 / 찬양팀장 / 임원 / 청년부 임원(찬양팀장) / 임원 / 세례 / 유아세례 받음'}]}}}
     (TMP / 'legacy2.txt').write_text(json.dumps(legacy2, ensure_ascii=False), encoding='utf-8')
-    page.click('.tab[data-view="data"]')
+    go_data()
     cbcs_load(ev, TMP / 'legacy2.txt')
     page.wait_for_selector('#pv-cbcs [data-go]')
     pvn = page.inner_text('#pv-cbcs')
@@ -1746,7 +1749,7 @@ def run(pw):
     f2 = mkform('한글두리', '남', '2017.OO.OO', '', '', '', '', AD, '', [['한글아빠', '부', '', '', ''], ['한글엄마', '모', '', '', ''], ['한글하나', '형', '', '', '']])
     f0 = mkform('', '', '', '', '', '', '', '', '', [])
     c1 = counts()
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.set_input_files('#d-hwp', mkhwpx('가상교회 초등부 학생 명단', [f1, f2, f0], mkpng(40, 30, (200, 120, 60))))
     page.wait_for_selector('#pv-hwp [data-go]')
     pv = page.inner_text('#pv-hwp')
@@ -2058,7 +2061,7 @@ def run(pw):
     page.wait_for_function("() => IDX.person.get(S.mid) && IDX.person.get(S.mid).name === '뒤십일' && !!document.querySelector('.kinblk')")
     sugs = ev("[...document.querySelectorAll('.kinblk [data-act=\"kin-sug\"]')].map(b => b.textContent.trim())")
     ok('새 발견 11: 카드의 부모 카드 잇기 단추는 부 · 모 하나씩(같은 분을 가리키는 두 근거를 두 번 내지 않는다)', FV['n11'] == [['pa:뒤십자', 'ma:뒤십며']] * 2 and sugs == ['기타의 부 뒤십자 카드 잇기', '기타의 모 뒤십며 카드 잇기'], (FV['n11'], sugs))
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.click('[data-act="d-tidy"]')
     page.wait_for_selector('#pv-tidy [data-kin]')
     td = ev("(() => { const t = document.querySelector('#pv-tidy'), kin = [...t.querySelectorAll('[data-kin]')].map(c => c.closest('li').textContent.replace(/\\s+/g, ' ').trim()).filter(v => v.includes('뒤십일')), gue = [...t.querySelectorAll('[data-gue]')].map(c => c.closest('li').textContent).filter(v => v.includes('뒤십일')).length, head = [...t.querySelectorAll('.pv > b')].map(b => b.textContent).find(v => v.includes('부모 카드를 이을 수 있는')) || ''; return { kin, gue, head }; })()")
@@ -2376,7 +2379,7 @@ def run(pw):
     # 다듬기: 예전에 들어간 "카드 두 장"을 한 가족씩 정한다
     ev("""(() => { const A = DB.people.find(p => p.name === '화면부'), o = DB.people.find(p => p.name === '화면형'); o.pa = ''; DB.people.push(Object.assign(P0(), { id: uid(), hid: A.hid, ord: 5, name: '화면형', sex: '남', birth: o.birth, rel: '아들', dept: '장년부', status: '재적', note: '옛 카드의 메모' })); reindex(); })()""")
     page.click('.tab[data-view="card"]')
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.click('[data-act="d-tidy"]')
     page.wait_for_selector('#pv-kd')
     kd = page.inner_text('#pv-kd')
@@ -2410,7 +2413,7 @@ def run(pw):
     ev("(() => { const h = newHouse(); DB.houses.push(h); DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, name: '다듬옮김', rel: '세대주', sex: '남', dept: '장년부', status: '재적', faith: '세례', note: '세례 2019-04-06 / 가기록', career: '등록 2001 옛교회 / 우수상' })); reindex(); })()")
     # 9차 발견 145: 침례 · 원입 · "2019년 세례" · 새가족 수료처럼 적힌 것도 지우지 않는다. 지울 글을 남기고 싶으면 "남기기"
     ev("(() => { [['다듬수상', '침례 2020 / 원입 2001 / 2019년 세례 / 새가족 수료 2020 / 개근상'], ['다듬남김', '개근상 / 정근상']].forEach(([n, c]) => { const h = newHouse(); DB.houses.push(h); DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, name: n, rel: '세대주', sex: '남', dept: '장년부', status: '재적', career: c })); }); reindex(); })()")
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.click('[data-act="d-tidy"]')
     t = page.inner_text('#pv-tidy')
     kt = t[t.find('부모 카드를 이을 수 있는'):t.find('부모 카드 잇기')]
@@ -2538,7 +2541,7 @@ def run(pw):
     ok('발견 225 · 227: 달력의 없는 날짜(2월 30일)는 버리고 세며, 시각(27:72) · 끝 날짜(13월)를 알 수 없으면 시작한 날에 시각 없이 적는다. 앞의 3,000줄이 깨져 있어도 뒤의 멀쩡한 한 줄은 살린다', X['f225'] == [[['2026-12-03', '2026-12-03', ''], ['2026-12-04', '2026-12-04', ''], ['2026-12-05', '2026-12-05', '09:30']], 1, 2, 1, 3000], X['f225'])
     ok('발견 230: 전에 "다른 사람"으로 정한 짝은 미리 보기에 보이고, "다시 정하기"를 누르면 처음처럼 묻는다 — 같은 사람으로 켜면 두 장이 한 장이 되고 다시 넣어도 그대로', X['f230'][0] == 6 and len(X['f230'][1]) == 1 and '다시 정하기' in X['f230'][1][0] and X['f230'][2] == ['다른 사람 · 따로 둔 카드 그대로'] and '두 장이던 카드를 한 장으로 1' in X['f230'][3] and X['f230'][4] == 5 and X['f230'][5] == [0, ['같은 사람 · 분가 유지'], 5], X['f230'])
     # 발견 229: 새 파일을 읽지 못하면 앞서 고른 백업의 "이 백업으로 바꾸기"가 남아 있지 않다
-    page.click('.tab[data-view="data"]')
+    go_data()
     (TMP / 'b10.json').write_text(json.dumps({'kind': 'cbcs-gyojeok-backup', 'v': 2, 'saved': '2026-12-01T00:00:00.000Z', 'db': {'church': '가상교회', 'lists': {}, 'houses': [{'id': 'zh1', 'address': '가상시 열길 1'}], 'people': [{'id': 'zp1', 'hid': 'zh1', 'name': '열백업', 'rel': '세대주', 'status': '재적'}], 'visits': []}}, ensure_ascii=False), encoding='utf-8')
     (TMP / 'b10bad.json').write_text('{"a":1}', encoding='utf-8')
     n10 = ev('DB.people.length')
@@ -2933,14 +2936,14 @@ def run(pw):
     go_side('a')
     ma, mv = ev(POS), ev(VIS)
     page.set_viewport_size({'width': 1440, 'height': 900})
-    ok('탭: 장년부 = 교적 카드 · 명단 · 현황 · 자료 · 설정, 교육부 = 그 뒤에 출석부 · 주일 보고서 — 쪽을 바꿔도 탭의 자리 · 너비가 그대로(PC · 휴대폰)',
-       ta == ['교적 카드', '명단', '현황', '자료', '설정'] and te == ta + ['출석부', '주일 보고서'] and pa == pe and ma == me and mv == ta, [ta, te, pa == pe, ma == me])
+    ok('탭의 차례(2026-12-19 밤 교역자: "명단, 출석부, 주일 보고서, 현황, 자료, 설정 순서가 실무자에게 직관적" · "자료 탭도 설정 안에"): 교육부 = 교적 카드 · 명단 · 출석부 · 보고서 · 현황 · 설정, 장년부 = 출석부 · 보고서 없이 네 개 — 자료 탭은 따로 없다(PC · 휴대폰)',
+       ta == ['교적 카드', '명단', '현황', '설정'] and te == ['교적 카드', '명단', '출석부', '보고서', '현황', '설정'] and json.loads(pa)[:2] == json.loads(pe)[:2] and len(json.loads(me)) == 6 and len(json.loads(ma)) == 4 and mv == ta, [ta, te, pa, pe])
     go_side('e')
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
     go_side('a')
-    v = ev("[S.view, $('.tab.on').dataset.view, $$('.tab.off').map(b => b.dataset.view + b.disabled).join(), (S.view = 'rep', render(), S.view), (S.view = 'att', render(), S.view), !!$('#att-table')]")
-    ok('교육부 출석부를 보다가 장년부로 가면 교적 카드로 — 장년부에서는 그 화면으로 가라고 해도 가지 않고, 숨긴 탭은 눌리지 않는다', v == ['card', 'card', 'atttrue,reptrue', 'card', 'card', False], v)
+    v = ev("[S.view, $('.tab.on').dataset.view, $$('.tab').filter(b => !b.hidden && (b.dataset.view === 'att' || b.dataset.view === 'rep')).length, (S.view = 'rep', render(), S.view), (S.view = 'att', render(), S.view), !!$('#att-table')]")
+    ok('교육부 출석부를 보다가 장년부로 가면 교적 카드로 — 장년부에서는 그 화면으로 가라고 해도 가지 않고, 출석부 · 보고서 탭은 없다', v == ['card', 'card', 0, 'card', 'card', False], v)
     seed = ev("[DB.att.some(d => d.dept === ADULT), DB.reports.some(r => r.kind === 'mok'), DB.people.some(p => /\\[목장 /.test(p.pray || '')), DB.att.length > 0, DB.reports.filter(r => r.kind === 'sun').length >= 5]")
     ok('체험 자료의 견본도 교육부 것만 — 장년부 출석 · 목장 보고서 · 카드의 "[목장 …]" 줄은 없다', seed == [False, False, False, True, True], seed)
     old = ev("""(() => { const p = DB.people.find(x => !isSchool(x) && x.status === '재적' && x.parish); DB.reports.push({ id: 'old-mok', kind: 'mok', mok: p.parish, date: addDays(today(), -3), time: '', place: '', leader: '', rows: [{ pid: p.id, n: p.name, a: 1, note: '', pray: '예전 기도제목' }], op: '', upBy: '', upAt: nowISO() }); p.pray = '[목장 26.12.16] 예전 기도제목\\n손으로 적은 줄'; LocalStore.push(); return p.id; })()""")
@@ -2953,7 +2956,7 @@ def run(pw):
     go_side('a')
     t3 = ev(VIS)
     ok('예전 판에서 목장 보고서를 써 본 브라우저: 장년부 쪽을 끈 동안에는 카드의 "[목장 …]" 줄만 거두고 손으로 적은 줄 · 보고서 자료는 둔다 — 코드는 남아 있어 주소에 books=all 을 붙이면 장년부 쪽 탭과 그 줄이 돌아온다',
-       t1 == ['손으로 적은 줄', True] and len(t2) == 2 and t2[0].startswith('[목장 ') and t2[0].endswith('] 예전 기도제목') and t2[1] == '손으로 적은 줄' and t3 == ['교적 카드', '명단', '현황', '자료', '설정', '출석부', '목장 보고서'], [t1, t2, t3])
+       t1 == ['손으로 적은 줄', True] and len(t2) == 2 and t2[0].startswith('[목장 ') and t2[0].endswith('] 예전 기도제목') and t2[1] == '손으로 적은 줄' and t3 == ['교적 카드', '명단', '출석부', '목장 보고서', '현황', '설정'], [t1, t2, t3])
     ctx.close()
 
     # 아래 두 절은 장년부 쪽도 켠 체험판(?demo=1&books=all)에서 한다 — 꺼 둔 코드(장년부 출석부 · 목장 보고서 · 기도제목 ↔ 카드)가 썩지 않게
@@ -2967,7 +2970,7 @@ def run(pw):
     side = lambda sd: (page.click('#side [data-side="%s"]' % sd) if ev('S.side') != sd else None, page.wait_for_function("s => S.side === s", arg=sd))
     side('a')
     tabs = ev("$$('.tab').filter(b => !b.hidden && b.offsetParent).map(b => b.textContent.trim())")
-    ok('장년부 쪽도 켜면 출석부 · 보고서 탭이 맨 끝에 있다(장년부 쪽은 목장 보고서)', tabs == ['교적 카드', '명단', '현황', '자료', '설정', '출석부', '목장 보고서'], tabs)
+    ok('장년부 쪽도 켜면 그쪽에도 출석부 · 보고서 탭이 있다(장년부 쪽은 목장 보고서)', tabs == ['교적 카드', '명단', '출석부', '목장 보고서', '현황', '설정'], tabs)
     ok('체험 자료에 최근 여덟 주의 출석과 보고서 견본이 들어 있다', ev("DB.att.length === 8 * (DB.lists.depts.filter(d => bkPeople(d).length).length) && DB.reports.filter(r => r.kind === 'sun').length >= 5 && DB.reports.filter(r => r.kind === 'mok').length >= 3"), ev("[DB.att.length, DB.reports.length]"))
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
@@ -2976,12 +2979,12 @@ def run(pw):
     ok('장년부 출석부는 목장별로 묶인다 — 묶음과 사람 수가 교적 카드의 목장 칸과 같다', ev(GRP) == want and len(want) >= 3 and ev("$('#main h1').textContent") == '예배 출석부', ev(GRP))
     A = ev("(() => { const M = attModel(), p = M.rows[0].ps[0].p; return { id: p.id, hid: p.hid, name: p.name, from: M.rows[0].g, to: M.rows[1].g, date: M.suns.filter(s => s <= M.td).pop() }; })()")
     cell = '#att-table [data-act="b-att"][data-pid="%s"][data-date="%s"]' % (A['id'], A['date'])
-    v0, t0 = page.inner_text(cell), page.inner_text('#att-table tfoot')
+    v0, t0 = page.inner_text(cell), page.inner_text('#att-table .att-card.sum tfoot')
     page.click(cell)
     v1 = page.inner_text(cell)
     ok('칸을 누르면 출석(○) ↔ 결석(×)이 바뀌고, 합계가 따라 바뀌고, 바로 저장된다 · 초점은 그 칸에 남는다',
-       {v0, v1} == {'○', '×'} and page.inner_text('#att-table tfoot') != t0 and ev("([id, d, v]) => JSON.parse(localStorage.getItem(LocalStore.KEY)).att.find(x => x.id === '장년부|' + d).m[id] === (v === '○' ? 1 : 0)", [A['id'], A['date'], v1]) and ev("s => document.activeElement === document.querySelector(s)", cell), [v0, v1])
-    grp_of = "id => { let t = $(`#att-table [data-act=\"b-att\"][data-pid=\"${id}\"]`).closest('tr'); while (!t.classList.contains('grp')) t = t.previousElementSibling; return t.querySelector('th').textContent.trim(); }"
+       {v0, v1} == {'○', '×'} and page.inner_text('#att-table .att-card.sum tfoot') != t0 and ev("([id, d, v]) => JSON.parse(localStorage.getItem(LocalStore.KEY)).att.find(x => x.id === '장년부|' + d).m[id] === (v === '○' ? 1 : 0)", [A['id'], A['date'], v1]) and ev("s => document.activeElement === document.querySelector(s)", cell), [v0, v1])
+    grp_of = "id => $(`#att-table [data-act=\"b-att\"][data-pid=\"${id}\"]`).closest('.att-card').querySelector('tr.grp th').textContent.trim()"
     g0 = ev(grp_of, A['id'])
     page.click('#att-table button.lk >> nth=0')
     page.wait_for_selector('#pane-card .card')
@@ -3037,13 +3040,13 @@ def run(pw):
     cols = "JSON.stringify([$$('#att-table thead th').map(t => Math.round(t.getBoundingClientRect().left)), Math.round($('#att-table').getBoundingClientRect().width), Math.round($('#att-sheet').getBoundingClientRect().top)])"
     c0_ = ev(cols)
     page.click('[data-act="b-mon"][data-d="1"]')
-    nxt = ev("[$('#att-ym').textContent, $$('#att-table [data-act=\"b-att\"]').length, $$('#att-table [data-act=\"b-fill\"]').length, $$('#att-table thead th').length]")
+    nxt = ev("[$('#att-ym').textContent, $$('#att-table [data-act=\"b-att\"]').length, $$('#att-table [data-act=\"b-fill\"]').length, $$('#att-table thead th').length === 10 + 9 * ($$('.att-card').length - 1)]")
     c1_ = ev(cols)
     page.click('[data-act="b-mon"][data-d="-1"]')
     page.click('[data-act="b-mon"][data-d="-1"]')
     c2_ = ev(cols)
     page.click('[data-act="b-mon"][data-d="0"]')
-    ok('달을 넘겨도 칸의 자리 · 너비가 같다(주일이 네 번인 달도 다섯 칸) · 앞날은 누를 수 없다', c0_ == c1_ == c2_ and nxt[1] == 0 and nxt[2] == 0 and nxt[3] == 11, nxt)
+    ok('달을 넘겨도 칸의 자리 · 너비가 같다(주일이 네 번인 달도 다섯 칸) · 앞날은 누를 수 없다', c0_ == c1_ == c2_ and nxt[1] == 0 and nxt[2] == 0 and nxt[3] is True, nxt)
     page.evaluate('window.__printed = 0')
     page.click('[data-act="b-att-print"]')
     page.wait_for_function('() => window.__printed === 1')
@@ -3057,7 +3060,7 @@ def run(pw):
     side('e')
     page.wait_for_selector('[data-bksel="dept"]')
     eg = ev("(() => { const d = $('[data-bksel=\"dept\"]').value, ps = DB.people.filter(p => p.status === '재적' && p.dept === d); return [...new Set(ps.map(p => p.group))].sort(ko).map(g => `${g} ${ps.filter(p => p.group === g).length}명`); })()")
-    ok('교육부 출석부: 부서를 고르고, 그 부서의 반(목장)별로 묶인다 · 탭 이름은 주일 보고서', ev(GRP) == eg and ev("$$('[data-bksel=\"dept\"] option').map(o => o.textContent)") == ev("DB.lists.depts.filter(d => d !== ADULT)") and ev("$('.tab[data-view=\"rep\"]').textContent.trim()") == '주일 보고서' and ev("$('#main h1').textContent") == '출석부', ev(GRP))
+    ok('교육부 출석부: 부서를 고르고, 그 부서의 반(목장)별로 묶인다 · 탭 이름은 주일 보고서', ev(GRP) == eg and ev("$$('[data-bksel=\"dept\"] option').map(o => o.textContent)") == ev("DB.lists.depts.filter(d => d !== ADULT)") and ev("$('.tab[data-view=\"rep\"]').textContent.trim()") == '보고서' and ev("$('#main h1').textContent") == '출석부', ev(GRP))
 
     # 주일 보고서(교육부)
     page.click('.tab[data-view="rep"]')
@@ -3202,8 +3205,8 @@ def run(pw):
     page.wait_for_selector('#att-table tbody tr')
     m390 = ev("[document.documentElement.scrollWidth <= innerWidth, new Set($$('.tab').filter(b => !b.hidden).map(b => Math.round(b.getBoundingClientRect().top))).size, $$('.tab').filter(b => !b.hidden).length, getComputedStyle($('#tab-rep-w')).display]")
     page.set_viewport_size({'width': 1440, 'height': 900})
-    ok('탭이 일곱 개가 되어도 위쪽 줄이 넘치거나 오른쪽 이름과 겹치지 않는다(861 · 1101 · 1440) · 휴대폰에서는 아래 한 줄(보고서는 짧은 이름)', all(v == [True, True] for v in wd.values()) and m390 == [True, 1, 7, 'none'], [wd, m390])
-    page.click('.tab[data-view="data"]')
+    ok('탭이 일곱 개가 되어도 위쪽 줄이 넘치거나 오른쪽 이름과 겹치지 않는다(861 · 1101 · 1440) · 휴대폰에서는 아래 한 줄(보고서는 짧은 이름)', all(v == [True, True] for v in wd.values()) and m390 == [True, 1, 6, 'none'], [wd, m390])
+    go_data()
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
     bk_ = json.loads(pathlib.Path(d.value.path()).read_text(encoding='utf-8'))
@@ -3238,8 +3241,8 @@ def run(pw):
     page.click('#side [data-side="e"]')
     page.click('.tab[data-view="rep"]')
     page.wait_for_selector('.bsheet')
-    y0 = ev("[$('#bk-year').textContent, $$('#bk-list .bk-rows .bk-row').length, $$('#bk-list .bk-rows .bk-row')[0].textContent.trim().slice(0, 12), $$('#bk-list [data-act=\"b-sun-yr\"]').map(b => b.dataset.y + (b.disabled ? '-' : '+')).join()]")
-    ok('1월 1일의 주일 보고서 목록은 아직 2026년(52주차까지) — 다음 해로는 넘어가지 못하고 지난해로는 갈 수 있다', y0 == ['청년부 · 2026년', 52, '52주차 · 12/27', '2025+,2027-'], y0)
+    y0 = ev("[$('#bk-year').textContent, $$('#bk-grid .wk').length, $$('#bk-grid .wk:not(.fut)').pop().dataset.date, $$('#bk-list [data-act=\"b-sun-yr\"]').map(b => b.dataset.y + (b.disabled ? '-' : '+')).join()]")
+    ok('1월 1일의 주일 보고서 목록은 아직 2026년(52주차까지) — 다음 해로는 넘어가지 못하고 지난해로는 갈 수 있다', y0 == ['청년부 · 2026년', 52, '2026-12-27', '2025+,2027-'], y0)
     page.click('#bk-list .bk-sub .bk-row:has-text("초등부")')
     page.click('#bk-list [data-act="b-sun-open"][data-date="2026-12-27"]')
     page.wait_for_selector('#bk-main textarea.bf')
@@ -3318,14 +3321,14 @@ def run(pw):
     page.click('#side [data-side="e"]')
     page.click('.tab[data-view="rep"]')
     page.wait_for_selector('.bsheet')
-    y1 = ev("[$('#bk-year').textContent, $$('#bk-list .bk-rows .bk-row').map(b => b.textContent.trim().slice(0, 9)).join(), $$('#bk-list [data-act=\"b-sun-yr\"]').map(b => b.dataset.y + (b.disabled ? '-' : '+')).join()]")
+    y1 = ev("[$('#bk-year').textContent, $$('#bk-grid .wk:not(.fut)').map(b => b.dataset.date).join(), $$('#bk-list [data-act=\"b-sun-yr\"]').map(b => b.dataset.y + (b.disabled ? '-' : '+')).join()]")
     page.click('#bk-list .bk-sub .bk-row:has-text("초등부")')
     e431 = ev("[$('#bk-year').textContent, !!$('.bk-none'), $$('.bsheet').length]")
     page.click('.bk-none .btn')
     page.wait_for_selector('#bk-main textarea.bf')
-    e431b = ev("[S.bk.sun.d.date, S.bk.sun.d.id, $('#bk-year').textContent, $('#bk-list .bk-rows .bk-row.on').textContent.trim().slice(0, 9)]")
+    e431b = ev("[S.bk.sun.d.date, S.bk.sun.d.id, $('#bk-year').textContent, $('#bk-grid .wk.on').dataset.date]")
     ok('새해 첫 주일에 이번 주 보고서가 아직 없는 부서: 왼쪽은 2027년, 오른쪽은 빈 안내(지난해 52주차 보고서가 아니다) — 단추를 누르면 1/3 보고서를 바로 쓴다(16차 발견 431)',
-       e431 == ['초등부 · 2027년', True, 0] and e431b == ['2027-01-03', 'sun|초등부|2027-01-03', '초등부 · 2027년', '1주차 · 1/3'], [e431, e431b])
+       e431 == ['초등부 · 2027년', True, 0] and e431b == ['2027-01-03', 'sun|초등부|2027-01-03', '초등부 · 2027년', '2027-01-03'], [e431, e431b])
     ev("(() => { const p = sunFind('초등부', '2026-12-27'); Object.assign(p, { mc: '가상A', preacher: '가상B', pray: '가상F', tin: '가상 교사 갑, 가상 교사 을', tout: '가상 교사 병(출장)', nx: ['가상C', '가상D', '가상E', ''] }); })()")
     page.click('[data-act="b-sun-copy"]')
     c427 = ev("(() => { const r = S.bk.sun.d; return [r.preacher, r.mc, r.pray, r.tin, r.tout]; })()")
@@ -3335,24 +3338,24 @@ def run(pw):
     modal('버리기')
     page.click('#bk-list .bk-sub .bk-row:has-text("중고등부")')
     page.click('#bk-list [data-act="b-sun-yr"][data-y="2026"]')
-    y2 = ev("[$('#bk-year').textContent, $$('#bk-list .bk-rows .bk-row').length, $$('#bk-list .bk-rows .bk-row')[0].textContent.trim(), $$('#bk-list .bk-rows .bk-row').pop().textContent.trim().slice(0, 9)]")
+    y2 = ev("[$('#bk-year').textContent, $$('#bk-grid .wk').length, $$('#bk-grid .wk').pop().className.includes('ok'), $$('#bk-grid .wk')[0].dataset.date]")
     page.click('#bk-list [data-act="b-sun-open"][data-date="2026-12-27"]')
     page.wait_for_selector('.bsheet')
     note = page.inner_text('#bk-main .note')
-    ok('새해 첫 주일: 목록은 2027년 1주차 하나 — ◀ 로 2026년(52주)을 열어 지난해 보고서를 볼 수 있다', y1 == ['청년부 · 2027년', '1주차 · 1/3', '2026+,2028-'] and y2[0] == '중고등부 · 2026년' and y2[1] == 52 and y2[2] == '52주차 · 12/27냈음' and y2[3] == '1주차 · 1/4' and '2026년 52주차 (12/27 주일)' in note and ev("$$('#bk-main [data-bk]').length") == 0, [y1, y2, note])
+    ok('새해 첫 주일: 목록은 2027년 1주차 하나 — ◀ 로 2026년(52주)을 열어 지난해 보고서를 볼 수 있다', y1 == ['청년부 · 2027년', '2027-01-03', '2026+,2028-'] and y2 == ['중고등부 · 2026년', 52, True, '2026-01-04'] and '2026년 52주차 (12/27 주일)' in note and ev("$$('#bk-main [data-bk]').length") == 0, [y1, y2, note])
     page.click('#bk-list [data-act="b-sun-yr"][data-y="2027"]')
     prevw = ev("(() => { const d = '중고등부', r = sunFind(d, '2027-01-03'), p = sunFind(d, '2026-12-27'); return [!!r, !!p, sunPrev(d, '2027-01-03').a, p && p.auto.a[2]]; })()")
     ok('해를 넘어서도 "지난주"는 바로 앞 주일(12/27)의 숫자', prevw[0] and prevw[1] and prevw[2] == prevw[3], prevw)
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
-    jan = ev("[$('#att-ym').textContent, $$('#att-table thead th').map(t => t.textContent.trim()).slice(3, 11).join(), $$('#att-table [data-act=\"b-fill\"]').length, new Set($$('#att-table [data-act=\"b-att\"]').map(b => b.dataset.date)).size, attModel().ps.every(r => r.year === '' || /^[01]\\/1$/.test(r.year))]")
+    jan = ev("[$('#att-ym').textContent, [...$$('.att-card:not(.sum)')[0].querySelectorAll('thead th')].map(t => t.textContent.trim()).slice(1).join(), $$('#att-table [data-act=\"b-fill\"]').length, new Set($$('#att-table [data-act=\"b-att\"]').map(b => b.dataset.date)).size, attModel().ps.every(r => r.year === '' || /^[01]\\/1$/.test(r.year))]")
     page.click('[data-act="b-mon"][data-d="-1"]')
-    dec = ev("[$('#att-ym').textContent, $$('#att-table thead th')[9].textContent, attModel().ps.some(r => /\\/[5-9]$/.test(r.year)), $$('#att-table [data-act=\"b-att\"]').length > 0]")
-    ok('출석부: 2027년 1월은 주일 다섯 칸(1/3 ~ 1/31) 가운데 오늘(1/3)만 적을 수 있고, 누계 칸의 이름은 "올해"가 아니라 그해(2027년 = 2027년 것만, 12월로 가면 2026년)', jan == ['2027년 1월', '1/3,1/10,1/17,1/24,1/31,이달,2027년,메모', 1, 1, True] and dec == ['2026년 12월', '2026년', True, True], [jan, dec])
+    dec = ev("[$('#att-ym').textContent, $$('.att-card:not(.sum) thead th')[7].textContent, attModel().ps.some(r => /\\/[5-9]$/.test(r.year)), $$('#att-table [data-act=\"b-att\"]').length > 0]")
+    ok('출석부: 2027년 1월은 주일 다섯 칸(1/3 ~ 1/31) 가운데 오늘(1/3)만 적을 수 있고, 누계 칸의 이름은 "올해"가 아니라 그해(2027년 = 2027년 것만, 12월로 가면 2026년)', jan == ['2027년 1월', '1/3,1/10,1/17,1/24,1/31,이달,27년,결석', 1, 1, True] and dec == ['2026년 12월', '26년', True, True], [jan, dec])
     # 진급: 한 학생이 다른 부서로 옮겨 가도 지난 달의 출석과 합계는 그대로
     mv = ev("""async () => { const d = bkDept(), M = attModel(), tot0 = M.tot.slice(), r = M.rows[0].ps.find(x => x.marks.some(v => v != null)), p = r.p, rep = sunFind(d, '2026-12-27') || sunFind(d, '2026-12-20'), a0 = rep && JSON.stringify([rep.auto.r, rep.auto.a]);
       const to = DB.lists.depts.find(x => x !== ADULT && x !== d && sunFind(x, '2026-12-27')), in0 = JSON.stringify([sunAuto(to, '2026-12-27').r, sunAuto(to, '2026-12-27').a]); p.dept = to; p.group = '새 반'; await commit(); drawAtt(); const N = attModel(), g = N.rows[N.rows.length - 1];
-      return { d, name: p.name, same: JSON.stringify(tot0) === JSON.stringify(N.tot), tail: grpName(g.g, d), inTail: g.ps.some(x => x.p.id === p.id) && JSON.stringify(g.ps.find(x => x.p.id === p.id).marks) === JSON.stringify(r.marks), foot: $('#att-foot').textContent, third: [...$$('#att-table tbody tr')].pop().cells[2].textContent, memo: [...$$('#att-table tbody tr')].pop().cells[10].textContent, sex: p.sex, to, in0, in1: JSON.stringify([sunAuto(to, '2026-12-27').r, sunAuto(to, '2026-12-27').a]), stale: [d, to].map(x => { const r = sunFind(x, '2026-12-27'); return r ? sunStale(r.auto, sunAuto(x, r.date)) : null; }),
+      return { d, name: p.name, same: JSON.stringify(tot0) === JSON.stringify(N.tot), tail: grpName(g.g, d), inTail: g.ps.some(x => x.p.id === p.id) && JSON.stringify(g.ps.find(x => x.p.id === p.id).marks) === JSON.stringify(r.marks), foot: $('#att-foot').textContent, third: [...$$('#att-table tbody tr')].pop().cells[1].textContent, memo: [...$$('#att-table tbody tr')].pop().cells[9].textContent, sex: p.sex, to, in0, in1: JSON.stringify([sunAuto(to, '2026-12-27').r, sunAuto(to, '2026-12-27').a]), stale: [d, to].map(x => { const r = sunFind(x, '2026-12-27'); return r ? sunStale(r.auto, sunAuto(x, r.date)) : null; }),
         rep: rep && rep.date, a1: rep && JSON.stringify([sunAuto(d, rep.date).r, sunAuto(d, rep.date).a]), a0, notInNew: !(attDoc(to, '2026-12-27') && attDoc(to, '2026-12-27').m[p.id] != null) }; }""")
     ok('새해에 진급해 다른 부서로 간 학생: 지난 달 출석부에는 맨 끝 "지금은 이 명단에 없는 분"에 그대로 남고(메모 칸에 "→ 옮겨 간 부서") 주별 합계가 달라지지 않는다 · 지난 주일 보고서의 재적 · 출석 수는 보낸 부서도 받은 부서도 그대로이고, 낸 보고서에 "바뀌었습니다" 알림도 뜨지 않는다(16차 발견 426)',
        mv['same'] and mv['tail'] == '지금은 이 명단에 없는 분' and mv['inTail'] and '지금은 명단에 없는 분 1명' in mv['foot'] and mv['third'] == mv['sex'] and mv['memo'] == '→ ' + mv['to'] and mv['a0'] == mv['a1'] and mv['in0'] == mv['in1'] and mv['stale'] == [False, False] and mv['notInNew'], mv)
@@ -3381,7 +3384,7 @@ def run(pw):
     page.wait_for_selector('#att-table tbody tr')
     g425 = ev("""async () => { const d = bkDept(), date = '2026-12-20', p = attModel().rows[0].ps[0].p; DB.att = DB.att.filter(x => x.id !== d + '|' + date); p.status = '제적'; await commit(); drawAtt();
       $('#att-table [data-act="b-fill"][data-date="' + date + '"]').click(); const M = attModel(), doc = attDoc(d, date), tail = M.rows[M.rows.length - 1], row = [...$$('#att-table tbody tr')].pop();
-      return { d, gone: grpName(tail.g, d), mark: doc.m[p.id] === undefined, filled: Object.keys(doc.m).length, now: bkPeople(d).length, foot: $('#att-table tfoot th').textContent, rows: M.ps.length, over: M.tot.some(v => v > M.ps.length), third: row.cells[2].textContent, sex: p.sex, memo: row.cells[10].textContent }; }""")
+      return { d, gone: grpName(tail.g, d), mark: doc.m[p.id] === undefined, filled: Object.keys(doc.m).length, now: bkPeople(d).length, foot: $('#att-table tfoot th').textContent, rows: M.ps.length, over: M.tot.some(v => v > M.ps.length), third: row.cells[1].textContent, sex: p.sex, memo: row.cells[9].textContent }; }""")
     ok('날짜 단추는 지금 명단의 분만 채운다 — 제적 · 옮긴 분("지금은 이 명단에 없는 분")은 빈칸 그대로 · 합계 줄의 사람 수는 표에 있는 사람 수(출석이 그보다 많을 수 없다) · 그 줄의 셋째 칸은 다른 줄처럼 성별, 어떻게 되었는지는 메모 칸에(16차 발견 425)',
        g425['gone'] == '지금은 이 명단에 없는 분' and g425['mark'] and g425['filled'] == g425['now'] and g425['foot'] == '출석 / %d명' % g425['rows'] and g425['rows'] == g425['now'] + 1 and not g425['over'] and g425['third'] == g425['sex'] and g425['memo'] == '제적', g425)
     ar = ev("""() => { const key = k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), at = () => { const a = document.activeElement; return a.dataset.pid + '|' + a.dataset.date; };
@@ -3412,6 +3415,61 @@ def run(pw):
     h390.append(ev("Math.round($('#att-table .att-c').getBoundingClientRect().height)"))
     page.set_viewport_size({'width': 1440, 'height': 900})
     ok('휴대폰: 보고서 목록의 줄 · 보고서 단추 · 출석부의 칸은 높이 44px(16차 발견 435 — 앱의 다른 곳과 같게)', h390 == [44, 44, 44], h390)
+    # 2026-12-19 밤 교역자: 출석부(PC) 새 꼴 · 보고서 현황을 HTML 양식처럼 · 월별 보고서 · 자료는 설정 안으로
+    lay = ev("""(() => { const cs = $$('.att-card'), xs = [...new Set(cs.map(c => Math.round(c.getBoundingClientRect().left)))], w = cs.map(c => Math.round(c.getBoundingClientRect().width));
+      return { n: cs.length, cols: xs.length, same: new Set(w).size === 1, fit: document.documentElement.scrollWidth <= innerWidth, first: cs[0].classList.contains('sum'), groups: attModel().rows.length, cw: Math.round($('.att-card:not(.sum) .att-c').getBoundingClientRect().width) }; })()""")
+    ok('출석부(PC 1440): 반마다 작은 표 하나씩, 여러 표가 옆으로 나란히 선다 — 맨 앞은 반별 출석 수를 모은 "전체" 표 · 출석 칸은 좁게(2026-12-19 교역자: "PC로 보면 칸이 낭비")',
+       lay['first'] and lay['n'] == lay['groups'] + 1 and lay['cols'] >= 3 and lay['same'] and lay['fit'] and lay['cw'] <= 44, lay)
+    gf = ev("""async () => { const d = bkDept(), date = '2026-12-13', M = attModel(), g = M.rows[1], other = M.rows[2]; g.ps.concat(other.ps).forEach(r => { delete attDoc(d, date).m[r.p.id]; }); await commit(); drawAtt();
+      $$(`#att-table [data-act="b-fillg"][data-date="${date}"]`).find(b => b.dataset.g === g.g).click(); const m = attDoc(d, date).m;
+      return [g.ps.every(r => m[r.p.id] === 1), other.ps.every(r => m[r.p.id] == null), $('#toast').textContent.includes(grpName(g.g, d))]; }""")
+    page.click('#toast .toast-b')
+    gf2 = ev("(() => { const m = attDoc(bkDept(), '2026-12-13').m; return attModel().rows[1].ps.every(r => m[r.p.id] == null); })()")
+    ok('반 표의 날짜를 누르면 그 반의 빈 칸만 출석으로 적는다(다른 반은 그대로) — 되돌리기도 그 반만', gf == [True, True, True] and gf2, [gf, gf2])
+    page.click('.tab[data-view="rep"]')
+    page.wait_for_selector('#bk-grid .wk')
+    bd = ev("""(() => { const w = d => $(`#bk-grid .wk[data-date="${d}"]`), st = d => ['ok', 'miss', 'fut', 'pre'].find(k => w(d).classList.contains(k));
+      return { n: $$('#bk-grid .wk').length, mo: $$('#bk-grid .bk-mo').length, st: [st('2026-12-06'), st('2026-12-13'), st('2026-12-20'), st('2026-12-27')], dis: w('2026-12-27').disabled, stat: $('.bk-stat').textContent.replace(/\\s+/g, ''), leg: $('.bk-leg').textContent.replace(/\\s+/g, ''), txt: w('2026-12-13').textContent, h: $('#bk-list').scrollHeight, ch: $('#bk-list').clientHeight, seg: $$('.bk-seg button').map(x => x.textContent + (x.classList.contains('on') ? '*' : '')).join() }; })()""")
+    page.click('#bk-grid .wk[data-date="2026-12-06"]')
+    page.wait_for_selector('#bk-main textarea.bf')
+    bd2 = ev("[S.bk.sun.d.date, $('#bk-grid .wk.on').dataset.date]")
+    page.click('[data-act="b-rep-cancel"]')
+    ok('보고서 현황은 예전 HTML 양식의 52주 현황판처럼(2026-12-19 교역자: "html처럼 보고서 현황은 간략화 하세요") — 달마다 한 줄, 주일마다 작은 칸: 저장됨 · 빠짐(첫 보고서 뒤의 지난 주) · 앞으로(누를 수 없다), 위에 저장 · 빠짐 · 남은 주 수 · 칸을 누르면 그 주 보고서를 열거나 바로 쓴다 · 왼쪽 칸이 스크롤 없이 한눈에',
+       bd['n'] == 52 and bd['mo'] == 12 and bd['st'] == ['pre', 'ok', 'miss', 'fut'] and bd['dis'] and bd['stat'] == '1저장1빠짐1남은주' and bd['leg'] == '저장됨빠짐앞으로' and bd['txt'] == '13' and bd['h'] <= bd['ch'] and bd['seg'] == '주일 보고서*,월별 보고서' and bd2 == ['2026-12-06', '2026-12-06'], [bd, bd2])
+    page.click('#bk-list [data-act="b-kind"][data-k="mon"]')
+    page.wait_for_selector('#bk-grid .wk.mo')
+    m0 = ev("[$$('#bk-grid .wk').length, $('.bk-none .btn').textContent, $$('.bsheet').length, $('#bk-grid .wk[data-ym=\"2027-01\"]') === null, $('#bk-grid .wk[data-ym=\"2026-12\"]').disabled]")
+    page.click('.bk-none .btn')   # 12월 20일(15일 뒤)이므로 이번 달 것
+    page.wait_for_selector('#bk-main textarea.bf')
+    m1 = ev("""(() => { const r = S.bk.mon.d, d = r.dept, A = sunAuto(d, '2026-12-06'), s13 = sunFind(d, '2026-12-13');
+      return { id: r.id, w0: [r.w[0].m, r.w[0].f, r.w[0].t, r.w[0].r, r.w[0].g].join(), a0: [A.a[0], A.a[1], A.a[2], A.r[2], ''].join(), g13: r.w[1].g, sg13: gsum(s13), rp1: r.rp[1], act13: actOf(s13), hint: $('#bk-main .bk-hint').textContent.slice(0, 20), h3: [...$$('.bsheet')[0].querySelectorAll('h3')].map(h => h.firstChild.textContent.trim()) }; })()""")
+    ok('월별 보고서(2026-12-19 교역자: "월별보고서는 남깁니다"): 보고서 탭 안에서 "주일 | 월별"로 오간다 — 달 열두 칸에서 고르고, 새로 쓰면 그 달 주일 보고서의 헌금 · 활동과 출석(보고서가 없는 주는 출석부의 숫자)이 들어온다',
+       m0 == [12, '12월 보고서 쓰기', 0, True, False] and m1['id'] == 'mon|초등부|2026-12' and m1['w0'] == m1['a0'] and m1['g13'] == m1['sg13'] != '' and m1['rp1'] == m1['act13'] != '' and m1['hint'].startswith('12월 주일 보고서 1/4주') and m1['h3'] == ['1. 12월 보고', '2. 1월 계획', '3. 출석 현황 및 헌금 집계', '4. 예산 집행 (원)', '5. 찬조금 (원)'], [m0, m1])
+    for k, v in (('bud', '1,200,000'), ('prev', '500000'), ('dprev', '50000'), ('acc|0|d', '12/6'), ('acc|0|item', '간식비'), ('acc|0|amt', '30000'), ('acc|1|item', '찬조'), ('acc|1|amt', '100000'), ('acc|2|item', '선물'), ('acc|2|amt', '40,000')):
+        page.fill('[data-bk="%s"]' % k, v)
+    page.select_option('[data-bk="acc|1|k"]', '찬조금 수입')
+    page.select_option('[data-bk="acc|2|k"]', '찬조금 지출')
+    live = ev("['spend', 'cum', 'brem', 'rate', 'din', 'dout', 'drem', 'reg', 'sg'].map(k => $(`#bk-main [data-ax=\"m-${k}\"]`).textContent)")
+    sub = ev("$$('#mon-sub tr').map(t => t.textContent.replace(/\\s+/g, ''))")
+    ok('월별 보고서의 셈은 적는 대로 바뀐다 — 이달 지출 = 정규예산 지출, 이달 잔액 = 전월 잔액 − 지출, 누계 지출 = 부서 예산 − 잔액, 집행률 · 찬조금 잔액 = 이월 + 수입 − 지출 · 회계 내역의 항목별 소계',
+       live == ['30,000', '730,000', '470,000', '60.8%', '100,000', '40,000', '110,000', '30,000', m1['sg13']] and sub == ['정규예산간식비1건30,000', '찬조금수입찬조1건100,000', '찬조금지출선물1건40,000'], [live, sub])
+    page.click('[data-act="b-rep-save"]')
+    sv = toast('월별 보고서를 저장했습니다') and ev("(() => { const r = monFind('초등부', '2026-12'); return !!r && r.acc.length === 3 && $$('.bsheet').length === 2 && !$('#bk-main textarea.bf') && $('#bk-grid .wk[data-ym=\"2026-12\"]').className.includes('ok') && $('#bk-main').textContent.includes('1,200,000'); })()")
+    page.evaluate('window.__printed = 0')
+    page.click('[data-act="b-rep-print"]')
+    page.wait_for_function('() => window.__printed === 1')
+    pt = ev("[document.title, $$('#print .bsheet').length, $$('#print textarea, #print select, #print button').length]")
+    ev("window.dispatchEvent(new Event('afterprint'))")
+    carry = ev("(() => { const a = monNew('초등부', '2027-01'), b = monNew('중고등부', '2026-12'); return [a.dprev, a.bud, a.prev, b.dprev, b.bud, b.prev]; })()")
+    page.click('#bk-list [data-act="b-kind"][data-k="sun"]')
+    back = ev("[S.bk.kind, $$('#bk-grid .wk').length]")
+    ok('월별 보고서를 저장하면 두 쪽 종이로 보이고(금액은 쉼표와 함께) 그 달 칸이 "저장됨"으로 바뀐다 · 인쇄 이름은 "2026 초등부 월별보고서(12월)" · 다음 달 보고서는 찬조금 잔액을, 1월이 아니면 부서 예산과 전월 잔액도 이어받는다',
+       sv and pt == ['2026 초등부 월별보고서(12월)', 2, 0] and carry == ['110,000', '', '', '90,000', '1200000', '289,000'] and back == ['sun', 52], [sv, pt, carry, back])
+    page.click('.tab[data-view="set"]')
+    st1 = ev("[S.view, $('#main h1').textContent, $('.subtab.on').textContent, $$('.tab').some(t => t.dataset.view === 'data')]")
+    page.click('#main [data-act="go-sub"][data-view="data"]')
+    st2 = ev("[S.view, $('.tab.on').dataset.view, $('#main h1').textContent, $('.subtab.on').textContent, !!$('[data-act=\"d-backup\"]')]")
+    ok('자료는 설정 안에 있다(2026-12-19 교역자: "자료 탭도 설정 안에 넣어둘 수 있죠") — 위쪽 탭은 설정 하나, 그 안에서 "일반 | 자료"로 오간다', st1 == ['set', '설정', '일반', False] and st2 == ['data', 'set', '설정', '자료', True], [st1, st2])
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
@@ -3487,7 +3545,7 @@ def run(pw):
     login('bible')
     page.wait_for_selector('#app:not([hidden])')
     ok('ID와 비밀번호로 들어간다(전체 계정)', ev("__fakeAuthState.user.email") == 'bible@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar') and page.inner_text('#who') == '전체')
-    ok('출석부 · 보고서는 아직 체험판에서만: 서버로 들어온 화면에는 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,stats,data,set' and ev("(S.view = 'att', render(), S.view)") == 'card' and ev("!document.body.classList.contains('books')"))
+    ok('출석부 · 보고서는 아직 체험판에서만: 서버로 들어온 화면에는 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,stats,set' and ev("(S.view = 'att', render(), S.view)") == 'card' and ev("!document.body.classList.contains('books')"))
     ok('로그인 유지를 고르지 않으면 이 창에서만', ev("!!sessionStorage.getItem('fake-auth') && !localStorage.getItem('fake-auth')"))
     page.wait_for_function("() => !!__fake.get('member/main/people/oldp')")
     oh = get(H + 'oldh')
@@ -3553,7 +3611,7 @@ def run(pw):
     ok('거절된 내용은 화면에서도 되돌아간다', page.input_value(own('hobby')) == '로컬' and get(P + pid1)['hobby'] == '로컬')
     ev('__fake.deny = false')
 
-    page.click('.tab[data-view="data"]')
+    go_data()
     ok('서버 모드의 자료 화면 — "교육부 명단 옮겨 오기" 칸 · 서버에서 바로 가져오기 단추는 없다', '서버' not in page.inner_text('.page-head') and page.locator('[data-act="d-legacy"], #d-cbcs').count() == 0 and '교육부 명단 옮겨 오기' not in page.inner_text('#main') and '서버에서' not in page.inner_text('#main'))
     (TMP / 'old-cbcs.json').write_text(json.dumps({'depts': {'kinder': {'students': [{'name': '서버막내', 'sex': '여', 'birth': '2020-03-04', 'classId': '기쁨반', 'father': '서버아빠'}]}, 'elem': {'students': [{'name': '서버첫째', 'sex': '남', 'birth': '2015-06-07', 'classId': '4학년', 'siblings': ['서버막내']}]}}}, ensure_ascii=False), encoding='utf-8')
     cbcs_load(ev, TMP / 'old-cbcs.json')
@@ -3562,7 +3620,7 @@ def run(pw):
     page.click('#pv-cbcs [data-go]')
     ok('가져오면 서버에 올라간다', toast('가져왔습니다') and len(paths(H)) == 4 and len(paths(P)) == 5 and len(paths('depts/')) == 2 and ev("(p => p.dept === '영유치부' && p.note.includes('부: 서버아빠'))(DB.people.find(p => p.name === '서버막내'))"))
     ok('가정 문서에 그 집 사람들의 소속이 모인다', sorted(get(H + ev("DB.people.find(p => p.name === '서버막내').hid"))['depts']) == ['영유치부', '초등부'])
-    page.click('.tab[data-view="data"]')
+    go_data()
     b0 = ev('__fake.batches')
     big = '이름\t주소\t생년월일\n' + '\n'.join(f'많은{i:03d}\t가상시 많은구 많은로 {i}번길 {i}\t19{60 + i % 30}0101' for i in range(650))
     ev("t => { const e = document.querySelector('#d-paste'); e.value = t; e.dispatchEvent(new Event('input', {bubbles: true})); }", big)
@@ -3612,7 +3670,7 @@ def run(pw):
     ok('청년부 한 명', card('', '청년하나', '20000101'))
     ids['초등혼자'], ids['청년하나'] = pid_of('초등혼자'), pid_of('청년하나')
     with page.expect_download() as d:
-        page.click('.tab[data-view="data"]')
+        go_data()
         page.click('[data-act="d-backup"]')
     d.value.save_as(str(TMP / 'server-backup.json'))
     sb = json.loads((TMP / 'server-backup.json').read_text(encoding='utf-8'))
@@ -3649,7 +3707,7 @@ def run(pw):
     ok('서버가 내준 가정은 초등부 학생이 있는 3집뿐', len([x for x in served if x.startswith(H)]) == 3 and all('초등부' in get(x)['depts'] for x in served if x.startswith(H)))
     ok('심방카드 · 사진 · 예전 명단은 하나도 내려오지 않는다', not [x for x in served if x.startswith(V) or x.startswith(PH) or x.startswith('depts/')], [x for x in served if not x.startswith(P) and not x.startswith(H)])
     ok('부서 계정에는 장년부 | 교육부 단추가 없고 늘 주황이다(다른 쪽이 있다는 표시가 없다)', page.is_hidden('#side') and ev("[S.side, document.body.classList.contains('side-e'), getComputedStyle(document.body).getPropertyValue('--accent').trim(), !!document.querySelector('#f-sub'), document.querySelectorAll('.fam .tag.side, .xside').length]") == ['e', True, '#a8521a', False, 0] and '장년부' not in page.inner_text('.top'), page.inner_text('.top'))
-    ok('위쪽에 어느 계정인지 보이고, 자료 메뉴는 없다', page.inner_text('#who') == '초등부' and not page.is_visible('.tab[data-view="data"]') and page.inner_text('#top-info') == '재적 3명 · 3가정', page.inner_text('#top-info'))
+    ok('위쪽에 어느 계정인지 보이고, 자료 메뉴는 없다', page.inner_text('#who') == '초등부' and not page.is_visible('.tab[data-view="set"]') and page.inner_text('#top-info') == '재적 3명 · 3가정', page.inner_text('#top-info'))
     ok('화면의 사람도 초등부뿐', ev("DB.people.map(p => p.name).sort().join()") == '부서초등,서버첫째,초등혼자' and ev('DB.visits.length') == 0)
     page.fill('#q', '부서')
     ok('가정은 세대주(부모) 이름으로 보인다', '부서아빠' in page.inner_text('#list-body'))
@@ -3805,7 +3863,7 @@ def run(pw):
         ok(f'휴대폰 너비({wd})에서도 위쪽 줄이 넘치지 않고 로그아웃이 보인다(범위 꼬리표 대신 프로필 사진만)', ev("(t => t.scrollWidth <= t.clientWidth)(document.querySelector('.top'))") and page.is_visible('#logout') and page.is_hidden('#who') and page.is_visible('#me .me-av') and page.is_hidden('#me .me-nm'))
     page.set_viewport_size({'width': 1440, 'height': 900})
     page.wait_for_timeout(80)
-    ok('두 부서를 맡으면 목록 위에 그 두 부서 단추가 있고, 설정 · 자료 메뉴는 없다', page.locator('#f-sub button').all_inner_texts() == ['전체', '중고등부', '초등부'] and not page.is_visible('.tab[data-view="set"]') and not page.is_visible('.tab[data-view="data"]') and page.is_hidden('#side'), page.locator('#f-sub button').all_inner_texts())
+    ok('두 부서를 맡으면 목록 위에 그 두 부서 단추가 있고, 설정 · 자료 메뉴는 없다', page.locator('#f-sub button').all_inner_texts() == ['전체', '중고등부', '초등부'] and not page.is_visible('.tab[data-view="set"]') and not page.is_visible('.tab[data-view="set"]') and page.is_hidden('#side'), page.locator('#f-sub button').all_inner_texts())
     page.click('#f-sub button[data-d="초등부"]')
     ok('부서 단추로 한 부서만 본다', '부서중등' not in page.inner_text('#list-body') and '초등새친구' in page.inner_text('#list-body'), page.inner_text('#list-body')[:200])
     page.click('#f-sub button[data-d=""]')
@@ -3886,7 +3944,7 @@ def run(pw):
     menu('이 가정 모두 지우기')
     modal('가정 지우기')
     ok('가정을 지우면 사람 · 심방 · 사진 문서가 함께 지워진다', toast('지웠습니다') and not get(H + fam_hid) and not get(V + fam_hid) and not get(P + ids['부서아빠']) and not get(PH + ids['부서아빠']) and not get(PH + ids['부서초등']))
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.set_input_files('#d-restore', str(TMP / 'server-backup.json'))
     page.wait_for_selector('#rs-go')
     ok('백업 미리 보기에 사진 수', '사진 2장' in page.inner_text('#pv-restore'), page.inner_text('#pv-restore')[:120])
@@ -4095,7 +4153,7 @@ def run(pw):
     login('youth')
     side_is('e')
     dv = ev(SEE)
-    ok('교육부서 계정의 처음 화면에는 교육부 캘린더만 보인다(장년부 캘린더에는 묻지도 않는다. "장년부 · 교육부"라는 말도 없다)', dv['evs'] == ['교육부 사흘 수련회', '교육부 종일 일정', '10:00 교육부 교사 모임'] and len(cal_calls) == n_a and '교육부' not in dv['hint'] and '장년부' not in dv['hint'] and page.is_hidden('.tab[data-view="data"]') and page.is_hidden('.tab[data-view="set"]') and page.inner_text('#who') == '초등부', (dv['evs'], dv['hint']))
+    ok('교육부서 계정의 처음 화면에는 교육부 캘린더만 보인다(장년부 캘린더에는 묻지도 않는다. "장년부 · 교육부"라는 말도 없다)', dv['evs'] == ['교육부 사흘 수련회', '교육부 종일 일정', '10:00 교육부 교사 모임'] and len(cal_calls) == n_a and '교육부' not in dv['hint'] and '장년부' not in dv['hint'] and page.is_hidden('.tab[data-view="set"]') and page.is_hidden('.tab[data-view="set"]') and page.inner_text('#who') == '초등부', (dv['evs'], dv['hint']))
     seen = {}
     for mode in ('missing', 'bad', 'old', 'empty'):
         edu_mode[0] = mode
@@ -4265,7 +4323,7 @@ def run(pw):
     with page.expect_download() as d:
         page.click('[data-act="r-xlsx"]')
     ok('명단 엑셀은 묻는 것 없이 바로 받고, 기록에 남기지 않는다(2026-12-18 — 백업만 남긴다)', not page.is_visible('#modal') and d.value.suggested_filename.endswith('.xlsx') and logs() == [], logs())
-    page.click('.tab[data-view="data"]')
+    go_data()
     page.click('[data-act="d-wipe"]')
     ok('모두 지우기는 전처럼 확인 글자만(본인 확인 창은 없다)', page.is_visible('#wipe-in'))
     page.click('#wipe-x')

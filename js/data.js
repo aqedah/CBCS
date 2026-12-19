@@ -1,9 +1,12 @@
 'use strict';
 /* ---------- 자료: 백업 · 가져오기(예전 CBCS 교육부 명단 / 엑셀 / 한글 학생 표) · 가정 합치기 도우미 · 목록 ---------- */
+/* 설정 안의 두 화면: 일반(사용자 승인 · 월간 계획 · 고르는 목록) | 자료(백업 · 가져오기 · 다듬기) — 2026-12-19 밤 교역자: "자료 탭도 설정 안에 넣어둘 수 있죠" */
+const subTabs = on => `<span class="subtabs" role="group" aria-label="설정 화면">${[['set', '일반'], ['data', '자료']].map(([v, t]) => `<button type="button" class="subtab${on === v ? ' on' : ''}" data-act="go-sub" data-view="${v}" aria-pressed="${on === v}">${t}</button>`).join('')}</span>`;
+ACT['go-sub'] = el => go(el.dataset.view);
 function renderData() {
   const fire = Store.kind === 'fire';
   $('#main').innerHTML = `<div class="page">
-  <header class="page-head"><h1>자료</h1>${fire ? '' : '<span class="note">체험판입니다. 자료는 이 브라우저에만 저장됩니다.</span>'}</header>
+  <header class="page-head"><h1>설정</h1>${subTabs('data')}${fire ? '' : '<span class="note">체험판입니다. 자료는 이 브라우저에만 저장됩니다.</span>'}</header>
   <div class="panels">
     <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
       <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" class="vh"></label></div><div id="pv-restore"></div></div>
@@ -50,7 +53,7 @@ function renderData() {
 /* ---------- 설정(전체를 보는 분) ---------- 처음 화면의 월간 계획 연결, 고르는 목록, 사용자 승인(js/staff.js). 자료를 넣고 빼는 일은 "자료"에 둔다 */
 function renderSettings() {
   $('#main').innerHTML = `<div class="page">
-  <header class="page-head"><h1>설정</h1></header>
+  <header class="page-head"><h1>설정</h1>${subTabs('set')}</header>
   <div class="panels">
     ${ME.admin ? `<div class="panel" id="p-staff">${staffHTML()}</div>` : ''}
     <div class="panel" id="p-cal"><h2>월간 계획 (구글 캘린더)</h2><p>처음 화면에 이번 달 계획을 달력으로 보여 줍니다. 장년부 화면에는 장년부 캘린더가, 교육부 화면과 교육부서 계정에는 교육부 캘린더만 보입니다.</p>

@@ -309,7 +309,7 @@ async function waitApproval(note) {
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
-  $('.tab[data-view="data"]').hidden = !ME.all; $('.tab[data-view="set"]').hidden = !ME.all; bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
+  $('.tab[data-view="set"]').hidden = !ME.all; bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
   PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe();

@@ -12,10 +12,10 @@ const BOOKS = DEMO;
      체험판 주소에 &books=all 을 붙이면 장년부 쪽도 켜진다(시험이 그렇게 연다). 다시 살릴 때는 아래 한 줄을 BOOKS 로 바꾸면 된다. */
 const BOOKS_ADULT = BOOKS && new URLSearchParams(location.search).get('books') === 'all';
 const bookOn = () => BOOKS && (S.side === 'e' || BOOKS_ADULT);   // 지금 보는 쪽에서 출석부 · 보고서를 쓰는가
-/* 탭: 서버 화면에는 아예 없고(hidden), 체험판의 장년부 쪽에서는 자리만 남기고 보이지 않게(off) — 두 탭은 맨 끝에 있어 쪽을 바꿔도 다른 탭이 움직이지 않는다 */
+/* 탭의 차례(2026-12-19 밤 교역자: "명단, 출석부, 주일 보고서, 현황, 자료, 설정 순서가 실무자에게 직관적"): 교적 카드 · 명단 · 출석부 · 보고서 · 현황 · 설정. 장년부 쪽에서는 출석부 · 보고서 탭이 없다 */
 function bookTabs() {
-  ['att', 'rep'].forEach(v => { const t = document.querySelector(`.tab[data-view="${v}"]`); if (!t) return; const off = BOOKS && !bookOn(); t.hidden = !BOOKS; t.classList.toggle('off', off); t.disabled = off; t.setAttribute('aria-hidden', off ? 'true' : 'false'); });
-  const w = document.getElementById('tab-rep-w'); if (w) w.textContent = S.side === 'e' || !BOOKS_ADULT ? '주일 ' : '목장 ';
+  ['att', 'rep'].forEach(v => { const t = document.querySelector(`.tab[data-view="${v}"]`); if (t) t.hidden = !bookOn(); });   // 장년부 쪽 · 서버 화면에는 없다
+  const w = document.getElementById('tab-rep-w'); if (w) w.textContent = S.side === 'a' && BOOKS_ADULT ? '목장 ' : '';   // 교육부 쪽은 "보고서"(주일 · 월별)
 }
 const BOOKS_KEY = 'cbcs-gyojeok-demo-books';   // 이 브라우저의 체험 자료에 견본을 넣은 적이 있다(모두 지우기 · 백업으로 바꾸기 뒤에 견본이 다시 끼어들지 않게)
 const bookSeeded = () => { try { return !!localStorage.getItem(BOOKS_KEY); } catch (e) { return true; } };
@@ -41,7 +41,7 @@ const bkPeople = dept => DB.people.filter(p => !p.shadow && p.status === '재적
 const bkGroups = ps => { const g = [...new Set(ps.map(mokOf))].sort(ko); return g.includes(NOGRP) ? [...g.filter(Boolean), NOGRP] : g; };   // 목장(반) 이름 차례, 비어 있는 묶음은 맨 끝
 const grpName = (g, dept) => (g === BK_GONE ? '지금은 이 명단에 없는 분' : g || `${dept === ADULT || S.side === 'a' ? '목장' : TERMS(dept || bkDept()).cls} 없음`);
 function bk() {
-  if (!S.bk) S.bk = { ym: today().slice(0, 7), dept: '', grp: '', sun: { id: null, date: '', year: 0, ed: false, d: null, dirty: false }, mok: { mok: '', id: null, ed: false, d: null, dirty: false } };
+  if (!S.bk) S.bk = { ym: today().slice(0, 7), dept: '', grp: '', kind: 'sun', sun: { id: null, date: '', year: 0, ed: false, d: null, dirty: false }, mon: { id: null, year: 0, yearOn: '', ed: false, d: null, dirty: false }, mok: { mok: '', id: null, ed: false, d: null, dirty: false } };
   const ds = bkDepts(); if (!ds.includes(S.bk.dept)) S.bk.dept = ds[0] || ''; return S.bk;
 }
 const bkMe = () => (DEMO ? '체험하는 나' : ME.name || ME.label || '');
@@ -81,6 +81,24 @@ function attTableHTML(M, print) {
   return `<colgroup>${W.map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th>번호</th><th>이름</th><th>${third}</th>${head}<th>이달</th><th>${M.y}년</th><th>메모</th></tr></thead>
     <tbody>${body}</tbody><tfoot><tr><th colspan="3">출석 / ${M.ps.length}명</th>${slots.map(i => `<td>${M.tot[i] == null ? '' : M.tot[i]}</td>`).join('')}<td></td><td></td><td></td></tr></tfoot>`;
 }
+/* 화면의 출석부: 묶음(목장 · 반)마다 작은 표 하나 — 넓은 화면에서는 여러 묶음이 옆으로 나란히 선다(2026-12-19 교역자: "출석부는 PC로 보면 칸이 낭비").
+   맨 앞은 묶음별 출석 수를 모은 "전체" 표. 전체 표의 날짜 = 그 주의 빈 칸 모두, 묶음 표의 날짜 = 그 묶음만. 인쇄 · 엑셀은 전처럼 한 표(attTableHTML) */
+const attMemoShort = (g, r) => (g.g === BK_GONE ? attMemo(g, r) : r.streak >= 2 ? `${r.streak}주 연속` : '');
+function attCardsHTML(M) {
+  const adult = M.dept === ADULT, slots = [0, 1, 2, 3, 4], ok = i => M.suns[i] && M.suns[i] <= M.td;
+  const cols = `<colgroup><col class="c-n"><col class="c-s${adult ? ' wide' : ''}">${slots.map(() => '<col class="c-d">').join('')}<col class="c-m"><col class="c-y"><col class="c-x"></colgroup>`;
+  const head = (act, g, tip) => slots.map(i => { const s = M.suns[i]; return !s ? '<th class="fut"></th>' : s > M.td ? `<th class="fut">${md(s)}</th>` : `<th><button type="button" class="att-h" data-act="${act}" data-date="${s}"${g == null ? '' : ` data-g="${esc(g)}"`} title="${esc(tip(s))}" aria-label="${esc(tip(s))}">${md(s)}</button></th>`; }).join('');
+  const cnt = (ps, i) => (M.suns[i] && ps.some(r => r.marks[i] != null) ? ps.filter(r => r.marks[i] === 1).length : '');
+  const sum = `<section class="att-card sum" aria-label="전체"><table class="attb">${cols}<thead><tr><th class="l">전체 <small>${M.ps.length}명</small></th><th></th>${head('b-fill', null, s => `${md(s)} 빈 칸을 모두 출석으로 적기`)}<th></th><th></th><th></th></tr></thead>
+    <tbody>${M.rows.map(g => `<tr><td class="l" colspan="2">${esc(grpName(g.g, M.dept))} <small>${g.ps.length}명</small></td>${slots.map(i => `<td${ok(i) ? '' : ' class="fut"'}>${cnt(g.ps, i)}</td>`).join('')}<td></td><td></td><td></td></tr>`).join('')}</tbody>
+    <tfoot><tr><th class="l" colspan="2">출석 / ${M.ps.length}명</th>${slots.map(i => `<td>${M.tot[i] == null ? '' : M.tot[i]}</td>`).join('')}<td></td><td></td><td></td></tr></tfoot></table></section>`;
+  const card = g => { const gone = g.g === BK_GONE, name = gone ? '명단에 없는 분' : grpName(g.g, M.dept);
+    return `<section class="att-card${gone ? ' gone' : ''}" aria-label="${esc(name)}"><table class="attb">${cols}<thead><tr class="grp"><th class="l" colspan="2" title="${esc(grpName(g.g, M.dept))}">${esc(name)} <small>${g.ps.length}명</small></th>${gone ? slots.map(i => `<th class="${ok(i) ? '' : 'fut'}">${M.suns[i] ? md(M.suns[i]) : ''}</th>`).join('') : head('b-fillg', g.g, s => `${name} — ${md(s)} 빈 칸을 모두 출석으로 적기`)}<th>이달</th><th title="${M.y}년에 나온 주 / 적은 주">${String(M.y).slice(2)}년</th><th title="이어서 빠진 주">결석</th></tr></thead>
+    <tbody>${g.ps.map(r => `<tr><td class="l"><button class="lk" data-act="r-open" data-hid="${r.p.hid}" data-mid="${r.p.id}">${esc(r.p.name)}</button></td><td>${esc(adult ? officeKind(r.p.office) : r.p.sex)}</td>${slots.map(i => { const s = M.suns[i], v = r.marks[i];
+      return !s || s > M.td ? '<td class="fut"></td>' : `<td class="ac"><button type="button" class="att-c${v === 0 ? ' off' : ''}" data-act="b-att" data-pid="${r.p.id}" data-date="${s}" aria-label="${esc(r.p.name)} ${md(s)} ${v === 1 ? '출석' : v === 0 ? '결석' : '아직 안 적음'}">${attMark(v)}</button></td>`; }).join('')}<td>${r.month}</td><td>${r.year}</td><td class="memo" title="${esc(attMemo(g, r))}">${esc(attMemoShort(g, r))}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><th class="l" colspan="2">출석</th>${slots.map(i => `<td>${cnt(g.ps, i)}</td>`).join('')}<td></td><td></td><td></td></tr></tfoot></table></section>`; };
+  return sum + M.rows.map(card).join('');
+}
 function renderAtt() {
   const b = bk(), ds = bkDepts();
   $('#main').innerHTML = `<div class="page fixed" id="att-page">
@@ -88,18 +106,26 @@ function renderAtt() {
       <span class="att-nav"><button type="button" class="btn sm" data-act="b-mon" data-d="-1" aria-label="이전 달">◀</button><b id="att-ym"></b><button type="button" class="btn sm" data-act="b-mon" data-d="1" aria-label="다음 달">▶</button><button type="button" class="btn sm" data-act="b-mon" data-d="0">이번 달</button></span>
       <span class="sp"></span><button class="btn" data-act="b-att-print">인쇄</button><button class="btn primary" data-act="b-att-xlsx">엑셀로 받기</button></header>
     <div class="chips-row" id="att-grps"></div>
-    <p class="bk-hint">날짜를 누르면 그 주의 빈 칸을 모두 ○ 로 적습니다. 칸은 누를 때마다 ○ → × → 빈칸. 목장은 교적 카드에서 바꾸면 여기도 바뀝니다.</p>
-    <div class="sheet-wrap"><div class="sheet" id="att-sheet"><table class="roster attb" id="att-table"></table></div></div>
+    <p class="bk-hint" id="att-hint"></p>
+    <div class="att-wrap" id="att-sheet"><div class="att-cards" id="att-table"></div></div>
     <div class="r-foot" id="att-foot"></div></div>`;
   drawAtt();
 }
 function drawAtt(focus) {
-  const M = attModel(), b = M.b, sh = $('#att-sheet'), top = sh ? sh.scrollTop : 0;
+  const M = attModel(), b = M.b, sh = $('#att-sheet'), top = sh ? sh.scrollTop : 0, cls = M.dept === ADULT ? '목장' : TERMS(M.dept).cls;
   $('#att-ym').textContent = `${M.y}년 ${M.m}월`;
+  $('#att-hint').textContent = `'전체' 표의 날짜를 누르면 그 주의 빈 칸을 모두 ○ 로, ${cls} 표의 날짜는 그 ${cls}만 적습니다. 칸은 누를 때마다 ○ → × → 빈칸.`;
   $('#att-grps').innerHTML = `<button class="chip ${b.grp ? '' : 'on'}" data-act="b-grp" data-g="">전체 <small>${M.all.length}</small></button>` + M.groups.map(g => `<button class="chip ${(g ? b.grp === g : b.grp === '*') ? 'on' : ''}" data-act="b-grp" data-g="${esc(g || '*')}">${esc(grpName(g, M.dept))} <small>${M.all.filter(p => mokOf(p) === g).length}</small></button>`).join('');
-  $('#att-table').innerHTML = attTableHTML(M, false); sh.scrollTop = top;
-  $('#att-foot').innerHTML = M.ps.length ? `<b>${M.ps.length - M.left}명</b> · ${M.rows.length - (M.left ? 1 : 0)}개 ${M.dept === ADULT ? '목장' : TERMS(M.dept).cls}${M.left ? ` · 지금은 명단에 없는 분 ${M.left}명` : ''} · ○ 출석 · × 결석 · 빈칸은 아직 적지 않은 주 · ${M.y}년 = 그해에 나온 주 / 적은 주` : `재적 교인이 없습니다. 교적 카드에서 ${S.side === 'a' ? '장년부' : esc(b.dept)} 카드를 먼저 적어 주세요.`;
-  if (focus) { const t = $(`#att-table [data-act="${focus.act}"][data-date="${focus.date}"]${focus.pid ? `[data-pid="${focus.pid}"]` : ''}`); if (t) t.focus({ preventScroll: true }); }
+  $('#att-table').innerHTML = attCardsHTML(M); sh.scrollTop = top;
+  $('#att-foot').innerHTML = M.ps.length ? `<b>${M.ps.length - M.left}명</b> · ${M.rows.length - (M.left ? 1 : 0)}개 ${cls}${M.left ? ` · 지금은 명단에 없는 분 ${M.left}명` : ''} · ○ 출석 · × 결석 · 빈칸은 아직 적지 않은 주 · ${M.y}년 = 그해에 나온 주 / 적은 주 · ${cls}은 교적 카드에서 바꿉니다` : `재적 교인이 없습니다. 교적 카드에서 ${S.side === 'a' ? '장년부' : esc(b.dept)} 카드를 먼저 적어 주세요.`;
+  if (focus) { const t = $$(`#att-table [data-act="${focus.act}"][data-date="${focus.date}"]`).find(x => (focus.pid ? x.dataset.pid === focus.pid : focus.g != null ? x.dataset.g === focus.g : true)); if (t) t.focus({ preventScroll: true }); }
+}
+/* 날짜 단추: 그 주의 빈 칸을 출석으로(rows = 채울 줄들 — 지금 명단의 분만, 옮긴 · 제적된 분은 채우지 않는다 — 16차 발견 425) */
+function attFill(M, date, rows, label, focus) {
+  const d = attDoc(M.dept, date, true), blank = rows.filter(r => d.m[r.p.id] == null).map(r => r.p.id);
+  if (!blank.length) { attClean(d); return toast(`${label}${md(date)}은 이미 모두 적었습니다. 바꿀 분만 눌러 주세요.`); }
+  blank.forEach(id => { d.m[id] = 1; }); commit(); drawAtt(focus); bkUndo = { dept: M.dept, date, ids: blank };
+  toastUndo(`${label}${md(date)} — 빈 칸 ${blank.length}명을 출석으로 적었습니다.`, attUndo);
 }
 /* 날짜 단추를 잘못 눌렀을 때: 알림의 "되돌리기"(또는 Ctrl+Z)로 방금 채운 칸만 다시 비운다. 확인 창은 늘리지 않는다(16차 발견 429) */
 let bkUndo = null;
@@ -116,10 +142,8 @@ Object.assign(ACT, {
   'b-att': el => { const p = IDX.person.get(el.dataset.pid); if (!p) return; const d = attDoc(bkDept(), el.dataset.date, true), v = d.m[p.id]; attUndoOff();
     if (v === 1) d.m[p.id] = 0; else if (v === 0) delete d.m[p.id]; else d.m[p.id] = 1;   // ○ → × → 빈칸(잘못 적은 주를 지울 수 있게 — 16차 발견 429)
     attClean(d); commit(); drawAtt({ act: 'b-att', date: el.dataset.date, pid: p.id }); },
-  'b-fill': el => { const M = attModel(), date = el.dataset.date, d = attDoc(M.dept, date, true), blank = M.rows.filter(g => g.g !== BK_GONE).flatMap(g => g.ps).filter(r => d.m[r.p.id] == null).map(r => r.p.id);   // 지금 명단의 분만 — 옮긴 · 제적된 분은 채우지 않는다(16차 발견 425)
-    if (!blank.length) { attClean(d); return toast(`${md(date)}은 이미 모두 적었습니다. 바꿀 분만 눌러 주세요.`); }
-    blank.forEach(id => { d.m[id] = 1; }); commit(); drawAtt({ act: 'b-fill', date }); bkUndo = { dept: M.dept, date, ids: blank };
-    toastUndo(`${md(date)} — 빈 칸 ${blank.length}명을 출석으로 적었습니다.`, attUndo); },
+  'b-fill': el => { const M = attModel(); attFill(M, el.dataset.date, M.rows.filter(g => g.g !== BK_GONE).flatMap(g => g.ps), '', { act: 'b-fill', date: el.dataset.date }); },
+  'b-fillg': el => { const M = attModel(), g = M.rows.find(x => x.g === el.dataset.g && x.g !== BK_GONE); if (g) attFill(M, el.dataset.date, g.ps, `${grpName(g.g, M.dept)} `, { act: 'b-fillg', date: el.dataset.date, g: g.g }); },   // 그 묶음(목장 · 반)만
   'b-att-print': () => { const M = attModel(); bkPrint(attPrintHTML(), true, `${M.y}-${pad(M.m)} ${M.dept} 출석부`); },
   'b-att-xlsx': () => { const M = attModel(); if (!M.ps.length) return toast('받을 출석부가 없습니다.', 'bad');
     saveSheet(`${M.dept} 출석부 ${M.y}-${pad(M.m)}`, [[M.dept === ADULT ? '목장' : TERMS(M.dept).cls, '번호', '이름', M.dept === ADULT ? '직분' : '성별', ...M.suns.map(md), '이달', `${M.y}년`, '메모'], ...M.rows.flatMap(g => g.ps.map((r, i) => [grpName(g.g, M.dept), i + 1, r.p.name, M.dept === ADULT ? officeKind(r.p.office) : r.p.sex, ...r.marks.map(attMark), r.month, r.year, attMemo(g, r)]))]); },
@@ -130,14 +154,14 @@ const bkGet = (o, path) => path.split('|').reduce((x, k) => (x == null ? x : x[k
 function bkSet(o, path, v) { const ks = path.split('|'); let x = o; ks.slice(0, -1).forEach((k, i) => { if (x[k] == null || typeof x[k] !== 'object') x[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; x = x[k]; }); x[ks[ks.length - 1]] = v; }
 /* 보고서의 칸: 볼 때는 글, 고칠 때는 적는 칸. 칸의 크기는 같다 */
 function bkF(r, ed, path, o = {}) {
-  const raw = bkGet(r, path), v = raw == null ? '' : String(raw), cls = (o.tall ? ` tall${o.tall > 1 ? o.tall : ''}` : '') + (o.num ? ' n' : '');
+  const raw = bkGet(r, path), v = raw == null ? '' : String(raw), cls = (o.tall ? ` tall${o.tall > 1 ? o.tall : ''}` : '') + (o.num ? ' n' : '') + (o.ml ? ' ml' : '');   // ml = 여러 줄을 적는 칸(Enter = 줄 바꿈)
   if (!ed) return `<div class="bv${cls}">${esc(v)}</div>`;
   return `<textarea class="bf${cls}" data-bk="${esc(path)}" rows="1" aria-label="${esc(o.label || '')}"${o.num ? ' inputmode="numeric"' : ''}${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}>${esc(v)}</textarea>`;
 }
 /* 적는 칸의 높이를 내용에 맞춘다 — 볼 때의 칸(.bv)과 같은 높이가 된다 */
 function bkGrow(ts) { ts = ts || $$('#bk-main textarea.bf'); ts.forEach(t => { t.style.height = 'auto'; }); const hs = ts.map(t => t.scrollHeight); ts.forEach((t, i) => { t.style.height = hs[i] + 'px'; }); }
 const bkAdd = (ed, k) => `<div class="b-add">${ed ? `<button type="button" class="btn sm" data-act="b-row" data-k="${k}" data-d="1">+ 줄</button><button type="button" class="btn sm" data-act="b-row" data-k="${k}" data-d="-1">− 줄</button>` : ''}</div>`;
-const repCur = () => (S.side === 'e' ? bk().sun : bk().mok);
+const repCur = () => (S.side === 'e' ? (bk().kind === 'mon' ? bk().mon : bk().sun) : bk().mok);
 const repOf = id => DB.reports.find(r => r.id === id) || null;
 function repFrame(list, ttl, btns, hint, sheet) {
   $('#main').innerHTML = `<div class="bk-wrap"><aside class="bk-list" id="bk-list" aria-label="보고서 목록">${list}</aside>
@@ -152,8 +176,9 @@ async function bookGuard() {   // 적던 보고서가 있으면 묻는다(다른
   const a = await ask('저장하지 않은 보고서가 있습니다', '<p>적던 보고서를 어떻게 할까요?</p>', [{ label: '저장', cls: 'primary', val: 'save' }, { label: '버리기', val: 'drop' }, { label: '계속 적기', cls: 'ghost', val: null }]);
   if (a === 'save') return repSave(); if (a === 'drop') { c.ed = false; c.d = null; c.dirty = false; return true; } return false;
 }
-function repSave() { return S.side === 'e' ? sunSave() : mokSave(); }
-function renderRep() { if (S.side === 'e') renderSun(); else renderMok(); }
+function repSave() { return S.side === 'e' ? (bk().kind === 'mon' ? monSave() : sunSave()) : mokSave(); }
+function renderRep() { if (S.side !== 'e') renderMok(); else if (bk().kind === 'mon') renderMon(); else renderSun(); }
+const repName = r => (r.kind === 'sun' ? `${r.dept} ${md(r.date)} 주일 보고서` : r.kind === 'mon' ? `${r.dept} ${+r.ym.slice(5, 7)}월 월별 보고서` : `${r.mok} ${md(r.date)} 보고서`);
 function repKeep(fn) { const m = $('#bk-main'), t = m ? m.scrollTop : 0; fn(); const n = $('#bk-main'); if (n) n.scrollTop = t; }
 
 /* ───────── 주일 보고서(교육부) ───────── */
@@ -225,13 +250,11 @@ const sunYears = dept => { const ys = DB.reports.filter(r => r.kind === 'sun' &&
 /* 왼쪽 목록이 보여 주는 해. 고른 해(◀ ▶ · 저장)는 그날만 기억한다 — 창을 켜 둔 채 날이 바뀌면 다시 올해로(16차) */
 function sunYear() { const b = bk(), c = b.sun, Y = sunYears(b.dept); if (c.year && c.yearOn !== today()) c.year = 0; return { Y, y: Math.min(Y.max, Math.max(Y.min, c.year || Y.max)) }; }
 function sunList() {
-  const b = bk(), c = b.sun, ds = bkDepts(), ls = lastSunday(), { Y, y } = sunYear(), weeks = [];
-  for (let s = (y === Y.max ? ls : lastSunday(`${y}-12-31`)); s.slice(0, 4) === String(y); s = addDays(s, -7)) weeks.push(s);   // 그해의 주일(올해는 이번 주까지), 최근 주가 위
-  const cur = c.ed && c.d ? c.d.date : c.id ? (repOf(c.id) || {}).date : c.date;
-  return `${ds.length > 1 ? `<select class="bk-sel wide" data-bksel="sdept" aria-label="부서">${ds.map(d => `<option${d === b.dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : `<b class="bk-dept">${esc(b.dept)}</b>`}
+  const b = bk(), ds = bkDepts(), ls = lastSunday(), { Y, y } = sunYear();
+  return `${repHead()}
     ${ds.length > 1 ? `<h3>이번 주(${md(ls)}) 제출</h3><div class="bk-sub">${ds.map(d => { const r = sunFind(d, ls); return bkRow('b-sun-dept', `data-dept="${esc(d)}"`, esc(d), r ? '냈음' : '아직 없음', false, r ? '' : 'no'); }).join('')}</div>` : ''}
     <div class="bk-yr"><button type="button" class="btn sm" data-act="b-sun-yr" data-y="${y - 1}" aria-label="${y - 1}년 보기"${y <= Y.min ? ' disabled' : ''}>◀</button><b id="bk-year">${esc(b.dept)} · ${y}년</b><button type="button" class="btn sm" data-act="b-sun-yr" data-y="${y + 1}" aria-label="${y + 1}년 보기"${y >= Y.max ? ' disabled' : ''}>▶</button></div>
-    <div class="bk-rows">${weeks.map(s => { const r = sunFind(b.dept, s); return bkRow('b-sun-open', `data-date="${s}"`, `${weekNo(s)}주차 · ${md(s)}`, r ? '냈음' : '—', s === cur, r ? '' : 'no'); }).join('')}</div>`;
+    ${sunBoard(b.dept, y)}`;
 }
 const sunLast = (dept, y) => DB.reports.filter(x => x.kind === 'sun' && x.dept === dept && (!y || +x.date.slice(0, 4) === y)).sort(byNew)[0] || null;   // 그 부서의(그해의) 가장 최근 보고서
 function renderSun() {
@@ -261,6 +284,140 @@ function sunSave() {
   DB.reports = [...DB.reports.filter(x => x.id !== r.id), r]; Object.assign(c, { id: r.id, date: r.date, year: +r.date.slice(0, 4), yearOn: today(), ed: false, d: null, dirty: false });
   commit(); renderSun(); toast(`${r.dept} ${md(r.date)} 주일 보고서를 저장했습니다.`); return true;
 }
+
+/* 보고서 현황 — 예전 HTML 양식의 "52주 현황판"과 같은 꼴(2026-12-19 교역자: "html처럼 보고서 현황은 간략화 하세요"): 달마다 한 줄, 주일마다 작은 칸.
+   저장됨(찬 칸) · 빠짐(붉은 칸 — 첫 보고서 뒤의 지난 주일인데 보고서가 없음) · 앞으로(점선). 칸을 누르면 그 주의 보고서가 열리거나(있으면) 바로 쓴다(없으면) */
+const repHead = () => { const b = bk(), ds = bkDepts(); return `${ds.length > 1 ? `<select class="bk-sel wide" data-bksel="sdept" aria-label="부서">${ds.map(d => `<option${d === b.dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : `<b class="bk-dept">${esc(b.dept)}</b>`}
+    <div class="bk-seg" role="group" aria-label="보고서 종류">${[['sun', '주일 보고서'], ['mon', '월별 보고서']].map(([k, t]) => `<button type="button" class="${b.kind === k ? 'on' : ''}" data-act="b-kind" data-k="${k}" aria-pressed="${b.kind === k}">${t}</button>`).join('')}</div>`; };
+const bkStat = (n, unit) => `<div class="bk-stat"><div><b>${n.ok}</b>저장</div><div class="${n.miss ? 'miss' : ''}"><b>${n.miss}</b>빠짐</div><div><b>${n.fut}</b>남은 ${unit}</div></div>`;
+const BK_LEG = '<div class="bk-leg"><span><i class="k ok"></i>저장됨</span><span><i class="k miss"></i>빠짐</span><span><i class="k fut"></i>앞으로</span></div>';
+function sunBoard(dept, y) {
+  const c = bk().sun, ls = lastSunday(), all = DB.reports.filter(r => r.kind === 'sun' && r.dept === dept).map(r => r.date).sort(), has = new Set(all), first = all[0] || '', n = { ok: 0, miss: 0, fut: 0, pre: 0 };
+  const cur = c.ed && c.d ? c.d.date : c.id ? (repOf(c.id) || {}).date : '';
+  const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => { const ss = sundaysIn(y, m); return `<div class="bk-mo"><span>${m}월</span>${[0, 1, 2, 3, 4].map(i => { const s = ss[i]; if (!s) return '<i></i>';
+    const st = has.has(s) ? 'ok' : s > ls ? 'fut' : first && s > first ? 'miss' : 'pre'; n[st]++;
+    const tip = `${weekNo(s)}주차 · ${md(s)} · ${st === 'ok' ? '저장된 보고서 열기' : st === 'fut' ? '아직 오지 않은 주' : '보고서 없음 — 눌러서 쓰기'}`;
+    return `<button type="button" class="wk ${st}${s === cur ? ' on' : ''}" data-act="b-sun-open" data-date="${s}" title="${tip}" aria-label="${tip}"${st === 'fut' ? ' disabled' : ''}>${+s.slice(8)}</button>`; }).join('')}</div>`; }).join('');
+  return `${bkStat(n, '주')}<div class="bk-grid" id="bk-grid">${rows}</div>${BK_LEG}`;
+}
+
+/* ───────── 월별 보고서(교육부) — 교육부 주일 보고서 공통 양식의 "월별보고서"와 같은 칸(2026-12-19 교역자: "월별보고서는 남깁니다") ─────────
+   DB.reports = [{ id: 'mon|부서|연-월', kind: 'mon', dept, ym, made, writer, rp[5] · rpx(이달 보고), pl[5] · plx(다음 달 계획),
+     w[5]{ g 헌금, m 남, f 여, t 합계, r 재적, n 새친구, x 특이사항 }, sx, bud 부서 예산, prev 전월 잔액, dprev 찬조금 전월 이월, dnote, acc[]{ d, k 구분, item, memo, amt, note } }]
+   출석 · 헌금 · 새친구는 그 달의 주일 보고서(없으면 출석부)에서 가져와 칸에 넣는다 — 고쳐 적을 수 있고, "주일 보고서에서 다시 가져오기"로 다시 넣는다. 합계 · 예산 · 찬조금 · 항목별 소계는 셈한다 */
+const ymAdd = (ym, k) => iso(new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + k, 1)).slice(0, 7);
+const monDefault = () => { const t = today(); return +t.slice(8) <= 15 ? ymAdd(t.slice(0, 7), -1) : t.slice(0, 7); };   // 15일까지는 지난달 것을 쓴다(공통 양식과 같게)
+const monId = (dept, ym) => `mon|${dept}|${ym}`;
+const monFind = (dept, ym) => DB.reports.find(r => r.kind === 'mon' && r.dept === dept && r.ym === ym) || null;
+const monOf = dept => DB.reports.filter(r => r.kind === 'mon' && r.dept === dept).sort((a, b) => (a.ym < b.ym ? 1 : a.ym > b.ym ? -1 : 0));   // 최근 달이 위
+const monText = ym => `${+ym.slice(0, 4)}년 ${+ym.slice(5, 7)}월`;
+const monSuns = ym => sundaysIn(+ym.slice(0, 4), +ym.slice(5, 7));
+const numOf = v => { const s = String(v == null ? '' : v).replace(/[,\s원]/g, '').replace(/^[−–]/, '-'); return s !== '' && !isNaN(+s) ? +s : null; };
+const fmtN = v => (v == null || isNaN(v) ? '' : Math.round(v).toLocaleString('ko-KR'));
+const ACC_KINDS = ['정규예산', '찬조금 수입', '찬조금 지출'], CAT_ORD = { reg: 0, din: 1, dout: 2 }, CAT_NAME = { reg: '정규예산', din: '찬조금 수입', dout: '찬조금 지출' };
+const accCat = k => { const s = String(k || '').replace(/\s/g, ''); return /찬조|수입/.test(s) ? (/수입/.test(s) ? 'din' : 'dout') : 'reg'; };   // 비우면 정규예산
+const MON0 = () => ({ id: '', kind: 'mon', dept: '', ym: '', made: '', writer: '', rp: ['', '', '', '', ''], rpx: '', pl: ['', '', '', '', ''], plx: '', w: [0, 1, 2, 3, 4].map(() => ({ g: '', m: '', f: '', t: '', r: '', n: '', x: '' })), sx: '',
+  bud: '', prev: '', dprev: '', dnote: '', acc: [{}, {}, {}], upBy: '', upAt: '' });
+const actOf = r => (String(r.act || '').trim() || String(r.meet || '').trim()).split('\n').map(l => l.replace(/^\s*(\d+\s*[).]|[가-하]\s*\.|\(\d+\)|[-·•▲※])\s*/, '').trim()).filter(Boolean).join(' / ').slice(0, 300);
+/* 그 달 주마다: 주일 보고서가 있으면 그 보고서의 굳은 숫자 · 헌금 · 새친구, 없으면 출석부의 숫자만 */
+function monPull(dept, ym) {
+  const ss = monSuns(ym);
+  return [0, 1, 2, 3, 4].map(i => { const s = ss[i], z = { g: '', m: '', f: '', t: '', r: '', n: '', x: '' }; if (!s) return z;
+    const r = sunFind(dept, s), A = r ? (r.auto || sunAuto(dept, s)) : (attDoc(dept, s) ? sunAuto(dept, s) : null);
+    if (A && A.rec) Object.assign(z, { m: String(A.a[0]), f: String(A.a[1]), t: String(A.a[2]), r: String(A.r[2]) }); else if (r && A) z.r = String(A.r[2]);
+    if (r) { const names = (r.newc || []).filter(x => x && x.k === '새친구' && (x.n || '').trim()).map(x => x.n.trim()); Object.assign(z, { g: gsum(r), n: String(names.length), x: names.length ? `새친구 ${names.join(', ')}` : '' }); }
+    return z; });
+}
+function monCalc(r) {
+  let g = 0, gany = false, n = 0, lastR = '', reg = 0, din = 0, dout = 0; const tm = [], tf = [], tt = [], groups = new Map();
+  (r.w || []).forEach(w => { const gv = numOf(w.g); if (gv != null) { g += gv; gany = true; } const t = numOf(w.t);
+    if (t != null) { tt.push(t); const m = numOf(w.m), f = numOf(w.f); if (m != null) tm.push(m); if (f != null) tf.push(f); }
+    if (String(w.r || '').trim()) lastR = String(w.r).trim(); n += numOf(w.n) || 0; });
+  const avg = a => (a.length ? String(Math.round(a.reduce((x, y) => x + y, 0) / a.length * 100) / 100) : '');
+  (r.acc || []).forEach(a => { const amt = numOf(a && a.amt); if (amt == null) return; const cat = accCat(a.k); if (cat === 'din') din += amt; else if (cat === 'dout') dout += amt; else reg += amt;
+    const item = String(a.item || '').trim() || '(항목 없음)', key = `${cat}\u0001${item}`, x = groups.get(key) || { cat, item, n: 0, sum: 0 }; x.n++; x.sum += amt; groups.set(key, x); });
+  const bud = numOf(r.bud), prv = numOf(r.prev);
+  const C = { sg: gany ? fmtN(g) : '', sm: tm.length === tt.length ? avg(tm) : '', sf: tf.length === tt.length ? avg(tf) : '', st: avg(tt), sr: lastR, sn: tt.length || n ? String(n) : '',   // 남 · 여가 빠진 주가 있으면 평균이 틀어지므로 비운다
+    reg: fmtN(reg), din: fmtN(din), dout: fmtN(dout), sub: [...groups.values()].sort((a, b) => CAT_ORD[a.cat] - CAT_ORD[b.cat]), spend: reg ? fmtN(reg) : '', brem: '', cum: '', rate: '', drem: fmtN((numOf(r.dprev) || 0) + din - dout) };
+  if (bud) { const rem = (prv != null ? prv : bud) - reg, cum = bud - rem; Object.assign(C, { spend: fmtN(reg), brem: fmtN(rem), cum: fmtN(cum), rate: `${Math.round(cum / bud * 1000) / 10}%` }); }   // 이달 잔액 = 전월 잔액 − 이달 정규예산 지출, 누계 지출 = 부서 예산 − 이달 잔액
+  return C;
+}
+function monNew(dept, ym) {
+  const r = Object.assign(MON0(), { id: monId(dept, ym), dept, ym, made: today(), writer: bkMe() }), olds = monOf(dept).filter(x => x.ym < ym), prev = monFind(dept, ymAdd(ym, -1)), same = olds.find(x => x.ym.slice(0, 4) === ym.slice(0, 4)), ss = monSuns(ym);
+  if (olds[0] && olds[0].writer) r.writer = olds[0].writer;
+  if (prev) { const C = monCalc(prev); r.dprev = C.drem; if (ym.slice(5) !== '01') { r.bud = prev.bud; r.prev = C.brem; } } else if (same) r.bud = same.bud;   // 예산 · 찬조금 잔액은 지난달 보고서에서 이어받는다(1월의 부서 예산은 새로 적는다)
+  r.w = monPull(dept, ym); r.rp = r.rp.map((_, i) => { const sr = ss[i] && sunFind(dept, ss[i]); return sr ? actOf(sr) : ''; });
+  return r;
+}
+const subHTML = C => (C.sub.length ? C.sub.map(x => `<tr><td class="c"><div class="bv">${CAT_NAME[x.cat]}</div></td><td><div class="bv">${esc(x.item)}</div></td><td class="n">${x.n}건</td><td class="n b">${fmtN(x.sum)}</td></tr>`).join('') : '<tr><td colspan="4"><div class="bv" style="text-align:center;color:#777">회계 내역이 없습니다</div></td></tr>');
+function monSheetHTML(r, ed) {
+  const C = monCalc(r), F = (path, o) => bkF(r, ed, path, o), nx = ymAdd(r.ym, 1), s1 = monSuns(r.ym), s2 = monSuns(nx), M = +r.ym.slice(5, 7), MN = +nx.slice(5, 7), ax = (k, cls, src) => `<td class="n${cls || ''}" data-ax="m-${k}">${C[src || k]}</td>`;
+  const W = (path, lab) => (ed ? F(path, { num: 1, label: lab }) : `<div class="bv n">${numOf(bkGet(r, path)) == null ? esc(bkGet(r, path) || '') : fmtN(numOf(bkGet(r, path)))}</div>`);   // 금액: 볼 때는 쉼표를 넣어
+  const h2 = (t, s) => `<h3>${t}${s ? ` <small>${s}</small>` : ''}</h3>`, foot = k => `<div class="bft"><span>${k} / 2</span><b>${esc(DB.church)} 교육위원회</b><span></span></div>`;
+  const wk = (ss, i) => `${i + 1}주${ss[i] ? ` <small>(${md(ss[i])})</small>` : ''}`, PH = '그 밖에 적을 일 (수련회, 교육, 회의 등)';
+  const plan = (k, ss) => `<table class="bt"><colgroup><col style="width:14%"><col></colgroup><tbody>${[0, 1, 2, 3, 4].map(i => `<tr><th>${wk(ss, i)}</th><td>${F(`${k}|${i}`, { ml: 1, label: `${i + 1}주` })}</td></tr>`).join('')}<tr><th>※</th><td>${F(`${k}x`, { ml: 1, label: '그 밖에', ph: PH })}</td></tr></tbody></table>`;
+  const p1 = `<section class="bsheet bmon" aria-label="월별 보고서 1쪽">
+    <div class="bhd"><div class="bttl mon"><span>${esc(r.dept)}<br>${monText(r.ym)} 월별 보고서</span></div><table class="bt bmeta"><colgroup><col style="width:11%"><col style="width:30.5%"><col style="width:12.5%"><col style="width:46%"></colgroup><tbody>
+      <tr><th>작성일</th><td><div class="bv one">${esc(r.made || '')}</div></td><th>보고 월</th><td><div class="bv one">${monText(r.ym)}</div></td></tr>
+      <tr><th>작성자</th><td>${F('writer', { label: '작성자' })}</td><th>최종수정</th><td><div class="bv one">${esc(atText(r.upAt))}</div></td></tr></tbody></table></div>
+    ${h2(`1. ${M}월 보고`)}${plan('rp', s1)}
+    ${h2(`2. ${MN}월 계획`)}${plan('pl', s2)}
+    ${h2('3. 출석 현황 및 헌금 집계', '헌금 · 새친구는 합계, 남 · 여 · 출석은 적힌 주의 평균, 재적은 마지막 주')}<table class="bt"><colgroup><col style="width:7%"><col style="width:9%"><col style="width:14%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col></colgroup>
+      <thead><tr><th>주</th><th>주일</th><th>헌금 (원)</th><th>남</th><th>여</th><th>합계</th><th>재적</th><th>새친구</th><th>특이사항</th></tr></thead><tbody>
+      ${[0, 1, 2, 3, 4].map(i => `<tr><th>${i + 1}주</th><td class="c"><div class="bv">${s1[i] ? md(s1[i]) : '—'}</div></td><td>${W(`w|${i}|g`, `${i + 1}주 헌금`)}</td>${['m', 'f', 't', 'r', 'n'].map(k => `<td>${F(`w|${i}|${k}`, { num: 1, label: `${i + 1}주 ${{ m: '남', f: '여', t: '합계', r: '재적', n: '새친구' }[k]}` })}</td>`).join('')}<td>${F(`w|${i}|x`, { label: `${i + 1}주 특이사항` })}</td></tr>`).join('')}
+      <tr><th colspan="2">합계 (평균)</th>${ax('sg', ' b')}${ax('sm')}${ax('sf')}${ax('st', ' b')}${ax('sr')}${ax('sn')}<td>${F('sx', { label: '합계 특이사항' })}</td></tr></tbody></table>
+    ${h2('4. 예산 집행 (원)')}<table class="bt"><thead><tr><th>부서 예산</th><th>전월 잔액</th><th>이달 지출</th><th>누계 지출</th><th>이달 잔액</th><th>집행률</th></tr></thead><tbody><tr><td>${W('bud', '부서 예산')}</td><td>${W('prev', '전월 잔액')}</td>${ax('spend')}${ax('cum')}${ax('brem', ' b')}${ax('rate')}</tr></tbody></table>
+    ${h2('5. 찬조금 (원)')}<table class="bt"><colgroup><col><col><col><col><col style="width:30%"></colgroup><thead><tr><th>전월 이월</th><th>이달 수입</th><th>이달 지출</th><th>이달 잔액</th><th>비고</th></tr></thead><tbody><tr><td>${W('dprev', '찬조금 전월 이월')}</td>${ax('din')}${ax('dout')}${ax('drem', ' b')}<td>${F('dnote', { label: '비고' })}</td></tr></tbody></table>
+    ${foot(1)}</section>`;
+  const acc = Array.isArray(r.acc) ? r.acc : [];
+  const p2 = `<section class="bsheet bmon" aria-label="월별 보고서 2쪽 — 회계 내역"><div class="bp2">${esc(DB.church)} ${esc(r.dept)} ${monText(r.ym)} 회계보고서</div>
+    ${h2('회계 내역 (별첨)', '구분을 비우면 정규예산 · 환불은 금액 앞에 −')}<table class="bt"><colgroup><col style="width:10%"><col style="width:15%"><col style="width:15%"><col><col style="width:13%"><col style="width:14%"></colgroup><thead><tr><th>날짜</th><th>구분</th><th>항목</th><th>지출 세부 내역</th><th>금액 (원)</th><th>비고</th></tr></thead><tbody>
+      ${acc.map((a, i) => `<tr><td class="c">${F(`acc|${i}|d`, { label: '날짜' })}</td><td class="c">${ed ? `<select data-bk="acc|${i}|k" aria-label="구분">${['', ...ACC_KINDS].map(o => `<option${((a && a.k) || '') === o ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<div class="bv">${esc((a && a.k) || '')}</div>`}</td><td>${F(`acc|${i}|item`, { label: '항목' })}</td><td>${F(`acc|${i}|memo`, { label: '지출 세부 내역' })}</td><td>${W(`acc|${i}|amt`, '금액')}</td><td>${F(`acc|${i}|note`, { label: '비고' })}</td></tr>`).join('')}</tbody></table>${bkAdd(ed, 'acc')}
+    ${h2('항목별 소계')}<table class="bt"><colgroup><col style="width:18%"><col><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th>구분</th><th>항목</th><th>건수</th><th>소계 (원)</th></tr></thead><tbody id="mon-sub">${subHTML(C)}</tbody></table>
+    <table class="bt" style="margin-top:10px"><thead><tr><th>정규예산 지출 합계</th><th>찬조금 수입 합계</th><th>찬조금 지출 합계</th></tr></thead><tbody><tr>${ax('reg', ' b')}${ax('din2', ' b', 'din')}${ax('dout2', ' b', 'dout')}</tr></tbody></table>
+    ${foot(2)}</section>`;
+  return p1 + p2;
+}
+/* 적는 동안: 합계 · 예산 · 찬조금 · 항목별 소계를 그 자리에서 다시 셈한다 */
+function monLive(r) { const C = monCalc(r), set = (k, v) => { const el = $(`#bk-main [data-ax="m-${k}"]`); if (el) el.textContent = v; }; ['sg', 'sm', 'sf', 'st', 'sr', 'sn', 'spend', 'cum', 'brem', 'rate', 'din', 'dout', 'drem', 'reg'].forEach(k => set(k, C[k])); set('din2', C.din); set('dout2', C.dout); const sb = $('#mon-sub'); if (sb) sb.innerHTML = subHTML(C); }
+function monYear() { const b = bk(), c = b.mon, ty = +today().slice(0, 4), ys = monOf(b.dept).map(r => +r.ym.slice(0, 4)), Y = { min: Math.min(ty - 1, ...ys), max: ty }; if (c.year && c.yearOn !== today()) c.year = 0; return { Y, y: Math.min(Y.max, Math.max(Y.min, c.year || +monDefault().slice(0, 4))) }; }
+function monList() {
+  const b = bk(), c = b.mon, { Y, y } = monYear(), tm = today().slice(0, 7), all = monOf(b.dept).map(r => r.ym), has = new Set(all), first = all[all.length - 1] || '', n = { ok: 0, miss: 0, fut: 0, pre: 0, now: 0 };
+  const cur = c.ed && c.d ? c.d.ym : c.id ? (repOf(c.id) || {}).ym : '';
+  const cells = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => { const ym = `${y}-${pad(m)}`, st = has.has(ym) ? 'ok' : ym > tm ? 'fut' : ym === tm ? 'now' : first && ym > first ? 'miss' : 'pre'; n[st]++;
+    const tip = `${monText(ym)} · ${st === 'ok' ? '저장된 보고서 열기' : st === 'fut' ? '아직 오지 않은 달' : '보고서 없음 — 눌러서 쓰기'}`;
+    return `<button type="button" class="wk mo ${st === 'now' ? 'pre' : st}${ym === cur ? ' on' : ''}" data-act="b-mrep-open" data-ym="${ym}" title="${tip}" aria-label="${tip}"${st === 'fut' ? ' disabled' : ''}>${m}월</button>`; }).join('');
+  return `${repHead()}
+    <div class="bk-yr"><button type="button" class="btn sm" data-act="b-mrep-yr" data-y="${y - 1}" aria-label="${y - 1}년 보기"${y <= Y.min ? ' disabled' : ''}>◀</button><b id="bk-year">${esc(b.dept)} · ${y}년</b><button type="button" class="btn sm" data-act="b-mrep-yr" data-y="${y + 1}" aria-label="${y + 1}년 보기"${y >= Y.max ? ' disabled' : ''}>▶</button></div>
+    ${bkStat(n, '달')}<div class="bk-mgrid" id="bk-grid">${cells}</div>${BK_LEG}`;
+}
+function renderMon() {
+  const b = bk(), c = b.mon, { y } = monYear();
+  if (!c.ed) { const r0 = repOf(c.id); if (!r0 || r0.kind !== 'mon' || r0.dept !== b.dept || +r0.ym.slice(0, 4) !== y) { const l = monOf(b.dept).find(x => +x.ym.slice(0, 4) === y); c.id = l ? l.id : null; } }   // 고른 것이 없으면 그해의 가장 최근 월별 보고서
+  const r = c.ed ? c.d : repOf(c.id), isNew = c.ed && !repOf(c.d.id), dm = monDefault();
+  const ttl = r ? `<h1>${esc(r.dept)} 월별 보고서</h1><span class="note">${monText(r.ym)}${r.upBy ? ` · 마지막 저장 ${esc(r.upBy)}` : ''}</span>` : `<h1>${esc(b.dept)} 월별 보고서</h1>`;
+  const btns = !r ? '' : c.ed ? `<button class="btn" data-act="b-mrep-pull" title="그 달 주일 보고서의 헌금 · 출석 · 새친구를 다시 넣습니다(적어 둔 숫자는 바뀝니다). 비어 있는 '이달 보고' 칸에는 그 주의 활동을 넣습니다">주일 보고서에서 다시 가져오기</button>${isNew ? '' : '<button class="btn danger" data-act="b-rep-del">지우기</button>'}<button class="btn" data-act="b-rep-cancel">취소</button><button class="btn primary" data-act="b-rep-save">저장</button>` : '<button class="btn" data-act="b-rep-print">인쇄</button><button class="btn primary" data-act="b-rep-edit">수정</button>';
+  let hint = '왼쪽에서 달을 고르면 그 달의 보고서가 열립니다.';
+  if (r) { const ss = monSuns(r.ym), miss = ss.filter(s => !sunFind(r.dept, s)); hint = `${+r.ym.slice(5, 7)}월 <b>주일 보고서</b> ${ss.length - miss.length}/${ss.length}주 있음${miss.length ? ` · 없는 주: ${miss.map(md).join(', ')}(출석부의 숫자만 넣거나 직접 적습니다)` : ''}`; }
+  repFrame(monList(), ttl, btns, hint, r ? monSheetHTML(r, c.ed) : bkEmpty(`${esc(b.dept)} · ${y}년 월별 보고서가 아직 없습니다. 왼쪽에서 달을 고르면 쓸 수 있습니다.`, `<button class="btn primary" data-act="b-mrep-open" data-ym="${dm}">${+dm.slice(5, 7)}월 보고서 ${monFind(b.dept, dm) ? '열기' : '쓰기'}</button>`));
+}
+function monSave() {
+  const c = bk().mon, r = c.d; if (!r) return true;
+  r.acc = (r.acc || []).filter(rowHas); while (r.acc.length < 3) r.acc.push({});
+  r.made = r.made || today(); r.upBy = bkMe(); r.upAt = nowISO();
+  DB.reports = [...DB.reports.filter(x => x.id !== r.id), r]; Object.assign(c, { id: r.id, year: +r.ym.slice(0, 4), yearOn: today(), ed: false, d: null, dirty: false });
+  commit(); renderMon(); toast(`${r.dept} ${+r.ym.slice(5, 7)}월 월별 보고서를 저장했습니다.`); return true;
+}
+Object.assign(ACT, {
+  'b-kind': async el => { if (!(await bookGuard())) return; bk().kind = el.dataset.k === 'mon' ? 'mon' : 'sun'; renderRep(); const t = $(`#bk-list [data-act="b-kind"][data-k="${bk().kind}"]`); if (t) t.focus({ preventScroll: true }); },
+  'b-mrep-yr': el => { const dir = el.textContent; Object.assign(bk().mon, { year: +el.dataset.y, yearOn: today() }); repKeep(renderMon); const bs = $$('#bk-list [data-act="b-mrep-yr"]'), t = bs.find(x => x.textContent === dir && !x.disabled) || bs.find(x => !x.disabled); if (t) t.focus({ preventScroll: true }); },
+  'b-mrep-open': async el => { if (!(await bookGuard())) return; const b = bk(), ym = el.dataset.ym, r = monFind(b.dept, ym); Object.assign(b.mon, { year: +ym.slice(0, 4), yearOn: today() });
+    if (r) Object.assign(b.mon, { id: r.id, ed: false, d: null, dirty: false }); else Object.assign(b.mon, { id: null, ed: true, dirty: false, d: monNew(b.dept, ym) });
+    renderMon(); if (!r) { const m = $('#bk-main'); if (m) m.scrollTop = 0; } },
+  'b-mrep-pull': () => { const c = bk().mon, r = c.d; if (!c.ed || !r) return; const ss = monSuns(r.ym); r.w = monPull(r.dept, r.ym).map((w, i) => Object.assign(w, { x: w.x || (r.w[i] || {}).x || '' }));
+    r.rp = r.rp.map((v, i) => { const sr = ss[i] && sunFind(r.dept, ss[i]); return String(v || '').trim() || !sr ? v : actOf(sr); });
+    c.dirty = true; repKeep(renderMon); toast(`${+r.ym.slice(5, 7)}월 주일 보고서 ${ss.filter(s => sunFind(r.dept, s)).length}주의 헌금 · 출석을 다시 넣었습니다. 저장을 눌러야 남습니다.`); },
+});
 
 /* ───────── 목장 보고서(장년부) ───────── */
 const moksNow = () => bkGroups(bkPeople(ADULT)).filter(Boolean);
@@ -331,10 +488,10 @@ async function mokSave() {
 /* 인쇄하는 동안만 창 제목을 바꾼다 — PDF로 저장할 때 그 이름이 파일 이름이 된다(연도를 맨 앞에) */
 function bkPrint(html, land, title) { const t0 = document.title; document.title = title; window.addEventListener('afterprint', () => { document.title = t0; }, { once: true }); printDoc(html, land, bkFoot()); }
 const bkFoot = () => (S.view === 'rep' && S.side === 'e' ? '교육위원회' : '');   // 주일 보고서는 종이 아래쪽에 "교회 이름 교육위원회 · 쪽" 한 줄만(교회 이름이 두 줄로 겹치지 않게 — 16차)
-function repPrintHTML() { const c = repCur(), r = c.ed ? c.d : repOf(c.id); return r ? `<div class="bprint${S.side === 'e' ? ' pedu' : ''}">${S.side === 'e' ? sunSheetHTML(r, false) : mokSheetHTML(r, false)}</div>` : ''; }
+function repPrintHTML() { const c = repCur(), r = c.ed ? c.d : repOf(c.id); return r ? `<div class="bprint${S.side === 'e' ? ' pedu' : ''}">${r.kind === 'mon' ? monSheetHTML(r, false) : r.kind === 'sun' ? sunSheetHTML(r, false) : mokSheetHTML(r, false)}</div>` : ''; }
 
 Object.assign(ACT, {
-  'b-sun-dept': async el => { if (!(await bookGuard())) return; const b = bk(); b.dept = el.dataset.dept; const r = sunFind(b.dept, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); renderSun(); },
+  'b-sun-dept': async el => { if (!(await bookGuard())) return; const b = bk(); b.dept = el.dataset.dept; Object.assign(b.mon, { id: null, year: 0, ed: false, d: null, dirty: false }); const r = sunFind(b.dept, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); renderSun(); },
   'b-sun-yr': el => { const dir = el.textContent; Object.assign(bk().sun, { year: +el.dataset.y, yearOn: today() }); repKeep(renderSun); const bs = $$('#bk-list [data-act="b-sun-yr"]'), t = bs.find(x => x.textContent === dir && !x.disabled) || bs.find(x => !x.disabled); if (t) t.focus({ preventScroll: true }); },   // 해를 넘겨 보기(지난해 보고서)
   'b-sun-redo': () => { const c = bk().sun; if (!c.ed || !c.d) return; c.d.auto = null; c.dirty = true; repKeep(renderSun); toast('출석 숫자를 지금 출석부로 다시 셌습니다. 저장을 눌러야 남습니다.'); },
   'b-sun-open': async el => { if (!(await bookGuard())) return; const b = bk(), date = el.dataset.date, r = sunFind(b.dept, date);
@@ -354,7 +511,7 @@ Object.assign(ACT, {
   'b-mok-new': async () => { if (!(await bookGuard())) return; const c = bk().mok; if (!c.mok || !moksNow().includes(c.mok)) return; Object.assign(c, { ed: true, dirty: false, d: mokNew(c.mok) }); renderMok(); const m = $('#bk-main'); if (m) m.scrollTop = 0; const f = $('#bk-main [data-bk="time"]'); if (f) f.focus(); },
   'b-mok-att': el => { const c = bk().mok, x = c.d.rows[+el.dataset.i]; x.a = x.a === 0 ? 1 : 0; c.dirty = true; repKeep(renderMok); const t = $(`#bk-main [data-act="b-mok-att"][data-i="${el.dataset.i}"]`); if (t) t.focus({ preventScroll: true }); },
   'b-row': el => { const c = repCur(), r = c.d, k = el.dataset.k, add = +el.dataset.d > 0, blank = k === 'rows' ? { pid: '', n: '', a: '', note: '', pray: '' } : {};
-    const min = k === 'rows' ? 10 : k === 'lngx' ? ((r.auto || sunAuto(r.dept, r.date)).lng.length ? 0 : 1) : 1, has = x => (k === 'rows' ? !!x.pid || [x.n, x.note, x.pray].some(v => String(v || '').trim()) : rowHas(x));   // 목장 보고서의 빈 줄: 출석 표시만 남은 줄은 빈 줄이다(16차 발견 433)
+    const min = k === 'rows' ? 10 : k === 'acc' ? 3 : k === 'lngx' ? ((r.auto || sunAuto(r.dept, r.date)).lng.length ? 0 : 1) : 1, has = x => (k === 'rows' ? !!x.pid || [x.n, x.note, x.pray].some(v => String(v || '').trim()) : rowHas(x));   // 목장 보고서의 빈 줄: 출석 표시만 남은 줄은 빈 줄이다(16차 발견 433)
     if (!Array.isArray(r[k])) r[k] = [];
     if (add) r[k].push(blank); else { const last = r[k][r[k].length - 1]; if (r[k].length <= min) return; if (last && has(last)) return toast('마지막 줄에 적힌 것이 있습니다. 지우고 나서 줄을 빼 주세요.', 'bad'); r[k].pop(); }
     c.dirty = true; repKeep(renderRep); },
@@ -362,9 +519,9 @@ Object.assign(ACT, {
   'b-rep-cancel': async () => { const c = repCur(); if (c.dirty && !(await confirmBox('적던 것을 버릴까요?', '<p>저장하지 않은 내용이 사라집니다.</p>', '버리기', true))) return; Object.assign(c, { ed: false, d: null, dirty: false }); repKeep(renderRep); },
   'b-rep-save': () => { repSave(); },
   'b-rep-del': async () => { const c = repCur(), r = repOf(c.id); if (!r) return;
-    if (!(await confirmBox('이 보고서를 지울까요?', `<p><b>${esc(r.kind === 'sun' ? `${r.dept} ${md(r.date)} 주일 보고서` : `${r.mok} ${md(r.date)} 보고서`)}</b>를 지웁니다. 되돌릴 수 없습니다.</p>`, '지우기', true))) return;
+    if (!(await confirmBox('이 보고서를 지울까요?', `<p><b>${esc(repName(r))}</b>를 지웁니다. 되돌릴 수 없습니다.</p>`, '지우기', true))) return;
     DB.reports = DB.reports.filter(x => x.id !== r.id); if (r.kind === 'mok') syncPray(r.rows.map(x => x.pid)); Object.assign(c, { id: null, ed: false, d: null, dirty: false }); commit(); renderRep(); toast('보고서를 지웠습니다.'); },
-  'b-rep-print': () => { const h = repPrintHTML(), c = repCur(), r = c.ed ? c.d : repOf(c.id); if (h) bkPrint(h, false, `${r.date.slice(0, 4)} ${r.kind === 'sun' ? `${r.dept} 주일보고서` : `${r.mok} 모임보고서`}(${r.date.slice(5, 7)}.${r.date.slice(8, 10)})`); },
+  'b-rep-print': () => { const h = repPrintHTML(), c = repCur(), r = c.ed ? c.d : repOf(c.id); if (h) bkPrint(h, false, r.kind === 'mon' ? `${r.ym.slice(0, 4)} ${r.dept} 월별보고서(${+r.ym.slice(5, 7)}월)` : `${r.date.slice(0, 4)} ${r.kind === 'sun' ? `${r.dept} 주일보고서` : `${r.mok} 모임보고서`}(${r.date.slice(5, 7)}.${r.date.slice(8, 10)})`); },
   'b-go-att': async el => { if (!(await guard())) return; const b = bk(); b.ym = el.dataset.date.slice(0, 7); b.grp = ''; S.view = 'att'; render(); },
 });
 /* 보고서의 적는 칸 · 출석부의 부서 고르기 */
@@ -372,12 +529,13 @@ document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || !t.dataset.bk || S.view !== 'rep') return; const c = repCur(); if (!c.ed || !c.d) return;
   bkSet(c.d, t.dataset.bk, t.value); c.dirty = true; if (t.matches('textarea.bf')) bkGrow([t]);
   const nm = /^rows\|(\d+)\|n$/.exec(t.dataset.bk); if (nm) { const bt = $(`#bk-main [data-act="b-mok-att"][data-i="${nm[1]}"]`); if (bt) bt.hidden = !t.value.trim(); }   // 손님 이름을 적으면 곧바로 출석 · 불참 단추(16차 발견 433)
-  if (S.side === 'e' && /^(g|newc)\|/.test(t.dataset.bk)) { const r = c.d, f = newCnt(r, '새친구'), v = newCnt(r, '방문'), set = (k, x) => { const el = $(`#bk-main [data-ax="${k}"]`); if (el) el.textContent = x; }; set('gsum', gsum(r)); [0, 1, 2].forEach(i => { set('f' + i, f[i]); set('v' + i, v[i]); }); }
+  if (S.side === 'e' && bk().kind === 'mon') monLive(c.d);
+  else if (S.side === 'e' && /^(g|newc)\|/.test(t.dataset.bk)) { const r = c.d, f = newCnt(r, '새친구'), v = newCnt(r, '방문'), set = (k, x) => { const el = $(`#bk-main [data-ax="${k}"]`); if (el) el.textContent = x; }; set('gsum', gsum(r)); [0, 1, 2].forEach(i => { set('f' + i, f[i]); set('v' + i, v[i]); }); }
 });
 document.addEventListener('change', async e => {
   const t = e.target; if (!t.dataset || !t.dataset.bksel) return;
   if (t.dataset.bksel === 'dept') { const b = bk(); b.dept = t.value; b.grp = ''; drawAtt(); }
-  else if (t.dataset.bksel === 'sdept') { const b = bk(), v = t.value; if (!(await bookGuard())) { t.value = b.dept; return; } b.dept = v; const r = sunFind(v, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); renderSun(); }
+  else if (t.dataset.bksel === 'sdept') { const b = bk(), v = t.value; if (!(await bookGuard())) { t.value = b.dept; return; } b.dept = v; const r = sunFind(v, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); Object.assign(b.mon, { id: null, year: 0, ed: false, d: null, dirty: false }); renderRep(); }
 });
 
 /* ───────── 체험 자료: 최근 여덟 주의 출석과 보고서 몇 건(난수를 쓰지 않는다 — 늘 같은 모양) ───────── */
@@ -399,6 +557,10 @@ function seedBooks(db) {
     plan.forEach(([di, ws]) => { const d = edu[di]; if (!d || !of(d).length) return; ws.forEach(k => { const date = addDays(ls, -7 * k), r = Object.assign(SUN0(), { id: sunId(d, date), dept: d, date, writer: '가상 교육전도사', mc: '가상 교육전도사', pray: '가상 학생', text: ['누가복음 2:8–14', '마태복음 1:18–25', '이사야 9:6–7'][k % 3], title: ['기쁜 소식', '임마누엘', '평화의 왕'][k % 3], preacher: '가상 교육전도사', notice: '가상 교사',
       g: ['32000', '', '10000', ''], newc: k === 0 ? [{ k: '새친구', n: '가상친구', s: '남', sc: '가상초', g: '4학년', by: '가상 학생', memo: '같은 반 친구. 보호자 연락처 받음' }] : [{}], care: [{}], tr: '6', ta: '5', tb: '1', tin: '가상 교사 다섯 분', tout: '가상 교사 한 분(출장)',
       act: '성탄 발표회 찬양 연습', meet: '성탄 발표회 순서 확정', note: '발표회 준비가 은혜롭게', nx: ['가상 교육전도사', '가상 학생', '가상 학생', '발표회 의상, 간식'], made: date, upBy: '가상 교육전도사', upAt: new Date(`${date}T14:20:00`).toISOString() }); r.auto = sunAuto(d, date); db.reports.push(r); }); });
+    [1, 3].forEach(di => { const d = edu[di]; if (!d || !of(d).length) return; const ym = ymAdd(ls.slice(0, 7), -1), mm = +ym.slice(5, 7), r = monNew(d, ym);
+      Object.assign(r, { made: `${ls.slice(0, 7)}-0${di + 2}`, writer: '가상 교육전도사', rp: r.rp.map((v, i) => v || ['주일 예배 · 반별 공과', '주일 예배 · 생일 축하', '주일 예배 · 교사 기도회', '주일 예배 · 암송 대회', ''][i]), rpx: '교사 월례회', pl: ['성탄 발표회 연습', '성탄 발표회 연습', '성탄 축하 예배', '송구영신 준비', ''], plx: '겨울 수련회 답사',
+        bud: '1200000', prev: '430000', dprev: '50000', dnote: '가상 권사 찬조', acc: [{ d: `${mm}/8`, k: '정규예산', item: '간식비', memo: '주일 간식', amt: '45000' }, { d: `${mm}/15`, k: '정규예산', item: '교재비', memo: '공과 교재 12권', amt: '96000' }, { d: `${mm}/22`, k: '찬조금 수입', item: '찬조', memo: '가상 권사', amt: '100000' }, { d: `${mm}/29`, k: '찬조금 지출', item: '행사비', memo: '추수감사 발표회 선물', amt: '60000' }],
+        upBy: '가상 교육전도사', upAt: new Date(`${ls.slice(0, 7)}-0${di + 2}T15:10:00`).toISOString() }); db.reports.push(r); });
     const moks = [...new Set(of(ADULT).map(mokOf))].filter(Boolean).sort(ko), PR = ['자녀의 진학과 믿음', '가족 구원', '건강 회복', '직장과 사업', '새 집에서의 신앙생활', '부모님의 건강'], NT = ['', '이사 준비 중', '새 직장에 출근', '', '자녀가 입시를 마침', ''];
     (BOOKS_ADULT ? moks.slice(0, 3) : []).forEach((mk, mi) => [0, 1].forEach(k => { const date = addDays(ls, -7 * k + 2 + mi); if (date > today()) return; const ps = of(ADULT).filter(p => p.parish === mk);
       const rows = ps.map((p, i) => { const a = (i + k * 2 + mi) % 5 === 4 ? 0 : 1; return { pid: p.id, n: p.name, a, note: a ? NT[(i + mi) % NT.length] : '', pray: a ? PR[(i + k + mi) % PR.length] : ['야근', '가족 모임', '병원 진료'][i % 3] }; }); while (rows.length < 10) rows.push({ pid: '', n: '', a: '', note: '', pray: '' });
@@ -411,11 +573,13 @@ function seedBooks(db) {
 /* 출석부: 방향키로 칸 사이를 옮긴다(한 주를 따라 아래로 적어 내려가기 쉽게 — 16차 발견 435) · Ctrl+Z = 방금 날짜 단추로 채운 것 되돌리기 */
 document.addEventListener('keydown', e => {
   const t = e.target; if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey || !t.matches || !t.matches('#att-table .att-c')) return;
-  const td = t.closest('td'), tr = td.parentElement, i = [...tr.children].indexOf(td), side = e.key === 'ArrowLeft' || e.key === 'ArrowRight', back = e.key === 'ArrowLeft' || e.key === 'ArrowUp', step = x => (back ? x.previousElementSibling : x.nextElementSibling), cell = x => (side ? x : x.children[i]); let x = side ? td : tr;
-  do { x = step(x); } while (x && !(cell(x) && cell(x).querySelector('.att-c')));
-  if (x) { e.preventDefault(); cell(x).querySelector('.att-c').focus(); }
+  const td = t.closest('td'), tr = td.parentElement, i = [...tr.children].indexOf(td), side = e.key === 'ArrowLeft' || e.key === 'ArrowRight', back = e.key === 'ArrowLeft' || e.key === 'ArrowUp', step = x => (back ? x.previousElementSibling : x.nextElementSibling), has = x => !!x && !!x.querySelector('.att-c'); let n = null;
+  if (side) { let x = td; do { x = step(x); } while (x && !has(x)); n = x; }
+  else { let x = tr; do { x = step(x); } while (x && !has(x.children[i])); n = x ? x.children[i] : null;
+    if (!n) { let c = t.closest('.att-card'); do { c = step(c); } while (c && !c.querySelector('tbody .att-c')); const rs = c ? [...c.querySelectorAll('tbody tr')].filter(r => has(r.children[i])) : []; n = rs.length ? (back ? rs[rs.length - 1] : rs[0]).children[i] : null; } }   // 묶음의 끝에서는 옆 묶음으로
+  if (n) { e.preventDefault(); n.querySelector('.att-c').focus(); }
 });
 document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || !bkUndo || S.view !== 'att' || !$('#modal').hidden || (e.target.matches && e.target.matches('input,textarea,select'))) return; e.preventDefault(); attUndo(); });
 const bookDirty = () => BOOKS && !!S.bk && S.view === 'rep' && repCur().ed && repCur().dirty;   // 적던 보고서가 있다 — 창을 닫거나 새로 고칠 때 묻는다(16차 발견 430)
-document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'Enter' || e.isComposing || !t.matches || !t.matches('textarea.bf:not(.tall):not(.tall2)')) return; e.preventDefault(); const all = $$('#bk-main [data-bk]'), i = all.indexOf(t); if (all[i + 1]) all[i + 1].focus(); });   // 한 줄 칸: Enter = 다음 칸
+document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'Enter' || e.isComposing || !t.matches || !t.matches('textarea.bf:not(.tall):not(.tall2):not(.ml)')) return; e.preventDefault(); const all = $$('#bk-main [data-bk]'), i = all.indexOf(t); if (all[i + 1]) all[i + 1].focus(); });   // 한 줄 칸: Enter = 다음 칸
 document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's' || !BOOKS || S.view !== 'rep' || !$('#modal').hidden) return; const c = repCur(); if (!c.ed) return; e.preventDefault(); repSave(); });   // 적는 중에 Ctrl+S = 저장(교적 카드와 같게)

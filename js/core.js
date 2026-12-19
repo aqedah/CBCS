@@ -325,7 +325,7 @@ const S = { view: 'card', side: savedSide(), q: '', fDept: '', mode: 'house', go
 const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
 function render() {
   if ((S.view === 'att' || S.view === 'rep') && !bookOn()) S.view = 'card';   // 출석부 · 보고서가 없는 쪽(서버 화면 · 체험판의 장년부)
-  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || (b.dataset.view === 'set' && S.view === 'data')));   // 자료는 설정 안에 있다
   VIEWS[S.view]();
   if (typeof KP !== 'undefined' && KP.focus) { if (S.view !== 'card') KP.focus = KP.origin = null; drawKinPane(); }   // 가족 관계 창: 교적 카드가 아닌 화면(명단 · 현황 · 자료 · 설정)으로 가면 닫고, 열려 있으면 바뀐 자료로 다시 그린다
 }

@@ -102,7 +102,7 @@ table.slog td:nth-child(3){white-space:normal}
 .tab svg{width:17px;height:17px;flex:none}
 .tab:hover{color:var(--ink)}
 .tab.on{color:var(--accent);font-weight:700;border-bottom-color:var(--accent)}
-.tab.off{visibility:hidden;pointer-events:none}   /* 체험판의 장년부 쪽: 출석부 · 보고서 탭은 자리만 남긴다(맨 끝이라 빈자리가 보이지 않고, 쪽을 바꿔도 다른 탭이 움직이지 않는다) */
+   /* 체험판의 장년부 쪽: 출석부 · 보고서 탭은 자리만 남긴다(맨 끝이라 빈자리가 보이지 않고, 쪽을 바꿔도 다른 탭이 움직이지 않는다) */
 .top-right{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:13px;color:var(--muted);white-space:nowrap;position:relative}
 /* 오른쪽 위 프로필(구글로 들어온 분): 사진(없으면 이름 첫 글자) · 이름. 누르면 이메일 · 볼 수 있는 범위 */
 .me-chip{display:inline-flex;align-items:center;gap:7px;height:32px;max-width:190px;padding:0 11px 0 3px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
@@ -822,28 +822,35 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .bk-hint b{color:var(--ink)}
 .lk2{border:0;background:none;padding:0;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 #att-page .chips-row{min-height:31px}
-.attb{table-layout:fixed;width:100%;min-width:720px;border-collapse:collapse;font-size:14px}
-.attb th,.attb td{text-align:center;height:34px;padding:0 6px;border-bottom:1px solid var(--line-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
-.attb thead th{position:sticky;top:0;background:#fff;z-index:3;box-shadow:inset 0 -1px 0 var(--line);border-bottom:0;font-weight:700;height:40px}
-.attb td.l{text-align:left}
-.attb tr.grp th,.attb tr.grp td{background:var(--tint);font-weight:700;color:var(--label);height:30px;border-bottom-color:var(--tint)}
-.attb tr.grp th{text-align:left;padding-left:12px}
-.attb tr.grp small{font-weight:500;color:var(--muted);margin-left:4px}
-.attb tfoot th,.attb tfoot td{position:sticky;bottom:0;background:#fff;z-index:3;box-shadow:inset 0 1px 0 var(--line);font-weight:700;border-bottom:0}
+/* 출석부(화면): 묶음마다 작은 표 — 넓은 화면에서는 옆으로 나란히 */
+.att-wrap{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding-right:2px}
+.att-cards{columns:432px;column-gap:14px}
+.att-card{break-inside:avoid;margin:0 0 14px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.att-card.sum{border-color:var(--accent)}
+.attb{table-layout:fixed;width:100%;border-collapse:collapse;font-size:14px}
+.attb col.c-s{width:30px}.attb col.c-s.wide{width:62px}.attb col.c-d{width:40px}.attb col.c-m{width:38px}.attb col.c-y{width:38px}.attb col.c-x{width:56px}
+.attb th,.attb td{text-align:center;vertical-align:middle;height:30px;padding:0 3px;border-bottom:1px solid var(--line-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.attb thead th{background:var(--tint);color:var(--label);font-weight:700;height:36px;border-bottom:0;font-size:12px;padding:0 2px}
+.attb th.l,.attb td.l{text-align:left;padding-left:12px}
+.attb thead th.l{font-size:14px}
+.attb small{font-weight:500;color:var(--muted);margin-left:4px}
+.attb tfoot th,.attb tfoot td{font-weight:700;border-bottom:0;box-shadow:inset 0 1px 0 var(--line);font-size:14px;color:var(--ink)}
+.attb thead th.fut{background:var(--tint);color:var(--muted);font-weight:500}
 .attb .fut{background:var(--dim);color:var(--muted)}
 .attb td.ac{padding:0}
-.att-c{display:block;width:100%;height:33px;border:0;background:none;font-size:17px;font-weight:700;color:var(--accent);cursor:pointer}
+.att-c{display:block;width:100%;height:29px;border:0;background:none;font-size:16px;font-weight:700;color:var(--accent);cursor:pointer}
 .att-c:hover{background:var(--accent-soft)}
 .att-c.off{color:var(--bad);background:var(--bad-soft)}
 .att-c.off:hover{background:#f1d6d6}
 .att-c:focus-visible,.att-h:focus-visible,.m-att:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.att-h{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;font:inherit;font-weight:700;color:var(--accent);cursor:pointer}
+.att-h{border:1px solid var(--line);background:#fff;border-radius:7px;padding:2px 0;width:100%;font:inherit;font-size:12px;font-weight:700;letter-spacing:-.2px;color:var(--accent);cursor:pointer}
 .att-h:hover{background:var(--accent-soft)}
 .attb .memo{color:var(--bad);font-size:12.5px}
 .attb .lk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
 .attb .lk:hover{color:var(--accent);text-decoration:underline}
-.attb tbody tr:not(.grp):hover td{background:var(--line-soft)}
-.attb tbody tr:not(.grp):hover td.fut{background:var(--dim)}
+.att-card:not(.sum) tbody tr:hover td{background:var(--line-soft)}
+.att-card:not(.sum) tbody tr:hover td.fut{background:var(--dim)}
+#att-foot{border-top:1px solid var(--line);border-radius:10px;margin-top:8px}
 /* 보고서: 왼쪽 목록 + 오른쪽 종이 */
 .bk-wrap{flex:1;min-height:0;display:flex}
 .bk-list{width:256px;flex:none;border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:14px 12px 40px}
@@ -855,7 +862,36 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .bk-row .st{font-size:12.5px;color:var(--accent);flex:none}
 .bk-row.no .st{color:var(--muted)}
 .bk-new{margin-top:12px}.bk-new .btn{width:100%}
-.bk-yr{display:flex;align-items:center;gap:6px;margin:16px 0 6px;height:30px}
+.bk-yr{display:flex;align-items:center;gap:6px;margin:14px 0 8px;height:30px}
+/* 보고서 종류(주일 | 월별) · 현황판(예전 HTML 양식의 52주 현황판과 같은 꼴) */
+.bk-seg,.subtabs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.bk-seg{display:flex;margin-top:10px}
+.bk-seg button,.subtab{flex:1;height:33px;padding:0 14px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:var(--accent);cursor:pointer;white-space:nowrap}
+.bk-seg button+button,.subtab+.subtab{border-left:1px solid var(--line)}
+.bk-seg button.on,.subtab.on{background:var(--accent);color:#fff}
+.bk-seg button:focus-visible,.subtab:focus-visible,.wk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.subtabs{margin-left:4px}
+.bk-stat{display:flex;gap:4px;margin-bottom:10px}
+.bk-stat div{flex:1;text-align:center;border-radius:6px;padding:5px 0;background:#fff;border:1px solid var(--line-soft);font-size:12px;color:var(--muted)}
+.bk-stat b{display:block;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.bk-stat .miss b{color:#c62828}
+.bk-grid{display:grid;gap:3px}
+.bk-mo{display:grid;grid-template-columns:30px repeat(5,1fr);gap:3px;align-items:center}
+.bk-mo span{font-size:11.5px;color:var(--muted);text-align:right;padding-right:4px}
+.bk-mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.wk{height:24px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-variant-numeric:tabular-nums;padding:0;cursor:pointer}
+.wk.mo{height:32px;font-size:12.5px}
+.wk.ok{background:#3b3833;border-color:#3b3833;color:#fff}
+.wk.miss{background:#fdecec;border-color:#e57373;color:#c62828;font-weight:700}
+.wk.fut,.wk.pre{border-style:dashed}
+.wk.fut{opacity:.6;cursor:default}
+.wk.on{outline:2px solid var(--accent);outline-offset:1px}
+.bk-leg{display:flex;gap:12px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.bk-leg span{display:inline-flex;align-items:center;gap:4px}
+.bk-leg .k{width:11px;height:11px;border-radius:3px;border:1px solid var(--line);display:inline-block}
+.bk-leg .k.ok{background:#3b3833;border-color:#3b3833}.bk-leg .k.miss{background:#fdecec;border-color:#e57373}.bk-leg .k.fut{border-style:dashed}
+.bttl.mon{font-size:19px}
+.bmon{min-height:1123px}
 .bk-yr b{flex:1;text-align:center;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bk-yr .btn{flex:none;padding:2px 9px}
 .bk-main{flex:1;min-width:0;overflow:auto;padding:16px 24px 64px;scrollbar-gutter:stable}
@@ -917,20 +953,23 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 @media (min-width:1101px) and (max-width:1260px){body.books #top-info{display:none}}   /* 탭이 일곱 개(출석부 · 보고서)가 되어도 오른쪽 이름과 겹치지 않게 */
 @media (max-width:860px){
   .tab .tw{display:none}
-  .attb th,.attb td{padding:0 3px}
   .tab{min-width:0}
   #att-page .page-head h1{font-size:19px}
   .att-nav{margin-left:0}
   .bk-hint{height:auto;min-height:40px;white-space:normal}
-  .attb{min-width:640px}
-  .attb thead th:nth-child(2),.attb tbody td:nth-child(2){position:sticky;left:0;background:#fff;z-index:2}
-  .attb thead th:nth-child(2){z-index:4}
-  .attb tr.grp th{position:sticky;left:0}
-  .att-c{height:44px}.attb tbody tr:not(.grp) td{height:45px}   /* 누르는 곳은 44px(16차 발견 435 — 앱의 다른 곳과 같게) */
+  .att-wrap{overflow:visible;padding-right:0}.att-cards{columns:auto}
+  .att-card{overflow-x:auto}.attb{min-width:474px}
+  .attb col.c-d{width:44px}
+  .attb th:first-child,.attb td:first-child{position:sticky;left:0;z-index:2;background:#fff}
+  .attb thead th:first-child{background:var(--tint)}
+  .att-c{height:44px}.att-card:not(.sum) tbody td{height:45px}   /* 누르는 곳은 44px(16차 발견 435 — 앱의 다른 곳과 같게) */
   .bk-wrap{display:block;overflow-y:auto}
   .bk-list{width:auto;border-right:0;border-bottom:1px solid var(--line);overflow:visible;padding:10px 12px 12px}
   .bk-list h3{margin:10px 2px 6px}
   .bk-sub,.bk-rows{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .bk-grid{grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,auto);grid-auto-flow:column;column-gap:12px}
+  .wk{height:30px}.wk.mo{height:40px}.bk-seg button,.subtab{height:44px}
+  .bmon{min-height:0}
   .bk-row{flex:none;width:auto;height:44px;border:1px solid var(--line);background:#fff;gap:6px}
   .bk-main{overflow:visible;padding:12px 12px 40px}
   .bk-bar{display:block;height:auto}
