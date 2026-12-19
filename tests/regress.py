@@ -3152,8 +3152,8 @@ def run(pw):
     meta = ev("[...$$('.bsheet')[0].querySelectorAll('.bmeta td')].map(t => t.textContent.trim())")
     ok('1월 1일 아침에 12/27 보고서를 쓰면: 작성일 2027-01-01 · 주차 2026년 52주차 (12/27 주일) · 최종수정 1/1 08:00 — 저장 시각이 하루 전(지난해 12/31)으로 보이지 않는다',
        toast('주일 보고서를 저장했습니다') and meta[0] == '2027-01-01' and meta[1] == '2026년 52주차 (12/27 주일)' and meta[3] == '1/1 08:00' and ev("sunFind('초등부', '2026-12-27').upAt").startswith('2026-12-31T23:00') and '2026년 52주차 (12/27 주일)' in page.inner_text('#bk-main .note'), meta)
-    one = ev("[...$$('.bsheet')[0].querySelectorAll('.bmeta tr')].map(t => Math.round(t.getBoundingClientRect().height))")
-    ok('작성일 · 주차 줄은 한 줄 높이 그대로(연도까지 적어도 줄이 바뀌지 않는다)', one == [28, 28], one)
+    one = ev("(() => { const hs = () => [...$$('.bsheet')[0].querySelectorAll('.bmeta tr')].map(t => Math.round(t.getBoundingClientRect().height)), a = hs(); $$('.bsheet')[0].style.letterSpacing = '4px'; const b = hs(); $$('.bsheet')[0].style.letterSpacing = ''; return [a, b]; })()")
+    ok('작성일 · 주차 줄은 한 줄 높이 그대로 — 연도까지 적어도, 글자가 넓은 글꼴이어도(글자 사이를 벌려 흉내) 저절로 채워지는 첫 줄은 줄이 바뀌지 않는다', one[0] == [28, 28] and one[1][0] == 28, one)
     page.click('#side [data-side="a"]')
     page.wait_for_selector('.bsheet.bmok')
     page.click('#bk-list [data-act="b-mok-new"]')

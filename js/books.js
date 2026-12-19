@@ -158,9 +158,9 @@ function sunSheetHTML(r, ed) {
   const h2 = (t, s) => `<h3>${t}${s ? ` <small>${s}</small>` : ''}</h3>`, num = v => `<td class="n">${v === '' || v == null ? '' : v}</td>`, addRow = k => bkAdd(ed, k);
   const foot = n => `<div class="bft"><span>${n} / 2</span><b>${esc(DB.church)} 교육위원회</b><span></span></div>`;
   const p1 = `<section class="bsheet" aria-label="주일 보고서 1쪽">
-    <div class="bhd"><div class="bttl">${esc(r.dept)} 주일 보고서</div><table class="bt bmeta"><colgroup><col style="width:14%"><col style="width:27%"><col style="width:16%"><col style="width:43%"></colgroup><tbody>
-      <tr><th>작성일</th><td><div class="bv">${esc(r.made || r.date)}</div></td><th>주차</th><td><div class="bv">${weekText(r.date)}</div></td></tr>
-      <tr><th>작성자</th><td>${F('writer', { label: '작성자' })}</td><th>최종수정</th><td><div class="bv">${esc(atText(r.upAt))}</div></td></tr></tbody></table></div>
+    <div class="bhd"><div class="bttl">${esc(r.dept)} 주일 보고서</div><table class="bt bmeta"><colgroup><col style="width:13%"><col style="width:25%"><col style="width:15%"><col style="width:47%"></colgroup><tbody>
+      <tr><th>작성일</th><td><div class="bv one">${esc(r.made || r.date)}</div></td><th>주차</th><td><div class="bv one" title="${weekText(r.date)}">${weekText(r.date)}</div></td></tr>
+      <tr><th>작성자</th><td>${F('writer', { label: '작성자' })}</td><th>최종수정</th><td><div class="bv one">${esc(atText(r.upAt))}</div></td></tr></tbody></table></div>
     ${h2('1. 예배 현황')}<div class="btwo"><table class="bt"><colgroup><col style="width:27%"><col></colgroup><tbody>
       ${[['mc', '인도자'], ['pray', '기도인도'], ['text', '설교본문'], ['title', '설교제목'], ['preacher', '설교자'], ['notice', '광고자']].map(([k, l]) => `<tr><th>${l}</th><td>${F(k, { label: l })}</td></tr>`).join('')}</tbody></table>
       <table class="bt"><colgroup><col style="width:32%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"></colgroup><thead><tr><th colspan="5">출석 현황 (명)</th></tr><tr><th>구분</th><th>남</th><th>여</th><th>계</th><th>지난주</th></tr></thead><tbody>
