@@ -5,7 +5,7 @@
        DB.att = [{ id: '소속|주일 날짜', dept, date, m: { 사람 id: 1(출석) | 0(결석) } }]
    · 보고서 DB.reports = [{ id, kind: 'sun'(교육부 주일 보고서) | 'mok'(장년부 목장 보고서), … }]
        주일 보고서의 출석 현황 · 반별 출석 · 장기결석자는 출석부에서 셈해 저장할 때 함께 적어 둔다(auto — 나중에 명단이 바뀌어도 낸 보고서는 그대로).
-       목장 보고서의 기도제목은 그분 카드의 기도제목 칸 첫 줄에 "[목장 12/17] …"로 넣는다(가장 최근 보고서 것 하나). */
+       목장 보고서의 기도제목은 그분 카드의 기도제목 칸 첫 줄에 "[목장 26.12.17] …"로 넣는다(가장 최근 보고서 것 하나 · 연도를 함께). */
 const BOOKS = DEMO;
 const BOOKS_KEY = 'cbcs-gyojeok-demo-books';   // 이 브라우저의 체험 자료에 견본을 넣은 적이 있다(모두 지우기 · 백업으로 바꾸기 뒤에 견본이 다시 끼어들지 않게)
 const bookSeeded = () => { try { return !!localStorage.getItem(BOOKS_KEY); } catch (e) { return true; } };
@@ -16,14 +16,20 @@ const addDays = (s, n) => { const d = dateOf(s); d.setDate(d.getDate() + n); ret
 const lastSunday = s => { const d = dateOf(s || today()); d.setDate(d.getDate() - d.getDay()); return iso(d); };
 const weekNo = s => { const d = dateOf(s), f = new Date(d.getFullYear(), 0, 1); f.setDate(1 + (7 - f.getDay()) % 7); return 1 + Math.round((d - f) / 6048e5); };   // 그해 첫 주일이 1주
 const md = s => (s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : '');
+const ymdDot = s => (s ? `${s.slice(2, 4)}.${+s.slice(5, 7)}.${+s.slice(8, 10)}` : '');   // 26.12.17 — 해가 바뀐 뒤에도 헷갈리지 않게 연도를 함께
+const weekText = s => `${+s.slice(0, 4)}년 ${weekNo(s)}주차 (${md(s)} 주일)`;
+const atText = t => { const d = new Date(t); return t && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}` : ''; };   // 저장된 시각 → 이 컴퓨터의 날짜 · 시각(글자를 잘라 쓰면 오전 9시 전에는 하루 전 — 1월 1일에는 지난해 — 로 보인다)
+const TERMS = dept => (/청년/.test(dept || '') ? { cls: '목장', lead: '목장리더', stu: '목원' } : { cls: '반', lead: '담임교사', stu: '학생' });   // 교육부 주일 보고서 공통 양식과 같은 말: 청년부는 목장 · 목장리더 · 목원
+const BK_GONE = '\u0000gone';   // 지금은 이 명단에 없는 분(다른 부서로 옮김 · 제적 …) — 지난 출석은 그대로 보인다
+const RECENT = 28;   // 이 날수 안의 주일은 "요즘"으로 본다(명단이 그때와 거의 같다)
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const bkDepts = () => (ME.all ? DB.lists.depts.filter(d => d !== ADULT) : ME.depts);
 const bkDept = () => (S.side === 'a' ? ADULT : bk().dept);
 const bkPeople = dept => DB.people.filter(p => !p.shadow && p.status === '재적' && (dept === ADULT ? !isSchool(p) : p.dept === dept));
 const bkGroups = ps => { const g = [...new Set(ps.map(mokOf))].sort(ko); return g.includes(NOGRP) ? [...g.filter(Boolean), NOGRP] : g; };   // 목장(반) 이름 차례, 비어 있는 묶음은 맨 끝
-const grpName = g => g || (S.side === 'a' ? '목장 없음' : '반 없음');
+const grpName = (g, dept) => (g === BK_GONE ? '지금은 이 명단에 없는 분' : g || `${dept === ADULT || S.side === 'a' ? '목장' : TERMS(dept || bkDept()).cls} 없음`);
 function bk() {
-  if (!S.bk) S.bk = { ym: today().slice(0, 7), dept: '', grp: '', sun: { id: null, date: '', ed: false, d: null, dirty: false }, mok: { mok: '', id: null, ed: false, d: null, dirty: false } };
+  if (!S.bk) S.bk = { ym: today().slice(0, 7), dept: '', grp: '', sun: { id: null, date: '', year: 0, ed: false, d: null, dirty: false }, mok: { mok: '', id: null, ed: false, d: null, dirty: false } };
   const ds = bkDepts(); if (!ds.includes(S.bk.dept)) S.bk.dept = ds[0] || ''; return S.bk;
 }
 const bkMe = () => (DEMO ? '체험하는 나' : ME.name || ME.label || '');
@@ -38,24 +44,26 @@ function attModel() {
   const b = bk(), dept = bkDept(), [y, m] = b.ym.split('-').map(Number), suns = sundaysIn(y, m), td = today(), all = bkPeople(dept), groups = bkGroups(all);
   if (b.grp !== '*' && b.grp && !groups.includes(b.grp)) b.grp = '';
   const pick = b.grp === '*' ? NOGRP : b.grp, shown = b.grp ? groups.filter(g => g === pick) : groups, docs = attDocs(dept), yd = docs.filter(d => d.date.slice(0, 4) === String(y) && d.date <= td), byDate = new Map(docs.map(d => [d.date, d]));
-  const rows = shown.map(g => ({ g, ps: all.filter(p => mokOf(p) === g).sort((a, c) => ko(a.name, c.name)).map(p => {
-    const marks = suns.map(s => (byDate.get(s) ? byDate.get(s).m[p.id] : undefined)), rec = marks.filter(v => v != null).length, here = marks.filter(v => v === 1).length;
-    const yr = yd.filter(d => d.m[p.id] != null), st = attStreak(docs, p.id, td);
-    return { p, marks, month: rec ? `${here}/${rec}` : '', year: yr.length ? `${yr.filter(d => d.m[p.id] === 1).length}/${yr.length}` : '', streak: st.n };
-  }) }));
+  const asof = suns.filter(s => s <= td).pop() || (suns[0] > td ? td : suns[suns.length - 1]);   // 연속 결석을 세는 기준 날: 보는 달의 마지막(지난) 주일
+  const row = p => { const marks = suns.map(s => (byDate.get(s) ? byDate.get(s).m[p.id] : undefined)), rec = marks.filter(v => v != null).length, here = marks.filter(v => v === 1).length, yr = yd.filter(d => d.m[p.id] != null), st = attStreak(docs, p.id, asof);
+    return { p, marks, month: rec ? `${here}/${rec}` : '', year: yr.length ? `${yr.filter(d => d.m[p.id] === 1).length}/${yr.length}` : '', streak: st.n }; };
+  const rows = shown.map(g => ({ g, ps: all.filter(p => mokOf(p) === g).sort((a, c) => ko(a.name, c.name)).map(row) }));
+  /* 해가 바뀌어 진급하거나 제적된 분: 그 달에 출석이 적혀 있으면 맨 끝 묶음에 그대로 보인다(지난 달의 합계가 달라지지 않게) */
+  const cur = new Set(all.map(p => p.id)), left = b.grp ? [] : [...new Set(suns.flatMap(s => (byDate.get(s) ? Object.keys(byDate.get(s).m) : [])))].filter(id => !cur.has(id)).map(id => IDX.person.get(id)).filter(p => p && !p.shadow).sort((a, c) => ko(a.name, c.name));
+  if (left.length) rows.push({ g: BK_GONE, ps: left.map(row) });
   const ps = rows.flatMap(r => r.ps);
-  return { b, dept, y, m, suns, td, all, groups, rows, ps, tot: suns.map((s, i) => (ps.some(r => r.marks[i] != null) ? ps.filter(r => r.marks[i] === 1).length : null)) };
+  return { b, dept, y, m, suns, td, all, groups, rows, ps, left: left.length, tot: suns.map((s, i) => (ps.some(r => r.marks[i] != null) ? ps.filter(r => r.marks[i] === 1).length : null)) };
 }
 const attMark = v => (v === 1 ? '○' : v === 0 ? '×' : '');
 function attTableHTML(M, print) {
-  const third = M.dept === ADULT ? '직분' : '성별', W = [5, 14, 9, 9, 9, 9, 9, 9, 8, 9, 10], slots = [0, 1, 2, 3, 4];
+  const third = M.dept === ADULT ? '직분' : '성별', where = p => (p.status !== '재적' ? p.status : (isSchool(p) ? p.dept : ADULT)), W = [5, 14, 9, 9, 9, 9, 9, 9, 8, 9, 10], slots = [0, 1, 2, 3, 4];
   const head = slots.map(i => { const s = M.suns[i]; return !s ? '<th class="fut"></th>' : s > M.td || print ? `<th class="${s > M.td ? 'fut' : ''}">${md(s)}</th>` : `<th><button type="button" class="att-h" data-act="b-fill" data-date="${s}" title="이 주를 모두 출석으로 — 빠진 분만 눌러 바꿉니다" aria-label="${md(s)} 모두 출석으로 적기">${md(s)}</button></th>`; }).join('');
   let no = 0;
-  const body = M.rows.map(g => `<tr class="grp"><th colspan="3" scope="colgroup">${esc(grpName(g.g))} <small>${g.ps.length}명</small></th>${slots.map(i => `<td>${M.suns[i] && g.ps.some(r => r.marks[i] != null) ? g.ps.filter(r => r.marks[i] === 1).length : ''}</td>`).join('')}<td></td><td></td><td></td></tr>` +
-    g.ps.map(r => `<tr><td>${++no}</td><td class="l">${print ? esc(r.p.name) : `<button class="lk" data-act="r-open" data-hid="${r.p.hid}" data-mid="${r.p.id}">${esc(r.p.name)}</button>`}</td><td>${esc(M.dept === ADULT ? officeKind(r.p.office) : r.p.sex)}</td>${slots.map(i => { const s = M.suns[i], v = r.marks[i];
+  const body = M.rows.map(g => `<tr class="grp"><th colspan="3" scope="colgroup">${esc(grpName(g.g, M.dept))} <small>${g.ps.length}명</small></th>${slots.map(i => `<td>${M.suns[i] && g.ps.some(r => r.marks[i] != null) ? g.ps.filter(r => r.marks[i] === 1).length : ''}</td>`).join('')}<td></td><td></td><td></td></tr>` +
+    g.ps.map(r => `<tr><td>${++no}</td><td class="l">${print ? esc(r.p.name) : `<button class="lk" data-act="r-open" data-hid="${r.p.hid}" data-mid="${r.p.id}">${esc(r.p.name)}</button>`}</td><td>${esc(g.g === BK_GONE ? where(r.p) : M.dept === ADULT ? officeKind(r.p.office) : r.p.sex)}</td>${slots.map(i => { const s = M.suns[i], v = r.marks[i];
       return !s || s > M.td ? '<td class="fut"></td>' : print ? `<td>${attMark(v)}</td>` : `<td class="ac"><button type="button" class="att-c${v === 0 ? ' off' : ''}" data-act="b-att" data-pid="${r.p.id}" data-date="${s}" aria-label="${esc(r.p.name)} ${md(s)} ${v === 1 ? '출석' : v === 0 ? '결석' : '아직 안 적음'}">${attMark(v)}</button></td>`; }).join('')}<td>${r.month}</td><td>${r.year}</td><td class="memo l">${r.streak >= 2 ? `${r.streak}주 연속 결석` : ''}</td></tr>`).join('')).join('');
-  return `<colgroup>${W.map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th>번호</th><th>이름</th><th>${third}</th>${head}<th>이달</th><th>올해</th><th>메모</th></tr></thead>
-    <tbody>${body}</tbody><tfoot><tr><th colspan="3">출석 / ${M.ps.length}명</th>${slots.map(i => `<td>${M.tot[i] == null ? '' : M.tot[i]}</td>`).join('')}<td></td><td></td><td></td></tr></tfoot>`;
+  return `<colgroup>${W.map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th>번호</th><th>이름</th><th>${third}</th>${head}<th>이달</th><th>${M.y}년</th><th>메모</th></tr></thead>
+    <tbody>${body}</tbody><tfoot><tr><th colspan="3">출석 / ${M.ps.length - M.left}명</th>${slots.map(i => `<td>${M.tot[i] == null ? '' : M.tot[i]}</td>`).join('')}<td></td><td></td><td></td></tr></tfoot>`;
 }
 function renderAtt() {
   const b = bk(), ds = bkDepts();
@@ -72,9 +80,9 @@ function renderAtt() {
 function drawAtt(focus) {
   const M = attModel(), b = M.b, sh = $('#att-sheet'), top = sh ? sh.scrollTop : 0;
   $('#att-ym').textContent = `${M.y}년 ${M.m}월`;
-  $('#att-grps').innerHTML = `<button class="chip ${b.grp ? '' : 'on'}" data-act="b-grp" data-g="">전체 <small>${M.all.length}</small></button>` + M.groups.map(g => `<button class="chip ${(g ? b.grp === g : b.grp === '*') ? 'on' : ''}" data-act="b-grp" data-g="${esc(g || '*')}">${esc(grpName(g))} <small>${M.all.filter(p => mokOf(p) === g).length}</small></button>`).join('');
+  $('#att-grps').innerHTML = `<button class="chip ${b.grp ? '' : 'on'}" data-act="b-grp" data-g="">전체 <small>${M.all.length}</small></button>` + M.groups.map(g => `<button class="chip ${(g ? b.grp === g : b.grp === '*') ? 'on' : ''}" data-act="b-grp" data-g="${esc(g || '*')}">${esc(grpName(g, M.dept))} <small>${M.all.filter(p => mokOf(p) === g).length}</small></button>`).join('');
   $('#att-table').innerHTML = attTableHTML(M, false); sh.scrollTop = top;
-  $('#att-foot').innerHTML = M.ps.length ? `<b>${M.ps.length}명</b> · ${M.rows.length}개 ${S.side === 'a' ? '목장' : '반'} · ○ 출석 · × 결석 · 빈칸은 아직 적지 않은 주` : `재적 교인이 없습니다. 교적 카드에서 ${S.side === 'a' ? '장년부' : esc(b.dept)} 카드를 먼저 적어 주세요.`;
+  $('#att-foot').innerHTML = M.ps.length ? `<b>${M.ps.length - M.left}명</b> · ${M.rows.length - (M.left ? 1 : 0)}개 ${M.dept === ADULT ? '목장' : TERMS(M.dept).cls}${M.left ? ` · 지금은 명단에 없는 분 ${M.left}명` : ''} · ○ 출석 · × 결석 · 빈칸은 아직 적지 않은 주 · ${M.y}년 = 그해에 나온 주 / 적은 주` : `재적 교인이 없습니다. 교적 카드에서 ${S.side === 'a' ? '장년부' : esc(b.dept)} 카드를 먼저 적어 주세요.`;
   if (focus) { const t = $(`#att-table [data-act="${focus.act}"][data-date="${focus.date}"]${focus.pid ? `[data-pid="${focus.pid}"]` : ''}`); if (t) t.focus({ preventScroll: true }); }
 }
 function attPrintHTML() {
@@ -88,9 +96,9 @@ Object.assign(ACT, {
   'b-fill': el => { const M = attModel(), date = el.dataset.date, d = attDoc(M.dept, date, true), blank = M.ps.filter(r => d.m[r.p.id] == null);
     if (!blank.length) return toast(`${md(date)}은 이미 모두 적었습니다. 바꿀 분만 눌러 주세요.`);
     blank.forEach(r => { d.m[r.p.id] = 1; }); commit(); drawAtt({ act: 'b-fill', date }); toast(`${md(date)} — ${blank.length}명을 출석으로 적었습니다. 빠진 분만 눌러 바꾸세요.`); },
-  'b-att-print': () => printDoc(attPrintHTML(), true),
+  'b-att-print': () => { const M = attModel(); bkPrint(attPrintHTML(), true, `${M.y}-${pad(M.m)} ${M.dept} 출석부`); },
   'b-att-xlsx': () => { const M = attModel(); if (!M.ps.length) return toast('받을 출석부가 없습니다.', 'bad');
-    saveSheet(`${M.dept} 출석부 ${M.y}-${pad(M.m)}`, [[S.side === 'a' ? '목장' : '반', '번호', '이름', M.dept === ADULT ? '직분' : '성별', ...M.suns.map(md), '이달', '올해', '메모'], ...M.rows.flatMap(g => g.ps.map((r, i) => [grpName(g.g), i + 1, r.p.name, M.dept === ADULT ? officeKind(r.p.office) : r.p.sex, ...r.marks.map(attMark), r.month, r.year, r.streak >= 2 ? `${r.streak}주 연속 결석` : '']))]); },
+    saveSheet(`${M.dept} 출석부 ${M.y}-${pad(M.m)}`, [[M.dept === ADULT ? '목장' : TERMS(M.dept).cls, '번호', '이름', M.dept === ADULT ? '직분' : '성별', ...M.suns.map(md), '이달', `${M.y}년`, '메모'], ...M.rows.flatMap(g => g.ps.map((r, i) => [grpName(g.g, M.dept), i + 1, r.p.name, M.dept === ADULT ? officeKind(r.p.office) : r.p.sex, ...r.marks.map(attMark), r.month, r.year, r.streak >= 2 ? `${r.streak}주 연속 결석` : '']))]); },
 });
 
 /* ───────── 보고서 공통 ───────── */
@@ -126,26 +134,33 @@ function repKeep(fn) { const m = $('#bk-main'), t = m ? m.scrollTop : 0; fn(); c
 
 /* ───────── 주일 보고서(교육부) ───────── */
 const SUN0 = () => ({ id: uid(), kind: 'sun', dept: '', date: '', writer: '', mc: '', pray: '', text: '', title: '', preacher: '', notice: '', g: ['', '', '', ''], newc: [{}], care: [{}], tch: {}, why: {}, lng: {},
-  tr: '', ta: '', tb: '', tin: '', tout: '', act: '', meet: '', note: '', sch: [['', '', ''], ['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']], nx: ['', '', '', ''], ex1: '', ex2: '', auto: null, upBy: '', upAt: '' });
+  tr: '', ta: '', tb: '', tin: '', tout: '', act: '', meet: '', note: '', sch: [['', '', ''], ['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']], nx: ['', '', '', ''], ex1: '', ex2: '', made: '', auto: null, upBy: '', upAt: '' });   // made = 작성일(처음 쓴 날 — 이 컴퓨터의 날짜), date = 보고하는 주일
 const sunFind = (dept, date) => DB.reports.find(r => r.kind === 'sun' && r.dept === dept && r.date === date) || null;
+/* 그 주일의 출석 셈. 명단은 "그 주에 출석이 적힌 분" — 요즘(RECENT일 안) 주일이면 지금 명단도 함께.
+   해가 바뀌어 진급 · 제적이 있어도 지난 주일의 재적 · 출석 수가 달라지지 않는다. 지금은 그 부서에 없는 분은 "옮긴 분" 줄에 */
 function sunAuto(dept, date) {
-  const ps = bkPeople(dept), doc = attDoc(dept, date), m = doc ? doc.m : {}, docs = attDocs(dept), cnt = f => [ps.filter(p => p.sex === '남' && f(p)).length, ps.filter(p => p.sex === '여' && f(p)).length, ps.filter(f).length];
-  const cls = bkGroups(ps).map(g => { const gp = ps.filter(p => mokOf(p) === g).sort((a, b) => ko(a.name, b.name)); return { g, reg: gp.length, att: gp.filter(p => m[p.id] === 1).length, here: gp.filter(p => m[p.id] === 1).map(p => p.name), gone: gp.filter(p => m[p.id] === 0).map(p => ({ pid: p.id, n: p.name })) }; });
-  const lng = ps.map(p => ({ p, s: attStreak(docs, p.id, date) })).filter(x => x.s.n >= 4).map(x => ({ pid: x.p.id, n: x.p.name, g: mokOf(x.p), weeks: x.s.n, last: x.s.last }));   // 마지막 출석 뒤 3주를 넘겨 결석
+  const doc = attDoc(dept, date), m = doc ? doc.m : {}, docs = attDocs(dept), now = bkPeople(dept), cur = new Set(now.map(p => p.id)), T = TERMS(dept);
+  const marked = Object.keys(m).map(id => IDX.person.get(id)).filter(p => p && !p.shadow), recent = date >= addDays(today(), -RECENT);
+  const ps = recent || !marked.length ? [...now, ...marked.filter(p => !cur.has(p.id))] : marked, grp = p => (cur.has(p.id) ? mokOf(p) : BK_GONE), cnt = f => [ps.filter(p => p.sex === '남' && f(p)).length, ps.filter(p => p.sex === '여' && f(p)).length, ps.filter(f).length];
+  const gs = [...bkGroups(ps.filter(p => cur.has(p.id))), ...(ps.some(p => !cur.has(p.id)) ? [BK_GONE] : [])];
+  const cls = gs.map(g => { const gp = ps.filter(p => grp(p) === g).sort((a, b) => ko(a.name, b.name)); return { g: g === BK_GONE ? `옮긴 ${T.stu}` : g, reg: gp.length, att: gp.filter(p => m[p.id] === 1).length, here: gp.filter(p => m[p.id] === 1).map(p => p.name), gone: gp.filter(p => m[p.id] === 0).map(p => ({ pid: p.id, n: p.name })) }; });
+  const lng = ps.map(p => ({ p, s: attStreak(docs, p.id, date) })).filter(x => x.s.n >= 4).map(x => ({ pid: x.p.id, n: x.p.name, g: cur.has(x.p.id) ? mokOf(x.p) : '', weeks: x.s.n, last: x.s.last }));   // 마지막 출석 뒤 3주를 넘겨 결석
   return { r: cnt(() => true), a: cnt(p => m[p.id] === 1), cls, lng, rec: !!doc && Object.keys(m).length > 0 };
 }
+const sunSame = (x, y) => JSON.stringify([x.r, x.a, x.cls, x.lng]) === JSON.stringify([y.r, y.a, y.cls, y.lng]);
 const newCnt = (r, k) => { const xs = (r.newc || []).filter(x => x && x.k === k && (x.n || '').trim()); return [xs.filter(x => x.s === '남').length, xs.filter(x => x.s === '여').length, xs.length]; };
 function sunPrev(dept, date) { const p = sunFind(dept, addDays(date, -7)); if (p && p.auto) return { r: p.auto.r[2], a: p.auto.a[2], f: newCnt(p, '새친구')[2], v: newCnt(p, '방문')[2] }; const d = attDoc(dept, addDays(date, -7)); return { r: '', a: d ? Object.values(d.m).filter(v => v === 1).length : '', f: '', v: '' }; }
 const won = v => { const n = +String(v || '').replace(/[^\d]/g, ''); return n ? n.toLocaleString('ko-KR') : ''; };
 const gsum = r => won(r.g.reduce((s, v) => s + (+String(v || '').replace(/[^\d]/g, '') || 0), 0));
 function sunSheetHTML(r, ed) {
-  const A = ed || !r.auto ? sunAuto(r.dept, r.date) : r.auto, P = sunPrev(r.dept, r.date), F = (path, o) => bkF(r, ed, path, o), nf = newCnt(r, '새친구'), nv = newCnt(r, '방문');
+  const A = r.auto || sunAuto(r.dept, r.date), T = TERMS(r.dept), P = sunPrev(r.dept, r.date),   // 낸 보고서의 숫자(auto)는 저절로 다시 세지 않는다 — "새 숫자로 바꾸기"를 눌러야
+  F = (path, o) => bkF(r, ed, path, o), nf = newCnt(r, '새친구'), nv = newCnt(r, '방문');
   const h2 = (t, s) => `<h3>${t}${s ? ` <small>${s}</small>` : ''}</h3>`, num = v => `<td class="n">${v === '' || v == null ? '' : v}</td>`, addRow = k => bkAdd(ed, k);
   const foot = n => `<div class="bft"><span>${n} / 2</span><b>${esc(DB.church)} 교육위원회</b><span></span></div>`;
   const p1 = `<section class="bsheet" aria-label="주일 보고서 1쪽">
-    <div class="bhd"><div class="bttl">${esc(r.dept)} 주일 보고서</div><table class="bt bmeta"><colgroup><col style="width:17%"><col style="width:33%"><col style="width:20%"><col style="width:30%"></colgroup><tbody>
-      <tr><th>작성일</th><td><div class="bv">${esc(r.date)}</div></td><th>주차</th><td><div class="bv">${weekNo(r.date)}주 (${md(r.date)})</div></td></tr>
-      <tr><th>작성자</th><td>${F('writer', { label: '작성자' })}</td><th>최종수정</th><td><div class="bv">${r.upAt ? esc(r.upAt.slice(5, 16).replace('T', ' ')) : ''}</div></td></tr></tbody></table></div>
+    <div class="bhd"><div class="bttl">${esc(r.dept)} 주일 보고서</div><table class="bt bmeta"><colgroup><col style="width:14%"><col style="width:27%"><col style="width:16%"><col style="width:43%"></colgroup><tbody>
+      <tr><th>작성일</th><td><div class="bv">${esc(r.made || r.date)}</div></td><th>주차</th><td><div class="bv">${weekText(r.date)}</div></td></tr>
+      <tr><th>작성자</th><td>${F('writer', { label: '작성자' })}</td><th>최종수정</th><td><div class="bv">${esc(atText(r.upAt))}</div></td></tr></tbody></table></div>
     ${h2('1. 예배 현황')}<div class="btwo"><table class="bt"><colgroup><col style="width:27%"><col></colgroup><tbody>
       ${[['mc', '인도자'], ['pray', '기도인도'], ['text', '설교본문'], ['title', '설교제목'], ['preacher', '설교자'], ['notice', '광고자']].map(([k, l]) => `<tr><th>${l}</th><td>${F(k, { label: l })}</td></tr>`).join('')}</tbody></table>
       <table class="bt"><colgroup><col style="width:32%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"></colgroup><thead><tr><th colspan="5">출석 현황 (명)</th></tr><tr><th>구분</th><th>남</th><th>여</th><th>계</th><th>지난주</th></tr></thead><tbody>
@@ -154,12 +169,12 @@ function sunSheetHTML(r, ed) {
     ${h2('2. 새친구 · 방문자')}<table class="bt"><colgroup><col style="width:10%"><col style="width:12%"><col style="width:7%"><col style="width:14%"><col style="width:11%"><col style="width:12%"><col></colgroup><thead><tr><th>구분</th><th>이름</th><th>성별</th><th>학교 (직장)</th><th>학년 (나이)</th><th>인도자</th><th>관계 · 연락 · 후속 조치</th></tr></thead><tbody>
       ${r.newc.map((_, i) => `<tr><td class="c">${ed ? `<select data-bk="newc|${i}|k" aria-label="구분">${['', '새친구', '방문'].map(o => `<option${(r.newc[i].k || '') === o ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<div class="bv">${esc(r.newc[i].k || '')}</div>`}</td><td>${F(`newc|${i}|n`, { label: '이름' })}</td><td class="c">${ed ? `<select data-bk="newc|${i}|s" aria-label="성별">${['', '남', '여'].map(o => `<option${(r.newc[i].s || '') === o ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<div class="bv">${esc(r.newc[i].s || '')}</div>`}</td><td>${F(`newc|${i}|sc`, { label: '학교' })}</td><td class="c">${F(`newc|${i}|g`, { label: '학년' })}</td><td>${F(`newc|${i}|by`, { label: '인도자' })}</td><td>${F(`newc|${i}|memo`, { label: '관계 · 연락 · 후속 조치' })}</td></tr>`).join('')}</tbody></table>${addRow('newc')}
     ${h2('3. 헌금 집계 (원)')}<table class="bt"><thead><tr><th>① 주일헌금</th><th>② 십일조</th><th>③ 감사헌금</th><th>④ 절기·기타</th><th>합계</th></tr></thead><tbody><tr>${[0, 1, 2, 3].map(i => `<td>${ed ? F(`g|${i}`, { num: 1, label: '헌금' }) : `<div class="bv n">${won(r.g[i])}</div>`}</td>`).join('')}<td class="n b" data-ax="gsum">${gsum(r)}</td></tr></tbody></table>
-    ${h2('4. 반별 출석')}<table class="bt"><colgroup><col style="width:12%"><col style="width:11%"><col><col style="width:35%"><col style="width:7%"><col style="width:7%"></colgroup><thead><tr><th>반</th><th>담임교사</th><th>출석 학생</th><th>결석 학생 · 사유</th><th>재적</th><th>출석</th></tr></thead><tbody>
-      ${A.cls.map(c => `<tr><td class="c"><div class="bv">${esc(c.g || '반 없음')}</div></td><td class="c">${F(`tch|${c.g || '-'}`, { label: `${c.g} 담임교사` })}</td><td><div class="bv wrap">${esc(c.here.join(' · '))}</div></td><td><div class="bv wrap">${c.gone.map(x => `<span class="gw">${esc(x.n)}${ed ? `<input data-bk="why|${x.pid}" value="${esc(r.why[x.pid] || '')}" placeholder="사유" aria-label="${esc(x.n)} 결석 사유">` : `<span class="gwv">${esc(r.why[x.pid] || '')}</span>`}</span>`).join('')}</div></td>${num(c.reg)}${num(A.rec ? c.att : '')}</tr>`).join('')}
+    ${h2(`4. ${T.cls}별 출석`)}<table class="bt"><colgroup><col style="width:12%"><col style="width:11%"><col><col style="width:35%"><col style="width:7%"><col style="width:7%"></colgroup><thead><tr><th>${T.cls}</th><th>${T.lead}</th><th>출석 ${T.stu}</th><th>결석 ${T.stu} · 사유</th><th>재적</th><th>출석</th></tr></thead><tbody>
+      ${A.cls.map(c => `<tr><td class="c"><div class="bv">${esc(c.g || `${T.cls} 없음`)}</div></td><td class="c">${F(`tch|${c.g || '-'}`, { label: `${c.g} ${T.lead}` })}</td><td><div class="bv wrap">${esc(c.here.join(' · '))}</div></td><td><div class="bv wrap">${c.gone.map(x => `<span class="gw">${esc(x.n)}${ed ? `<input data-bk="why|${x.pid}" value="${esc(r.why[x.pid] || '')}" placeholder="사유" aria-label="${esc(x.n)} 결석 사유">` : `<span class="gwv">${esc(r.why[x.pid] || '')}</span>`}</span>`).join('')}</div></td>${num(c.reg)}${num(A.rec ? c.att : '')}</tr>`).join('')}
       <tr><th colspan="4">합계</th><td class="n b">${A.r[2]}</td><td class="n b">${A.rec ? A.a[2] : ''}</td></tr></tbody></table>
-    ${h2('5. 심방 · 연락 필요')}<table class="bt"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:31%"><col><col style="width:14%"></colgroup><thead><tr><th>이름</th><th>반</th><th>상황 (사유)</th><th>조치</th><th>담당</th></tr></thead><tbody>
-      ${r.care.map((_, i) => `<tr><td>${F(`care|${i}|n`, { label: '이름' })}</td><td class="c">${F(`care|${i}|c`, { label: '반' })}</td><td>${F(`care|${i}|why`, { label: '상황' })}</td><td>${F(`care|${i}|act`, { label: '조치' })}</td><td>${F(`care|${i}|who`, { label: '담당' })}</td></tr>`).join('')}</tbody></table>${addRow('care')}
-    ${h2('6. 장기결석자', '마지막 출석 후 3주를 넘겨 결석')}<table class="bt"><colgroup><col style="width:11%"><col style="width:13%"><col style="width:9%"><col style="width:11%"><col style="width:23%"><col><col style="width:11%"></colgroup><thead><tr><th>이름</th><th>반</th><th>연속 결석</th><th>마지막 출석</th><th>상황 (사유)</th><th>조치</th><th>담당</th></tr></thead><tbody>
+    ${h2('5. 심방 · 연락 필요')}<table class="bt"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:31%"><col><col style="width:14%"></colgroup><thead><tr><th>이름</th><th>${T.cls}</th><th>상황 (사유)</th><th>조치</th><th>담당</th></tr></thead><tbody>
+      ${r.care.map((_, i) => `<tr><td>${F(`care|${i}|n`, { label: '이름' })}</td><td class="c">${F(`care|${i}|c`, { label: T.cls })}</td><td>${F(`care|${i}|why`, { label: '상황' })}</td><td>${F(`care|${i}|act`, { label: '조치' })}</td><td>${F(`care|${i}|who`, { label: '담당' })}</td></tr>`).join('')}</tbody></table>${addRow('care')}
+    ${h2('6. 장기결석자', '마지막 출석 후 3주를 넘겨 결석')}<table class="bt"><colgroup><col style="width:11%"><col style="width:13%"><col style="width:9%"><col style="width:11%"><col style="width:23%"><col><col style="width:11%"></colgroup><thead><tr><th>이름</th><th>${T.cls}</th><th>연속 결석</th><th>마지막 출석</th><th>상황 (사유)</th><th>조치</th><th>담당</th></tr></thead><tbody>
       ${(A.lng.length ? A.lng : [null]).map(x => (x ? `<tr><td><div class="bv">${esc(x.n)}</div></td><td class="c"><div class="bv">${esc(x.g)}</div></td><td class="c"><div class="bv">${x.weeks}주</div></td><td class="c"><div class="bv">${md(x.last)}</div></td><td>${F(`lng|${x.pid}|why`, { label: '상황' })}</td><td>${F(`lng|${x.pid}|act`, { label: '조치' })}</td><td>${F(`lng|${x.pid}|who`, { label: '담당' })}</td></tr>` : '<tr><td><div class="bv"></div></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>')).join('')}</tbody></table>
     ${foot(1)}</section>`;
   const p2 = `<section class="bsheet" aria-label="주일 보고서 2쪽"><div class="bp2">${esc(DB.church)} ${esc(r.dept)} 주일 보고서 · ${esc(r.date)}</div>
@@ -174,22 +189,30 @@ function sunSheetHTML(r, ed) {
     ${foot(2)}</section>`;
   return p1 + p2;
 }
+const sunYears = dept => { const ys = DB.reports.filter(r => r.kind === 'sun' && r.dept === dept).map(r => +r.date.slice(0, 4)), ty = +lastSunday().slice(0, 4); return { min: Math.min(ty - 1, ...ys), max: ty }; };
 function sunList() {
-  const b = bk(), c = b.sun, ds = bkDepts(), ls = lastSunday(), y = +ls.slice(0, 4), weeks = []; for (let s = ls; s.slice(0, 4) === String(y); s = addDays(s, -7)) weeks.push(s);
+  const b = bk(), c = b.sun, ds = bkDepts(), ls = lastSunday(), Y = sunYears(b.dept), y = Math.min(Y.max, Math.max(Y.min, c.year || Y.max)), weeks = [];
+  for (let s = (y === Y.max ? ls : lastSunday(`${y}-12-31`)); s.slice(0, 4) === String(y); s = addDays(s, -7)) weeks.push(s);   // 그해의 주일(올해는 이번 주까지), 최근 주가 위
   const cur = c.ed && c.d ? c.d.date : c.id ? (repOf(c.id) || {}).date : c.date;
   return `${ds.length > 1 ? `<select class="bk-sel wide" data-bksel="sdept" aria-label="부서">${ds.map(d => `<option${d === b.dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : `<b class="bk-dept">${esc(b.dept)}</b>`}
     ${ds.length > 1 ? `<h3>이번 주(${md(ls)}) 제출</h3><div class="bk-sub">${ds.map(d => { const r = sunFind(d, ls); return bkRow('b-sun-dept', `data-dept="${esc(d)}"`, esc(d), r ? '냈음' : '아직 없음', false, r ? '' : 'no'); }).join('')}</div>` : ''}
-    <h3>${esc(b.dept)} · ${y}년</h3><div class="bk-rows">${weeks.map(s => { const r = sunFind(b.dept, s); return bkRow('b-sun-open', `data-date="${s}"`, `${weekNo(s)}주 · ${md(s)}`, r ? '냈음' : '—', s === cur, r ? '' : 'no'); }).join('')}</div>`;
+    <div class="bk-yr"><button type="button" class="btn sm" data-act="b-sun-yr" data-y="${y - 1}" aria-label="${y - 1}년 보기"${y <= Y.min ? ' disabled' : ''}>◀</button><b id="bk-year">${esc(b.dept)} · ${y}년</b><button type="button" class="btn sm" data-act="b-sun-yr" data-y="${y + 1}" aria-label="${y + 1}년 보기"${y >= Y.max ? ' disabled' : ''}>▶</button></div>
+    <div class="bk-rows">${weeks.map(s => { const r = sunFind(b.dept, s); return bkRow('b-sun-open', `data-date="${s}"`, `${weekNo(s)}주차 · ${md(s)}`, r ? '냈음' : '—', s === cur, r ? '' : 'no'); }).join('')}</div>`;
 }
 const sunLast = dept => DB.reports.filter(x => x.kind === 'sun' && x.dept === dept).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
 function renderSun() {
   const b = bk(), c = b.sun; if (!c.ed) { const r0 = repOf(c.id); if (!r0 || r0.kind !== 'sun' || r0.dept !== b.dept) { const l = sunLast(b.dept); c.id = l ? l.id : null; } }   // 고른 것이 없으면 그 부서의 가장 최근 보고서
   const r = c.ed ? c.d : repOf(c.id), isNew = c.ed && !repOf(c.d.id);
-  const ttl = r ? `<h1>${esc(r.dept)} 주일 보고서</h1><span class="note">${+r.date.slice(0, 4)}년 ${weekNo(r.date)}주 · ${+r.date.slice(5, 7)}월 ${+r.date.slice(8, 10)}일${r.upBy ? ` · 마지막 저장 ${esc(r.upBy)}` : ''}</span>` : `<h1>${esc(b.dept)} 주일 보고서</h1>`;
+  const ttl = r ? `<h1>${esc(r.dept)} 주일 보고서</h1><span class="note">${weekText(r.date)}${r.upBy ? ` · 마지막 저장 ${esc(r.upBy)}` : ''}</span>` : `<h1>${esc(b.dept)} 주일 보고서</h1>`;
   const btns = !r ? '' : c.ed ? `<button class="btn" data-act="b-sun-copy">지난주에서 가져오기</button>${isNew ? '' : '<button class="btn danger" data-act="b-rep-del">지우기</button>'}<button class="btn" data-act="b-rep-cancel">취소</button><button class="btn primary" data-act="b-rep-save">저장</button>` : '<button class="btn" data-act="b-rep-print">인쇄</button><button class="btn primary" data-act="b-rep-edit">수정</button>';
-  const A = r ? sunAuto(r.dept, r.date) : null;
-  const stale = r && !c.ed && r.auto && JSON.stringify([r.auto.r, r.auto.a, r.auto.cls, r.auto.lng]) !== JSON.stringify([A.r, A.a, A.cls, A.lng]);   // 낸 뒤에 출석부 · 반 편성이 바뀌었다
-  const hint = !r ? '왼쪽에서 주를 고르면 그 주의 보고서가 열립니다.' : stale ? '보고서를 낸 뒤 <b>출석부</b>가 바뀌었습니다. 수정 → 저장을 누르면 새 숫자로 바뀝니다.' : c.ed && !A.rec ? `${md(r.date)} 출석부가 비어 있습니다. <button type="button" class="lk2" data-act="b-go-att" data-date="${r.date}">출석부 열기</button>` : '출석 현황 · 반별 출석 · 장기결석자는 <b>출석부</b>에서 채웁니다. 나머지 칸만 적으면 됩니다.';
+  const A = r ? sunAuto(r.dept, r.date) : null, T = TERMS(b.dept), recent = r && r.date >= addDays(today(), -RECENT);
+  const stale = r && r.auto && !sunSame(r.auto, A);   // 낸 뒤에 출석부 · 편성이 바뀌었다
+  const redo = '<button type="button" class="lk2" data-act="b-sun-redo">새 숫자로 바꾸기</button>';
+  const hint = !r ? '왼쪽에서 주를 고르면 그 주의 보고서가 열립니다.'
+    : stale && c.ed ? (recent ? `보고서를 낸 뒤 <b>출석부</b>나 ${T.cls} 편성이 바뀌었습니다. ${redo}` : `출석 숫자는 보고서를 낼 때의 것 그대로입니다. 지금 출석부로 다시 세려면 ${redo}`)
+    : stale && recent ? `보고서를 낸 뒤 <b>출석부</b>나 ${T.cls} 편성이 바뀌었습니다. 수정 → 새 숫자로 바꾸기를 누르면 바뀝니다.`
+    : c.ed && !A.rec ? `${md(r.date)} 출석부가 비어 있습니다. <button type="button" class="lk2" data-act="b-go-att" data-date="${r.date}">출석부 열기</button>`
+    : `출석 현황 · ${T.cls}별 출석 · 장기결석자는 <b>출석부</b>에서 채웁니다. 나머지 칸만 적으면 됩니다.`;
   repFrame(sunList(), ttl, btns, hint, r ? sunSheetHTML(r, c.ed) : bkEmpty(`${esc(b.dept)}의 보고서를 고르거나 새로 씁니다.`, `<button class="btn primary" data-act="b-sun-open" data-date="${lastSunday()}">${md(lastSunday())} 보고서 ${sunFind(b.dept, lastSunday()) ? '열기' : '쓰기'}</button>`));
   const on = $('#bk-list .bk-row.on'); if (on) on.scrollIntoView({ block: 'nearest' });
 }
@@ -197,8 +220,8 @@ function sunSave() {
   const c = bk().sun, r = c.d; if (!r) return true;
   r.newc = r.newc.filter(x => x && Object.values(x).some(v => String(v || '').trim())); if (!r.newc.length) r.newc = [{}];
   r.care = r.care.filter(x => x && Object.values(x).some(v => String(v || '').trim())); if (!r.care.length) r.care = [{}];
-  r.auto = sunAuto(r.dept, r.date); r.upBy = bkMe(); r.upAt = nowISO();
-  DB.reports = [...DB.reports.filter(x => x.id !== r.id), r]; Object.assign(c, { id: r.id, date: r.date, ed: false, d: null, dirty: false });
+  r.auto = r.auto || sunAuto(r.dept, r.date); r.made = r.made || today(); r.upBy = bkMe(); r.upAt = nowISO();
+  DB.reports = [...DB.reports.filter(x => x.id !== r.id), r]; Object.assign(c, { id: r.id, date: r.date, year: +r.date.slice(0, 4), ed: false, d: null, dirty: false });
   commit(); renderSun(); toast(`${r.dept} ${md(r.date)} 주일 보고서를 저장했습니다.`); return true;
 }
 
@@ -215,7 +238,7 @@ function mokSheetHTML(r, ed) {
   return `<section class="bsheet bmok" aria-label="목장모임 보고서">
     <div class="mttl"><small>(작성후 부교역자실로 제출해 주세요)</small><b>목장모임 보고서</b></div>
     <table class="bt"><colgroup><col style="width:17%"><col style="width:33%"><col style="width:17%"><col style="width:33%"></colgroup><tbody>
-      <tr><th>날짜 / 시간</th><td>${ed ? `<span class="two"><input type="date" data-bk="date" value="${esc(r.date)}" aria-label="날짜"><input data-bk="time" value="${esc(r.time)}" placeholder="19:30" aria-label="시간"></span>` : `<div class="bv">${esc(r.date)}(${DOW[d.getDay()]}) ${esc(r.time)}</div>`}</td><th>소속 목장</th><td><div class="bv">${esc(r.mok)}</div></td></tr>
+      <tr><th>날짜 / 시간</th><td>${ed ? `<span class="two"><input type="date" data-bk="date" value="${esc(r.date)}" max="${today()}" aria-label="날짜"><input data-bk="time" value="${esc(r.time)}" placeholder="19:30" aria-label="시간"></span>` : `<div class="bv">${esc(r.date)}(${DOW[d.getDay()]}) ${esc(r.time)}</div>`}</td><th>소속 목장</th><td><div class="bv">${esc(r.mok)}</div></td></tr>
       <tr><th>장 소</th><td>${F('place', { label: '장소' })}</td><th>인도자</th><td>${F('leader', { label: '인도자' })}</td></tr></tbody></table>
     <h3 class="mbar">1) 목장 모임 현황</h3>
     <table class="bt mrows"><colgroup><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:29%"><col></colgroup><thead><tr><th>번호</th><th>이름</th><th>출석</th><th>개인별 특이사항</th><th>기도제목(불참자는 결석 사유)</th></tr></thead><tbody>
@@ -225,47 +248,57 @@ function mokSheetHTML(r, ed) {
     <h3 class="mbar">2) 목장 모임 소견 및 건의사항</h3>
     <div class="mop"><small>* 목장모임을 인도하면서 느낀 소견을 반드시 적어 주세요.</small>${F('op', { tall: 2, label: '소견 및 건의사항' })}</div></section>`;
 }
+const moksOld = () => { const now = moksNow(); return [...new Set(DB.reports.filter(r => r.kind === 'mok').map(r => r.mok))].filter(m => m && !now.includes(m)).sort(ko); };   // 편성이 바뀌어 지금은 없는 목장(지난 보고서는 남는다)
+const dayText = s => `${s.slice(0, 4) === today().slice(0, 4) ? '' : `${+s.slice(0, 4)}년 `}${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일(${DOW[dateOf(s).getDay()]})`;   // 올해가 아니면 연도를 함께
 function mokList() {
-  const c = bk().mok, ms = moksNow(), ws = lastSunday(), we = addDays(ws, 6);
+  const c = bk().mok, ms = moksNow(), old = moksOld(), ws = lastSunday(), we = addDays(ws, 6);
   const cur = c.ed && c.d ? c.d.id : c.id;
   return `<h3>이번 주(${md(ws)}~${md(we)}) 목장 모임</h3><div class="bk-sub">${ms.map(m => { const r = mokReps(m).find(x => x.date >= ws && x.date <= we); return bkRow('b-mok-pick', `data-mok="${esc(m)}"`, esc(m), r ? `${md(r.date)} 냈음` : '아직 없음', m === c.mok, r ? '' : 'no'); }).join('') || '<p class="hint">교적 카드에 목장을 적으면 여기에 나옵니다.</p>'}</div>
-    ${c.mok ? `<h3>${esc(c.mok)} · 지난 보고서</h3><div class="bk-rows">${mokReps(c.mok).map(r => bkRow('b-mok-open', `data-id="${r.id}"`, `${+r.date.slice(5, 7)}월 ${+r.date.slice(8, 10)}일(${DOW[dateOf(r.date).getDay()]})`, `출석 ${r.rows.filter(x => x.n && x.a !== 0).length}명`, r.id === cur)).join('') || '<p class="hint">아직 보고서가 없습니다.</p>'}</div>
-    <div class="bk-new"><button class="btn primary" data-act="b-mok-new">+ 새 목장 보고서</button></div>` : ''}`;
+    ${old.length ? `<h3>지금은 없는 목장</h3><div class="bk-sub">${old.map(m => bkRow('b-mok-pick', `data-mok="${esc(m)}"`, esc(m), `${mokReps(m).length}건`, m === c.mok, 'no')).join('')}</div>` : ''}
+    ${c.mok ? `<h3>${esc(c.mok)} · 지난 보고서</h3><div class="bk-rows">${mokReps(c.mok).map(r => bkRow('b-mok-open', `data-id="${r.id}"`, dayText(r.date), `출석 ${r.rows.filter(x => x.n && x.a !== 0).length}명`, r.id === cur)).join('') || '<p class="hint">아직 보고서가 없습니다.</p>'}</div>
+    ${ms.includes(c.mok) ? '<div class="bk-new"><button class="btn primary" data-act="b-mok-new">+ 새 목장 보고서</button></div>' : ''}` : ''}`;
 }
 function renderMok() {
-  const c = bk().mok, ms = moksNow(); if (!ms.includes(c.mok)) c.mok = ms[0] || '';
+  const c = bk().mok, ms = moksNow(); if (!ms.includes(c.mok) && !moksOld().includes(c.mok)) c.mok = ms[0] || '';
   if (!c.ed) { const r0 = repOf(c.id); if (!r0 || r0.kind !== 'mok' || r0.mok !== c.mok) { const l = mokReps(c.mok)[0]; c.id = c.mok && l ? l.id : null; } }   // 고른 것이 없으면 그 목장의 가장 최근 보고서
   const list = mokList(), r = c.ed ? c.d : repOf(c.id), isNew = c.ed && !repOf(c.d.id);
   const here = r ? r.rows.filter(x => x.n && x.a !== 0).length : 0, all = r ? r.rows.filter(x => x.n).length : 0;
   const ttl = r ? `<h1>${esc(r.mok)} 모임 보고서</h1><span class="note">${esc(r.date)}(${DOW[dateOf(r.date).getDay()]}) · 출석 ${here}명 / ${all}명${r.upBy ? ` · 마지막 저장 ${esc(r.upBy)}` : ''}</span>` : `<h1>${esc(c.mok || '목장')} 모임 보고서</h1>`;
   const btns = !r ? '' : c.ed ? `${isNew ? '' : '<button class="btn danger" data-act="b-rep-del">지우기</button>'}<button class="btn" data-act="b-rep-cancel">취소</button><button class="btn primary" data-act="b-rep-save">저장</button>` : '<button class="btn" data-act="b-rep-print">인쇄</button><button class="btn primary" data-act="b-rep-edit">수정</button>';
   repFrame(list, ttl, btns, r ? '이름은 교적부의 그 목장 식구로 채웁니다. 기도제목은 저장하면 그분 <b>카드의 기도제목</b>에도 들어갑니다.' : '왼쪽에서 목장을 고르고 보고서를 열거나 새로 씁니다.',
-    r ? mokSheetHTML(r, c.ed) : bkEmpty(c.mok ? `${esc(c.mok)}의 보고서를 고르거나 새로 씁니다.` : '교적 카드에 목장을 먼저 적어 주세요.', c.mok ? '<button class="btn primary" data-act="b-mok-new">+ 새 목장 보고서</button>' : ''));
+    r ? mokSheetHTML(r, c.ed) : bkEmpty(c.mok ? `${esc(c.mok)}의 보고서를 고르거나 새로 씁니다.` : '교적 카드에 목장을 먼저 적어 주세요.', ms.includes(c.mok) ? '<button class="btn primary" data-act="b-mok-new">+ 새 목장 보고서</button>' : ''));
 }
-/* 목장 보고서의 기도제목 → 그분 카드의 기도제목 칸 첫 줄 "[목장 12/17] …". 그분이 나와서 기도제목을 낸 가장 최근 보고서의 것 하나만 둔다(보고서를 고치거나 지우면 따라 바뀐다). 손으로 적은 다른 줄은 그대로 */
-const PRAY_TAG = /^\[목장 \d{1,2}\/\d{1,2}\] .*(\n|$)/gm;
+/* 목장 보고서의 기도제목 → 그분 카드의 기도제목 칸 첫 줄 "[목장 26.12.17] …"(해가 바뀐 뒤에도 언제 것인지 알 수 있게 연도를 함께). 그분이 나와서 기도제목을 낸 가장 최근 보고서의 것 하나만 둔다(보고서를 고치거나 지우면 따라 바뀐다). 손으로 적은 다른 줄은 그대로 */
+const PRAY_TAG = /^\[목장 (\d{2}\.\d{1,2}\.\d{1,2}|\d{1,2}\/\d{1,2})\] .*(\n|$)/gm;
 function syncPray(pids) {
   const reps = mokReps('');
   [...new Set(pids)].filter(Boolean).forEach(pid => { const p = IDX.person.get(pid); if (!p || p.shadow) return;
-    let line = ''; for (const r of reps) { const x = r.rows.find(q => q.pid === pid); if (x && x.a !== 0 && String(x.pray || '').trim()) { line = `[목장 ${md(r.date)}] ${String(x.pray).trim().replace(/\s*\n\s*/g, ' ')}`; break; } }
+    let line = ''; for (const r of reps) { const x = r.rows.find(q => q.pid === pid); if (x && x.a !== 0 && String(x.pray || '').trim()) { line = `[목장 ${ymdDot(r.date)}] ${String(x.pray).trim().replace(/\s*\n\s*/g, ' ')}`; break; } }
     const rest = String(p.pray || '').replace(PRAY_TAG, '').replace(/^\n+|\n+$/g, ''), next = [line, rest].filter(Boolean).join('\n');
     if (next !== (p.pray || '')) { p.pray = next; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } });
 }
-function mokSave() {
+async function mokSave() {
   const c = bk().mok, r = c.d; if (!r) return true;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) { toast('날짜를 적어 주세요.', 'bad'); return false; }
-  const old = repOf(r.id), pids = [...(old ? old.rows : []), ...r.rows].map(x => x.pid);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || isNaN(dateOf(r.date)) || iso(dateOf(r.date)) !== r.date) { toast('날짜를 적어 주세요.', 'bad'); return false; }
+  if (r.date > today()) { toast(`날짜(${r.date})가 오늘보다 뒤입니다. 연도와 날짜를 확인해 주세요.`, 'bad'); return false; }
+  const was = repOf(r.id);
+  if (r.date < addDays(today(), -60) && !(was && was.date === r.date) && !(await confirmBox('날짜를 확인해 주세요', `<p>모임 날짜가 <b>${esc(r.date)}(${DOW[dateOf(r.date).getDay()]})</b>입니다. 두 달도 더 지난 날짜인데 맞습니까?</p>`, '맞습니다'))) return false;
+  const pids = [...(was ? was.rows : []), ...r.rows].map(x => x.pid);
   r.rows = r.rows.map(x => ({ pid: x.pid || '', n: String(x.n || '').trim(), a: x.n || x.pid ? (x.a === 0 ? 0 : 1) : '', note: x.note || '', pray: x.pray || '' })); while (r.rows.length > 10 && !r.rows[r.rows.length - 1].n) r.rows.pop();
   r.upBy = bkMe(); r.upAt = nowISO(); DB.reports = [...DB.reports.filter(x => x.id !== r.id), r]; Object.assign(c, { id: r.id, ed: false, d: null, dirty: false });
   syncPray(pids); commit(); renderMok(); toast(`${r.mok} ${md(r.date)} 보고서를 저장했습니다. 기도제목을 카드에 넣었습니다.`); return true;
 }
+/* 인쇄하는 동안만 창 제목을 바꾼다 — PDF로 저장할 때 그 이름이 파일 이름이 된다(연도를 맨 앞에) */
+function bkPrint(html, land, title) { const t0 = document.title; document.title = title; window.addEventListener('afterprint', () => { document.title = t0; }, { once: true }); printDoc(html, land); }
 function repPrintHTML() { const c = repCur(), r = c.ed ? c.d : repOf(c.id); return r ? `<div class="bprint${S.side === 'e' ? ' pedu' : ''}">${S.side === 'e' ? sunSheetHTML(r, false) : mokSheetHTML(r, false)}</div>` : ''; }
 
 Object.assign(ACT, {
-  'b-sun-dept': async el => { if (!(await bookGuard())) return; const b = bk(); b.dept = el.dataset.dept; const r = sunFind(b.dept, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', ed: false, d: null, dirty: false }); renderSun(); },
+  'b-sun-dept': async el => { if (!(await bookGuard())) return; const b = bk(); b.dept = el.dataset.dept; const r = sunFind(b.dept, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); renderSun(); },
+  'b-sun-yr': el => { const dir = el.textContent; bk().sun.year = +el.dataset.y; repKeep(renderSun); const bs = $$('#bk-list [data-act="b-sun-yr"]'), t = bs.find(x => x.textContent === dir && !x.disabled) || bs.find(x => !x.disabled); if (t) t.focus({ preventScroll: true }); },   // 해를 넘겨 보기(지난해 보고서)
+  'b-sun-redo': () => { const c = bk().sun; if (!c.ed || !c.d) return; c.d.auto = null; c.dirty = true; repKeep(renderSun); toast('출석 숫자를 지금 출석부로 다시 셌습니다. 저장을 눌러야 남습니다.'); },
   'b-sun-open': async el => { if (!(await bookGuard())) return; const b = bk(), date = el.dataset.date, r = sunFind(b.dept, date);
     if (r) Object.assign(b.sun, { id: r.id, date, ed: false, d: null, dirty: false });
-    else { const last = DB.reports.filter(x => x.kind === 'sun' && x.dept === b.dept && x.date < date).sort((a, c) => (a.date < c.date ? 1 : -1))[0]; Object.assign(b.sun, { id: null, date, ed: true, dirty: false, d: Object.assign(SUN0(), { dept: b.dept, date, writer: last ? last.writer : bkMe(), tch: last ? clone(last.tch) : {} }) }); }
+    else { const last = DB.reports.filter(x => x.kind === 'sun' && x.dept === b.dept && x.date < date).sort((a, c) => (a.date < c.date ? 1 : -1))[0]; Object.assign(b.sun, { id: null, date, ed: true, dirty: false, d: Object.assign(SUN0(), { dept: b.dept, date, made: today(), writer: last ? last.writer : bkMe(), tch: last ? clone(last.tch) : {} }) }); }
     renderSun(); if (!r) { const m = $('#bk-main'); if (m) m.scrollTop = 0; } },
   'b-sun-copy': () => { const c = bk().sun, r = c.d, p = DB.reports.filter(x => x.kind === 'sun' && x.dept === r.dept && x.date < r.date).sort((a, b) => (a.date < b.date ? 1 : -1))[0]; if (!p) return toast('가져올 지난 보고서가 없습니다.', 'bad');
     ['writer', 'mc', 'preacher', 'notice', 'tr', 'tin'].forEach(k => { if (!r[k]) r[k] = p[k]; }); Object.keys(p.tch || {}).forEach(k => { if (!r.tch[k]) r.tch[k] = p.tch[k]; });
@@ -273,7 +306,7 @@ Object.assign(ACT, {
     c.dirty = true; repKeep(renderSun); toast(`${md(p.date)} 보고서에서 빈 칸을 채웠습니다.`); },
   'b-mok-pick': async el => { if (!(await bookGuard())) return; const c = bk().mok, ws = lastSunday(); c.mok = el.dataset.mok; const r = mokReps(c.mok).find(x => x.date >= ws) || mokReps(c.mok)[0]; Object.assign(c, { id: r ? r.id : null, ed: false, d: null, dirty: false }); renderMok(); },
   'b-mok-open': async el => { if (!(await bookGuard())) return; Object.assign(bk().mok, { id: el.dataset.id, ed: false, d: null, dirty: false }); renderMok(); },
-  'b-mok-new': async () => { if (!(await bookGuard())) return; const c = bk().mok; if (!c.mok) return; Object.assign(c, { ed: true, dirty: false, d: mokNew(c.mok) }); renderMok(); const m = $('#bk-main'); if (m) m.scrollTop = 0; const f = $('#bk-main [data-bk="time"]'); if (f) f.focus(); },
+  'b-mok-new': async () => { if (!(await bookGuard())) return; const c = bk().mok; if (!c.mok || !moksNow().includes(c.mok)) return; Object.assign(c, { ed: true, dirty: false, d: mokNew(c.mok) }); renderMok(); const m = $('#bk-main'); if (m) m.scrollTop = 0; const f = $('#bk-main [data-bk="time"]'); if (f) f.focus(); },
   'b-mok-att': el => { const c = bk().mok, x = c.d.rows[+el.dataset.i]; x.a = x.a === 0 ? 1 : 0; c.dirty = true; repKeep(renderMok); const t = $(`#bk-main [data-act="b-mok-att"][data-i="${el.dataset.i}"]`); if (t) t.focus({ preventScroll: true }); },
   'b-row': el => { const c = repCur(), r = c.d, k = el.dataset.k, add = +el.dataset.d > 0, blank = k === 'rows' ? { pid: '', n: '', a: '', note: '', pray: '' } : {};
     if (add) r[k].push(blank); else { const last = r[k][r[k].length - 1]; if (r[k].length <= (k === 'rows' ? 10 : 1)) return; if (last && (last.pid || Object.values(last).some(v => String(v || '').trim()))) return toast('마지막 줄에 적힌 것이 있습니다. 지우고 나서 줄을 빼 주세요.', 'bad'); r[k].pop(); }
@@ -284,7 +317,7 @@ Object.assign(ACT, {
   'b-rep-del': async () => { const c = repCur(), r = repOf(c.id); if (!r) return;
     if (!(await confirmBox('이 보고서를 지울까요?', `<p><b>${esc(r.kind === 'sun' ? `${r.dept} ${md(r.date)} 주일 보고서` : `${r.mok} ${md(r.date)} 보고서`)}</b>를 지웁니다. 되돌릴 수 없습니다.</p>`, '지우기', true))) return;
     DB.reports = DB.reports.filter(x => x.id !== r.id); if (r.kind === 'mok') syncPray(r.rows.map(x => x.pid)); Object.assign(c, { id: null, ed: false, d: null, dirty: false }); commit(); renderRep(); toast('보고서를 지웠습니다.'); },
-  'b-rep-print': () => { const h = repPrintHTML(); if (h) printDoc(h, false); },
+  'b-rep-print': () => { const h = repPrintHTML(), c = repCur(), r = c.ed ? c.d : repOf(c.id); if (h) bkPrint(h, false, `${r.date.slice(0, 4)} ${r.kind === 'sun' ? `${r.dept} 주일보고서` : `${r.mok} 모임보고서`}(${r.date.slice(5, 7)}.${r.date.slice(8, 10)})`); },
   'b-go-att': async el => { if (!(await guard())) return; const b = bk(); b.ym = el.dataset.date.slice(0, 7); b.grp = ''; S.view = 'att'; render(); },
 });
 /* 보고서의 적는 칸 · 출석부의 부서 고르기 */
@@ -296,7 +329,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target; if (!t.dataset || !t.dataset.bksel) return;
   if (t.dataset.bksel === 'dept') { const b = bk(); b.dept = t.value; b.grp = ''; drawAtt(); }
-  else if (t.dataset.bksel === 'sdept') { const b = bk(), v = t.value; if (!(await bookGuard())) { t.value = b.dept; return; } b.dept = v; const r = sunFind(v, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', ed: false, d: null, dirty: false }); renderSun(); }
+  else if (t.dataset.bksel === 'sdept') { const b = bk(), v = t.value; if (!(await bookGuard())) { t.value = b.dept; return; } b.dept = v; const r = sunFind(v, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); renderSun(); }
 });
 
 /* ───────── 체험 자료: 최근 여덟 주의 출석과 보고서 몇 건(난수를 쓰지 않는다 — 늘 같은 모양) ───────── */
@@ -309,11 +342,11 @@ function seedBooks(db) {
     const edu = depts.filter(d => d !== ADULT), plan = [[0, [0]], [1, [0, 1, 2]], [2, [1]], [3, [0, 1]]];   // 부서마다 낸 주(0 = 이번 주일): 한 부서는 이번 주 것이 없다
     plan.forEach(([di, ws]) => { const d = edu[di]; if (!d || !of(d).length) return; ws.forEach(k => { const date = addDays(ls, -7 * k), r = Object.assign(SUN0(), { dept: d, date, writer: '가상 교육전도사', mc: '가상 교육전도사', pray: '가상 학생', text: ['누가복음 2:8–14', '마태복음 1:18–25', '이사야 9:6–7'][k % 3], title: ['기쁜 소식', '임마누엘', '평화의 왕'][k % 3], preacher: '가상 교육전도사', notice: '가상 교사',
       g: ['32000', '', '10000', ''], newc: k === 0 ? [{ k: '새친구', n: '가상친구', s: '남', sc: '가상초', g: '4학년', by: '가상 학생', memo: '같은 반 친구. 보호자 연락처 받음' }] : [{}], care: [{}], tr: '6', ta: '5', tb: '1', tin: '가상 교사 다섯 분', tout: '가상 교사 한 분(출장)',
-      act: '성탄 발표회 찬양 연습', meet: '성탄 발표회 순서 확정', note: '발표회 준비가 은혜롭게', nx: ['가상 교육전도사', '가상 학생', '가상 학생', '발표회 의상, 간식'], upBy: '가상 교육전도사', upAt: date + 'T05:20:00.000Z' }); r.auto = sunAuto(d, date); db.reports.push(r); }); });
+      act: '성탄 발표회 찬양 연습', meet: '성탄 발표회 순서 확정', note: '발표회 준비가 은혜롭게', nx: ['가상 교육전도사', '가상 학생', '가상 학생', '발표회 의상, 간식'], made: date, upBy: '가상 교육전도사', upAt: new Date(`${date}T14:20:00`).toISOString() }); r.auto = sunAuto(d, date); db.reports.push(r); }); });
     const moks = [...new Set(of(ADULT).map(mokOf))].filter(Boolean).sort(ko), PR = ['자녀의 진학과 믿음', '가족 구원', '건강 회복', '직장과 사업', '새 집에서의 신앙생활', '부모님의 건강'], NT = ['', '이사 준비 중', '새 직장에 출근', '', '자녀가 입시를 마침', ''];
     moks.slice(0, 3).forEach((mk, mi) => [0, 1].forEach(k => { const date = addDays(ls, -7 * k + 2 + mi); if (date > today()) return; const ps = of(ADULT).filter(p => p.parish === mk);
       const rows = ps.map((p, i) => { const a = (i + k * 2 + mi) % 5 === 4 ? 0 : 1; return { pid: p.id, n: p.name, a, note: a ? NT[(i + mi) % NT.length] : '', pray: a ? PR[(i + k + mi) % PR.length] : ['야근', '가족 모임', '병원 진료'][i % 3] }; }); while (rows.length < 10) rows.push({ pid: '', n: '', a: '', note: '', pray: '' });
-      db.reports.push({ id: uid(), kind: 'mok', mok: mk, date, time: '19:30', place: `${ps[0] ? ps[0].name : '가상'} 댁`, leader: ps[0] ? ps[0].name : '', rows, op: '한 해 동안 감사했던 일을 한 가지씩 나누었습니다.', upBy: '가상 부목사', upAt: date + 'T12:00:00.000Z' }); }));
+      db.reports.push({ id: uid(), kind: 'mok', mok: mk, date, time: '19:30', place: `${ps[0] ? ps[0].name : '가상'} 댁`, leader: ps[0] ? ps[0].name : '', rows, op: '한 해 동안 감사했던 일을 한 가지씩 나누었습니다.', upBy: '가상 부목사', upAt: new Date(`${date}T21:00:00`).toISOString() }); }));
     syncPray(db.reports.filter(r => r.kind === 'mok').flatMap(r => r.rows.map(x => x.pid)));
   } finally { DB = DB0; IDX = IDX0; }
   try { localStorage.setItem(BOOKS_KEY, '1'); } catch (e) { /* 기억하지 못해도 쓰는 데는 지장 없다 */ }
