@@ -575,6 +575,7 @@ label.btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
   .kgrid{grid-template-columns:82px minmax(0,1fr)}
   .kgrid .kl,.kgrid .kv,.kgrid .photo,.kfam .tw{grid-area:auto!important}
   .kgrid .kv{grid-column:2!important}
+  .kwx{display:contents}
   .kgrid .kl{grid-column:1!important}
   .k-title{font-size:19px}
   .kform .photo{grid-column:1/-1!important;order:-1;height:128px}
@@ -770,7 +771,7 @@ button.kchip:hover{border-color:var(--accent)}
 .pv-off .lv,.pv-xp .lv{line-height:1.6}.pv-off{border-color:#d9a0a0;background:#fff6f5}
 @media (max-width:360px){.top{gap:6px;padding:0 8px}.brand{flex:0 1 auto;min-width:0;overflow:hidden}.brand b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.brand .brandlogo{height:26px}.top-left{gap:6px}#side button{padding:0 7px}.top-right{gap:6px;min-width:0}.top-right .btn.sm{padding-left:7px;padding-right:7px}}   /* 320px 휴대폰: 맨 위 줄이 화면을 넘지 않게 */
 
-/* 고인(별세하신 분): 이름 앞의 십자가(✝)와 회색 글씨. 자리 · 크기는 그대로 두고 색만 바꾼다(2026-12-18). 회색은 초록 · 벽돌색 어느 쪽에도 섞이지 않는 무채색 */
+/* 고인(소천하신 분): 이름 앞의 십자가(✝)와 회색 글씨. 자리 · 크기는 그대로 두고 색만 바꾼다(2026-12-18). 회색은 초록 · 벽돌색 어느 쪽에도 섞이지 않는 무채색 */
 :root{--rip:#767a73}
 span.rip{font-weight:700;color:var(--rip);margin-right:.18em;font-style:normal}   /* 십자가 글자만(카드 · 줄 전체에 붙는 .rip과 헷갈리지 않게) */
 .ftp.me span.rip{color:inherit}
@@ -810,6 +811,22 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 /* 기도제목(심방카드 위) — 보기 · 고치기 같은 높이 */
 /* 기도제목: 새해 · 상시 · 때마다 세 줄(카드의 다른 표와 같은 세로줄 · 같은 꼴) */
 .kpray .kl,.kpray .kv{min-height:40px}
+/* 학교 · 직장 두 칸(교육부 카드): 한 덩어리 안에서 두 값 칸의 너비를 같게(2026-12-20 교역자 — 직장 이름이 길 수 있다). 이름표 칸은 바깥 표와 같은 비율 */
+.kwx{grid-column:span 4;display:grid;grid-template-columns:minmax(56px,6.9fr) minmax(0,18.35fr) minmax(62px,8.4fr) minmax(0,18.35fr);gap:1px;min-width:0}
+#pane-card.stack .kwx{display:contents}
+/* 다른 가정의 직계 가족 줄(본가 · 분가): 보이기만 하는 줄 — 바탕을 살짝 가라앉히고, 볼 때는 누르면 그분의 카드로 */
+.fam tr.far td{background:#faf8f3}
+.fam tr.far .f,.card.edit .fam tr.far .f{background:transparent!important;color:var(--label);-webkit-text-fill-color:var(--label)}
+.card.ro .fam tr.far,.card.ro .fam tr.far .f{cursor:pointer}
+.fam tr.far.rip .f{color:var(--rip);-webkit-text-fill-color:var(--rip)}
+.tag.far{background:#fff;border:1px solid var(--line);color:var(--muted)}
+/* "이미 카드가 있는 분입니다" 창: 적은 줄 | 이미 있는 카드(같은 분인지 고르는 칸) */
+.sm-t{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:13.5px;table-layout:fixed}
+.sm-t th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:4px 6px;border-bottom:1px solid var(--line)}
+.sm-t th:first-child{width:28%}
+.sm-t td{padding:8px 6px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+.sm-t small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.45}
+.sm-t select.f{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:14px;background:#fff;height:auto}
 .kpray .kl{flex-direction:column;gap:1px;background:var(--line-soft);color:var(--label2)}   /* 이름표 칸은 "소속 · 교적 상태"와 같은 색 */
 .kpray .kv textarea.f{font-size:14px}
 .py-y{font-variant-numeric:tabular-nums;color:var(--muted)}

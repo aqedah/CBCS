@@ -58,8 +58,8 @@ function makeDemo() {
     h.housing = ''; [a, a - int(2, 4)].forEach(k => { child(h, sur, k).note = `모: ${mom} 집사 / 보호자 ${ph} (모)`; });
   }
   const act = db.people.filter(p => p.dept === '장년부' && p.status === '재적');
-  [['이명', '이사로 한마음교회에 이명'], ['이명', '직장을 따라 지방으로 옮김'], ['별세', ''], ['별세', ''], ['제적', '3년 넘게 연락이 닿지 않음']].forEach(([st, why], i) => {
-    const p = st === '별세' ? act.filter(x => ageOf(x.birth) > 78 && x.status === '재적')[0] : act[7 + i * 11]; if (!p) return; p.status = st; p.statusDate = past(Y - (i % 2), int(1, 11)); p.statusNote = why;
+  [['이명', '이사로 한마음교회에 이명'], ['이명', '직장을 따라 지방으로 옮김'], ['소천', ''], ['소천', ''], ['제적', '3년 넘게 연락이 닿지 않음']].forEach(([st, why], i) => {
+    const p = st === '소천' ? act.filter(x => ageOf(x.birth) > 78 && x.status === '재적')[0] : act[7 + i * 11]; if (!p) return; p.status = st; p.statusDate = past(Y - (i % 2), int(1, 11)); p.statusNote = why;
   });
   db.people.filter(p => p.dept === '장년부' && p.status === '재적').slice(0, 7).forEach(p => { p.made = past(Y, int(1, 11)); });
   { const k = act.filter(x => x.status === '재적' && x.rel === '세대주' && db.people.filter(o => o.hid === x.hid).length === 1)[3]; if (k) { k.status = '보관'; k.statusDate = `${Y - 4}-12-31`; k.statusNote = '오래 출석하지 않음'; } }   // 보관해 둔 분 한 명(난수를 쓰지 않는다)

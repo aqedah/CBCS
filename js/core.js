@@ -44,7 +44,7 @@ function ageOf(b) {
 }
 /* 화면에 보이는 나이는 늘 "만 n세". 생년만 있고 월 · 일이 없으면 생일이 지났는지 모르므로 "만 60~61세"로 적는다 */
 const ageText = b => { const a = ageOf(b); return a === '' ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(b)) ? `만 ${a}세` : `만 ${Math.max(a - 1, 0)}~${a}세`; };
-/* 고인의 나이는 지금 나이가 아니라 별세한 날의 나이(향년 만 n세). 별세한 날이나 생년월일을 다 모르면 적지 않는다 */
+/* 고인의 나이는 지금 나이가 아니라 소천한 날의 나이(향년 만 n세). 소천한 날이나 생년월일을 다 모르면 적지 않는다 */
 const ageAtText = (b, d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || ''), k = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m || !k) return ''; let a = +k[1] - +m[1]; if (+k[2] < +m[2] || (+k[2] === +m[2] && +k[3] < +m[3])) a--; return a < 0 || a > 130 ? '' : `향년 만 ${a}세`; };
 const agePText = p => (isRip(p) ? ageAtText(p.birth, p.statusDate) : ageText(p.birth));
 function normPhone(s) {
@@ -68,12 +68,15 @@ const LISTS0 = {
   rels: ['세대주', '배우자', '아들', '딸', '부', '모', '며느리', '사위', '손자', '손녀', '형제', '자매'],
 };
 const LIST_LABEL = { depts: '소속', faiths: '신급', offices: '직분', rels: '관계' };
-const STATUSES = ['재적', '이명', '별세', '제적', '보관', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
-const GONE = ['이명', '별세', '제적', '보관'];
-/* 고인(별세하신 분): 이름 앞에 십자가(✝)를 붙이고, 연락처 · 주소 같은 개인정보는 회색으로 — 목록 · 카드 · 가족사항 · 가족 관계 · 가계도 · 명단 · 인쇄 어디서나 같다(2026-12-18 교역자).
+const STATUSES = ['재적', '이명', '소천', '제적', '보관', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
+const GONE = ['이명', '소천', '제적', '보관'];
+/* 고인(소천하신 분): 이름 앞에 십자가(✝)를 붙이고, 연락처 · 주소 같은 개인정보는 회색으로 — 목록 · 카드 · 가족사항 · 가족 관계 · 가계도 · 명단 · 인쇄 어디서나 같다(2026-12-18 교역자).
    표시는 화면에만 쓰고 저장하는 이름에는 넣지 않는다(엑셀 · 백업도 그대로) */
-const isRip = p => !!p && p.status === '별세';
-const ripMark = p => (isRip(p) ? '<span class="rip" title="고인(별세)" aria-label="고인">✝</span>' : '');
+/* "별세"를 "소천"으로 바꿨다(2026-12-20 교역자). 서버에 저장하는 값은 전처럼 '별세' — 새로 고치지 않고 열어 둔 옛 화면이 '소천'을 모르는 상태로 보고 저장할 때 재적으로 되돌리는 일을 막으려고.
+   읽을 때(서버 · 백업 파일 · 예전 명단) '별세'는 '소천'으로 바꿔 쓰고(reindex), 서버에 올릴 때만 '별세'로 적는다(stOut). 화면 · 엑셀 · 인쇄 · 백업 파일은 모두 "소천" */
+const ST_OLD = '\uBCC4\uC138', stOut = s => (s === '소천' ? ST_OLD : s), stIn = s => (String(s || '').trim() === ST_OLD ? '소천' : s);
+const isRip = p => !!p && p.status === '소천';
+const ripMark = p => (isRip(p) ? '<span class="rip" title="고인(소천)" aria-label="고인">✝</span>' : '');
 const ripName = p => (isRip(p) ? '✝ ' : '') + ((p && p.name) || '');
 /* 제적 · 보관 · 복적 — 떠난 사람은 지우지 않고 상태를 바꾼다.
    제적(out) = 교적에서 뺀 사람. 날짜와 까닭을 남긴다.
@@ -89,6 +92,11 @@ function setStanding(ps, op, date, why) {
     const h = IDX.house.get(p.hid); if (h) h.updated = now;
   });
 }
+/* 소천하신 날을 묻는다 → { date } (취소하면 null). 날짜를 모르면 비워 둘 수 있다(오늘 날짜로 적지 않는다 — 향년은 날짜를 알 때만 보인다) */
+const askRip = name => ask(`${name}님 — 소천`, `<p><b>${esc(name)}</b>님을 <b>소천</b>으로 바꿉니다. 카드는 그대로 남고 이름 앞에 ✝가 붙습니다. 가족의 카드에도 그대로 보입니다.</p><div class="form2"><label>소천하신 날 <input id="so-date" class="f" value="${today()}" inputmode="numeric" autocomplete="off" autofocus></label></div><div class="hint so-hint" id="so-hint">날짜는 2026-03-01처럼 적습니다. 모르면 비워 두세요.</div>`,
+  [{ label: '소천으로 바꾸기', cls: 'primary', val: () => { const el = $('#so-date'), raw = el.value.trim(), d = raw ? normDate(raw, true) : '';
+    if (raw && !dateOK(d, true)) { const h = $('#so-hint'); h.textContent = `"${raw}" — 없는 날짜입니다. 2026-03-01처럼 다시 적어 주세요.`; h.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); el.focus(); el.select(); return STAY; }
+    return { date: d }; } }, { label: '취소', cls: 'ghost', val: null }]);
 /* 제적할 날과 까닭을 묻는다 → { date, why } (취소하면 null) */
 const askOut = (title, who) => ask(title, `<p>${who} <b>제적</b>으로 바꿉니다. 카드는 지워지지 않고, 명단 → 제적에서 볼 수 있으며 언제든 복적할 수 있습니다.</p><div class="form2"><label>제적한 날 <input id="so-date" class="f" value="${today()}" inputmode="numeric" autocomplete="off"></label><label>까닭 <input id="so-why" class="f" placeholder="예: 3년 넘게 연락이 닿지 않음" autocomplete="off" autofocus></label></div><div class="hint so-hint" id="so-hint">날짜는 2026-03-01처럼 적습니다. 비워 두면 오늘 날짜로 적습니다.</div>`,
   /* 없는 날짜(2026-02-30)나 날짜가 아닌 글은 받지 않는다 — 오늘 날짜로 바꿔 적지 않고 창을 그대로 두어 다시 적게 한다(9차 발견 144) */
@@ -175,6 +183,7 @@ function fixDB(d) {
 }
 function reindex() {
   KINC.key = '';   // 가족 관계는 다시 계산한다
+  DB.people.forEach(p => { if (p.status === ST_OLD) p.status = '소천'; }); (DB.shadows || []).forEach(p => { if (p.status === ST_OLD) p.status = '소천'; });   // 예전 말로 저장된 것(서버 · 옛 백업)
   const fam = new Map(), house = new Map(), person = new Map(), vis = new Map();
   DB.houses.forEach(h => { house.set(h.id, h); fam.set(h.id, []); });
   DB.people.forEach(p => { person.set(p.id, p); if (!fam.has(p.hid)) fam.set(p.hid, []); fam.get(p.hid).push(p); });
@@ -198,7 +207,7 @@ const nextNo = () => { const y = YEAR(); return `${String(y).slice(2)}-${DB.peop
 const regYear = p => (p.made ? p.made.slice(0, 4) : (a => (a ? String(a.y) : ''))(noParts(p.no)));   // 등록한 해: 작성일, 없으면 번호의 연도
 /* 목장 · 셀: 장년부는 목장(종이의 교구 칸) 아래 셀(구역 칸), 교회학교(장년부가 아닌 소속)는 부서(= 소속) 아래 목장(구역 칸) */
 const ADULT = '장년부';
-const MEM_OK = ['재적', '비교인'];   // 가져올 때 사람이 골라 바꿀 수 있는 상태(제적 · 보관 · 이명 · 별세는 카드에서만 바꾼다)
+const MEM_OK = ['재적', '비교인'];   // 가져올 때 사람이 골라 바꿀 수 있는 상태(제적 · 보관 · 이명 · 소천는 카드에서만 바꾼다)
 const isSchool = p => !!p.dept && p.dept !== ADULT;
 const mokOf = p => (isSchool(p) ? p.group : p.parish) || '';
 const cellOf = p => (isSchool(p) ? '' : p.group) || '';
@@ -662,5 +671,37 @@ function kinDupes() {
 }
 /* 카드를 가르는 짧은 꼬리: 휴대폰 끝자리 · 번호 · 함께 사는 배우자(세대주) — 이름 · 생일 · 가정 이름이 같은 두 카드를 다듬기 목록에서 가리려고(13차 발견 326) */
 const cardTag = q => { const t = String(q.phone || '').replace(/\D/g, '').slice(-4), mate = famOf(q.hid).find(o => o !== q && (q.rel === '세대주' ? REL_SPOUSE.includes(o.rel) : o.rel === '세대주')); return [t && `휴대폰 끝 ${t}`, q.no && `번호 ${q.no}`, mate && `${REL_SPOUSE.includes(mate.rel) ? '배우자' : '세대주'} ${mate.name}`].filter(Boolean).join(' · '); };
+/* 다른 가정에 사는 직계 가족(부모 · 자녀): 카드의 가족사항 아래에 함께 보인다(2026-12-20 교역자 원칙 1 — "그 카드에는 직계 모든 가족을 보이세요").
+   카드에 이어 둔 부모(pa · ma)와 그 반대쪽(나를 부모로 이어 둔 자녀)만 — "확인 필요"(부모의 배우자 등)는 넣지 않는다 */
+function farKin(p) { return p && IDX.person.get(p.id) ? kinOf(p.id).filter(x => x.far && x.kind === 'blood' && x.chon === 1 && Math.abs(x.gen) === 1 && x.sure !== 'ask') : []; }
+/* 한 가정에 같은 분이 두 줄로 적힌 것으로 보이는 짝(2026-12-20 교역자 원칙 3): 이름이 같다 — 띄어쓰기 · 호칭 · 이름 끝의 구분 글자(A · B · 1 · 2)는 빼고 견준다
+   (동명이인을 가르려고 붙인 글자가 한쪽 줄에만 있는 경우). 생년월일 · 성별이 어긋나면 내지 않고, 사람이 "다른 사람"이라고 정한 짝(links 'x' + id)도 내지 않는다.
+   a = 생년월일이 적힌 줄(같으면 적힌 것이 더 많은 줄 — 남길 줄로 권한다) · sure = 관계가 같거나 한쪽이 비어 있음(그렇지 않으면 근거가 약하다). 저절로 합치지 않는다 */
+function famTwins() {
+  const base = q => nameKey(q).replace(/[A-Za-z0-9]+$/, ''), bOK = (x, y) => !x || !y || x.startsWith(y) || y.startsWith(x), cnt = p => Object.keys(p).filter(k => p[k] && !['id', 'hid', 'ord'].includes(k)).length, by = new Map(), out = [];
+  DB.people.forEach(q => { if (q.shadow || !q.name || !base(q)) return; const k = q.hid + '|' + base(q); if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
+  by.forEach(g => { if (g.length < 2) return; const bl = q => String(q.birth || '').length; g.sort((x, y) => bl(y) - bl(x) || cnt(y) - cnt(x) || (x.id < y.id ? -1 : 1)); const a = g[0];   // 생년월일이 적힌 줄을 먼저(그 다음이 적힌 칸 수)
+    g.slice(1).forEach(b => { if (!bOK(a.birth, b.birth) || (a.sex && b.sex && a.sex !== b.sex) || (a.links || []).includes('x' + b.id) || (b.links || []).includes('x' + a.id)) return; out.push({ a, b, sure: !a.rel || !b.rel || a.rel === b.rel }); }); });
+  return out.sort((x, y) => ko(houseName(x.a.hid), houseName(y.a.hid)) || ko(x.a.name, y.a.name));
+}
+/* 부모 집을 떠나는 자녀(분가 · 다른 가정의 배우자로): 지금 가족 관계에서 부모로 보이는 분 — 세대주와, 친부모가 아니라는 표시(나이 · 이어 둔 다른 부모 · 기타의 "부: · 모:")가 없는 그 배우자 — 을
+   부모 카드로 이어 둔다. 떠난 뒤에도 두 카드의 가족사항에 서로 보이게(2026-12-20 교역자 원칙 2). 명단을 가져올 때는 전처럼 세대주만 잇는다(keepParents — 9차 발견 155) */
+function keepBoth(p) { if (!isKid(p.rel)) return; const G = kinGraph(); (G.par.get(p.id) || new Set()).forEach(a => { const q = G.P.get(a); if (!q || q.hid !== p.hid || p.pa === a || p.ma === a) return; const k = q.sex === '남' ? 'pa' : q.sex === '여' ? 'ma' : ''; if (k && !p[k]) { p[k] = a; p[k + 'By'] = ''; } }); }
+/* 같은 식구가 두 가정에 적힌 경우(2026-12-20 교역자: 청년부에서 고치고 장년부에서 또 등록해 같은 부부가 두 가정으로 생김): 두 가정에 이름이 같은 분이 둘 이상 있다
+   (생년월일 · 성별이 어긋나지 않고, 사람이 "다른 사람"이라 정한 짝이 아님). 남길 가정(keep) = 겹치는 분들이 세대주 · 배우자로 적힌 쪽(같으면 적힌 것이 많은 쪽).
+   합칠 때는 겹치는 분의 카드만 남길 가정 쪽 카드로 한 장씩 합친다 — 다른 쪽 가정에 남는 식구(예: 아들 부부가 분가한 뒤의 부모)는 그대로 둔다. 저절로 합치지 않는다 */
+function dupHouses() {
+  const base = q => nameKey(q).replace(/[A-Za-z0-9]+$/, ''), bOK = (x, y) => !x || !y || x.startsWith(y) || y.startsWith(x), lead = q => q.rel === '세대주' || REL_SPOUSE.includes(q.rel), cnt = p => Object.keys(p).filter(k => p[k] && !['id', 'hid', 'ord'].includes(k)).length;
+  const by = new Map(), pr = new Map(), out = [];
+  DB.people.forEach(q => { if (q.shadow || !q.name || !base(q)) return; const k = base(q); if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
+  by.forEach(g => { for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const x = g[i], y = g[j];
+    if (x.hid === y.hid || !bOK(x.birth, y.birth) || (x.sex && y.sex && x.sex !== y.sex) || (x.links || []).includes('x' + y.id) || (y.links || []).includes('x' + x.id)) continue;
+    const a = x.hid < y.hid ? [x, y] : [y, x], key = a[0].hid + '|' + a[1].hid; if (!pr.has(key)) pr.set(key, []); pr.get(key).push(a); } });
+  pr.forEach(ps => { const u0 = new Set(), u1 = new Set(), one = ps.filter(([x, y]) => { if (u0.has(x.id) || u1.has(y.id)) return false; u0.add(x.id); u1.add(y.id); return true; });   // 한 사람은 한 번만 짝짓는다
+    if (one.length < 2) return;
+    const L = s => one.filter(p => lead(p[s])).length, C = s => one.reduce((n, p) => n + cnt(p[s]), 0), ks = L(0) !== L(1) ? (L(0) > L(1) ? 0 : 1) : C(0) >= C(1) ? 0 : 1;
+    out.push({ keep: one[0][ks].hid, drop: one[0][1 - ks].hid, pairs: one.map(p => [p[ks].id, p[1 - ks].id]) }); });
+  return out;
+}
 /* 달력에 없는 날짜(2026-02-30) */
 const badDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '')); if (!m) return false; const t = new Date(+m[1], +m[2] - 1, +m[3]); return t.getFullYear() !== +m[1] || t.getMonth() !== +m[2] - 1 || t.getDate() !== +m[3]; };
