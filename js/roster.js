@@ -266,7 +266,7 @@ Object.assign(ACT, {
   'r-stand': async el => {
     const op = el.dataset.op, ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean), n = ps.length; if (!n) return; let a = null;
     const who = `<b>${esc(ps.slice(0, 5).map(p => p.name).join(' · '))}${n > 5 ? ` 등 ${n}명` : ''}</b>님을`;
-    if (op === 'out') { a = await askOut(`${n}명 제적`, who); if (!a) return; }
+    if (op === 'out') { a = await askOut(`${n}명 제적`, who, ps.map(p => p.birth || '').filter(b => /^\d{4}/.test(b)).sort().pop() || ''); if (!a) return; }   // 고른 분 가운데 가장 늦게 태어난 분보다 앞선 날은 받지 않는다(18차 발견 554)
     else if (!(await confirmBox({ keep: `${n}명을 보관으로 옮길까요?`, back: `${n}명을 제적 명단으로 되돌릴까요?`, in: `${n}명을 복적할까요?` }[op], `<p>${who} ${{ keep: '제적 명단에서 빼서 <b>보관</b>에 둡니다. 기록은 그대로 남고, 명단 → 보관에서 보고 언제든 되돌릴 수 있습니다.', back: '보관에서 꺼내 <b>제적 명단</b>으로 되돌립니다.', in: '다시 <b>재적</b>으로 바꿉니다. 떠났던 날과 까닭은 기타 칸에 남깁니다.' }[op]}</p>`, { keep: '보관', back: '되돌리기', in: '복적' }[op]))) return;
     setStanding(ps, op, a && a.date, a && a.why); const done = commit(); S.r.picked.clear(); renderRoster();
     if (await done) toast({ out: `${n}명을 제적으로 바꿨습니다.`, keep: `${n}명을 보관으로 옮겼습니다.`, back: `${n}명을 제적 명단으로 되돌렸습니다.`, in: `${n}명을 복적했습니다.` }[op]);
@@ -357,7 +357,7 @@ function prayInRead(aoa) {
   if (cp < 0) throw new Error('"새해 기도제목" 칸을 찾지 못했습니다. 칸 이름에 "기도"가 들어 있어야 합니다.');
   const cb = col(/생년월일|생일|생년/), cd = col(/^(소속|부서)/), cm = col(/목장/), ct = col(/휴대폰|핸드폰|연락처|전화/), pool = prayInPool(), out = [];
   aoa.slice(hi + 1).forEach((r, i) => { const name = norm(r[cn]); if (!name) return;
-    const pray = txt(r[cp]).replace(/\r/g, '').replace(/^(\s*\((?:19|20)\d{2}\)\s*)+/, ''), key = nameKey({ name }),   /* 명단에서 받은 파일의 해 표기 "(2026) "는 떼고 넣는다 — 다시 넣을 때 두 번 붙지 않게(17차 발견 503) */ birth = cb >= 0 ? txt(r[cb]) : '', dept = cd >= 0 ? norm(r[cd]) : '', mok = cm >= 0 ? norm(r[cm]) : '', tel = ct >= 0 ? dig(r[ct]) : '', all = pool.filter(p => nameKey(p) === key);
+    const raw = txt(r[cp]).replace(/\r/g, ''), mY = /^\(((?:19|20)\d{2})\) (?=\S)/.exec(raw), pray = mY ? raw.slice(mY[0].length) : raw, key = nameKey({ name }),   /* 명단에서 받은 파일의 해 표기 "(2026) 글"만 떼고(그 해를 줄에 적어 둔다) 넣는다 — 다시 넣을 때 두 번 붙지 않게(17차 발견 503). "(2025)여름부터" · "(2026)"처럼 본문일 수 있는 글은 그대로 둔다(18차 발견 557) */ birth = cb >= 0 ? txt(r[cb]) : '', dept = cd >= 0 ? norm(r[cd]) : '', mok = cm >= 0 ? norm(r[cm]) : '', tel = ct >= 0 ? dig(r[ct]) : '', all = pool.filter(p => nameKey(p) === key);
     let c = all; const narrow = f => { const d = c.filter(f); if (d.length) c = d; };   // 맞는 분이 있을 때만 좁힌다(칸이 틀리게 적혀 있어도 이름으로는 남게)
     if (c.length > 1 && birth) { const b = normDate(birth, false) || birth, bd = dig(b); narrow(p => !!p.birth && (p.birth === b || dig(p.birth) === bd || (bd.length === 4 && (p.birth.startsWith(bd) || dig(p.birth).endsWith(bd))))); }
     if (c.length > 1 && dept) narrow(p => { const pd = norm(isSchool(p) ? p.dept : ADULT); return pd === dept || pd.startsWith(dept) || dept.startsWith(pd); });
@@ -366,21 +366,25 @@ function prayInRead(aoa) {
     /* 한 분으로 좁혀졌어도 줄에 적힌 단서가 그 카드에 적힌 것과 어긋나면(다른 생년월일 · 다른 소속 · 다른 휴대폰) 고르게 한다 — 기본은 "넣지 않음"(17차 발견 501). 카드에 그 칸이 비어 있는 것은 어긋남이 아니다 */
     const one = c.length === 1 ? c[0] : null, bN = birth ? (normDate(birth, false) || birth) : '', bD = dig(bN), pdOf = p => norm(isSchool(p) ? p.dept : ADULT);
     const off = !!one && ((bD.length >= 4 && !!one.birth && !(one.birth === bN || dig(one.birth) === bD || (bD.length === 4 && (one.birth.startsWith(bD) || dig(one.birth).endsWith(bD))))) || (!!dept && !(pdOf(one) === dept || pdOf(one).startsWith(dept) || dept.startsWith(pdOf(one)))) || (!!mok && !!norm(mokOf(one)) && norm(mokOf(one)) !== mok) || (tel.length >= 4 && !!dig(one.phone) && !dig(one.phone).endsWith(tel.slice(-4))));
-    out.push({ line: hi + i + 2, name: txt(r[cn]), pray, cands: all.map(p => p.id), pid: one && !off ? one.id : '', off, st: !pray ? 'empty' : !all.length ? 'none' : one && !off ? 'ok' : 'amb' }); });
+    out.push({ line: hi + i + 2, name: txt(r[cn]), pray, yr: mY ? mY[1] : '', cands: all.map(p => p.id), pid: one && !off ? one.id : '', off, st: !pray ? 'empty' : !all.length ? 'none' : one && !off ? 'ok' : 'amb' }); });
+  out.fileYr = (/^((?:19|20)\d{2})/.exec(H[cp]) || [])[1] || '';   // 칸 이름에 적힌 해("2026 새해 기도제목")
   return out;
 }
 /* 미리 보기에 쓰는 셈: 누구에게 무엇을 넣는지(같은 분이 두 줄이면 아래 줄), 이미 그 해 것이 있는 분, 못 고른 줄, 없는 이름 */
 function prayInPlan(yr) {
-  const byId = new Map(); PIN.rows.forEach(r => { if (r.pray && r.pid && IDX.person.get(r.pid)) byId.set(r.pid, r); });
+  /* 파일에 적힌 해(칸 이름 "2026 새해 기도제목" · 줄 앞의 "(2026) ")가 고른 해와 다른 줄은 넣지 않고 따로 보인다 — 2026년 글이 2025년 칸에 들어가지 않게(17차 발견 503의 남은 부분) */
+  const yOf = r => r.yr || PIN.fileYr || '', offYr = PIN.rows.filter(r => r.pray && yOf(r) && yOf(r) !== String(yr));
+  const byId = new Map(); PIN.rows.forEach(r => { if (r.pray && r.pid && IDX.person.get(r.pid) && !offYr.includes(r)) byId.set(r.pid, r); });
   const list = [...byId.values()], cur = r => String(prayYAll(IDX.person.get(r.pid))[yr] || '').trim(), same = list.filter(r => cur(r) === r.pray.trim()), has = list.filter(r => cur(r) && cur(r) !== r.pray.trim());
   const put = list.filter(r => !same.includes(r) && (PIN.over || !has.includes(r)));
-  return { list, same, has, put, amb: PIN.rows.filter(r => r.st === 'amb' && r.pray), none: PIN.rows.filter(r => r.st === 'none' && r.pray), empty: PIN.rows.filter(r => r.st === 'empty').length };
+  return { list, same, has, put, offYr, amb: PIN.rows.filter(r => r.st === 'amb' && r.pray && !offYr.includes(r)), none: PIN.rows.filter(r => r.st === 'none' && r.pray), empty: PIN.rows.filter(r => r.st === 'empty').length };
 }
 function prayInPreview() {
   const pv = $('#pin-pv'), go = $('#pin-go'); if (!pv) return; const yr = $('#pin-year').value;
   if (!PIN.rows.length) { go.disabled = true; go.textContent = '넣기'; return; }
   const P = prayInPlan(yr), li = (r, extra) => `<li><b>${esc(prayWho(IDX.person.get(r.pid)))}</b> — ${esc(r.pray)}${extra || ''}</li>`;
   pv.innerHTML = `<p><b>${esc(PIN.file)}</b> · ${PIN.rows.length}줄을 읽었습니다. <b>${yr}년 새해 기도제목</b>으로 <b id="pin-n">${P.put.length}명</b>에게 넣습니다.${P.same.length ? ` 이미 같은 글이 적힌 ${P.same.length}명은 그대로 둡니다.` : ''}${P.empty ? ` 기도제목이 빈 ${P.empty}줄은 건너뜁니다.` : ''}</p>
+    ${P.offYr.length ? `<h4 class="bad">파일에 적힌 해가 ${yr}년이 아니어서 넣지 않는 ${P.offYr.length}줄 — "어느 해"를 파일의 해로 바꾸면 넣습니다</h4><ul>${P.offYr.slice(0, 50).map(r => `<li>${r.line}째 줄 <b>${esc(r.name)}</b> — (${esc(r.yr || PIN.fileYr)}) ${esc(r.pray)}</li>`).join('')}</ul>` : ''}
     ${P.has.length ? `<h4><label><input type="checkbox" id="pin-over"${PIN.over ? ' checked' : ''}> 이미 ${yr}년 것이 적힌 ${P.has.length}명도 새 글로 바꾸기</label></h4><ul>${P.has.map(r => li(r, ` <span class="n2">(지금: ${esc(prayYAll(IDX.person.get(r.pid))[yr])})</span>`)).join('')}</ul>` : ''}
     ${P.amb.length ? `<h4>같은 이름이 여럿이거나 적힌 생년월일 · 소속 · 휴대폰이 카드와 달라 고르지 못한 ${P.amb.length}줄 — 누구인지 골라 주세요</h4><ul>${P.amb.map(r => `<li>${r.line}째 줄 <b>${esc(r.name)}</b> — ${esc(r.pray)}<br><select class="f pin-pick" data-line="${r.line}" aria-label="${esc(r.name)} — 누구인지"><option value="">넣지 않음</option>${r.cands.map(id => `<option value="${id}"${r.pid === id ? ' selected' : ''}>${esc(prayWho(IDX.person.get(id)))}</option>`).join('')}</select></li>`).join('')}</ul>` : ''}
     ${P.none.length ? `<h4>교적부(재적)에서 찾지 못한 이름 ${P.none.length}줄 — 넣지 않습니다</h4><ul>${P.none.map(r => `<li>${r.line}째 줄 <b>${esc(r.name)}</b></li>`).join('')}</ul>` : ''}
@@ -388,7 +392,7 @@ function prayInPreview() {
   go.disabled = !P.put.length; go.textContent = P.put.length ? `${P.put.length}명 넣기` : '넣기';
 }
 function prayInOpen() {
-  const y = +today().slice(0, 4), def = prayYearDef(), scope = prayInPool().filter(prayInScope); Object.assign(PIN, { rows: [], over: false, file: '' });
+  const y = +today().slice(0, 4), def = prayYearDef(), scope = prayInPool().filter(prayInScope); Object.assign(PIN, { rows: [], over: false, file: '', fileYr: '' });
   openModal(`<h2>새해 기도제목 한꺼번에 넣기</h2>
     <p class="note">엑셀(CSV) 파일의 <b>이름</b> 칸과 <b>새해 기도제목</b> 칸을 읽어 교적 카드에 넣습니다. 생년월일 · 소속 · 목장 · 휴대폰 칸이 있으면 같은 이름을 가리는 데 씁니다. 지난 해의 것은 지워지지 않고 해마다 남습니다.</p>
     <div class="pin-row"><label>어느 해 <select id="pin-year" class="f">${[y - 1, y, y + 1].map(v => `<option${String(v) === def ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -401,10 +405,10 @@ function prayInOpen() {
   $('#pin-form').onclick = () => { const yr = $('#pin-year').value, ps = scope.slice().sort((a, b) => ko(isSchool(a) ? a.dept : '', isSchool(b) ? b.dept : '') || ko(mokOf(a), mokOf(b)) || ko(a.name, b.name));
     saveSheet(`새해 기도제목 양식 ${yr}`, [['이름', '생년월일', '소속', '목장', `${yr} 새해 기도제목`], ...ps.map(p => [p.name, p.birth, isSchool(p) ? p.dept : ADULT, mokOf(p), prayYAll(p)[yr] || ''])]); };
   $('#pin-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const pv = $('#pin-pv');
-    try { PIN.rows = prayInRead(await readSheetFile(f)); PIN.file = f.name; PIN.over = false; if (!PIN.rows.length) throw new Error('이름이 적힌 줄이 없습니다.'); prayInPreview(); }
-    catch (err) { PIN.rows = []; if (pv) pv.innerHTML = `<p class="bad">${esc(err.message || '파일을 읽지 못했습니다.')}</p>`; prayInPreview(); }
+    try { PIN.rows = prayInRead(await readSheetFile(f)); PIN.fileYr = PIN.rows.fileYr || ''; PIN.file = f.name; PIN.over = false; if (!PIN.rows.length) throw new Error('이름이 적힌 줄이 없습니다.'); { const ys = [...new Set(PIN.rows.filter(r => r.pray).map(r => r.yr || PIN.fileYr).filter(Boolean))], sel = $('#pin-year'); if (ys.length === 1 && [...sel.options].some(o => o.value === ys[0])) sel.value = ys[0]; }   /* 파일에 해가 적혀 있으면 그 해로 맞춰 둔다 */ prayInPreview(); }
+    catch (err) { PIN.rows = []; PIN.fileYr = ''; if (pv) pv.innerHTML = `<p class="bad">${esc(err.message || '파일을 읽지 못했습니다.')}</p>`; prayInPreview(); }
     e.target.value = ''; };
-  $('#pin-pv').onchange = e => { const t = e.target; if (t.id === 'pin-over') { PIN.over = t.checked; prayInPreview(); } else if (t.classList.contains('pin-pick')) { const r = PIN.rows.find(x => x.line === +t.dataset.line); if (r) { r.pid = t.value; prayInPreview(); const s2 = $(`#pin-pv .pin-pick[data-line="${t.dataset.line}"]`); if (s2) s2.focus(); } } };
+  $('#pin-pv').onchange = e => { const t = e.target; if (t.id === 'pin-over') { PIN.over = t.checked; prayInPreview(); } else if (t.classList.contains('pin-pick')) { const r = PIN.rows.find(x => x.line === +t.dataset.line); if (r) { r.pid = t.value; PIN.over = false;   /* 누구에게 넣을지를 바꾸면 덮어쓰기 선택을 푼다 — 다른 분의 글을 모르고 덮어쓰지 않게(18차 발견 556) */ prayInPreview(); const s2 = $(`#pin-pv .pin-pick[data-line="${t.dataset.line}"]`); if (s2) s2.focus(); } } };
   $('#pin-go').onclick = () => { const yr = $('#pin-year').value, P = prayInPlan(yr); if (!P.put.length) return;
     P.put.forEach(r => { const p = IDX.person.get(r.pid), m = prayYAll(p); m[yr] = r.pray; prayYSet(p, m); });
     closeModal(true); commit(); if (S.view === 'roster') renderRoster(); toast(`${P.put.length}명의 ${yr}년 새해 기도제목을 넣었습니다.`); };
