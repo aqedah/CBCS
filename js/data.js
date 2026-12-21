@@ -11,7 +11,7 @@ function renderData() {
     <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
       <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" class="vh"></label></div><div id="pv-restore"></div></div>
     <div class="panel"><h2>엑셀 명단 가져오기</h2><p>첫 줄에 칸 이름(이름 · 성별 · 생년월일 · 직분 · 세대주 · 관계 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p>
-      <label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계만 가져오기</label>
+      <label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계 · 교적 상태만 가져오기(변동일 · 사유는 넣지 않음)</label>
       <div class="row"><label class="btn">엑셀 파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" class="vh"></label><button class="btn ghost" data-act="d-template">빈 양식 받기</button></div>
       <textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><div id="pv-xls"></div></div>
     <div class="panel"><h2>주일학교 학생 명단 가져오기 (한글 파일)</h2><p>주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.</p>
@@ -1019,7 +1019,7 @@ const XMAP = {
   head: ['신앙세대주', '신앙시대주', '세대주', '시대주'], rel: ['관계', '세대주와의관계'], dept: ['소속', '부서', '소속부서'], parish: ['목장', '교구'], group: ['셀', '구역속', '구역', '그룹', '속', '반', '순', '팸'], faith: ['신급'], office: ['직분', '교회직분'], service: ['봉사기관', '봉사', '소속기관', '그룹직책'],
   career: ['수상경력', '수상', '상벌', '포상'], job: ['직장', '직장학교', '직업'], school: ['학교', '학교명', '학교(학년)', '출신학교'], pos: ['직위'], jobTel: ['직장전화'], hobby: ['취미'], edu: ['학력'], guide: ['인도자', '전도자'], religion: ['종교'],
   society: ['전도회', '남전도회', '여전도회', '선교회'], training: ['교육내용', '교육', '수료'],
-  status: ['상태'], statusDate: ['변동일'], statusNote: ['사유', '사유옮겨간교회'], note: ['기타', '기타메모', '메모', '비고', '특이사항', '최근연간메모'],
+  status: ['상태', '교적상태', '교적 상태', '재적상태'], statusDate: ['변동일'], statusNote: ['사유', '사유옮겨간교회'], note: ['기타', '기타메모', '메모', '비고', '특이사항', '최근연간메모'],
   x_by: ['생년', '출생년도', '출생연도', '출생년'], x_bm: ['월', '생월'], x_bd: ['일', '생일일'], x_bap: ['세례일', '수세일', '집례일'], x_bapCh: ['세례받은교회', '세례교회', '수세교회'], x_bapBy: ['집례자'], x_prev: ['전에다닌교회', '전교회', '이전교회', '전출석교회'], x_regKind: ['등록구분'], x_faith: ['신앙경력'],
   x_married: ['결혼', '결혼여부'], x_guard: ['보호자연락처', '보호자'], x_visit: ['최근심방일'], x_fam: ['가족관계', '가족관계나이전체', '가족사항'], x_age: ['나이'],
   x_sp: ['배우자'], x_spTel: ['배우자연락처'], x_spOffice: ['배우자직분'], x_spKind: ['배우자교인구분'], x_dad: ['부연락처', '부'], x_mom: ['모연락처', '모'],
@@ -1336,7 +1336,8 @@ function mergeCands() {
   const push = (from, to, why) => { const k = from + '>' + to; if (from === to || seen.has(k) || seen.has(to + '>' + from) || apart(from, to)) return; seen.add(k); out.push({ from, to, why }); };
   /* 같은 분이 두 번 적힌 경우를 먼저(2026-12-20 교역자 원칙 3): 한 가정의 두 줄(famTwins) · 같은 식구가 두 가정에(dupHouses). 식구를 옮기는 것이 아니라 카드를 한 장으로 합친다 */
   famTwins().forEach(t => out.push({ twin: [t.a.id, t.b.id], sure: t.sure, from: t.a.hid, to: t.a.hid }));
-  dupHouses().forEach(d => { const k = d.drop + '>' + d.keep; if (apart(d.drop, d.keep)) return; seen.add(k); out.push({ from: d.drop, to: d.keep, dup: d }); });
+  dupHouses().forEach(d0 => { const sw = (S.data.dupSwap || []).includes([d0.keep, d0.drop].sort().join('|')), d = sw ? { keep: d0.drop, drop: d0.keep, pairs: d0.pairs.map(p => [p[1], p[0]]) } : d0;   // 남길 가정을 사람이 바꿔 두었으면 그쪽으로(17차 발견 480)
+    const k = d.drop + '>' + d.keep; if (apart(d.drop, d.keep)) return; seen.add(k); out.push({ from: d.drop, to: d.keep, dup: d }); });
   DB.houses.forEach(h => {
     const names = [...new Set(famOf(h.id).flatMap(p => [...String(p.note || '').matchAll(/(?:부|모)\s*[:：]\s*([가-힣]{2,4})/g)].map(m => m[1])))]; if (!names.length) return;
     const tg = new Set(); names.forEach(n => (grown.get(n) || []).forEach(x => { if (x !== h.id) tg.add(x); }));
@@ -1359,8 +1360,11 @@ function candTwin(x, i) {
 /* 도우미의 한 줄 — 같은 식구가 두 가정에: 겹치는 분의 카드만 남길 가정 쪽으로 한 장씩 합친다 */
 function candDup(x, i) {
   const d = x.dup, ps = d.pairs.map(p => [IDX.person.get(p[0]), IDX.person.get(p[1])]).filter(p => p[0] && p[1]), gone = new Set(d.pairs.map(p => p[1])), rest = famOf(d.drop).filter(q => !gone.has(q.id));
-  const fam = hid => famOf(hid).map(q => `${q.name}${q.rel ? '(' + q.rel + ')' : ''}`).join(' · ');
-  return `<div class="cand"><span><b>${esc(houseName(d.keep))} 가정</b> (${esc(fam(d.keep))}) ＝ <b>${esc(houseName(d.drop))} 가정</b> (${esc(fam(d.drop))})<br><span class="hint">같은 식구가 두 가정에 적혀 있습니다: <b>${esc(ps.map(p => p[0].name).join(' · '))}</b> · 합치면 앞의 가정 쪽 카드로 한 장씩 합치고(빈 칸은 채움), ${rest.length ? `뒤의 가정에는 ${esc(rest.map(q => q.name).join(' · '))}님이 남습니다.` : '뒤의 가정은 없어집니다(심방 기록은 옮깁니다).'}</span></span><span class="sp"></span><span class="row"><button class="btn sm" data-act="d-dupjoin" data-i="${i}">한 가정으로 합치기</button><button class="btn sm ghost" data-act="d-apart" data-i="${i}" title="이름만 같은 다른 가정 — 다시 권하지 않습니다">다른 가정</button></span></div>`;
+  const fam = hid => famOf(hid).map(q => `${q.name}${q.rel ? '(' + q.rel + ')' : ''}`).join(' · '), about = hid => [[...new Set(famOf(hid).map(q => q.dept).filter(Boolean))].join(' · '), (IDX.house.get(hid) || {}).address || '주소 없음'].filter(Boolean).join(' · ');
+  /* 합친 뒤 뒤의 가정에 세대주 · 배우자가 남지 않으면 남은 식구도 앞의 가정으로 옮기고 그 가정은 없어진다(dupHouseJoin) — 안내도 그대로 적는다(17차 발견 479) */
+  const stays = rest.some(q => q.rel === '세대주' || REL_SPOUSE.includes(q.rel)), nv = (IDX.vis.get(d.drop) || []).length, vis = nv ? `심방 기록 ${nv}건도 옮깁니다` : '';
+  const tail = stays ? `뒤의 가정에는 ${esc(rest.map(q => q.name).join(' · '))}님이 남습니다.` : rest.length ? `뒤의 가정에 남는 ${esc(rest.map(q => q.name).join(' · '))}님도 앞의 가정으로 옮기고(세대주 · 배우자가 없어지므로) 뒤의 가정은 없어집니다${vis ? ' — ' + vis : ''}.` : `뒤의 가정은 없어집니다${vis ? ' — ' + vis : ''}.`;
+  return `<div class="cand"><span><b>${esc(houseName(d.keep))} 가정</b> (${esc(fam(d.keep))} — ${esc(about(d.keep))}) ＝ <b>${esc(houseName(d.drop))} 가정</b> (${esc(fam(d.drop))} — ${esc(about(d.drop))})<br><span class="hint">같은 식구가 두 가정에 적혀 있습니다: <b>${esc(ps.map(p => p[0].name).join(' · '))}</b> · 합치면 <b>앞의 가정</b> 쪽 카드로 한 장씩 합치고(빈 칸은 채움 · 소속과 주소는 앞의 가정 것), ${tail}</span></span><span class="sp"></span><span class="row"><button class="btn sm" data-act="d-dupjoin" data-i="${i}">한 가정으로 합치기</button><button class="btn sm ghost" data-act="d-dupswap" data-i="${i}" title="뒤의 가정을 남기고 앞의 가정 쪽 카드를 합칩니다">남길 가정 바꾸기</button><button class="btn sm ghost" data-act="d-apart" data-i="${i}" title="이름만 같은 다른 가정 — 다시 권하지 않습니다">다른 가정</button></span></div>`;
 }
 function drawCands() {
   const c = mergeCands(), box = $('#pv-cands'); if (!box) return;
@@ -1374,7 +1378,8 @@ Object.assign(ACT, {
   'd-template': () => saveSheet('교적부 명단 양식', [TEMPLATE, ['1', '2010-01-03', '믿음 목장', '1셀', '홍길동', '', '남', '1970-03-12', '양', '010-0000-0000', '세례(1995)', '집사', '', '1남전도회', '가상시 새봄구 한빛로 1', '새가족 수료(10), 성경공부반 수료(26-2)', '', '', '', '홍길동', '세대주', '', '장년부', '재적', '', '', '이 줄은 본보기입니다. 지우고 쓰세요.']]),
   'd-cands': () => drawCands(),
   'd-twin': async el => { const x = (S.data.cands || [])[+el.dataset.i], a = x && x.twin && IDX.person.get(x.twin[0]), b = a && IDX.person.get(x.twin[1]); if (!a || !b) return drawCands(); el.disabled = true; if (!a.rel && b.rel) a.rel = b.rel; const nm = a.name, ok = await mergePeople(a.id, [b.id]); drawCands(); if (ok) toast(`${nm}님의 두 줄을 한 줄로 합쳤습니다.`); },
-  'd-twin-x': async el => { const x = (S.data.cands || [])[+el.dataset.i], a = x && x.twin && IDX.person.get(x.twin[0]), b = a && IDX.person.get(x.twin[1]); if (!a || !b) return drawCands(); [[a, b], [b, a]].forEach(([p, q]) => { const L = p.links || []; if (!L.includes('x' + q.id)) p.links = capLinks(L.concat('x' + q.id)); }); const h = IDX.house.get(a.hid); if (h) h.updated = nowISO(); const done = commit(); drawCands(); if (await done) toast(`${a.name} · ${b.name} 두 줄을 다른 사람으로 두었습니다. 다시 권하지 않습니다.`); },
+  'd-twin-x': async el => { const x = (S.data.cands || [])[+el.dataset.i], a = x && x.twin && IDX.person.get(x.twin[0]), b = a && IDX.person.get(x.twin[1]); if (!a || !b) return drawCands(); [[a, b], [b, a]].forEach(([p, q]) => { const L = p.links || []; if (!L.includes('x' + q.id)) p.links = capLinks(L.concat('x' + q.id)); }); const h = IDX.house.get(a.hid); if (h) h.updated = nowISO(); const done = commit(); drawCands(); if (await done) toastUndo(`${a.name} · ${b.name} 두 줄을 다른 사람으로 두었습니다. 다시 권하지 않습니다.`, () => { [[a, b], [b, a]].forEach(([p, q]) => { p.links = (p.links || []).filter(v => v !== 'x' + q.id); }); commit(); drawCands(); toast('되돌렸습니다 — 다시 후보로 나옵니다.'); }); },   // 잘못 눌렀을 때 그 자리에서 되돌린다(17차 발견 484)
+  'd-dupswap': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !x.dup) return drawCands(); const k = [x.dup.keep, x.dup.drop].sort().join('|'), L = S.data.dupSwap || (S.data.dupSwap = []), j = L.indexOf(k); if (j >= 0) L.splice(j, 1); else L.push(k); drawCands(); },
   'd-dupjoin': async el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !x.dup || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); el.disabled = true; const nm = houseName(x.to), n = await dupHouseJoin(x.dup); drawCands(); toast(n ? `${nm} 가정으로 ${n}분의 카드를 한 장씩 합쳤습니다.` : '합치지 못했습니다. 카드를 열어 확인해 주세요.', n ? '' : 'bad'); },
   /* 가져온 자료 다듬기: 찾아서 보여 주고(d-tidy), 누르면 고친다(d-tidy-note · d-tidy-left) */
   'd-tidy': () => {
@@ -1445,7 +1450,7 @@ Object.assign(ACT, {
   'd-tidy-left': async () => { const on = new Set($$('#pv-tidy [data-fix]').filter(c => c.checked).map(c => c.dataset.fix)), L = tidyFixes().filter(x => on.has(x.p.id)); if (!L.length) return toast('바로잡을 분을 고르세요.', 'bad'); L.forEach(tidyFix); const ok = await commit(); renderData(); if (ok) toast(`${L.length}명의 소속 · 상태를 바로잡았습니다.`); },
   'd-apart': async el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x) return drawCands(); const a = ownerOf(x.from), b = ownerOf(x.to); if (!a || !b) return drawCands();
     a.links = capLinks([...(a.links || []).filter(v => v !== 'xh~' + x.to), 'xh~' + x.to]); b.links = capLinks([...(b.links || []).filter(v => v !== 'xh~' + x.from), 'xh~' + x.from]);
-    [x.from, x.to].forEach(hid => { const h = IDX.house.get(hid); if (h) h.updated = nowISO(); }); const done = commit(); drawCands(); if (await done) toast(`${houseName(x.from)} · ${houseName(x.to)} 두 가정을 다른 가정으로 두었습니다. 다시 권하지 않습니다.`); },
+    [x.from, x.to].forEach(hid => { const h = IDX.house.get(hid); if (h) h.updated = nowISO(); }); const done = commit(); drawCands(); if (await done) toastUndo(`${houseName(x.from)} · ${houseName(x.to)} 두 가정을 다른 가정으로 두었습니다. 다시 권하지 않습니다.`, () => { a.links = (a.links || []).filter(v => v !== 'xh~' + x.to); b.links = (b.links || []).filter(v => v !== 'xh~' + x.from); commit(); drawCands(); toast('되돌렸습니다 — 다시 후보로 나옵니다.'); }); },
   'd-merge': el => { const x = (S.data.cands || [])[+el.dataset.i]; if (!x || !IDX.house.get(x.from) || !IDX.house.get(x.to)) return drawCands(); const to = houseName(x.to), from = houseName(x.from); mergeHouses(x.to, x.from); drawCands(); toast(`${from} 가정을 ${to} 가정으로 합쳤습니다.`); },
   'd-lists': async () => { Object.keys(LIST_LABEL).forEach(k => { const v = $('#ls-' + k).value.split(',').map(s => s.trim()).filter(Boolean); if (v.length) DB.lists[k] = [...new Set(v)]; }); const ok = await commit(); render(); if (ok) toast('목록을 저장했습니다.'); },
   /* 월간 계획: 주소를 적으면 먼저 그쪽 캘린더의 이번 달 일정을 읽어 보고, 읽히면 저장한다(data-side: a 장년부 · e 교육부). 다른 쪽 주소는 그대로 둔다 */

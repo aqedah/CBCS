@@ -122,10 +122,11 @@ function drawAtt(focus) {
 }
 /* 날짜 단추: 그 주의 빈 칸을 출석으로(rows = 채울 줄들 — 지금 명단의 분만, 옮긴 · 제적된 분은 채우지 않는다 — 16차 발견 425) */
 function attFill(M, date, rows, label, focus) {
-  const d = attDoc(M.dept, date, true), blank = rows.filter(r => d.m[r.p.id] == null).map(r => r.p.id);
-  if (!blank.length) { attClean(d); return toast(`${label}${md(date)}은 이미 모두 적었습니다. 바꿀 분만 눌러 주세요.`); }
+  const other = new Set(DB.att.filter(x => x.date === date && x.dept !== M.dept).flatMap(x => Object.keys(x.m)));   // 그날 다른 부서 출석부에 적힌 분: 그때는 그 부서 사람이었다(주일 보고서의 셈과 같은 규칙 — 17차 발견 504). 한 분씩 누르면 적을 수 있다
+  const d = attDoc(M.dept, date, true), open = rows.filter(r => d.m[r.p.id] == null), blank = open.filter(r => !other.has(r.p.id)).map(r => r.p.id), skip = open.length - blank.length;
+  if (!blank.length) { attClean(d); return toast(skip ? `${label}${md(date)} — 남은 ${skip}명은 그날 다른 부서 출석부에 적혀 있어 채우지 않았습니다.` : `${label}${md(date)}은 이미 모두 적었습니다. 바꿀 분만 눌러 주세요.`); }
   blank.forEach(id => { d.m[id] = 1; }); commit(); drawAtt(focus); bkUndo = { dept: M.dept, date, ids: blank };
-  toastUndo(`${label}${md(date)} — 빈 칸 ${blank.length}명을 출석으로 적었습니다.`, attUndo);
+  toastUndo(`${label}${md(date)} — 빈 칸 ${blank.length}명을 출석으로 적었습니다.${skip ? ` 그날 다른 부서 출석부에 적힌 ${skip}명은 채우지 않았습니다.` : ''}`, attUndo);
 }
 /* 날짜 단추를 잘못 눌렀을 때: 알림의 "되돌리기"(또는 Ctrl+Z)로 방금 채운 칸만 다시 비운다. 확인 창은 늘리지 않는다(16차 발견 429) */
 let bkUndo = null;
@@ -326,11 +327,12 @@ function monPull(dept, ym) {
     const r = sunFind(dept, s), A = r ? (r.auto || sunAuto(dept, s)) : (attDoc(dept, s) ? sunAuto(dept, s) : null);
     if (A && A.rec) Object.assign(z, { m: String(A.a[0]), f: String(A.a[1]), t: String(A.a[2]), r: String(A.r[2]) }); else if (r && A) z.r = String(A.r[2]);
     if (r) { const names = (r.newc || []).filter(x => x && x.k === '새친구' && (x.n || '').trim()).map(x => x.n.trim()); Object.assign(z, { g: gsum(r), n: String(names.length), x: names.length ? `새친구 ${names.join(', ')}` : '' }); }
-    return z; });
+    z.xa = z.x; return z; });   // xa = 특이사항에 프로그램이 넣은 부분(다시 가져올 때 이 부분만 새로 쓴다 — 17차 발견 505)
 }
 function monCalc(r) {
   let g = 0, gany = false, n = 0, lastR = '', reg = 0, din = 0, dout = 0; const tm = [], tf = [], tt = [], groups = new Map();
-  (r.w || []).forEach(w => { const gv = numOf(w.g); if (gv != null) { g += gv; gany = true; } const t = numOf(w.t);
+  const suns = r.ym ? monSuns(r.ym) : null;
+  (r.w || []).forEach((w, wi) => { if (suns && !suns[wi]) return;   /* 그 달에 없는 주(17차 발견 507) */ const gv = numOf(w.g); if (gv != null) { g += gv; gany = true; } const t = numOf(w.t);
     if (t != null) { tt.push(t); const m = numOf(w.m), f = numOf(w.f); if (m != null) tm.push(m); if (f != null) tf.push(f); }
     if (String(w.r || '').trim()) lastR = String(w.r).trim(); n += numOf(w.n) || 0; });
   const avg = a => (a.length ? String(Math.round(a.reduce((x, y) => x + y, 0) / a.length * 100) / 100) : '');
@@ -339,13 +341,15 @@ function monCalc(r) {
   const bud = numOf(r.bud), prv = numOf(r.prev);
   const C = { sg: gany ? fmtN(g) : '', sm: tm.length === tt.length ? avg(tm) : '', sf: tf.length === tt.length ? avg(tf) : '', st: avg(tt), sr: lastR, sn: tt.length || n ? String(n) : '',   // 남 · 여가 빠진 주가 있으면 평균이 틀어지므로 비운다
     reg: fmtN(reg), din: fmtN(din), dout: fmtN(dout), sub: [...groups.values()].sort((a, b) => CAT_ORD[a.cat] - CAT_ORD[b.cat]), spend: reg ? fmtN(reg) : '', brem: '', cum: '', rate: '', drem: fmtN((numOf(r.dprev) || 0) + din - dout) };
-  if (bud) { const rem = (prv != null ? prv : bud) - reg, cum = bud - rem; Object.assign(C, { spend: fmtN(reg), brem: fmtN(rem), cum: fmtN(cum), rate: `${Math.round(cum / bud * 1000) / 10}%` }); }   // 이달 잔액 = 전월 잔액 − 이달 정규예산 지출, 누계 지출 = 부서 예산 − 이달 잔액
+  C.gap = r.gap && prv == null ? `${+r.gap.slice(5, 7)}월 보고서 없음 · 전월 잔액을 적으면 셈합니다` : ''; if (r.gap && numOf(r.dprev) == null) C.drem = '';
+  C.bad = (r.acc || []).filter(a => a && String(a.amt || '').trim() && numOf(a.amt) == null).length;   // 금액을 숫자로 읽지 못한 줄(합계에서 빠진다 — 알려 준다. 17차 발견 508)
+  if (bud && !C.gap) { const rem = (prv != null ? prv : bud) - reg, cum = bud - rem; Object.assign(C, { spend: fmtN(reg), brem: fmtN(rem), cum: fmtN(cum), rate: `${Math.round(cum / bud * 1000) / 10}%` }); }   // 이달 잔액 = 전월 잔액 − 이달 정규예산 지출, 누계 지출 = 부서 예산 − 이달 잔액
   return C;
 }
 function monNew(dept, ym) {
   const r = Object.assign(MON0(), { id: monId(dept, ym), dept, ym, made: today(), writer: bkMe() }), olds = monOf(dept).filter(x => x.ym < ym), prev = monFind(dept, ymAdd(ym, -1)), same = olds.find(x => x.ym.slice(0, 4) === ym.slice(0, 4)), ss = monSuns(ym);
   if (olds[0] && olds[0].writer) r.writer = olds[0].writer;
-  if (prev) { const C = monCalc(prev); r.dprev = C.drem; if (ym.slice(5) !== '01') { r.bud = prev.bud; r.prev = C.brem; } } else if (same) r.bud = same.bud;   // 예산 · 찬조금 잔액은 지난달 보고서에서 이어받는다(1월의 부서 예산은 새로 적는다)
+  if (prev) { const C = monCalc(prev); r.dprev = C.drem; if (ym.slice(5) !== '01') { r.bud = prev.bud; r.prev = C.brem; } } else if (same) { r.bud = same.bud; r.gap = ymAdd(ym, -1); }   // 예산 · 찬조금 잔액은 지난달 보고서에서 이어받는다(1월의 부서 예산은 새로 적는다). 지난달 보고서가 없으면 그 달을 적어 둔다 — 전월 잔액을 적기 전에는 잔액을 셈하지 않는다(17차 발견 506)
   r.w = monPull(dept, ym); r.rp = r.rp.map((_, i) => { const sr = ss[i] && sunFind(dept, ss[i]); return sr ? actOf(sr) : ''; });
   return r;
 }
@@ -364,22 +368,22 @@ function monSheetHTML(r, ed) {
     ${h2(`2. ${MN}월 계획`)}${plan('pl', s2)}
     ${h2('3. 출석 현황 및 헌금 집계', '헌금 · 새친구는 합계, 남 · 여 · 출석은 적힌 주의 평균, 재적은 마지막 주')}<table class="bt"><colgroup><col style="width:7%"><col style="width:9%"><col style="width:14%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col></colgroup>
       <thead><tr><th>주</th><th>주일</th><th>헌금 (원)</th><th>남</th><th>여</th><th>합계</th><th>재적</th><th>새친구</th><th>특이사항</th></tr></thead><tbody>
-      ${[0, 1, 2, 3, 4].map(i => `<tr><th>${i + 1}주</th><td class="c"><div class="bv">${s1[i] ? md(s1[i]) : '—'}</div></td><td>${W(`w|${i}|g`, `${i + 1}주 헌금`)}</td>${['m', 'f', 't', 'r', 'n'].map(k => `<td>${F(`w|${i}|${k}`, { num: 1, label: `${i + 1}주 ${{ m: '남', f: '여', t: '합계', r: '재적', n: '새친구' }[k]}` })}</td>`).join('')}<td>${F(`w|${i}|x`, { label: `${i + 1}주 특이사항` })}</td></tr>`).join('')}
+      ${[0, 1, 2, 3, 4].map(i => `<tr><th>${i + 1}주</th><td class="c"><div class="bv">${s1[i] ? md(s1[i]) : '—'}</div></td>${s1[i] ? `<td>${W(`w|${i}|g`, `${i + 1}주 헌금`)}</td>${['m', 'f', 't', 'r', 'n'].map(k => `<td>${F(`w|${i}|${k}`, { num: 1, label: `${i + 1}주 ${{ m: '남', f: '여', t: '합계', r: '재적', n: '새친구' }[k]}` })}</td>`).join('')}<td>${F(`w|${i}|x`, { label: `${i + 1}주 특이사항` })}</td>` : '<td><div class="bv"></div></td>'.repeat(7)}</tr>`).join('')}
       <tr><th colspan="2">합계 (평균)</th>${ax('sg', ' b')}${ax('sm')}${ax('sf')}${ax('st', ' b')}${ax('sr')}${ax('sn')}<td>${F('sx', { label: '합계 특이사항' })}</td></tr></tbody></table>
-    ${h2('4. 예산 집행 (원)')}<table class="bt"><thead><tr><th>부서 예산</th><th>전월 잔액</th><th>이달 지출</th><th>누계 지출</th><th>이달 잔액</th><th>집행률</th></tr></thead><tbody><tr><td>${W('bud', '부서 예산')}</td><td>${W('prev', '전월 잔액')}</td>${ax('spend')}${ax('cum')}${ax('brem', ' b')}${ax('rate')}</tr></tbody></table>
+    ${h2('4. 예산 집행 (원)', `<span id="mon-gap">${esc(C.gap)}</span>`)}<table class="bt"><thead><tr><th>부서 예산</th><th>전월 잔액</th><th>이달 지출</th><th>누계 지출</th><th>이달 잔액</th><th>집행률</th></tr></thead><tbody><tr><td>${W('bud', '부서 예산')}</td><td>${W('prev', '전월 잔액')}</td>${ax('spend')}${ax('cum')}${ax('brem', ' b')}${ax('rate')}</tr></tbody></table>
     ${h2('5. 찬조금 (원)')}<table class="bt"><colgroup><col><col><col><col><col style="width:30%"></colgroup><thead><tr><th>전월 이월</th><th>이달 수입</th><th>이달 지출</th><th>이달 잔액</th><th>비고</th></tr></thead><tbody><tr><td>${W('dprev', '찬조금 전월 이월')}</td>${ax('din')}${ax('dout')}${ax('drem', ' b')}<td>${F('dnote', { label: '비고' })}</td></tr></tbody></table>
     ${foot(1)}</section>`;
   const acc = Array.isArray(r.acc) ? r.acc : [];
   const p2 = `<section class="bsheet bmon" aria-label="월별 보고서 2쪽 — 회계 내역"><div class="bp2">${esc(DB.church)} ${esc(r.dept)} ${monText(r.ym)} 회계보고서</div>
     ${h2('회계 내역 (별첨)', '구분을 비우면 정규예산 · 환불은 금액 앞에 −')}<table class="bt"><colgroup><col style="width:10%"><col style="width:15%"><col style="width:15%"><col><col style="width:13%"><col style="width:14%"></colgroup><thead><tr><th>날짜</th><th>구분</th><th>항목</th><th>지출 세부 내역</th><th>금액 (원)</th><th>비고</th></tr></thead><tbody>
       ${acc.map((a, i) => `<tr><td class="c">${F(`acc|${i}|d`, { label: '날짜' })}</td><td class="c">${ed ? `<select data-bk="acc|${i}|k" aria-label="구분">${['', ...ACC_KINDS].map(o => `<option${((a && a.k) || '') === o ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<div class="bv">${esc((a && a.k) || '')}</div>`}</td><td>${F(`acc|${i}|item`, { label: '항목' })}</td><td>${F(`acc|${i}|memo`, { label: '지출 세부 내역' })}</td><td>${W(`acc|${i}|amt`, '금액')}</td><td>${F(`acc|${i}|note`, { label: '비고' })}</td></tr>`).join('')}</tbody></table>${bkAdd(ed, 'acc')}
-    ${h2('항목별 소계')}<table class="bt"><colgroup><col style="width:18%"><col><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th>구분</th><th>항목</th><th>건수</th><th>소계 (원)</th></tr></thead><tbody id="mon-sub">${subHTML(C)}</tbody></table>
+    ${h2('항목별 소계', `<span id="mon-bad" class="bad">${C.bad ? `금액을 숫자로 읽지 못한 ${C.bad}줄은 합계에서 빠졌습니다 — 2,000처럼 숫자로 적어 주세요` : ''}</span>`)}<table class="bt"><colgroup><col style="width:18%"><col><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th>구분</th><th>항목</th><th>건수</th><th>소계 (원)</th></tr></thead><tbody id="mon-sub">${subHTML(C)}</tbody></table>
     <table class="bt" style="margin-top:10px"><thead><tr><th>정규예산 지출 합계</th><th>찬조금 수입 합계</th><th>찬조금 지출 합계</th></tr></thead><tbody><tr>${ax('reg', ' b')}${ax('din2', ' b', 'din')}${ax('dout2', ' b', 'dout')}</tr></tbody></table>
     ${foot(2)}</section>`;
   return p1 + p2;
 }
 /* 적는 동안: 합계 · 예산 · 찬조금 · 항목별 소계를 그 자리에서 다시 셈한다 */
-function monLive(r) { const C = monCalc(r), set = (k, v) => { const el = $(`#bk-main [data-ax="m-${k}"]`); if (el) el.textContent = v; }; ['sg', 'sm', 'sf', 'st', 'sr', 'sn', 'spend', 'cum', 'brem', 'rate', 'din', 'dout', 'drem', 'reg'].forEach(k => set(k, C[k])); set('din2', C.din); set('dout2', C.dout); const sb = $('#mon-sub'); if (sb) sb.innerHTML = subHTML(C); }
+function monLive(r) { const C = monCalc(r), set = (k, v) => { const el = $(`#bk-main [data-ax="m-${k}"]`); if (el) el.textContent = v; }; ['sg', 'sm', 'sf', 'st', 'sr', 'sn', 'spend', 'cum', 'brem', 'rate', 'din', 'dout', 'drem', 'reg'].forEach(k => set(k, C[k])); set('din2', C.din); set('dout2', C.dout); const sb = $('#mon-sub'); if (sb) sb.innerHTML = subHTML(C); const gp = $('#mon-gap'); if (gp) gp.textContent = C.gap; const bd = $('#mon-bad'); if (bd) bd.textContent = C.bad ? `금액을 숫자로 읽지 못한 ${C.bad}줄은 합계에서 빠졌습니다 — 2,000처럼 숫자로 적어 주세요` : ''; }
 function monYear() { const b = bk(), c = b.mon, ty = +today().slice(0, 4), ys = monOf(b.dept).map(r => +r.ym.slice(0, 4)), Y = { min: Math.min(ty - 1, ...ys), max: ty }; if (c.year && c.yearOn !== today()) c.year = 0; return { Y, y: Math.min(Y.max, Math.max(Y.min, c.year || +monDefault().slice(0, 4))) }; }
 function monList() {
   const b = bk(), c = b.mon, { Y, y } = monYear(), tm = today().slice(0, 7), all = monOf(b.dept).map(r => r.ym), has = new Set(all), first = all[all.length - 1] || '', n = { ok: 0, miss: 0, fut: 0, pre: 0, now: 0 };
@@ -414,7 +418,7 @@ Object.assign(ACT, {
   'b-mrep-open': async el => { if (!(await bookGuard())) return; const b = bk(), ym = el.dataset.ym, r = monFind(b.dept, ym); Object.assign(b.mon, { year: +ym.slice(0, 4), yearOn: today() });
     if (r) Object.assign(b.mon, { id: r.id, ed: false, d: null, dirty: false }); else Object.assign(b.mon, { id: null, ed: true, dirty: false, d: monNew(b.dept, ym) });
     renderMon(); if (!r) { const m = $('#bk-main'); if (m) m.scrollTop = 0; } },
-  'b-mrep-pull': () => { const c = bk().mon, r = c.d; if (!c.ed || !r) return; const ss = monSuns(r.ym); r.w = monPull(r.dept, r.ym).map((w, i) => Object.assign(w, { x: w.x || (r.w[i] || {}).x || '' }));
+  'b-mrep-pull': () => { const c = bk().mon, r = c.d; if (!c.ed || !r) return; const ss = monSuns(r.ym); r.w = monPull(r.dept, r.ym).map((w, i) => { const o = r.w[i] || {}, ox = String(o.x || '').trim(), oa = o.xa != null ? String(o.xa) : (/^새친구 [^·]*$/.test(ox) ? ox : ''), mine = (oa && ox.includes(oa) ? ox.replace(oa, '') : ox).replace(/^[\s·]+|[\s·]+$/g, ''); return Object.assign(w, { x: [mine, w.xa].filter(Boolean).join(' · ') }); });   // 손으로 쓴 특이사항은 남기고, 주일 보고서에서 온 새친구 이름만 새로 쓴다(없어졌으면 그 부분만 지운다)
     r.rp = r.rp.map((v, i) => { const sr = ss[i] && sunFind(r.dept, ss[i]); return String(v || '').trim() || !sr ? v : actOf(sr); });
     c.dirty = true; repKeep(renderMon); toast(`${+r.ym.slice(5, 7)}월 주일 보고서 ${ss.filter(s => sunFind(r.dept, s)).length}주의 헌금 · 출석을 다시 넣었습니다. 저장을 눌러야 남습니다.`); },
 });
