@@ -4887,6 +4887,19 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     newc('이슬차', sex='여', birth='1990-01-01'); f_nw('이슬아', ''); wait_sm(); page.select_option('[data-smrel]', '남동생'); page.wait_for_function("document.querySelector('[data-sm=\"0\"] option[value^=\"link|\"]')"); page.select_option('[data-sm="0"]', 'link|' + g['c']); page.click('#sm-go'); r = [toast('저장했습니다')]; g['s'] = ev("S.mid"); r += [look("return [P(o.c).hid === o.h2, ks(o.s).filter(x => x.startsWith('이슬아')), ks(o.c).filter(x => x.startsWith('이슬차'))]", g)]
     ok('세대주의 형제자매도 부모 카드 없이 그 가정에 둔 채 잇는다', r == [True, [True, ['이슬아/남동생'], ['이슬차/누나']]], r)
 
+    section('세대주 줄의 관계를 가족의 카드에서 고치기 (2026-12-22 교역자)')
+    def hd(t, rel='부', sp=False): return fam20("const h = nh(), a = mk(h, { name: '노을가" + t + "', rel: '세대주', sex: '여', birth: '1981-05-21', dept: '장년부' }), b = mk(h, { name: '노을나" + t + "', rel: '" + rel + "', sex: '남', birth: '1972-12-24', dept: '장년부' }, 1), c = mk(h, { name: '노을다" + t + "', rel: '딸', sex: '여', birth: '2014-05-12', dept: '초등부' }, 2), e = " + ("mk(h, { name: '노을라" + t + "', rel: '배우자', sex: '남', birth: '1980-01-01', dept: '장년부' }, 3)" if sp else "c") + "; reindex(); return { h: h.id, a: a.id, b: b.id, c: c.id };")
+    RL = lambda id: f'#pane-card [data-b="p|{id}|rel"]'
+    g = hd('가'); EDIT(g['h'], g['b']); r = [page.input_value(RL(g['a'])), page.get_attribute(RL(g['a']), 'readonly')]; setv(RL(g['a']), '배우자'); r += [save(), look("return [P(o.a).rel, P(o.b).rel, P(o.c).rel, ks(o.b), ks(o.c).map(x => x.split('/')[1]).sort()]", g)]
+    EDIT(g['h'], g['b']); r += [page.input_value(RL(g['a'])), page.input_value(RL(g['c']))]; r.append(save()); EDIT(g['h'], g['a']); r += [save(), look("return [P(o.a).rel, P(o.b).rel, P(o.c).rel]", g)]
+    ok('남편이 세대주의 "부"로 잘못 적힌 집: 남편의 카드에서 세대주를 "배우자"로 고치면 부부와 자녀로 바로잡힌다', r == ['딸?', None, True, ['세대주', '배우자', '딸', ['노을가가/배우자', '노을다가/딸'], ['아버지', '어머니']], '배우자', '딸', True, True, ['세대주', '배우자', '딸']], r)
+    g = hd('나'); EDIT(g['h'], g['b']); setv(RL(g['a']), '배우자'); setv(RL(g['c']), '딸'); r = [save(), look("return [P(o.b).rel, P(o.c).rel]", g)]
+    g = hd('다', sp=True); EDIT(g['h'], g['b']); setv(RL(g['a']), '배우자'); page.keyboard.press('Control+s'); r += [toast('배우자로 이미 노을라다님이'), page.input_value(RL(g['a'])), look("return [P(o.a).rel, P(o.b).rel]", g)]; drop_edit()
+    g = hd('라'); EDIT(g['h'], g['b']); setv(RL(g['a']), '어머니'); page.keyboard.press('Control+s'); r += [toast('열다섯 살이 안 되어')]; drop_edit(); EDIT(g['h'], g['b']); setv(RL(g['a']), '여동생'); r += [save(), look("return [P(o.a).rel, P(o.b).rel, ks(o.b).filter(x => x.startsWith('노을가'))]", g)]
+    ok('자녀 줄을 함께 고쳐도 같고, 맞지 않으면 까닭을 알리고 적은 말을 그대로 둔다', r == [True, ['배우자', '딸'], True, '배우자', ['세대주', '부'], True, True, ['세대주', '형제', ['노을가라/여동생']]], r)
+    g = hd('마'); EDIT(g['h'], g['c']); page.click(RL(g['a'])); r = [page.get_attribute(RL(g['a']), 'readonly') is not None, toast('아래 "세대주와의 관계" 칸에서')]; drop_edit()
+    ok('고칠 수 없는 관계 칸을 누르면 어디서 고치는지 알린다', r == [True, True], r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════

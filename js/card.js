@@ -433,7 +433,7 @@ function ownTerms(owner) { const m = new Map(); if (!owner || !IDX.person.get(ow
   /* 세대주의 카드: "아들 · 딸"로 적혀 있어도 부모 카드로는 다른 분이 이어져 있거나 친부모인지 확인 필요로 둔 줄은 "아들?"(19차 발견 621) */
   if (owner.rel === '세대주') { const G = kinGraph(), k = sexOf(owner) === '여' ? 'ma' : sexOf(owner) === '남' ? 'pa' : ''; famOf(owner.hid).forEach(q => { if (q !== owner && !q.shadow && isKid(q.rel) && !(G.par.get(q.id) || new Set()).has(owner.id) && (candSays(q, k || 'pa') || (k && q[k] && q[k] !== owner.id && IDX.person.get(q[k])) || (q.links || []).includes('st~' + owner.id))) m.set(q.id, relWord(q.rel) + '?'); }); return m; } kinOf(owner.id).forEach(x => { if (x.p.hid === owner.hid && x.term) m.set(x.p.id, x.sure === 'ask' ? x.term + '?' : x.term); }); famOf(owner.hid).forEach(q => { if (q !== owner && !q.shadow && !m.has(q.id) && (relChild(q.rel) || REL_SPOUSE.includes(q.rel))) m.set(q.id, relWord(q.rel) + '?'); }); return m; }   // 주인과 어떤 사이인지 셈하지 못한 줄: 세대주 기준의 말(딸 …)을 그대로 보이면 주인의 딸로 읽힌다 → "딸?"(17차 발견 449의 남은 부분)
 function famRow(p, terms) {
-  const b = k => `p|${p.id}|${k}`, ro = !!p.shadow, o = x => Object.assign({ ro }, x), rv = terms && terms.get(p.id) || p.rel, own = S.editing && S.draft && S.draft.own, om = own ? own.mode : '', hro = (om === 'kid' || om === 'mate' || om === 'raw') && p.rel === '세대주' && !own.touched[p.id] && !!IDX.person.get(p.id);   // 주인 기준으로 적는 카드(자녀 · 배우자의 카드)에서 세대주 줄의 관계는 세대주 카드에서 고친다   // 그림자(부서 계정에서 요약만 보이는 가족)는 고칠 수 없다
+  const b = k => `p|${p.id}|${k}`, ro = !!p.shadow, o = x => Object.assign({ ro }, x), rv = terms && terms.get(p.id) || p.rel, own = S.editing && S.draft && S.draft.own, om = own ? own.mode : '', hro = (om === 'kid' || om === 'mate') && p.rel === '세대주' && !own.touched[p.id] && !!IDX.person.get(p.id);   // 주인 기준으로 적는 카드(자녀 · 배우자의 카드)에서 세대주 줄의 관계는 세대주 카드에서 고친다   // 그림자(부서 계정에서 요약만 보이는 가족)는 고칠 수 없다
   const canDel = S.editing && !ro && (ME.all || !IDX.person.get(p.id));   // 부서 계정은 이미 저장된 사람을 지울 수 없다
   /* 직업 칸: 직장이 없고 학교가 적혀 있거나(또는 교회학교 소속이면) 학교를 보이고 학교로 저장한다. 고치는 동안에는 처음 정한 대로 — 학교를 지웠다 다시 적는 사이에 직장 칸으로 바뀌지 않게(18차 발견 564) */
   const jk0 = !p.job && (p.school || (isSchool(p) && p.dept !== '청년부')) ? 'school' : 'job', jm = S.editing && S.draft ? (S.draft.jobK || (S.draft.jobK = {})) : null, jobK = jm ? (jm[p.id] || (jm[p.id] = jk0)) : jk0, jkM = jm ? (S.draft.jobT || (S.draft.jobT = {})) : null, jkOn = !!jm && !ro && (jkM[p.id] = jkM[p.id] || jk0 === 'school' || jobK === 'school' || isSchool(p));   // 한 번 전환할 수 있었던 줄은 고치는 동안 늘 되돌릴 수 있다(20차 발견 662)
@@ -1126,6 +1126,7 @@ const OWN_KID = ['아버지', '어머니', '형', '오빠', '누나', '언니', 
    kid: 아버지 · 어머니 → 세대주의 배우자(부모 카드가 없는 가정이면 세대주 · 배우자) + 빈 성별 채움 / 형 · 오빠 · 누나 · 언니 · 동생 → 아들 · 딸 /
         할아버지 · 할머니 · 외할아버지 · 외할머니 → 세대주의 부 · 모(또는 장인 · 장모 · 시부 · 시모) / 배우자 · 아들 · 딸 → 주인의 배우자 · 자녀(own.mine — 저장할 때 주인이 세대주가 된다)
    mate: 시아버지 · 시어머니 · 장인 · 장모 → 부 · 모 / 아버지 · 어머니(주인의 친부모) → 장인 · 장모(시부 · 시모) */
+const bdOf = p => normDate(p.birth || '');
 function relPrep(d) {
   const own = ownOf(d), owner = d.fam.find(x => x.id === S.mid) || d.fam[0], undo = own.undo = [], back = () => { undo.reverse().forEach(u => { if (typeof u === 'function') u(); else { u[0].rel = u[1]; u[0].sex = u[2]; } }); undo.length = 0; delete own.mine; };
   const word = v => relWord(v).replace(/\?+$/, ''), isNew = p => !IDX.person.get(p.id) || (d.adopted || []).includes(p.id);   // 새로 적은 줄 · 이번에 다른 가정에서 데려온 줄
@@ -1133,6 +1134,20 @@ function relPrep(d) {
   const set = (p, rel, sex) => { undo.push([p, p.rel, p.sex]); if (!(p.id in own.typed)) own.typed[p.id] = p.rel; p.rel = rel; if (sex && !normSex(p.sex)) p.sex = sex; };
   const bad = msg => { back(); toast(msg, 'bad', 8000); return false; };
   own.typed = {}; delete own.selfKid;
+  /* 세대주 줄의 관계를 이 카드에서 고쳤다(2026-12-22 교역자: "왜 수정이 안 되는 사람도 있는거죠"): 적은 말은 주인이 보는 세대주이므로, 뒤집어 주인의 "세대주와의 관계"로 저장한다(남편의 카드에서 세대주를 "배우자"로 → 주인이 배우자) */
+  if (own.mode === 'raw') { const H = rows.find(p => own.rel0[p.id] === '세대주' && own.touched[p.id]);
+    if (H) { const w = word(H.rel), t0 = own.terms.get(H.id) || '', r0 = own.rel0[owner.id] || '', os = normSex(owner.sex), by = (m, f, u) => (os === '남' ? m : os === '여' ? f : u), typed = H.rel; undo.push(() => { H.rel = typed; own.touched[H.id] = true; }); H.rel = '세대주'; delete own.touched[H.id];
+      if (w && w !== '세대주' && relBase(w) !== relBase(t0) && (owner.rel || '') === r0) {
+        const hs = relSex(w), nr = isKid(w) ? by('부', '모', '') : OWN_RE.sp.test(w) || REL_SPOUSE.includes(w) ? '배우자' : OWN_RE.pa.test(w) || OWN_RE.ma.test(w) || OWN_RE.par.test(w) ? by('아들', '딸', '자녀') : OWN_RE.bro.test(w) || OWN_RE.sis.test(w) || OWN_RE.sib.test(w) ? by('형제', '자매', '') : /^(할아버지|할머니|조부|조모|친할아버지|친할머니)$/.test(w) ? by('손자', '손녀', '손주') : OWN_RE.xpa.test(w) || OWN_RE.xma.test(w) ? by('외손자', '외손녀', '외손주') : /^(시아버지|시어머니|시부|시모)$/.test(w) ? '며느리' : /^(장인|장모)$/.test(w) ? '사위' : /^며느리$/.test(w) ? by('시부', '시모', '') : /^사위$/.test(w) ? by('장인', '장모', '') : /^(손자|손녀|손주)$/.test(w) ? by('조부', '조모', '') : '';
+        if (!nr) return bad(os ? `세대주 ${H.name}님의 관계 "${w}"은(는) 알아볼 수 없습니다 — 배우자 · 아들 · 딸 · 아버지 · 어머니 · 형 · 누나 · 동생처럼 적어 주세요.` : `${owner.name}님의 성별을 먼저 적어 주세요 — 세대주 ${H.name}님과의 관계를 정할 수 있습니다.`);
+        if (hs && normSex(H.sex) && hs !== normSex(H.sex)) return bad(`${H.name}님 — 관계 "${w}"와 성별 "${normSex(H.sex)}"이 맞지 않습니다. 둘 중 하나를 고쳐 주세요.`);
+        if (nr === '배우자') { const o = d.fam.find(q => q !== owner && q !== H && REL_SPOUSE.includes(own.rel0[q.id] || q.rel)); if (o) return bad(`${H.name}님의 배우자로 이미 ${o.name}님이 적혀 있습니다. 관계를 확인해 주세요.`); if (os && os === normSex(H.sex)) return bad(`${owner.name}님과 ${H.name}님의 성별이 같아 배우자로 적을 수 없습니다. 성별을 확인해 주세요.`);
+          const y = [owner, H].find(q => tooYoung(q)); if (y) return bad(`${y.name}님은 만 18세가 되지 않아 배우자로 적을 수 없습니다. 관계나 생년월일을 확인해 주세요.`); }
+        const up = /^(아들|딸|자녀)$/.test(nr) ? [H, owner] : /^(부|모)$/.test(nr) ? [owner, H] : null; if (up && gapOver15(bdOf(up[0]), bdOf(up[1]), up[0].lunar, up[1].lunar) === false) return bad(`${owner.name}님과 ${H.name}님은 나이 차이가 열다섯 살이 안 되어 부모 · 자녀로 적을 수 없습니다. 관계나 생년월일을 확인해 주세요.`);
+        const m0 = own.mode, k0 = [owner, H].map(q => [q, q.pa, q.paBy, q.ma, q.maBy]); undo.push(() => { owner.rel = r0; own.mode = m0; own.rel0[owner.id] = r0; k0.forEach(([q, a, b, c, e]) => { q.pa = a; q.paBy = b; q.ma = c; q.maBy = e; }); });
+        owner.rel = nr; own.rel0[owner.id] = nr; own.mode = nr === '배우자' ? 'mate' : isKid(nr) ? 'kid' : 'raw';
+        [[owner, H], [H, owner]].forEach(([c, a]) => ['pa', 'ma'].forEach(k => { if (c[k] === a.id && !(up && up[1] === c)) { c[k] = ''; c[k + 'By'] = ''; } }));   // 부모 · 자녀가 아니라고 고쳤으면 두 분 사이의 부모 카드도 푼다
+      } } }
   /* 적은 관계 말과 성별 칸이 어긋난다(어머니 + 남, 언니 + 남): 어느 쪽이 맞는지 프로그램이 고르지 않는다(17차 발견 447) */
   for (const p of rows.filter(isT)) { const w = word(p.rel), ws = relSex(w), s = normSex(p.sex); if (ws && s && ws !== s) return bad(`${p.name}님 — 관계 "${w}"와 성별 "${s}"이 맞지 않습니다. 둘 중 하나를 고쳐 주세요.`); }
   /* 부서 계정: 부모 · 조부모는 어느 카드에서든 가족 줄에 새로 적지 않는다 — 세대주의 카드에서도(17차 발견 495). 그 부서 사람으로 등록되지 않게 */
@@ -1668,6 +1683,7 @@ function bindCardEvents() {
   });
   main.addEventListener('click', e => {
     const a = e.target.closest('[data-act]'); if (a) { const f = ACT[a.dataset.act]; if (f) { e.preventDefault(); f(a, e); } return; }
+    if (S.editing && S.draft) { const q = e.target.closest('.fam tr[data-mid] td:nth-child(2) .f'), p = q && q.readOnly && S.draft.fam.find(x => x.id === q.closest('tr').dataset.mid); if (p && !p.shadow) toast(`${p.name}님은 이 가정의 세대주입니다. 이 카드 주인과의 관계는 아래 "세대주와의 관계" 칸에서 고칩니다.`, '', 6000); }
     const li = e.target.closest('.li'); if (li && li.dataset.hid) { openHouse(li.dataset.hid, li.dataset.mid); return; }
     const fr = !S.editing && e.target.closest('.fam tr[data-far]'); if (fr) { openHouse(fr.dataset.hid, fr.dataset.far); return; }   // 다른 가정의 직계 가족 줄: 그분의 카드로
     const tr = !S.editing && e.target.closest('.fam tr[data-mid]'); if (tr) selectPerson(tr.dataset.mid);
