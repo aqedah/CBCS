@@ -294,7 +294,7 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
   if (r === '세대주' || (!r && !others.includes('세대주'))) return others.some(o => REL_SPOUSE.includes(o) || (!single(p) && relChild(o)));   // 기타에 "미혼"이라 적힌 한부모는 자녀가 있어도 혼인한 분으로 치지 않는다(17차 발견 462)
   /* 그 집에 며느리(사위)가 있어도 어느 아들(딸)의 배우자인지 알 수 있을 때만: 기타에 "미혼"이라 적힌 사람은 아니고, 며느리 수가 (미혼이라 적히지 않은) 아들 수보다 적으면 가릴 수 없어 짐작하지 않는다 */
   if (single(p)) return false;
-  const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !(skip && single(x))).length;
+  const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !(skip && single(x)) && !(x.links || []).includes('s~?')).length;   // 누구의 배우자인지 모른다고 적어 둔 며느리 · 사위로는 짐작하지 않는다
   const kids = (sex, skip) => kin.filter(x => kidSex(x.rel) === sex && !(skip && single(x))).length;
   return (kidSex(r) === '남' && n('며느리') > 0 && n('며느리') >= kids('남', true) + 1) || (kidSex(r) === '여' && n('사위') > 0 && n('사위') >= kids('여', true) + 1);
 };

@@ -33,6 +33,8 @@ async () => {
 
   const H2 = ['이름', '성별', '생년월일', '교회직분', '신앙세대주', '세대주와의관계', '핸드폰', '지번 주소', '메모', '최근심방일', '전화번호', '배우자', '모'];
   const sheet2 = (rows, lite) => () => buildSheet([H2, ...rows], lite), r2 = (pre, n, sex, b, hd, rel, tel, a, memo, v, home, sp, mo) => [pre + n, sex, b, '', pre + hd, rel, tel ? T + tel : '', a || '', memo || '', v || '', home ? T + home : '', sp || '', mo || ''];
+  /* 예전 방식으로 넣어 둔 집(결혼한 자녀가 부모 집에 며느리 · 손주와 함께) — 463 전의 자료를 만든다 */
+  const legacy = pre => { reindex(); const A = one(pre + '부')[0], K = one(pre + '형')[0], old = K.hid; if (old === A.hid) return; [['형', '아들'], ['형처', '며느리'], ['손', '손자']].forEach(([n, r], i) => one(pre + n).forEach(p => { p.hid = A.hid; p.rel = r; p.ord = 1 + i; if (n === '형') p.pa = p.ma = ''; })); DB.visits.forEach(v => { if (v.hid === old) v.hid = A.hid; }); DB.houses = DB.houses.filter(h => h.id !== old); KINC.key = ''; reindex(); };
   const visD = pre => { const hs = new Map(DB.people.filter(p => p.name.startsWith(pre)).map(p => [p.hid, (DB.people.find(q => q.hid === p.hid && q.rel === '세대주') || p).name.slice(pre.length)])); return DB.visits.filter(v => hs.has(v.hid)).map(v => hs.get(v.hid) + ':' + v.date.slice(5)).sort(); };
   /* 343 — 이사 전후 같은 학생(한 번 확인) + 합본을 되풀이 */
   { const pre = '사일', S = o => st('youth', Object.assign({ name: pre + '별', birth: '2012-01-01', father: pre + '솔빛', mother: pre + '별빛', guardianPhone: T + '3333' }, o)),
@@ -151,7 +153,7 @@ async () => {
     const a4 = await put(sheet(old, false), apart(pre + '형')); await put(sheet(old, false)); await put(sheet(old, false));
     R['f348' + sx] = [s2, s3, by3, a4.notes.filter(t => /부모 카드/.test(t)), (L() || {})[k] || '', cnt(pre), homes(pre), vis(pre)]; }
   /* 351 — 옛집 기록을 고친 뒤: 새 가정에 넣었다는 안내는 처음 한 번만 */
-  { const pre = '사오일', five = T5(pre); await put(sheet(five, false)); await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two'));
+  { const pre = '사오일', five = T5(pre); await put(sheet(five, false)); legacy(pre); await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two'));
     const A = DB.people.find(p => p.name === pre + '부'), v2 = DB.visits.find(v => v.hid === A.hid && v.date === '2026-10-02'); if (v2) v2.date = '2026-10-03';
     const n = []; for (let k = 0; k < 3; k++) { const a = await put(sheet(five.slice(2), false)); n.push((a.r.vback || []).length); } R.f351 = [n, visD(pre)]; }
   /* 287 — 합본에서 "한 가정으로"를 골라도 열 살 남짓 차이의 아들 줄을 형제로 바꾸지 않는다 */
@@ -164,7 +166,7 @@ async () => {
     const a = await put(sheet(rows, false), asg([['사랑', '0'], ['여린', '1']])); const b2 = await put(sheet(rows, false), asg([['사랑', '1'], ['여린', '0']]));
     R.f361 = [s0, a.res, b2.res, [cnt(pre), homes(pre), vis(pre)], one(pre + '주').map(p => p.note + ':' + (p.office || '-')).sort()]; }
   /* 323 — 분가 때 옛집에 둔 심방: 집 · 날짜를 결과에 적는다 */
-  { const pre = '사이삼', five = T5(pre); await put(sheet(five, false)); const a = await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two')); R.f323 = [a.r.vkeep, a.r.vkeptL]; }
+  { const pre = '사이삼', five = T5(pre); await put(sheet(five, false)); legacy(pre); const a = await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two')); R.f323 = [a.r.vkeep, a.r.vkeptL]; }
   /* 373 — 한글 학생 표: 제적인 아버지는 고를 수 없으니 "정해 주세요"로 세지 않는다 */
   { const keep = window.hwpStudents; window.hwpStudents = d => ({ students: JSON.parse(JSON.stringify(d.students)), blank: 0, noPic: 0 });
     try { const pre = '사칠삼', [D] = fam(pre, [['이른', '세대주', '남', '1975-01-01', { status: '제적', dept: '' }]]);

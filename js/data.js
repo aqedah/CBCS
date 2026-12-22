@@ -188,7 +188,7 @@ function applyBundle(b, trace) {
   const relIn = (x, p, e) => { const hv = x && headE(x); return hv && hv !== e && p.rel !== '세대주' && e.hid === hv.hid ? relVia(hv, p) : p.rel; };   // 그분과 같은 집에 있는 사람과 견줄 때만 바꾼다
   /* 다른 가정의 자녀인가(8차 발견 100): 이 줄은 자녀 줄이고, 가져온 가족에 부모(세대주 · 배우자)가 적혀 있는데 그 이름이 그분의 집 누구와도 같지 않고, 그 집에도 부모가 따로 있다.
      부모가 적히지 않은 명단(교육부 명단의 형제자매 묶음)에는 쓰지 않는다 — 그런 줄을 모두 새 카드로 만들지 않게 */
-  const strangers = (x, p, e) => { if (!x || lead(p) || grownE(e)) return false;   /* 그분이 자기 가정의 세대주(배우자)이면 다른 집 명단의 가족 줄(아들 · 딸 · 며느리 · 사위 · 보호자 …)과 어긋나지 않는다(분가한 자녀 · 며느리, 9차 발견 153 · 154) */ const a = x.inc.filter(q => q !== p && lead(q) && q.name).map(q => nm(q.name)); if (!a.length || (x.headE && x.headE.hid === e.hid)) return false;
+  const strangers = (x, p, e) => { if (!x || lead(p) || grownE(e)) return false;   /* 그분이 자기 가정의 세대주(배우자)이면 다른 집 명단의 가족 줄(아들 · 딸 · 며느리 · 사위 · 보호자 …)과 어긋나지 않는다(분가한 자녀 · 며느리, 9차 발견 153 · 154) */ const a = x.inc.filter(q => q !== p && (lead(q) || (GKID.test(p.rel || '') && (isKid(q.rel) || /^(며느리|사위)$/.test(q.rel || '')))) && q.name).map(q => nm(q.name));   /* 손주 줄: 그 줄의 아들 · 며느리가 따로 세운 가정에 있으면 그 집의 자녀다(분가해 넣은 명단을 다시 넣어도 늘지 않게 — 463) */ if (!a.length || (x.headE && x.headE.hid === e.hid)) return false;
     const mem = DB.people.filter(o => o.hid === e.hid && o !== e); return mem.some(lead) && !mem.some(o => a.includes(nm(o.name))); };
   const PARENTS = '이름은 같지만 부모(세대주)가 다른 가정의 자녀입니다';
   const doubt = (p, e, home, x) => { const pr = relIn(x, p, e); return p.sex && e.sex && p.sex !== e.sex ? '성별이 다름' : strangers(x, p, e) ? PARENTS : home && p.rel !== '세대주' && gen(pr) != null && gen(e.rel) != null && gen(pr) !== gen(e.rel) ? `관계가 다름(${e.rel} ↔ ${pr})` : ''; };   // 명단의 "본인"은 교적부에서 누구의 아들 · 딸일 수 있다(8차 발견 107) → 세대가 다르다고 물리지 않는다
@@ -282,7 +282,9 @@ function applyBundle(b, trace) {
       /* 주소가 같아도 저절로 한 가정으로 묶지 않는 경우: 교적부에 이미 두 가정으로 따로 있다(전에 "분가 유지"로 정했다 — 10차 발견 189) · 자기 가정의 자녀 줄이 부모 · 자식이라기엔 나이가 가깝다(묶으면 관계를 바꿔 적어야 한다 — 190) */
       const parNow = hdO ? named(hdO).filter(q => q.rel === '세대주' && bOK(q.birth, hdO.birth) && !sexBad(hdO, q)) : [], apartNow = parNow.length > 0 && DB.people.some(e => ld(e) && fits(e, own) && !parNow.some(q => q.hid === e.hid));
       const doubtKid = b.people.some(q => q.hid === own.hid && q !== own && isKid(q.rel) && (b.roster ? sibDoubt(own, q) : sibAge(own, q)));   // 일반 명단은 열 살 이하 차이도 저절로 한 집으로 묶지 않는다 — 묶으면 명단에 아들로 적힌 분이 형제가 된다(12차 발견 287)
-      const pick0 = liveOf(o.id), pick = apartNow && pick0 === 'one' ? 'two' : pick0, liv = isKid(o.rel) && own.rel === '세대주' && !!hdO && !twins.has(hdO.id) && !sibAge(hdO, o) && (same || pick) ? pick || (apartNow || doubtKid ? 'two' : 'one') : '';   // 교적부에 이미 따로 두 가정으로 있으면 여기서 한 가정으로 합치지 않는다 — 합치려면 카드에서(11차 발견 244)
+      /* 결혼한 자녀는 주소가 같아도 카드로는 분가한다 — 묻지 않고, 까닭(이혼 뒤 합가 · 명단의 실수)도 따지지 않는다(2026-12-22 교역자 결정, 463) */
+      const marOwn = marriedNote(own) || !!own._wed || b.people.some(q => q.hid === own.hid && q !== own && (REL_SPOUSE.includes(q.rel) || isKid(q.rel))) && !doubtKid;
+      const pick0 = liveOf(o.id), pick = apartNow && pick0 === 'one' ? 'two' : pick0, liv = isKid(o.rel) && own.rel === '세대주' && !!hdO && !twins.has(hdO.id) && !sibAge(hdO, o) && !marOwn && (same || pick) ? pick || (apartNow || doubtKid ? 'two' : 'one') : '';   // 교적부에 이미 따로 두 가정으로 있으면 여기서 한 가정으로 합치지 않는다 — 합치려면 카드에서(11차 발견 244)
       const sgo = sgOf(o), mc = (byLink.get('c' + sgo) || []).filter(c => !ld(c)), mine = !!f && !f.auto;   // mc: 교적부에 이 줄로 따로 만들어 둔 카드 · mine: 사람이 직접 정한 줄
       let made = mc.length === 1 && DB.people.some(e => e !== mc[0] && ld(e) && fits(e, own)) ? { name: mc[0].name, house: headName(mc[0].hid), photo: !!mc[0].photo } : null;   /* 세대주 줄이 가리킬 카드가 따로 있을 때만 "두 장을 합친다" — 그 카드 한 장뿐이면 합칠 것이 없다(13차 발견 323) */
       /* 이 줄로 만든 카드는 없지만, 생년월일 같은 칸을 고친 "비슷한 줄"로 만든 카드가 그 부모의 집에 남아 있다 — 같은 줄인지 확실하지 않으므로 합치지 않고 알리기만 한다(11차 발견 239) */
@@ -512,7 +514,8 @@ function applyBundle(b, trace) {
      부모부터 넣든 자녀 가정부터 넣든 같은 모습(윗대가 세대주, 아들 · 며느리 · 손주)이 되게 그 가정에 윗대를 세대주로 넣고 관계를 바꿔 적는다. 주소를 모르거나 다르면 따로 두 가정(분가 유지).
      미리 보기에서 "한 가정으로 / 따로 두 가정"을 바꿀 수 있다(b.live). 그런 줄이 둘 이상이면 저절로 묶지 않는다 */
   HS.forEach(x => { const hi = x.inc.findIndex(q => q.rel === '세대주'); if (hi < 0 || x.dup[hi] || x.held.has(hi)) return; const c = [];
-    x.inc.forEach((p, i) => { const e = x.dup[i]; if (!e || !isKid(p.rel) || e.rel !== '세대주' || !awayRaw(x, i) || sibAge(x.inc[hi], p)) return; const real = aK((houseOf(e.hid) || {}).address), same = !!x.real && !!real && real === x.real, pick = liveOf(p.id);
+    x.inc.forEach((p, i) => { const e = x.dup[i]; if (!e || !isKid(p.rel) || e.rel !== '세대주' || !awayRaw(x, i) || sibAge(x.inc[hi], p)) return; const real = aK((houseOf(e.hid) || {}).address), same = !!x.real && !!real && real === x.real, pick = liveOf(p.id), kidsE = DB.people.filter(m => m.hid === e.hid && m !== e && isKid(m.rel));
+      if (marriedNote(e) || p._wed || DB.people.some(m => m.hid === e.hid && m !== e && REL_SPOUSE.includes(m.rel)) || (kidsE.length && !kidsE.some(m => (b.roster ? sibDoubt(e, m) : sibAge(e, m))))) return;   // 결혼한 자녀의 가정: 주소가 같아도 따로 둔다(463)
       if (same || pick) c.push({ i, now: pick || (DB.people.some(m => m.hid === e.hid && m !== e && isKid(m.rel) && (b.roster ? sibDoubt(e, m) : sibAge(e, m))) ? 'two' : 'one'), same }); });   // 그분의 자녀가 부모 · 자식이라기엔 나이가 가까우면 저절로 묶지 않는다(190). 일반 명단은 열 살 이하 차이도 — 어느 쪽을 먼저 넣었든 같게(13차 발견 287)
     c.forEach(o => { if (c.length > 1 && !liveOf(x.inc[o.i].id)) o.now = 'two'; x.liveAsk.set(o.i, o); if (o.now === 'one' && !x.up.size) x.up.add(o.i); }); });
   /* "어느 세대주의 가족인지"를 고른 줄(배우자 · 자녀)이 교적부에서는 고른 세대주가 아닌 **다른 가정**의 분과 짝지어졌다: 기존 부부 · 가족과 새 배정이 엇갈린다 →
@@ -573,6 +576,24 @@ function applyBundle(b, trace) {
 
   /* 분가 · 혼인으로 옮길 때 부모와의 선을 남기는 근거: 이 명단에서 그분을 **아들 · 딸로 적은 줄**(옛집의 자녀 줄). 그런 줄이 없으면 그 카드를 만든 줄.
      지금 가정의 세대주 줄을 근거로 적으면, 나중에 옛집의 자녀 줄을 "다른 사람"으로 풀어도 선이 끊기지 않는다(12차 발견 285) */
+  /* 부모 가정 밑에 아들 · 며느리 · 손주로 함께 적혀 들어온 결혼한 자녀: 카드로는 따로 한 가정으로 — 주소 · 집전화는 부모 집과 같게, 부모 카드는 이어 둔다(2026-12-22 교역자 결정, 463).
+     이번 명단에 적힌 분만. 누구의 배우자인지 모르는 며느리 · 사위와, 자녀가 여럿이라 부모를 알 수 없는 손주는 그 집에 그대로 둔다 */
+  const splitMarried = () => { KINC.key = ''; const rowsIn = new Map(); HS.forEach(x => { if (!x.off) x.inc.forEach(p => { const id = ids.get(p.id); if (id) rowsIn.set(id, p); }); });
+    [...new Set(DB.people.filter(q => rowsIn.has(q.id)).map(q => q.hid))].forEach(hid => { const F = DB.people.filter(q => q.hid === hid), head = F.find(q => q.rel === '세대주'); if (!head) return; const G = kinGraph(), kids = F.filter(q => isKid(q.rel) && !sibAge(head, q));
+      const noted = k => marriedNote(k) || !!(rowsIn.get(k.id) || {})._wed, sx = k => normSex(k.sex) || kidSex(k.rel);
+      /* 아들이 여럿이어도 혼인했다고 적힌 아들이 한 분, 짝을 모르는 며느리도 한 분이면 두 분이 부부다(딸 · 사위도) */
+      const lone = {}; [['며느리', '남'], ['사위', '여']].forEach(([r, s]) => { const w = F.filter(q => q.rel === r && !G.mate.has(q.id) && !spId(q) && !spOf(q)), n = kids.filter(k => sx(k) === s && !G.mate.has(k.id) && noted(k)); if (w.length === 1 && n.length === 1) lone[n[0].id] = w[0]; });
+      const mateOf = k => { const m = F.find(q => q.id === G.mate.get(k.id)); return m && /^(며느리|사위)$/.test(m.rel) ? m : lone[k.id] || null; }, mar = kids.map(k => ({ k, m: mateOf(k) })).filter(o => (rowsIn.has(o.k.id) || (o.m && rowsIn.has(o.m.id))) && (o.m || noted(o.k))); if (!mar.length) return;
+      const plan = mar.map(({ k, m }) => ({ k, m, g: F.filter(q => GKID.test(q.rel || '') && ([k.id, m && m.id].some(id => id && (q.pa === id || q.ma === id)) || (kids.length === 1 && !(q.pa && G.P.has(q.pa)) && !(q.ma && G.P.has(q.ma)) && !sibAge(k, q) && (/^외/.test(q.rel) ? '여' : '남') === (normSex(k.sex) || kidSex(k.rel))))) }));
+      plan.forEach(({ k, m, g }) => { const kp = keepParents(k, kidSrc(k)); if (kp.length) { kinWho.add(k.id); kinKeep += kp.length; }
+        const o = houseOf(hid) || {}, h = Object.assign(H0(), { address: o.address || '', tel: o.tel || '', housing: o.housing || '', updated: now }), ks = normSex(k.sex) || kidSex(k.rel), slot = ks === '여' ? 'ma' : ks === '남' ? 'pa' : ''; if (o._addr) h._addr = o._addr; DB.houses.push(h); res.houses++; res.split++;
+        /* 부모가 적혀 있던 손주는 그대로, 적혀 있지 않던 손주는 함께 옮기되 이분들의 자녀인지 "확인 필요"로 — 따로 사는 다른 자녀의 아이일 수 있다 */
+        g.forEach(q => { if ([k.id, m && m.id].some(id => id && (q.pa === id || q.ma === id))) return; [[slot, k], [slot === 'pa' ? 'ma' : slot === 'ma' ? 'pa' : '', m]].forEach(([s, w]) => { if (s && w && !q[s]) q.links = capLinks((q.links || []).filter(v => v !== s[0] + 'c~' + w.id).concat(s[0] + 'c~' + w.id)); }); }); k.hid = h.id; k.ord = 0; k.rel = '세대주'; if (m) { m.hid = h.id; m.ord = 1; m.rel = '배우자'; }
+        g.forEach((q, i) => { const s = normSex(q.sex) || (/손자$/.test(q.rel) ? '남' : /손녀$/.test(q.rel) ? '여' : ''); q.hid = h.id; q.ord = 2 + i; q.rel = s === '남' ? '아들' : s === '여' ? '딸' : '자녀'; });
+        [k, m].forEach(q => { if (q && q.status === '재적' && q.dept === '청년부') { q.dept = ADULT; fitUnits(q, '청년부'); } }); touch(hid); KINC.key = '';
+        if (trace) { const r = rowsIn.get(k.id), t = r && trace.get(r.id); if (t) t.split = { from: head.name, old: hid }; [m, ...g].filter(Boolean).forEach(q => { const r2 = rowsIn.get(q.id), t2 = r2 && trace.get(r2.id); if (t2) t2.moved = { from: head.name, to: k.name }; }); } });
+      /* 같은 집에 짝을 모르는 며느리 · 사위가 남으면 "짝 미정" — 자녀가 떠나 한 분만 남았다고 그분의 배우자로 정해지지 않게 */
+      if (kids.length > plan.length) DB.people.filter(q => q.hid === hid && /^(며느리|사위)$/.test(q.rel) && !G.mate.has(q.id) && !spId(q) && !spOf(q)).forEach(q => { q.links = capLinks((q.links || []).filter(v => !v.startsWith('s~')).concat('s~?')); }); }); KINC.key = ''; };
   const kidSrc = e => { const sg = []; HS.forEach(x2 => x2.inc.forEach((q, i2) => { if (x2.dup[i2] !== e) return; if (isKid(q.rel) && rowSig.get(q.id)) sg.push(rowSig.get(q.id)); sg.push(...(foldKid.get(q.id) || [])); }));   /* 이 줄에 접힌 옛집의 아들 · 딸 줄도 근거다 — 지금 세대주 줄의 표시를 적지 않는다(13차 발견 285) */ if (!sg.length) sg.push(...(e.links || []).filter(v => v.startsWith('k~')).map(v => v.slice(2)));   /* 이 명단에 아들 · 딸 줄이 없으면: 전에 이 카드를 그 집의 자녀로 넣은 줄(k~)이 근거다 — 지금 세대주 줄(c)이 아니다(14차 발견 348) */
     if (!sg.length) { const cl = (e.links || []).find(v => v[0] === 'c'); if (cl) sg.push(cl.slice(1)); } return sg.length ? 'f' + [...new Set(sg)].join('+') : ''; };
   const ownOf = new Map(); HS.forEach(x => !x.off && x.inc.forEach((p, i) => { if (x.dup[i] && lead(p)) ownOf.set(x.dup[i], x); })); let offRows = 0;   // 세대주 · 배우자 줄로 짝지어진 분 → 그 가정
@@ -602,8 +623,9 @@ function applyBundle(b, trace) {
     const otherHead = !!T && DB.people.some(o => o.hid === T && o.rel === '세대주' && o.status === '재적' && !dup.includes(o)), under = !!(he && he.hid === T && otherHead && he.rel !== '세대주' && !REL_SPOUSE.includes(he.rel));
     const conv = under && (isKid(he.rel) || /^(며느리|사위|부|모)$/.test(he.rel || '')), others = inc.length > 1, brings = !!x.real || (visH.get(h.id) || []).length > 0, tl = hi >= 0 ? twLive.get(inc[hi].id) : null, pickL = under ? liveOf(inc[hi].id) || (tl ? liveOf(tl.oid) || tl.now : '') : '';
     const doubtKid = hi >= 0 && inc.some((p, i) => i !== hi && isKid(p.rel) && (b.roster ? sibDoubt(inc[hi], p) : sibAge(inc[hi], p)));   // 함께 온 자녀 줄이 부모 · 자식이라기엔 나이가 가깝다 → 저절로 그 집에 묶지 않고 묻는다(190). 일반 명단은 열 살 이하 차이도 — 명단에 아들로 적힌 분을 확인 없이 그 집 세대주의 아들(형제)로 옮기지 않는다(12차 발견 287)
-    let live = !under ? '' : farAddr ? 'two' : !conv && others ? 'two' : sameAddr ? (doubtKid ? 'ask' : 'one') : ownFam ? 'two' : brings || others ? 'ask' : 'one'; if (pickL && !(pickL === 'one' && !conv && others)) live = pickL;
-    if (under && trace && !tl && !farAddr && (conv || !others) && (live === 'ask' || pickL || sameAddr || ownFam)) { const t = trace.get(inc[hi].id); if (t) t.live = { kind: 'head', now: live, into: headName(T), rel: he.rel, same: sameAddr, why: sameAddr ? 'same' : ownFam ? 'fam' : 'ask' }; }
+    const marH = !!he && conv && !/^(부|모)$/.test(he.rel || '') && (hasSp || marriedNote(he) || marriedNote(inc[hi]) || !!inc[hi]._wed || (inc.some((p, i) => i !== hi && isKid(p.rel)) && !doubtKid));   // 결혼한 자녀 → 주소가 같거나 몰라도 분가(2026-12-22 교역자 결정, 463)
+    let live = !under ? '' : farAddr || marH ? 'two' : !conv && others ? 'two' : sameAddr ? (doubtKid ? 'ask' : 'one') : ownFam ? 'two' : brings || others ? 'ask' : 'one'; if (pickL && !marH && !(pickL === 'one' && !conv && others)) live = pickL;
+    if (under && trace && !tl && !farAddr && !marH && (conv || !others) && (live === 'ask' || pickL || sameAddr || ownFam)) { const t = trace.get(inc[hi].id); if (t) t.live = { kind: 'head', now: live, into: headName(T), rel: he.rel, same: sameAddr, why: sameAddr ? 'same' : ownFam ? 'fam' : 'ask' }; }
     if (under && live === 'two') {
       split = { from: headName(T), old: T }; h.updated = now; DB.houses.push(h); res.houses++; res.split++;
       inc.forEach((p, i) => { const e = dup[i]; if (e && e.hid === split.old) { { const h0 = DB.people.find(q => q.hid === e.hid && q !== e && q.rel === '세대주'); if (isKid(e.rel) && h0 && !h0.sex && e.pa !== h0.id && e.ma !== h0.id) (res.noSex = res.noSex || []).push(`${h0.name} ↔ ${e.name}`); } const kp = keepParents(e, kidSrc(e)); if (kp.length) { kinWho.add(e.id); kinKeep += kp.length; const t = trace && trace.get(p.id); if (t) (t.kin = t.kin || []).push(...kp.map(q => q.name)); } e.hid = h.id;   /* 옛집의 아들 · 딸 카드가 명단의 줄로 만든 카드이면 그 줄을 근거로 적는다 — 나중에 그 줄을 "다른 사람"으로 풀면 이 선도 끊긴다(어느 쪽을 먼저 넣었든 같게, 11차 발견 241) */ e.ord = p.ord; if (p.rel) e.rel = p.rel; } });   // 분가해도 부모(세대주)와의 선은 남긴다
@@ -679,7 +701,8 @@ function applyBundle(b, trace) {
   res.skip = skipped.size + offRows; if (trace) skipped.forEach((by, id) => trace.set(id, { how: 'skip', by }));
   /* 배우자 칸에서 만든 카드: 누구의 배우자인지 그분의 카드 id로 남긴다(links 's~') — 이름만 남기면 분가한 뒤 같은 집의 같은 이름 형제와 부부로 보인다(14차 발견 363) */
   DB.people.forEach(q => { if (!q._spOf) return; const t = ids.get(q._spOf); if (t && IDX.person && t !== q.id) q.links = (q.links || []).filter(v => !v.startsWith('s~')).concat('s~' + t); });
-  DB.people.forEach(p => { ['_ph', '_row', '_spOf', '_apart', '_amb', '_ambTo', '_ambNote', '_ambPick', '_hid0', '_vis', '_mem', '_memPick', '_mem0', '_fam', '_fromRow'].forEach(k => { delete p[k]; }); }); DB.visits.forEach(v => { delete v._from; delete v._src; }); DB.houses.forEach(h => { delete h._addr; delete h._rows; });   // 알아보는 데에만 쓴 전화 · 주소는 남기지 않는다
+  if (!b.roster) splitMarried();
+  DB.people.forEach(p => { ['_wed', '_ph', '_row', '_spOf', '_apart', '_amb', '_ambTo', '_ambNote', '_ambPick', '_hid0', '_vis', '_mem', '_memPick', '_mem0', '_fam', '_fromRow'].forEach(k => { delete p[k]; }); }); DB.visits.forEach(v => { delete v._from; delete v._src; }); DB.houses.forEach(h => { delete h._addr; delete h._rows; });   // 알아보는 데에만 쓴 전화 · 주소는 남기지 않는다
   twins.forEach((t, id) => { ids.set(id, ids.get(t.own.id)); if (trace) trace.set(id, ids.get(t.own.id) ? { how: 'twin', house: t.house, tw: t.tw } : { how: 'skip', by: 'fam' }); });
   if (trace) { twAsk.forEach((a, id) => { const t = trace.get(id); if (t) t.twAsk = a; }); twOne.forEach((a, id) => { const t = trace.get(id); if (t) t.tw = a; }); }
   { const P = new Map(DB.people.map(p => [p.id, p])), put = (a, b2) => { const L = a.links || []; if (!L.includes('x' + b2.id)) a.links = capLinks(L.concat('x' + b2.id)); };
@@ -1158,6 +1181,7 @@ function buildSheet(aoa, lite) {
     p.note = join([get(r, 'note'), tt && `명단에는 ${cleanName(get(r, 'name'))}(으)로 적힘`, /윤/.test(lun) && '윤달', mob.length > 1 && '다른 번호 ' + mob.slice(1).join(', '), get(r, 'x_married') && '결혼: ' + get(r, 'x_married'), get(r, 'x_guard') && '보호자 ' + tel0(get(r, 'x_guard')), get(r, 'x_fam') && '가족관계: ' + get(r, 'x_fam'), headOther && '세대주 칸 ' + headOther, bNote, p._bdOdd && `생년월일 ${p._bdOdd}(확인 필요)`, ...faithNote]);
     { const pr = prayOf(p.note); if (pr.pray) { p.pray = pr.pray; p.note = pr.note; } }   // 기타에 "기도제목: …"이 있으면 기도제목 칸으로
     if (mob.length > 1) extraTel.push(name);
+    if (isWed(get(r, 'x_married')) || sp.name) p._wed = true;   // 혼인한(했던) 분 — 카드로는 따로 한 가정(463)
     if (bNote) p._bNote = bNote;   // 오래된 명단에서도 남긴다(생년월일이 두 칸에서 엇갈림)
     const address = get(r, 'address');
     return { p, ri, headN: self ? name : headN, self, fam: famList(get(r, 'x_fam')), age: +get(r, 'x_age').replace(/\D/g, '') || 0, address, addrK: addrKey(address), tel: tel0(get(r, 'tel')), housing: get(r, 'housing'), dad, mom, sp, wed: isWed(get(r, 'x_married')), need: !p.dept && p.status !== '비교인', visit: date1(get(r, 'x_visit')) };
@@ -1351,7 +1375,9 @@ function mergeCands() {
   const out = [], seen = new Set(), grown = new Map(), na = a => String(a || '').replace(/\s+/g, '');
   DB.people.forEach(p => { const a = ageOf(p.birth); if (a !== '' && a < 20) return; if (!grown.has(p.name)) grown.set(p.name, new Set()); grown.get(p.name).add(p.hid); });
   const apart = (a, b) => famOf(a).some(p => (p.links || []).includes('xh~' + b)) || famOf(b).some(p => (p.links || []).includes('xh~' + a));   // 사람이 "다른 가정"으로 정한 두 집은 다시 권하지 않는다
-  const push = (from, to, why) => { const k = from + '>' + to; if (from === to || seen.has(k) || seen.has(to + '>' + from) || apart(from, to)) return; seen.add(k); out.push({ from, to, why }); };
+  /* 분가한 자녀의 가정과 부모의 가정은 주소가 같아도 합치라고 권하지 않는다(463) */
+  const Gk = kinGraph(), grownKid = (a, b) => famOf(a).some(q => (q.rel === '세대주' || REL_SPOUSE.includes(q.rel)) && [...(Gk.par.get(q.id) || [])].some(id => { const u = Gk.P.get(id); return u && u.hid === b; }));
+  const push = (from, to, why) => { const k = from + '>' + to; if (from === to || seen.has(k) || seen.has(to + '>' + from) || apart(from, to) || grownKid(from, to) || grownKid(to, from)) return; seen.add(k); out.push({ from, to, why }); };
   /* 같은 분이 두 번 적힌 경우를 먼저(2026-12-20 교역자 원칙 3): 한 가정의 두 줄(famTwins) · 같은 식구가 두 가정에(dupHouses). 식구를 옮기는 것이 아니라 카드를 한 장으로 합친다 */
   famTwins().forEach(t => out.push({ twin: [t.a.id, t.b.id], sure: t.sure, from: t.a.hid, to: t.a.hid }));
   dupHouses().forEach(d0 => { const sw = (S.data.dupSwap || []).includes([d0.keep, d0.drop].sort().join('|')), d = sw ? { keep: d0.drop, drop: d0.keep, pairs: d0.pairs.map(p => [p[1], p[0]]), weak: (d0.weak || []).map(p => [p[1], p[0]]) } : d0;   // 남길 가정을 사람이 바꿔 두었으면 그쪽으로(17차 발견 480)

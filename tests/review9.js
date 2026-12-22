@@ -14,7 +14,7 @@ async () => {
   const kin = (a, b2) => { const x = kinOf(one(a)[0].id).find(y => y.p.name === b2); return x ? x.term + '/' + x.sure : '-'; };
   const pick = (sel, v) => box => { const s = box.querySelector(sel); if (!s) return; s.value = String(v); s.dispatchEvent(new Event('change')); };
   const head = v => pick('.pv-live [data-livehead]', v), line = (box, n, q) => [...box.querySelectorAll(q)].find(x => x.textContent.includes(n));
-  const live = (n, v) => box => { const s = line(box, n, '.pv-near label').querySelector('select[data-live]'); s.value = v; s.dispatchEvent(new Event('change')); };
+  const live = (n, v) => box => { const s = line(box, n, '.pv-near label').querySelector('select[data-live]'); if (!s) return; /* 결혼한 자녀는 묻지 않고 분가(463) */ s.value = v; s.dispatchEvent(new Event('change')); };
   const amb = (n, v) => box => { const s = line(box, n, '.pv-amb .lv').querySelector('select'); s.value = String(v); s.dispatchEvent(new Event('change')); };
   const untick = n => box => { const c = line(box, n, '.pv-near label').querySelector('input'); if (c.checked) c.click(); }, both = (...fs) => box => fs.forEach(f => f(box));
   /* 아버지 집(101: 부 · 형 · 제)과 두 아들의 집(202: 형 · 형처 · 형손 / 303: 제 · 제처 · 제손). 집마다 최근 심방일이 다르다 */

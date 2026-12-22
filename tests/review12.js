@@ -33,6 +33,8 @@ async () => {
 
   const H2 = ['이름', '성별', '생년월일', '교회직분', '신앙세대주', '세대주와의관계', '핸드폰', '지번 주소', '메모', '최근심방일', '전화번호', '배우자', '모'];
   const sheet2 = (rows, lite) => () => buildSheet([H2, ...rows], lite), r2 = (pre, n, sex, b, hd, rel, tel, a, memo, v, home, sp, mo) => [pre + n, sex, b, '', pre + hd, rel, tel ? T + tel : '', a || '', memo || '', v || '', home ? T + home : '', sp || '', mo || ''];
+  /* 예전 방식으로 넣어 둔 집(결혼한 자녀가 부모 집에 며느리 · 손주와 함께) — 463 전의 자료를 만든다 */
+  const legacy = pre => { reindex(); const A = one(pre + '부')[0], K = one(pre + '형')[0], old = K.hid; if (old === A.hid) return; [['형', '아들'], ['형처', '며느리'], ['손', '손자']].forEach(([n, r], i) => one(pre + n).forEach(p => { p.hid = A.hid; p.rel = r; p.ord = 1 + i; if (n === '형') p.pa = p.ma = ''; })); DB.visits.forEach(v => { if (v.hid === old) v.hid = A.hid; }); DB.houses = DB.houses.filter(h => h.id !== old); KINC.key = ''; reindex(); };
   const visD = pre => { const hs = new Map(DB.people.filter(p => p.name.startsWith(pre)).map(p => [p.hid, (DB.people.find(q => q.hid === p.hid && q.rel === '세대주') || p).name.slice(pre.length)])); return DB.visits.filter(v => hs.has(v.hid)).map(v => hs.get(v.hid) + ':' + v.date.slice(5)).sort(); };
   const holdSel = (n, v) => box => sel(box, 'select[data-hold]', n, v);
 
@@ -68,7 +70,7 @@ async () => {
     const now2 = F.now.map(r => r.map((v, i) => (i === 9 && v ? '2026-11-27' : i === 8 && r[5] === '본인' ? '다시온 다른 사람' : v))); const b2 = await put(sheet(now2, false));
     R.f238 = [s0, b2.tags, [cnt(pre), vis(pre)]]; }
   /* 245 — 분가할 때 옛집에 둔 심방은 같은 명단을 다시 넣어도 새 가정에 또 만들지 않는다 */
-  { const pre = '둘아', five = T5(pre); await put(sheet(five, false)); await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two')); const v1 = visD(pre); await put(sheet(five, false)); await put(sheet(five.slice(2), false));
+  { const pre = '둘아', five = T5(pre); await put(sheet(five, false)); legacy(pre); await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two')); const v1 = visD(pre); await put(sheet(five, false)); await put(sheet(five.slice(2), false));
     R.f245 = [v1, visD(pre), homes(pre)]; }
   /* 286 — 처음부터 다른 두 집의 같은 날 심방은 둘 다 남는다 */
   { const pre = '둘자', o2 = [row(pre, '부', '남', '1953-01-01', '부', '본인', '', 101, '', '2026-10-01'), row(pre, '형', '남', '1981-01-01', '부', '아들', '', 101)], n3 = [row(pre, '형', '남', '1981-01-01', '형', '본인', '', 202, '', '2026-10-01'), row(pre, '형처', '여', '1985-01-01', '형', '배우자', '', 202), row(pre, '손', '남', '2012-01-01', '형', '아들', '', 202)];

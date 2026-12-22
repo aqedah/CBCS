@@ -33,6 +33,8 @@ async () => {
 
   const H2 = ['이름', '성별', '생년월일', '교회직분', '신앙세대주', '세대주와의관계', '핸드폰', '지번 주소', '메모', '최근심방일', '전화번호', '배우자', '모'];
   const sheet2 = (rows, lite) => () => buildSheet([H2, ...rows], lite), r2 = (pre, n, sex, b, hd, rel, tel, a, memo, v, home, sp, mo) => [pre + n, sex, b, '', pre + hd, rel, tel ? T + tel : '', a || '', memo || '', v || '', home ? T + home : '', sp || '', mo || ''];
+  /* 예전 방식으로 넣어 둔 집(결혼한 자녀가 부모 집에 며느리 · 손주와 함께) — 463 전의 자료를 만든다 */
+  const legacy = pre => { reindex(); const A = one(pre + '부')[0], K = one(pre + '형')[0], old = K.hid; if (old === A.hid) return; [['형', '아들'], ['형처', '며느리'], ['손', '손자']].forEach(([n, r], i) => one(pre + n).forEach(p => { p.hid = A.hid; p.rel = r; p.ord = 1 + i; if (n === '형') p.pa = p.ma = ''; })); DB.visits.forEach(v => { if (v.hid === old) v.hid = A.hid; }); DB.houses = DB.houses.filter(h => h.id !== old); KINC.key = ''; reindex(); };
   const visD = pre => { const hs = new Map(DB.people.filter(p => p.name.startsWith(pre)).map(p => [p.hid, (DB.people.find(q => q.hid === p.hid && q.rel === '세대주') || p).name.slice(pre.length)])); return DB.visits.filter(v => hs.has(v.hid)).map(v => hs.get(v.hid) + ':' + v.date.slice(5)).sort(); };
   const holdSel = (n, v) => box => sel(box, 'select[data-hold]', n, v);
 
@@ -53,21 +55,21 @@ async () => {
     const a3 = await put(() => buildCBCS([A, B])); const a4 = await put(() => buildCBCS([B, A]));
     R.f312 = [c2, a3.res, a4.res, one(pre + '별').map(p => p.phone.slice(-4) + ':' + (p.school || '-') + ':' + (p.note || '-')).sort()]; }
   /* 313 — 분가 뒤 옛집 2일을 3일로 고치고, 상관없는 집에 2일 심방 */
-  { const pre = '삼라', five = T5(pre); await put(sheet(five, false)); let T1 = ''; await put(sheet(five, false), async box => { sel(box, 'select[data-live]', pre + '형', 'two'); T1 = txt(box); });
+  { const pre = '삼라', five = T5(pre); await put(sheet(five, false)); legacy(pre); let T1 = ''; await put(sheet(five, false), async box => { sel(box, 'select[data-live]', pre + '형', 'two'); T1 = txt(box); });
     const v1 = visD(pre); const A = DB.people.find(p => p.name === pre + '부'), v2 = DB.visits.find(v => v.hid === A.hid && v.date === '2026-10-02'); if (v2) v2.date = '2026-10-03';
     await put(sheet([row(pre, '비늘', '남', '1962-01-01', '비늘', '본인', '', 606, '', '2026-10-02')], false));
     for (let k = 0; k < 3; k++) await put(sheet(five.slice(2), false));
     R.f313 = [/10월 2일 심방은 삼라부 가정에 그대로 둠/.test(T1), v1, visD(pre)]; }
-  { const pre = '삼마', five = T5(pre); await put(sheet(five, false)); await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two'));
+  { const pre = '삼마', five = T5(pre); await put(sheet(five, false)); legacy(pre); await put(sheet(five, false), async box => sel(box, 'select[data-live]', pre + '형', 'two'));
     await put(sheet([row(pre, '비늘', '남', '1962-01-01', '비늘', '본인', '', 606, '', '2026-10-02')], false)); for (let k = 0; k < 3; k++) await put(sheet(five.slice(2), false)); R.f313b = visD(pre); }
   /* 321 — 옛 아들 줄에도 같은 심방일 */
   { const pre = '삼바', old = [row(pre, '부', '남', '1953-01-01', '부', '본인', '', 101, '', '2026-10-01'), row(pre, '형', '남', '1981-01-01', '부', '아들', '', 101, '', '2026-10-01')], now = [row(pre, '형', '남', '1981-01-01', '형', '본인', '', 202, '', '2026-10-01'), row(pre, '형처', '여', '1985-01-01', '형', '배우자', '', 202)];
     await put(sheet(old, false)); await put(sheet(now, false)); const v1 = visD(pre); await put(sheet(now, false)); await put(sheet(now, false)); R.f321 = [v1, visD(pre), cnt(pre), homes(pre)]; }
   /* 322 — 동거 때 L 줄의 심방일을 Y 줄로 옮겨 분가 */
-  { const pre = '삼사', five = T5(pre); await put(sheet(five, false)); const f2 = five.map(r => r.slice()); f2[2][9] = ''; f2[3][9] = '2026-10-02';
+  { const pre = '삼사', five = T5(pre); await put(sheet(five, false)); legacy(pre); const f2 = five.map(r => r.slice()); f2[2][9] = ''; f2[3][9] = '2026-10-02';
     let T1 = ''; await put(sheet(f2, false), async box => { sel(box, 'select[data-live]', pre + '형', 'two'); T1 = txt(box); }); await put(sheet(f2, false)); await put(sheet(f2, false)); R.f322 = [visD(pre), cnt(pre), homes(pre), /10월 2일 심방은 삼사부 가정에 그대로 둠/.test(T1)]; }
   /* 323 — 한 장뿐인 카드로 분가할 때 합친다는 안내가 없다 */
-  { const pre = '삼아', five = T5(pre); await put(sheet(five, false)); let T1 = ''; await put(sheet(five, false), async box => { sel(box, 'select[data-live]', pre + '형', 'two'); T1 = txt(box); });
+  { const pre = '삼아', five = T5(pre); await put(sheet(five, false)); legacy(pre); let T1 = ''; await put(sheet(five, false), async box => { sel(box, 'select[data-live]', pre + '형', 'two'); T1 = txt(box); });
     await put(sheet(five, false)); R.f323 = [/합칩니다/.test(T1), /10월 2일 심방은 삼아부 가정에 그대로 둠/.test(T1), visD(pre), cnt(pre)]; }
   /* 315 — 분가한 아들의 옛 배우자를 남은 형의 배우자로 보지 않는다 */
   { const pre = '삼자', A = '가상시 삼자길 1';
