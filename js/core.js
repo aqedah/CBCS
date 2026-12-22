@@ -36,6 +36,8 @@ function normDate(s, next) {
    제적한 날을 받는 모든 길(카드 고치기 · 명단 · 다듬기)이 이 함수 하나로 가린다(10차 발견 209) */
 const dateOK = (v, next) => { const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(String(v || '')); if (!m) return false; const y = +m[1], mo = m[2] ? +m[2] : null, d = m[3] ? +m[3] : null;
   if (y < 1880 || y > YEAR() + (next ? 1 : 0) || (mo != null && (mo < 1 || mo > 12))) return false; if (d == null) return true; const t = new Date(y, mo - 1, d); return t.getMonth() === mo - 1 && t.getDate() === d; };
+/* 가져오는 생년월일이 달력에 없거나(13월 · 2월 30일 · 음력 31일) 오늘보다 뒤이면: 믿을 수 있는 데까지 — 달이 맞으면 해 · 달, 달도 틀리면 해만(20차 발견 676 · 677) */
+const birthFix = (b, lunar) => { const t = today(), ok = v => dateOK(v) && v <= t.slice(0, v.length); if (!b || (ok(b) && !(lunar && /-31$/.test(b)))) return { birth: b, bad: false }; if (dateOK(b) && b > t.slice(0, b.length)) return { birth: '', bad: true }; return { birth: [b.slice(0, 7), b.slice(0, 4)].find(v => v.length < b.length && ok(v)) || '', bad: true }; };
 const dateOdd = v => /^\d{4}\s*[-./]\s*\d{1,2}(\s*[-./]\s*\d{1,2})?$/.test(String(v || '').trim()) && !dateOK(v, true);   // 날짜처럼 적었는데 달력에 없다(2026-13 · 2026-00 · 2026/02/32)
 function ageOf(b) {
   const m = String(b || '').match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/); if (!m) return '';
@@ -66,7 +68,7 @@ const LISTS0 = {
   depts: ['장년부', '청년부', '중고등부', '초등부', '영유치부'],
   faiths: ['세례', '입교', '유아세례', '학습', '없음'],
   offices: ['목사', '전도사', '장로', '권사', '안수집사', '집사', '성도'],
-  rels: ['세대주', '배우자', '아들', '딸', '부', '모', '며느리', '사위', '손자', '손녀', '형제', '자매'],
+  rels: ['세대주', '배우자', '아들', '딸', '부', '모', '며느리', '사위', '손자', '손녀', '형제', '자매', '배우자의 형제', '배우자의 자매'],
 };
 const LIST_LABEL = { depts: '소속', faiths: '신급', offices: '직분', rels: '관계' };
 const STATUSES = ['재적', '이명', '소천', '제적', '보관', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
@@ -89,17 +91,17 @@ function setStanding(ps, op, date, why) {
     if (op === 'out') { p.status = '제적'; p.statusDate = date || day; if (why) p.statusNote = why; }
     else if (op === 'keep') p.status = '보관';   // 제적한 날 · 까닭은 그대로(날짜를 모르면 모르는 채로 — 보관한 날을 제적일로 적지 않는다)
     else if (op === 'back') p.status = '제적';
-    else if (op === 'in') { const nt = backNote(p.status, p.statusDate, p.statusNote); p.status = '재적'; p.statusDate = ''; p.statusNote = ''; p.note = tidyNote([p.note, nt].filter(Boolean).join(' / ')); }
+    else if (op === 'in') { const bad = p.statusDate ? (!dateOK(p.statusDate, true) ? '없는 날짜' : goneDateBad(p.statusDate, p.birth)) : '', nt = backNote(p.status, bad ? '' : p.statusDate, [p.statusNote, bad && `변동일 ${p.statusDate}(확인 필요)`].filter(Boolean).join(', '), p.note);   /* 맞지 않는 옛 날짜를 복적 기록의 날짜로 굳히지 않는다(663) */ p.status = '재적'; p.statusDate = ''; p.statusNote = ''; p.note = tidyNote([p.note, nt].filter(Boolean).join(' / ')); }
     else if (op === 'unrip') { p.status = '재적'; p.statusDate = ''; p.statusNote = ''; }   // 소천을 잘못 눌렀을 때: 복적 기록 없이 재적으로(17차 발견 488)
     const h = IDX.house.get(p.hid); if (h) h.updated = now;
   });
 }
 /* 복적 기록(기타 칸에 남기는 글): 보관을 거친 분은 적힌 날이 제적한 날이다 — "보관 2019-04-01"로 적지 않는다(17차 발견 512) */
-const backNote = (st, date, why) => `복적 ${today()}(${st === '보관' ? ['제적', date].filter(Boolean).join(' ') + ', 보관 경유' : [st, date].filter(Boolean).join(' ')}${why ? ', ' + why : ''})`;
+const backNote = (st, date, why, note) => `복적 ${today()}(${st === '보관' && /교적 상태 [^/]*\(확인 필요\)/.test([why, note].join(' / ')) ? ['보관', date].filter(Boolean).join(' ') /* 명단의 상태가 엇갈려 보관해 둔 분은 제적한 적이 없다(20차 발견 674) */ : st === '보관' ? ['제적', date].filter(Boolean).join(' ') + ', 보관 경유' : [st, date].filter(Boolean).join(' ')}${why ? ', ' + why : ''})`;
 /* 변동일(이명 · 소천 · 제적한 날)이 맞지 않는 까닭 — 오늘보다 뒤 · 태어나기 전. 맞으면 ''(연도만 적힌 것은 견줄 수 있는 만큼만 견준다 — 17차 발견 487) */
 const goneDateBad = (date, birth) => { const d = String(date || ''), b = String(birth || ''), t = today(); if (!/^\d{4}/.test(d)) return ''; if (d > t.slice(0, d.length)) return '오늘보다 뒤입니다'; const n = Math.min(d.length, b.length); return /^\d{4}/.test(b) && d.slice(0, n) < b.slice(0, n) ? '생년월일보다 앞섭니다' : ''; };
 /* 가족 줄 종교 칸: 기독교 계열(개신교 · 기독교(장로교) · 예수교 …)이면 교인으로 본다(17차 발견 511) */
-const isChristian = r => { let s = String(r || ''); if (/비\s*기독|비\s*개신|안\s*믿|불신|무교/.test(s)) return false;
+const isChristian = r => { let s = String(r || ''); { const m = /(에서|→|->)\s*(.+?)\s*(으로|로)?\s*(개종|옮|바꿈|$)/.exec(s); if (m) s = m[2]; } s = s.replace(/(무교|불교|천주교|가톨릭|원불교|유교|이슬람교?)\s*(은|는|이|가)?\s*(아님|아닌|아니)\S*/g, ' ');   /* 옮긴 뒤의 종교를 먼저 본다 · "무교 아님"은 무교가 아니다(20차 발견 666) */ if (/비\s*기독|비\s*개신|안\s*믿|불신|무교/.test(s)) return false;
   s = s.replace(/(장로교|감리교|침례교|성결교|순복음|루터교|성공회|예수교)\s*(은|는|이|가)?\s*(아님|아닌|아니)\S*/g, ' ');   // 교단만 아니라고 적은 것("기독교(장로교 아님)")은 기독교다(19차 발견 609)
   if (/(기독|개신)\S*?\s*(아님|아닌|아니)/.test(s)) return false; { const m = /(에서|→|->)\s*(.+?)\s*(으로|로)?\s*(개종|옮|바꿈|$)/.exec(s); if (m) s = m[2]; }   // "기독교에서 불교로 개종"은 뒤의 종교
   return /기독|개신|예수교|장로교|감리교|침례교|성결교|순복음|루터교|성공회/.test(s); };   // '비기독교' · '기독교 아님'은 기독교가 아니다(18차 발견 566)
@@ -300,7 +302,7 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
 };
 const ageYear = p => { const y = +String(p.birth).slice(0, 4); return y ? YEAR() - y : null; };   // 올해 되는 나이
 const youthAge = p => { const a = ageYear(p); return a != null && a >= 19 && a <= 39; };            // 미혼이면 청년부인 나이
-const isDeacon = o => /집사|권사|장로|목사/.test(o || '') && !/후보|예정|대상|(집사|권사|장로|목사)\s*(직분)?\s*교육(?!부)|교육\s*(중|생|과정|대상|수료|이수)|미\s*임명|임명\s*(전|안)|(안|못)\s*받|아님|아닌|아니|준비/.test(o || '');   /* '집사 교육 수료' · '집사 미 임명' · '집사 안 받음'도 임명이 아니다(19차 발견 607) */   /* '교육목사' · '교육부 집사'의 교육은 부서 이름이다. '집사 아님' · '집사 미임명'은 임명이 아니다(18차 발견 565) */   // "집사 후보" · "권사 예정"은 아직 임명이 아니다(17차 발견 510)   // 집사 임명을 받은 분(안수집사 · 권사 · 장로 · 목사 포함)
+const isDeacon = o => /집사|권사|장로|목사/.test(o || '') && !/후보|예정|대상|(집사|권사|장로|목사)\s*(직분)?\s*교육(?!부)|교육\s*(중|생|과정|대상|수료|이수)|미\s*임(명|직)|임(명|직)\s*(전|안|취소|보류|철회)|취소|(안|못)\s*받|(받|되)지\s*(않|못)|아님|아닌|아니|준비/.test(o || '');   /* '집사 교육 수료' · '집사 미 임명' · '집사 안 받음'도 임명이 아니다(19차 발견 607) */   /* '교육목사' · '교육부 집사'의 교육은 부서 이름이다. '집사 아님' · '집사 미임명'은 임명이 아니다(18차 발견 565) */   // "집사 후보" · "권사 예정"은 아직 임명이 아니다(17차 발견 510)   // 집사 임명을 받은 분(안수집사 · 권사 · 장로 · 목사 포함)
 /* 직분 칸은 "직분(받은 해)"로 적는다 — 장로(21). 해는 두 자리(교육내용과 같은 꼴). "장로 2021" · "장로(2021년)"으로 적어도 같은 모양으로 맞춘다.
    세는 일 · 추리기 · 고르는 목록에는 해를 뗀 직분(officeKind)을 쓴다. "장로(은퇴)"처럼 해가 아닌 괄호는 그대로 둔다 */
 const OFFICE_YEAR = /\s*[(（]\s*(\d{4}|\d{2})\s*년?\s*[)）]\s*$/;
@@ -451,7 +453,9 @@ const spOf = w => { const m = /예전 명단의 배우자 칸에서 옴\(([^()]+
 const spId = w => { const t = (w.links || []).find(v => v.startsWith('s~')); return t ? t.slice(2) : ''; };
 /* 기타 칸의 "부: 가푸름B" — 이름 끝의 구분 글자를 띄어 쓰거나 괄호로 묶어도("가푸름 B" · "가푸름(B)") 함께 읽는다(19차 발견 588) */
 const nameBare = s => String(s || '').replace(/[\s()（）]/g, '');
-const noteParent = (note, w) => { const m = new RegExp('(?:^|/)\\s*' + w + '\\s*[:：]\\s*([가-힣]{2,5})(?:\\s*[(（]\\s*([A-Za-z]|\\d{1,2})\\s*[)）]|\\s?([A-Za-z]|\\d{1,2})(?![0-9A-Za-z가-힣]))?').exec(String(note || '')); return m ? m[1] + (m[2] || m[3] || '') : ''; };
+/* 구분 글자 앞의 띄어쓰기 수 · 바로 뒤의 직분("가푸름B집사" · "가푸름 B님")과 상관없이 구분 글자를 읽는다. 숫자는 나이 · 목장 번호일 수 있어 끝이나 직분 앞일 때만(20차 발견 640) */
+const NP_T = '님|씨|원로|은퇴|시무|안수|서리|명예|임명|장로|권사|집사|성도|목사|전도사|강도사|사모|선생|교사|청년|형제|자매';
+const noteParent = (note, w) => { const m = new RegExp('(?:^|/)\\s*' + w + '\\s*[:：]\\s*([가-힣]{2,5}?)(?:(?:' + NP_T + ')*)(?:\\s*[(（]\\s*([A-Za-z]|\\d{1,2})\\s*(?:' + NP_T + ')*\\s*[)）]|\\s*([A-Za-z])(?![0-9A-Za-z])|\\s*(\\d{1,2})(?=\\s*(?:$|[/,;·(（]|' + NP_T + '))|(?=[^가-힣]|$)|(?=\\s*(?:' + NP_T + ')))').exec(String(note || '')); return m ? m[1] + (m[2] || m[3] || m[4] || '') : ''; };
 function kinGraph() {
   const key = DB.changed + '|' + DB.people.length; if (KINC.g && KINC.key === key) return KINC.g;
   const P = new Map(DB.people.map(p => [p.id, p])), par = new Map(), mate = new Map(), byH = new Map();
@@ -459,7 +463,12 @@ function kinGraph() {
   const yr = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0), is = (p, re) => re.test(p.rel || '');
   DB.people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
   DB.people.forEach(p => { [p.pa, p.ma].forEach(a => { if (a && P.has(a)) add(p.id, a); }); });   // 카드에 이어 둔 부모(먼저 읽는다 — 손주의 부모를 아는지 따질 때 쓴다)
+  /* 카드 주인이 직접 "오빠 · 누나 · 동생"이라고 적은 사이(links 'sb~')로 묶이는 분들 */
+  const tooYoung = p => { const b = p.birth || ''; return b.length === 10 ? +ageOf(b) < 18 : yr(p) ? YEAR() - yr(p) < 18 : !!p.dept && p.dept !== ADULT && p.dept !== '청년부'; };   // 미성년 자녀 한 명뿐인 집의 며느리 · 사위를 그 아이의 배우자로 정하지 않는다(20차 발견 639)
+  const sbComps = f => { if (!f.some(k => (k.links || []).some(v => v.startsWith('sb~')))) return []; const ids = new Map(f.map(k => [k.id, k])), nb = new Map(f.map(k => [k.id, new Set()])), seen = new Set(), out = []; f.forEach(k => (k.links || []).forEach(v => { const o = v.startsWith('sb~') ? v.slice(3) : ''; if (o && o !== k.id && ids.has(o)) { nb.get(k.id).add(o); nb.get(o).add(k.id); } }));
+    f.forEach(k => { if (seen.has(k.id) || !nb.get(k.id).size) return; const c = [], st = [k.id]; seen.add(k.id); while (st.length) { const v = st.pop(); c.push(ids.get(v)); nb.get(v).forEach(o => { if (!seen.has(o)) { seen.add(o); st.push(o); } }); } out.push(c); }); return out; };
   byH.forEach((f, hid) => {
+    const SIBW = /^(형제|자매|형|오빠|누나|언니|동생|남동생|여동생)$/, cps = f.some(p => p.rel === '세대주' || REL_SPOUSE.includes(p.rel)) ? sbComps(f) : [], notMine = new Set(cps.filter(c => c.some(k => k.rel !== '세대주' && !SIBW.test(k.rel || ''))).flat().map(k => k.id));   // 조카 · 손녀의 동생으로 적은 분은 세대주의 동생이 아니다(20차 발견 636)
     const head = f.find(p => p.rel === '세대주'), sp = f.find(p => REL_SPOUSE.includes(p.rel)), kids = f.filter(p => isKid(p.rel)); wed(head && head.id, sp && sp.id);
     /* 세대주의 배우자: 보통은 그 집 자녀의 부모다. 다만 자녀 카드에 그 자리(아버지 · 어머니)로 **다른 분**이 이어져 있거나, 나이 차가 열다섯 살이 안 되면(재혼) 부모로 치지 않는다 —
        그러면 "아버지(어머니)의 배우자 · 확인 필요"로 나오고, 친부모 카드를 잇는 길이 막히지 않는다(10차 발견 192) */
@@ -486,19 +495,22 @@ function kinGraph() {
       else if (head && ss.length && (head.sex === '남' || head.sex === '여')) { const v = (head.sex === '남' ? '?m:' : '?f:') + head.id, sl = head.sex === '남' ? 'ma' : 'pa', ups = sf || sm ? [sf, sm].filter(Boolean).map(x => x.id) : ['?p:' + v]; kids.forEach(k => { if (!(k[sl] && P.has(k[sl]))) add(k.id, v); }); ups.forEach(a => { add(v, a); ss.forEach(x => add(x.id, a)); }); } }   // 배우자 줄이 없는 가정: 이 집에 카드가 없는 쪽 부모("부모 미상" 자리)의 형제자매로 잇는다 — 자녀에게 삼촌 · 고모 · 외삼촌 · 이모로 닿게(17차 발견 449)
     /* 세대주의 형제자매 · 조부모 줄도 위의 걸러 낸 부모(upOK)를 쓴다 — 세대주 카드에 이어 둔 부모가 있으면 그분이 부모이고, 가족사항의 부 · 모 줄(따로 만든 카드)은 부모로 다시 넣지 않는다(13차 발견 327) */
     const hLinked = head ? [head.pa, head.ma].filter(a => a && P.has(a)) : [], upH = hLinked.length ? [...new Set([...up.filter(upOK).filter(a => !String(a).startsWith('?p:')), ...hLinked])] : up.filter(upOK);
-    const sibs = f.filter(p => is(p, /^(형제|자매|형|오빠|누나|언니|동생|남동생|여동생)$/)); if (head && sibs.length) { upH.forEach(a => add(head.id, a)); sibs.forEach(x => upH.forEach(a => add(x.id, a))); }   // 세대주의 형제자매: 같은 부모
+    const sibs = f.filter(p => is(p, SIBW) && !notMine.has(p.id)); if (head && sibs.length) { upH.forEach(a => add(head.id, a)); sibs.forEach(x => upH.forEach(a => add(x.id, a))); }   // 세대주의 형제자매: 같은 부모
     f.filter(p => is(p, /^(조부|조모|할아버지|할머니)$/)).forEach(g => { if (head) upH.forEach(a => { add(head.id, a); add(a, g.id); }); });
     /* 며느리 · 사위: 그 집 아들(딸) 가운데 한 사람으로 정해질 때만 부부로 본다. 예전 명단의 어느 줄(아들 X의 배우자 칸)에서 온 분이면 그 아들만 짝이다 —
        그 아들이 분가해 이 집에 없으면 남은 다른 아들과 짝짓지 않는다(13차 발견 315) */
-    f.filter(p => p.rel === '며느리' || p.rel === '사위').sort((a, b) => (spId(b) || spOf(b) ? 1 : 0) - (spId(a) || spOf(a) ? 1 : 0)).forEach(w => { const of = spOf(w), sid = spId(w), cs = kids.filter(k => (sid ? k.id === sid : !of || String(k.name || '').replace(/\s/g, '') === of) && (w.rel === '며느리' ? k.sex !== '여' && kidSex(k.rel) !== '여' : k.sex !== '남' && kidSex(k.rel) !== '남')), one = cs.length === 1 && !mate.has(cs[0].id) ? cs[0] : null; if (one) wed(one.id, w.id); });   /* 한 며느리의 짝을 정했다고 남은 아들 · 며느리가 저절로 부부가 되지 않는다(19차 발견 603) */   // 아들(딸)이 여럿이면 나이가 가깝다는 것만으로 짝을 정하지 않는다 — 분가할 때 그 짐작이 사실로 굳는다(17차 발견 460)
+    f.filter(p => p.rel === '며느리' || p.rel === '사위').sort((a, b) => (spId(b) || spOf(b) ? 1 : 0) - (spId(a) || spOf(a) ? 1 : 0)).forEach(w => { const of = spOf(w), sid = spId(w), cs = kids.filter(k => (sid ? k.id === sid : !of || String(k.name || '').replace(/\s/g, '') === of) && (w.rel === '며느리' ? k.sex !== '여' && kidSex(k.rel) !== '여' : k.sex !== '남' && kidSex(k.rel) !== '남')), one = cs.length === 1 && !mate.has(cs[0].id) && (sid || !tooYoung(cs[0])) ? cs[0] : null; if (one) wed(one.id, w.id); });   /* 한 며느리의 짝을 정했다고 남은 아들 · 며느리가 저절로 부부가 되지 않는다(19차 발견 603) */   // 아들(딸)이 여럿이면 나이가 가깝다는 것만으로 짝을 정하지 않는다 — 분가할 때 그 짐작이 사실로 굳는다(17차 발견 460)
     /* 손자 · 손녀: 부모는 카드에 이어 둔 것(pa · ma)만 믿는다. 그 집에 아들 · 딸이 한 사람뿐이라는 것만으로는 부모로 정하지 않는다 —
        함께 살지 않는 다른 자녀의 아이일 수 있다(독립 검증 우선 3). 이어 둔 부모가 이 집 세대주 부부의 자녀이면 그 선으로 조부모까지 닿고,
        그렇지 않으면 "부모 미상" 자리(?c:)를 손주마다 따로 두고 세대주 부부의 손주로만 잇는다.
        그 자리를 거쳐 닿는 사이(손주끼리, 손주와 그 집의 아들 · 딸)는 "확인 필요"로 둔다 — 형제일 수도 사촌일 수도, 부모일 수도 삼촌일 수도 있다 */
     /* 이어 둔 부모가 며느리 · 사위뿐이면(그분은 이 집 세대주 부부의 자녀가 아니다) 다른 쪽 부모는 여전히 모른다 → "부모 미상" 자리를 그대로 둔다.
        그 배우자를 거쳐 닿는 것으로 치면 조부모와 다른 손주가 가족 관계에서 사라진다(후속 검증 새 발견 7) */
+    const gRoot = new Map(); cps.filter(c => c.every(k => is(k, GKID))).forEach(c => c.forEach(k => gRoot.set(k.id, c[0].id)));   // 형제자매로 적은 손주끼리는 같은 "부모 미상" 자리(636)
     f.filter(p => is(p, GKID)).forEach(g => { const via = [g.pa, g.ma].filter(a => a && P.has(a)).some(a => (head && (par.get(a) || new Set()).has(head.id)) || (sp && (par.get(a) || new Set()).has(sp.id)));
-      if (!via) { const v = '?c:' + g.id; add(g.id, v); if (head) add(v, head.id); if (sp) add(v, sp.id); } });
+      if (!via) { const v = '?c:' + (gRoot.get(g.id) || g.id); add(g.id, v); if (head) add(v, head.id); if (sp) add(v, sp.id); } });
+    /* 세대주가 뒤에 생겨도 직접 적은 형제자매는 형제자매다: 같은 부모가 아직 없으면 함께 쓰는 자리를 둔다(636) */
+    cps.forEach(c => { const S = c.map(k => par.get(k.id) || new Set()); if (![...S[0]].some(a => S.every(x => x.has(a)))) c.forEach(k => add(k.id, '?p:' + c[0].id)); });
   });
   DB.people.forEach(p => { if (P.has(p.pa) && P.has(p.ma)) wed(p.pa, p.ma); });   // 부모로 함께 이어 둔 두 분은 부부
   const kids = new Map(); par.forEach((S, c) => S.forEach(a => { if (!kids.has(a)) kids.set(a, new Set()); kids.get(a).add(c); }));
@@ -514,7 +526,7 @@ function kinWalk(pid, G) {
   return out;
 }
 /* 부모가 누구인지 모르는 자리(?c:)를 거쳐 옆으로 닿았는가 — 그러면 호칭을 확정할 수 없다(곧은 줄인 조부모 · 손주는 명단에 적힌 대로라 확실하다) */
-const kinUnsure = w => { const v = id => typeof id === 'string' && (id.startsWith('?c:') || id.startsWith('?s:')); return (v(w.first) && w.d > 0) || (v(w.via) && w.u > 0); };   // ?s: = 부모 줄 없이 아들 · 딸로만 적힌 옛 자료(형제인지 확인 필요 — 18차 발견 522)
+const kinUnsure = w => { const v = id => typeof id === 'string' && (id.startsWith('?c:') || id.startsWith('?s:')); return !(w.u === 1 && w.d === 1 && typeof w.first === 'string' && w.first.startsWith('?c:') && w.first === w.via) && ((v(w.first) && w.d > 0) || (v(w.via) && w.u > 0)); };   // 한 "부모 미상" 자리를 함께 쓰는 손주 = 형제자매로 적은 사이(636)   // ?s: = 부모 줄 없이 아들 · 딸로만 적힌 옛 자료(형제인지 확인 필요 — 18차 발견 522)
 /* 호칭. me: 기준이 되는 사람, x: 친척, w: { u, d, first, via } */
 /* 성별 칸이 비어 있어도 관계 말이 성별을 알려 주면 그것으로(딸 · 장남 · 손녀 · 며느리 · 누나 …). 호칭을 고를 때만 쓰고 카드의 성별 칸은 바꾸지 않는다 */
 const SEX_REL = { 형: '남', 형님: '남', 오빠: '남', 남동생: '남', 손자: '남', 외손자: '남', 사위: '남', 누나: '여', 누님: '여', 언니: '여', 여동생: '여', 손녀: '여', 외손녀: '여', 며느리: '여', 처남: '남', 시숙: '남', 시동생: '남', 처형: '여', 처제: '여', 시누이: '여', 배우자의형제: '남', 배우자의자매: '여', 형수: '여', 형수님: '여', 제수: '여', 제수씨: '여', 올케: '여', 새언니: '여', 올케언니: '여', 매형: '남', 매제: '남', 매부: '남', 자형: '남', 형부: '남', 제부: '남', 삼촌: '남', 큰아버지: '남', 작은아버지: '남', 백부: '남', 숙부: '남', 외삼촌: '남', 외숙부: '남', 고모: '여', 이모: '여' };   // 형수 · 형부 · 이모 …에 반대 성별을 적으면 알린다(19차 발견 591)
@@ -523,7 +535,7 @@ const relSex = r => { const w = relWord(r); return kidSex(w) || SEX_REL[w] || (/
 const sexOf = p => (p.sex === '남' || p.sex === '여' ? p.sex : kidSex(p.rel) || SEX_REL[relWord(p.rel)] || '');
 /* 형제자매의 위아래: 태어난 해가 다르면 해로, 같은 해이면 생년월일(일까지 · 양력 음력이 같을 때)로. 1 = x가 손위, -1 = 손아래, 0 = 모름 */
 const sibOrder = (x, me) => { const y = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0), d = p => (/^(19|20)\d{2}-\d{2}-\d{2}$/.test(p.birth || '') ? p.birth : ''), a = y(x), b = y(me);
-  if (!a || !b) return 0; if (a !== b) return a < b ? 1 : -1; const da = d(x), db = d(me); return da && db && da !== db && !!x.lunar === !!me.lunar ? (da < db ? 1 : -1) : 0; };
+  if (!a || !b) return 0; if (a !== b && !!x.lunar === !!me.lunar) return a < b ? 1 : -1; const o = bornFirst(x.birth, x.lunar, me.birth, me.lunar); return o == null ? 0 : o ? 1 : -1; };   // 저장할 때의 말(처형 · 처제)과 같은 잣대 — 음 · 양이 다르면 폭을 두고 견준다(595의 남은 부분)
 function kinTerm(me, x, w, G) {
   const xs = sexOf(x), m = xs === '남', f = xs === '여', by = (a, b, c) => (m ? a : f ? b : c), fp = w.first && G.P.get(w.first), mat = fp ? fp.sex === '여' : typeof w.first === 'string' && w.first.startsWith('?m:'), ex = mat ? '외' : '', yr = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0);
   const k = w.u + ',' + w.d;
@@ -559,11 +571,11 @@ function kinOf(pid) {
   const grand = (g, a) => g.hid === a.hid && GKID.test(g.rel || '') && (a.rel === '세대주' || REL_SPOUSE.includes(a.rel));   // 가족사항에 손주와 세대주 부부로 적혀 있다
   const matG = (t, g, a) => (grand(g, a) && /^외/.test(g.rel || '') && !/^외/.test(t) ? '외' + t : t);
   /* 외손자 · 외손녀로 적힌 분이 "부모 미상" 자리를 거쳐 닿는 그 집의 아들 · 딸: 어머니는 그 집의 딸이므로 아들은 외삼촌, 딸은 "어머니 또는 이모", 사위는 "아버지 또는 이모부"(후속 검증 새 발견 9) */
-  const matMe = /^외(손자|손녀|손주)$/.test(me.rel || ''), mine = w => matMe && w.first === '?c:' + pid && w.u === 2 && w.d === 1;
+  const matMe = /^외(손자|손녀|손주)$/.test(me.rel || ''), mine = w => matMe && vc(w.first) && w.u === 2 && w.d === 1;
   const matU = (t, w) => (!mine(w) ? t : t === '아버지 또는 삼촌' ? '외삼촌' : t === '어머니 또는 고모' ? '어머니 또는 이모' : t === '부모 또는 삼촌 · 고모' ? '어머니 또는 외삼촌 · 이모' : t);   // 가족사항에 외손자 · 외손녀로 적힌 손주: 부모 카드가 없어도 외가라는 것을 호칭에 남긴다(9차 발견 166)
   /* 거꾸로: 그 집의 아들이 외손자 · 외손녀로 적힌 분을 볼 때 — 그분의 어머니는 이 집의 딸이므로 아들에게는 조카다(11차 발견 255). 딸에게는 "딸 또는 조카" 그대로 */
-  const matDx = (who, t, w, x) => (/^외(손자|손녀|손주)$/.test(x.rel || '') && x.hid === who.hid && w.via === '?c:' + x.id && w.u === 1 && w.d === 2 && isKid(who.rel) && (who.sex === '남' || kidSex(who.rel) === '남') && /또는 조카$/.test(t) ? '조카' : t), matD = (t, w, x) => matDx(me, t, w, x);
-  W.forEach((w, id) => { const p = G.P.get(id); if (p) push(id, w.u === 2 && !w.d ? matG(kinTerm(me, p, w, G), me, p) : !w.u && w.d === 2 ? matG(kinTerm(me, p, w, G), p, me) : matD(matU(kinTerm(me, p, w, G), w), w, p), w.u + w.d, w.u - w.d, 'blood', kinUnsure(w) || (w.u + w.d === 1 && gapOver15(w.u ? p.birth : me.birth, w.u ? me.birth : p.birth, w.u ? p.lunar : me.lunar, w.u ? me.lunar : p.lunar) === false) || (w.u === 1 && !w.d && candSays(me, p.sex === '여' ? 'ma' : 'pa')) || (!w.u && w.d === 1 && candSays(p, me.sex === '여' ? 'ma' : 'pa')) || upAsk(w, p) ? 'ask' : w.u + w.d === 1 || (w.u === 1 && w.d === 1 && vp(w.anc)) || (w.u === 2 && !w.d && (vc(w.first) || grand(me, p))) || (!w.u && w.d === 2 && (vc(w.via) || grand(p, me))) ? 'ok' : 'calc', w); });   // 손주로 적힌 분과 그 집의 세대주 부부도 "적힌 관계"다
+  const matDx = (who, t, w, x) => (/^외(손자|손녀|손주)$/.test(x.rel || '') && x.hid === who.hid && vc(w.via) && w.u === 1 && w.d === 2 && isKid(who.rel) && (who.sex === '남' || kidSex(who.rel) === '남') && /또는 조카$/.test(t) ? '조카' : t), matD = (t, w, x) => matDx(me, t, w, x);
+  W.forEach((w, id) => { const p = G.P.get(id); if (p) push(id, w.u === 2 && !w.d ? matG(kinTerm(me, p, w, G), me, p) : !w.u && w.d === 2 ? matG(kinTerm(me, p, w, G), p, me) : matD(matU(kinTerm(me, p, w, G), w), w, p), w.u + w.d, w.u - w.d, 'blood', kinUnsure(w) || (w.u + w.d === 1 && gapOver15(w.u ? p.birth : me.birth, w.u ? me.birth : p.birth, w.u ? p.lunar : me.lunar, w.u ? me.lunar : p.lunar) === false) || (w.u === 1 && !w.d && candSays(me, p.sex === '여' ? 'ma' : 'pa')) || (!w.u && w.d === 1 && candSays(p, me.sex === '여' ? 'ma' : 'pa')) || upAsk(w, p) ? 'ask' : w.u + w.d === 1 || (w.u === 1 && w.d === 1 && (vp(w.anc) || vc(w.anc))) || (w.u === 2 && !w.d && (vc(w.first) || grand(me, p))) || (!w.u && w.d === 2 && (vc(w.via) || grand(p, me))) ? 'ok' : 'calc', w); });   // 손주로 적힌 분과 그 집의 세대주 부부도 "적힌 관계"다
   /* 피붙이의 배우자(며느리 · 사위 · 숙모 · 고모부 …) */
   W.forEach((w, id) => { const sp = G.mate.get(id), x = G.P.get(id), q = sp && G.P.get(sp); if (!x || !q || seen.has(sp) || W.has(sp)) return; const k = w.u + ',' + w.d, t = kinTerm(me, x, w, G);
     const term = k === '0,1' ? (q.sex === '남' ? '사위' : '며느리') : k === '1,0' ? ([...(G.par.get(pid) || [])].some(a2 => a2 !== sp && G.P.get(a2) && G.P.get(a2).sex === q.sex) ? `${t}의 배우자` : q.sex === '남' ? '아버지' : '어머니') :   /* 친어머니(친아버지) 카드가 따로 이어져 있으면 부모의 배우자는 "아버지의 배우자"로 부른다(10차 발견 192) */ k === '2,0' ? ([...(G.par.get(w.first) || [])].some(a2 => a2 !== sp && a2 !== id && G.P.get(a2) && G.P.get(a2).sex === q.sex) ? `${t}의 배우자` : t.replace(/할아버지|할머니|조부모/, q.sex === '남' ? '할아버지' : '할머니')) :   /* 그 줄에 같은 성별의 조부모가 따로 이어져 있으면 "할아버지의 배우자"로(12차 발견 294) */ k === '3,0' ? (stepAt(3, id, sp, q.sex) ? `${t}의 배우자` : t.replace(/증조할아버지|증조할머니|증조부모/, q.sex === '남' ? '증조할아버지' : '증조할머니')) :   /* 부모 · 조부모의 배우자는 부모 · 조부모로 부른다(한쪽만 이어 둔 경우가 많다) */ k === '2,1' ? (kinUnsure(w) ? (mine(w) ? (q.sex === '남' ? '아버지 또는 이모부' : '외숙모') : q.sex === '남' ? '아버지 또는 고모부' : '어머니 또는 숙모') : ({ '외삼촌': '외숙모', '이모': '이모부', '고모': '고모부' }[t] || '숙모')) : k === '0,2' ? (q.sex === '남' ? '손녀사위' : '손자며느리') : k === '1,2' ? (q.sex === '남' ? '조카사위' : '조카며느리') : `${t.replace(/\(.*\)/, '')}의 배우자`;
@@ -617,7 +629,7 @@ function kinWhy(pid, x) {
 /* 몇 대가 함께: 본인과 피붙이(재적 교인)가 걸쳐 있는 세대 수 */
 const kinGens = (pid, L) => { const me = IDX.person.get(pid), gs = new Set((L || kinOf(pid)).filter(x => x.kind === 'blood' && x.p.status === '재적').map(x => x.gen)); if (me && me.status === '재적') gs.add(0); return gs.size ? Math.max(...gs) - Math.min(...gs) + 1 : 0; };
 /* 아들 · 딸로 있던 집을 떠날 때(분가 · 혼인 · 다른 가정으로 옮기기) 그 집의 세대주를 부모 카드로 남겨 둔다 — 가정이 갈라져도 친척 관계가 끊기지 않게 */
-function keepParents(p, src) { if (!isKid(p.rel)) return []; const head = DB.people.find(q => q.hid === p.hid && q !== p && q.rel === '세대주'); if (!head || gapOver15(head.birth, p.birth, head.lunar, p.lunar) === false) return [];
+function keepParents(p, src) { if (!isKid(p.rel)) return []; const head = DB.people.find(q => q.hid === p.hid && q !== p && q.rel === '세대주'); if (!head || (p.links || []).includes('st~' + head.id) || gapOver15(head.birth, p.birth, head.lunar, p.lunar) === false) return [];
   const k = head.sex === '여' ? 'ma' : head.sex === '남' ? 'pa' : ''; if (!k || p[k] || p.pa === head.id || p.ma === head.id) return [];   /* 세대주의 성별을 모르면 아버지인지 어머니인지 알 수 없다 → 잇지 않는다(10차 발견 194) */ p[k] = head.id; p[k + 'By'] = src || ''; return [head]; }   // 세대주만 잇는다 — "아들 · 딸"은 세대주를 기준으로 적힌 말이다. 세대주의 배우자는 친부모가 아닐 수 있어(재혼) 권하기만 한다(9차 발견 155)
 
 /* 가계도: 이 사람의 맨 윗대 어른(아버지 쪽 · 어머니 쪽)에서 아래로 다섯 대까지. 한 마디 = 부부(또는 한 사람), 그 아래에 자녀들.
@@ -721,6 +733,7 @@ function farKin(p) { return p && IDX.person.get(p.id) ? kinOf(p.id).filter(x => 
 /* 한 가정에 같은 분이 두 줄로 적힌 것으로 보이는 짝(2026-12-20 교역자 원칙 3): 이름이 같다 — 띄어쓰기 · 호칭 · 이름 끝의 구분 글자(A · B · 1 · 2)는 빼고 견준다
    (동명이인을 가르려고 붙인 글자가 한쪽 줄에만 있는 경우). 생년월일 · 성별이 어긋나면 내지 않고, 사람이 "다른 사람"이라고 정한 짝(links 'x' + id)도 내지 않는다.
    a = 생년월일이 적힌 줄(같으면 적힌 것이 더 많은 줄 — 남길 줄로 권한다) · sure = 관계가 같거나 한쪽이 비어 있음(그렇지 않으면 근거가 약하다). 저절로 합치지 않는다 */
+const lunOdd = (x, y) => String(x.birth || '').length === 10 && String(y.birth || '').length === 10 && !!x.lunar !== !!y.lunar;   // 두 생년월일의 음 · 양이 다르다 — 같은 분으로 미리 고르지 않는다(20차 발견 670 · 671)
 function famTwins() {
   const base = q => nameKey(q).replace(/[A-Za-z0-9]+$/, ''), bOK = (x, y) => !x || !y || x.startsWith(y) || y.startsWith(x), cnt = p => Object.keys(p).filter(k => p[k] && !['id', 'hid', 'ord'].includes(k)).length, by = new Map(), out = [];
   DB.people.forEach(q => { if (q.shadow || !q.name || !base(q)) return; const k = q.hid + '|' + base(q); if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
@@ -731,12 +744,12 @@ function famTwins() {
       if (!bOK(a.birth, b.birth) || (a.sex && b.sex && a.sex !== b.sex) || (a.links || []).includes('x' + b.id) || (b.links || []).includes('x' + a.id) || up(a, b) || up(b, a)) continue;
       { const full = bl(a) === 10 && a.birth === b.birth && !!a.lunar === !!b.lunar, L = q => q.rel === '세대주' || REL_SPOUSE.includes(q.rel); if (!full && ((L(a) && L(b) && a.rel !== b.rel) || G.mate.get(a.id) === b.id)) continue;   /* 세대주와 배우자로 적힌 두 줄(부부)은 이름이 같아도 다른 분이기 쉽다 — 생년월일까지 같을 때만 낸다(18차 발견 547) */
         used.add(a.id); used.add(b.id); const wk = (a.links || []).includes('wk~' + b.id) || (b.links || []).includes('wk~' + a.id);   // 두 가정을 합칠 때 이름만 같아 남긴 두 줄: 근거가 늘 때까지 약한 후보(19차 발견 614)
-        out.push({ a, b, sure: full || (!wk && (!a.rel || !b.rel || a.rel === b.rel)), full, wk: wk && !full }); } } });
+        out.push({ a, b, sure: full || (!wk && !lunOdd(a, b) && !!(a.birth || b.birth) && (!a.rel || !b.rel || a.rel === b.rel)), full, wk: wk && !full }); } } });
   return out.sort((x, y) => ko(houseName(x.a.hid), houseName(y.a.hid)) || ko(x.a.name, y.a.name));
 }
 /* 부모 집을 떠나는 자녀(분가 · 다른 가정의 배우자로): 지금 가족 관계에서 부모로 보이는 분 — 세대주와, 친부모가 아니라는 표시(나이 · 이어 둔 다른 부모 · 기타의 "부: · 모:")가 없는 그 배우자 — 을
    부모 카드로 이어 둔다. 떠난 뒤에도 두 카드의 가족사항에 서로 보이게(2026-12-20 교역자 원칙 2). 명단을 가져올 때는 전처럼 세대주만 잇는다(keepParents — 9차 발견 155) */
-function keepBoth(p, any) { if (!any && !isKid(p.rel)) return; const G = kinGraph(); (G.par.get(p.id) || new Set()).forEach(a => { const q = G.P.get(a); if (!q || q.hid !== p.hid || p.pa === a || p.ma === a) return; const k = q.sex === '남' ? 'pa' : q.sex === '여' ? 'ma' : ''; if (k && !p[k]) { p[k] = a; p[k + 'By'] = ''; } }); }
+function keepBoth(p, any) { if (!any && !isKid(p.rel)) return; const G = kinGraph(); (G.par.get(p.id) || new Set()).forEach(a => { const q = G.P.get(a); if (!q || q.hid !== p.hid || p.pa === a || p.ma === a) return; const k = q.sex === '남' ? 'pa' : q.sex === '여' ? 'ma' : ''; if (k && !p[k]) { p[k] = a; p[k + 'By'] = ''; } }); }   // 지금 가족 관계가 부모로 보는 분만 — "친부모인지 확인 필요"(st~)로 둔 분은 떠날 때도 확정하지 않는다(20차 발견 648)
 /* 같은 식구가 두 가정에 적힌 경우(2026-12-20 교역자: 청년부에서 고치고 장년부에서 또 등록해 같은 부부가 두 가정으로 생김): 두 가정에 이름이 같은 분이 둘 이상 있다
    (생년월일 · 성별이 어긋나지 않고, 사람이 "다른 사람"이라 정한 짝이 아님). 남길 가정(keep) = 겹치는 분들이 세대주 · 배우자로 적힌 쪽(같으면 적힌 것이 많은 쪽).
    합칠 때는 겹치는 분의 카드만 남길 가정 쪽 카드로 한 장씩 합친다 — 다른 쪽 가정에 남는 식구(예: 아들 부부가 분가한 뒤의 부모)는 그대로 둔다. 저절로 합치지 않는다 */
@@ -745,9 +758,12 @@ function dupHouses() {
   const by = new Map(), pr = new Map(), out = [];
   DB.people.forEach(q => { if (q.shadow || !q.name || !base(q)) return; const k = base(q); if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
   by.forEach(g => { for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const x = g[i], y = g[j];
-    if (x.hid === y.hid || !bOK(x.birth, y.birth) || (x.sex && y.sex && x.sex !== y.sex) || (x.links || []).includes('x' + y.id) || (y.links || []).includes('x' + x.id)) continue;
+    if (x.hid === y.hid || !bOK(x.birth, y.birth) || lunOdd(x, y) || (x.sex && y.sex && x.sex !== y.sex) || (x.links || []).includes('x' + y.id) || (y.links || []).includes('x' + x.id)) continue;
     const a = x.hid < y.hid ? [x, y] : [y, x], key = a[0].hid + '|' + a[1].hid; if (!pr.has(key)) pr.set(key, []); pr.get(key).push(a); } });
-  pr.forEach(ps => { const u0 = new Set(), u1 = new Set(), one = ps.filter(([x, y]) => { if (u0.has(x.id) || u1.has(y.id)) return false; u0.add(x.id); u1.add(y.id); return true; });   // 한 사람은 한 번만 짝짓는다
+  pr.forEach(ps0 => { const u0 = new Set(), u1 = new Set();
+    /* 한 사람에게 맞는 짝이 둘 이상이면(홍가상 · 홍가상B ↔ 홍가상B): 구분 글자까지 같은 이름 · 생년월일 · 휴대폰이 더 맞는 쪽을 먼저, 똑같이 맞으면 정하지 않는다(20차 발견 672) */
+    const sc = ([x, y]) => (nameKey(x) === nameKey(y) ? 4 : 0) + (String(x.birth || '').length === 10 && x.birth === y.birth ? 2 : 0) + (x.phone && x.phone === y.phone ? 2 : 0) + ((x.rel || '') === (y.rel || '') ? 1 : 0), ps = ps0.slice().sort((a, b) => sc(b) - sc(a)).filter((p, i, L) => !L.some((q, j) => j !== i && sc(q) === sc(p) && (q[0] === p[0] || q[1] === p[1])));
+    const one = ps.filter(([x, y]) => { if (u0.has(x.id) || u1.has(y.id)) return false; u0.add(x.id); u1.add(y.id); return true; });   // 한 사람은 한 번만 짝짓는다
     if (one.length < 2) return;
     if (!one.some(([x, y]) => lead(x) || lead(y) || (String(x.birth || '').length === 10 && x.birth === y.birth))) return;   // 세대주 · 배우자가 겹치지도 않고 생년월일까지 같은 분도 없으면(이름만 같은 자녀들 — 사촌일 수 있다) 같은 식구로 내지 않는다(17차 발견 477)
     const L = s => one.filter(p => lead(p[s])).length, C = s => one.reduce((n, p) => n + cnt(p[s]), 0), ks = L(0) !== L(1) ? (L(0) > L(1) ? 0 : 1) : C(0) >= C(1) ? 0 : 1;
@@ -755,7 +771,7 @@ function dupHouses() {
     const sameDay = (x, y) => String(x.birth || '').length === 10 && x.birth === y.birth && !!x.lunar === !!y.lunar, strong = ([x, y]) => lead(x) || lead(y) || sameDay(x, y);   // 같은 생일 = 음 · 양까지 같음(19차 발견 616)
     /* 세대주는 같은데 두 집의 배우자가 서로 다른 분이면(이름이 다름) 자녀는 이름만으로 같은 분이라 하지 않는다(19차 발견 615) */
     const hx = one[0][0].hid, hy = one[0][1].hid, used2 = new Set(one.flat().map(q => q.id)), oth = h => DB.people.some(q => q.hid === h && !q.shadow && lead(q) && !used2.has(q.id)), anyLead = one.some(([x, y]) => lead(x) || lead(y)) && !(oth(hx) && oth(hy)), use = one.filter(p => strong(p) || anyLead), weak = one.filter(p => !use.includes(p));
-    out.push({ keep: one[0][ks].hid, drop: one[0][1 - ks].hid, pairs: use.map(p => [p[ks].id, p[1 - ks].id]), weak: weak.map(p => [p[ks].id, p[1 - ks].id]) }); });
+    if (use.length) out.push({ keep: one[0][ks].hid, drop: one[0][1 - ks].hid, pairs: use.map(p => [p[ks].id, p[1 - ks].id]), weak: weak.map(p => [p[ks].id, p[1 - ks].id]) }); });
   return out;
 }
 /* 달력에 없는 날짜(2026-02-30) */

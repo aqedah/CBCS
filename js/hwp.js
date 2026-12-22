@@ -115,7 +115,8 @@ function hwpRead(C, u8, name) {
 }
 
 /* 생년월일: "2015.03.07", "2015. 3. 7 (만 10세)", "2015.OO.OO"(달 · 날 모름 → 연도만), "150307" */
-function hwpDate(s) {
+const hwpDate = s => birthFix(hwpDate0(s)).birth, hwpOdd = s => { const m = /^\D*(\d{4})\s*[.\-/년]\s*(\d{1,2})/.exec(String(s || '')); return birthFix(hwpDate0(s)).bad || (!!m && (+m[2] < 1 || +m[2] > 12) && !/^0+$/.test(m[2])); };   // 달력에 없는 날짜는 믿을 수 있는 데까지만 넣고 적힌 글은 기타에(677)
+function hwpDate0(s) {
   s = String(s || '').replace(/\(.*?\)/g, ' ').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim(); if (!s) return '';
   const six = /^(\d{2})(\d{2})(\d{2})$/.exec(s.replace(/\s/g, '')); if (six) return normDate(six[0]);
   const m = /(\d{4}|\d{2})\s*[.\-/년]?\s*(\d{1,2})?\s*[.\-/월]?\s*(\d{1,2})?/.exec(s); if (!m) return '';
@@ -142,6 +143,7 @@ function hwpStudents(doc) {
       const at = (r, c) => { const x = c == null ? null : cells.find(y => y.row === r && y.col === c); return x ? T(x.text) : ''; };
       if (col.name != null) for (let r = fl.row + 1; r < fl.row + fl.rs; r++) { const nm = N(at(r, col.name)); if (nm) s.fam.push({ name: nm, rel: N(at(r, col.rel)), birth: hwpDate(at(r, col.birth)), church: at(r, col.church), etc: at(r, col.etc) }); }
     }
+    if (hwpOdd(val(/^생년월일$/))) s.memo = [s.memo, `생년월일 ${val(/^생년월일$/)}(확인 필요)`].filter(Boolean).join(' / ');
     out.push(s);
   });
   return { students: out, blank, noPic };

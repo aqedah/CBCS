@@ -212,9 +212,9 @@ const rowHas = x => !!x && Object.values(x).some(v => String(v || '').trim());
 const sunSame = (x, y) => JSON.stringify([x.r, x.a, x.cls, x.lng]) === JSON.stringify([y.r, y.a, y.cls, y.lng]);
 const newCnt = (r, k) => { const xs = (r.newc || []).filter(x => x && x.k === k && (x.n || '').trim()); return [xs.filter(x => x.s === '남').length, xs.filter(x => x.s === '여').length, xs.length]; };
 function sunPrev(dept, date) { const p = sunFind(dept, addDays(date, -7)); if (p && p.auto) return { r: p.auto.r[2], a: p.auto.a[2], f: newCnt(p, '새친구')[2], v: newCnt(p, '방문')[2] }; const d = attDoc(dept, addDays(date, -7)); return { r: '', a: d ? Object.values(d.m).filter(v => v === 1).length : '', f: '', v: '' }; }
-const won = v => { const n = +String(v || '').replace(/[^\d]/g, ''); return n ? n.toLocaleString('ko-KR') : ''; };
+const won = v => { const t = String(v == null ? '' : v).trim(); if (!t) return ''; const n = numOf(t); return n == null ? esc(t) : n.toLocaleString('ko-KR'); };   // 칸마다도 합계와 같게 읽고, 읽지 못한 값은 적힌 그대로 보인다(20차 발견 685)
 /* 헌금 네 칸의 합: '8만원'도 월별 보고서와 같게 읽는다. 읽지 못한 칸이 있으면 합계를 짐작하지 않고 "확인 필요"(19차 발견 625) */
-const gsum = r => { let s = 0, bad = false; r.g.forEach(v => { if (!String(v == null ? '' : v).trim()) return; const n = numOf(v); if (n == null) bad = true; else s += n; }); return bad ? '확인 필요' : s ? s.toLocaleString('ko-KR') : ''; };
+const gsum = r => { let s = 0, bad = false, any = false; r.g.forEach(v => { if (!String(v == null ? '' : v).trim()) return; any = true; const n = numOf(v); if (n == null) bad = true; else s += n; }); return bad ? '확인 필요' : any ? s.toLocaleString('ko-KR') : ''; };   // 0원이라고 적은 것은 빈칸이 아니다(20차 발견 684)
 function sunSheetHTML(r, ed) {
   const A = r.auto || sunAuto(r.dept, r.date), T = TERMS(r.dept), P = sunPrev(r.dept, r.date),   // 낸 보고서의 숫자(auto)는 저절로 다시 세지 않는다 — "새 숫자로 바꾸기"를 눌러야
   F = (path, o) => bkF(r, ed, path, o), nf = newCnt(r, '새친구'), nv = newCnt(r, '방문');
@@ -356,12 +356,14 @@ function monCalc(r) {
     reg: fmtN(reg), din: fmtN(din), dout: fmtN(dout), sub: [...groups.values()].sort((a, b) => CAT_ORD[a.cat] - CAT_ORD[b.cat]), spend: reg ? fmtN(reg) : '', brem: '', cum: '', rate: '', drem: fmtN((numOf(r.dprev) || 0) + din - dout) };
   /* 지난달 잔액을 모른다(보고서가 없었음 · 있어도 잔액이 비어 있었음): 전월 잔액을 적기 전에는 잔액을 셈하지 않는다. 빠졌던 달을 뒤늦게 적었으면 그렇게 알린다(18차 발견 561 · 562) */
   { const gm = r.gap ? +r.gap.slice(5, 7) : 0, pvM = r.gap && r.dept ? monFind(r.dept, r.gap) : null, late = !!pvM && (r.gapk !== 'blank' || (P => P.brem !== '')(monCalc(pvM)));   // 비어 있던 지난달 잔액을 그 뒤에 채웠는지도 지금 보고서로 다시 본다(19차 발견 624)
-    C.gap = r.gap && prv == null ? (late ? `${gm}월 ${r.gapk === 'blank' ? '잔액이 채워졌습니다' : '보고서가 생겼습니다'} · "다시 가져오기"를 누르면 잔액을 이어받습니다` : r.gapk === 'blank' ? `${gm}월 보고서의 잔액이 비어 있습니다 · 전월 잔액을 적으면 셈합니다` : `${gm}월 보고서 없음 · 전월 잔액을 적으면 셈합니다`) : ''; }
+    C.gap = r.gap && prv == null ? (late ? `${gm}월 ${r.gapk === 'blank' ? '잔액이 채워졌습니다' : '보고서가 생겼습니다'} · "다시 가져오기"를 누르면 잔액을 이어받습니다` : r.gapk === 'blank' ? `${gm}월 보고서의 잔액이 비어 있습니다 · 전월 잔액을 적으면 셈합니다` : `${gm}월 보고서 없음 · 전월 잔액을 적으면 셈합니다`) : '';
+    /* 정규 잔액은 적었는데 찬조금 이월만 비었을 때도 알린다(624) */
+    if (!C.gap && r.gap && String(r.dprev == null ? '' : r.dprev).trim() === '' && r.ym) { const dr = pvM ? monCalc(pvM).drem : ''; if (dr !== '') C.gap = `${gm}월 찬조금 잔액이 있습니다 · "다시 가져오기"를 누르면 이어받습니다`; } }
   if ((r.gap && numOf(r.dprev) == null) || badF.includes('찬조금 전월 이월') || badC.din || badC.dout) C.drem = '';   // 읽지 못한 지출이 있으면 그 재원의 잔액은 아직 모른다 — 다음 달로도 넘기지 않는다(19차 발견 627)
   C.bad = (r.acc || []).filter(a => a && String(a.amt || '').trim() && numOf(a.amt) == null).length;   // 금액을 숫자로 읽지 못한 줄(합계에서 빠진다 — 알려 준다. 17차 발견 508)
   { const L = [C.bad ? `회계 내역 ${C.bad}줄` : '', ...badF].filter(Boolean); C.badT = L.length ? `금액을 숫자로 읽지 못했습니다(${L.join(' · ')}) · 2,000처럼 적어 주세요` : ''; }
-  if (badC.reg) C.spend = '';
-  if (bud && !C.gap && !badF.includes('전월 잔액') && !badC.reg) { const rem = (prv != null ? prv : bud) - reg, cum = bud - rem; Object.assign(C, { spend: fmtN(reg), brem: fmtN(rem), cum: fmtN(cum), rate: `${Math.round(cum / bud * 1000) / 10}%` }); }   // 이달 잔액 = 전월 잔액 − 이달 정규예산 지출, 누계 지출 = 부서 예산 − 이달 잔액
+  if (badC.reg) { C.spend = ''; C.reg = '확인 필요'; } if (badC.din) C.din = '확인 필요'; if (badC.dout) C.dout = '확인 필요';   // 읽지 못한 금액이 있는 재원의 합계는 확정된 숫자처럼 보이지 않게(20차 발견 686)
+  if (bud && !(r.gap && prv == null) && !badF.includes('전월 잔액') && !badC.reg) { const rem = (prv != null ? prv : bud) - reg, cum = bud - rem; Object.assign(C, { spend: fmtN(reg), brem: fmtN(rem), cum: fmtN(cum), rate: `${Math.round(cum / bud * 1000) / 10}%` }); }   // 이달 잔액 = 전월 잔액 − 이달 정규예산 지출, 누계 지출 = 부서 예산 − 이달 잔액
   return C;
 }
 function monNew(dept, ym) {
@@ -441,14 +443,15 @@ Object.assign(ACT, {
   'b-mrep-pull': () => { const c = bk().mon, r = c.d; if (!c.ed || !r) return; const ss = monSuns(r.ym); r.w = monPull(r.dept, r.ym).map((w, i) => { const o = r.w[i] || {}, sr0 = ss[i] && sunFind(r.dept, ss[i]);
       /* 주일 보고서가 없는 주: 손으로 적어 둔 헌금 · 새친구 · 출석을 지우지 않는다. 보고서가 있어도 그 칸이 비었으면 손으로 적은 값은 남긴다(19차 발견 623) */
       ['g', 'm', 'f', 't', 'r', 'n'].forEach(k => { const v = String(o[k] == null ? '' : o[k]).trim(); if (!v || w[k] !== '') return; if (!sr0 || !o.au || o.au[k] !== o[k]) w[k] = o[k]; });
-      const ox = String(o.x || '').trim(), oa = o.xa != null ? String(o.xa) : null, tidy = s => s.replace(/^[\s·]+|[\s·]+$/g, '');
+      const oa = o.xa != null ? String(o.xa) : null, tidy = s => s.replace(/^[\s·]+|[\s·]+$/g, '');
       /* 손으로 쓴 특이사항은 남기고, 주일 보고서에서 온 새친구 이름만 새로 쓴다(없어졌으면 그 부분만 지운다).
          · 프로그램이 넣은 글을 사람이 고쳐 적었으면(이름 정정) 그 글을 그대로 둔다 — 원래 이름을 덧붙이지 않는다(18차 발견 559)
          · 자동 원문 기록(xa)이 없는 옛 보고서의 글은 모두 손으로 쓴 것으로 본다 — "새친구 심방 예정"이 지워지지 않게(560) */
       /* 앞글자만 같은 이름(가나 · 가나다)을 같은 글로 보지 않는다 — 뒤가 끝나거나 띄어져 있을 때만. 사람이 이름을 고친 뒤에 주일 보고서에 새 이름이 더해졌으면 그 이름만 덧붙인다(19차 발견 622) */
-      const at = (s, t) => { let j = s.indexOf(t); while (j >= 0) { const c = s[j + t.length]; if (c == null || /[\s·(]/.test(c)) return j; j = s.indexOf(t, j + 1); } return -1; }, nms = s => String(s || '').replace(/^새친구\s*/, '').split(/\s*,\s*/).filter(Boolean), tok = new Set(ox.split(/[\s,·/()]+/).filter(Boolean));
+      const at = (s, t) => { let j = s.indexOf(t); while (j >= 0) { const c = s[j + t.length]; if (c == null || /[\s·(]/.test(c)) return j; j = s.indexOf(t, j + 1); } return -1; }, nms = s => String(s || '').replace(/^새친구\s*/, '').split(/\s*,\s*/).filter(Boolean), ox0 = String(o.x || '').trim(), was = (o.xp || []).filter(n => !nms(w.xa).includes(n)), ox = !was.length ? ox0 : ox0.split(' · ').map(t => (/^새친구 /.test(t) ? (L => (L.length ? '새친구 ' + L.join(', ') : ''))(nms(t).filter(n => !was.includes(n))) : t)).filter(Boolean).join(' · '), tok = new Set(ox.split(/[\s,·/()]+/).filter(Boolean));
       const add = nms(w.xa).filter(n => !nms(oa).includes(n) && !tok.has(n) && !n.split(/\s+/).every(t => tok.has(t))), j0 = oa ? at(ox, oa) : -1;
       const x = j0 >= 0 ? [tidy(ox.slice(0, j0) + ox.slice(j0 + oa.length)), w.xa].filter(Boolean).join(' · ') : oa ? [ox, add.length ? `새친구 ${add.join(', ')}` : ''].filter(Boolean).join(' · ') : !ox || !w.xa || at(ox, w.xa) >= 0 ? ox || w.xa : `${ox} · ${w.xa}`;
+      w.xp = j0 >= 0 || !oa ? [] : [...new Set([...(o.xp || []).filter(n => nms(w.xa).includes(n)), ...add])]; if (!w.xp.length) delete w.xp;   // 사람이 고친 글 뒤에 프로그램이 덧붙인 이름 — 주일 보고서에서 지우면 이것만 뺀다(20차 발견 683)
       return Object.assign(w, { x }); });
     /* 빠졌던 지난달을 뒤늦게 적었으면 그 잔액을 이어받는다 — 사람이 이미 적은 금액은 그대로(562) */
     { const pv = r.gap ? monFind(r.dept, ymAdd(r.ym, -1)) : null; if (pv) { const C = monCalc(pv), t = v => String(v == null ? '' : v).trim(); if (C.brem !== '' && !t(r.prev) && r.ym.slice(5) !== '01') r.prev = C.brem; if (C.drem !== '' && !t(r.dprev)) r.dprev = C.drem;
