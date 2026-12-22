@@ -380,14 +380,14 @@ function topInfo() {
   el.textContent = `${ME.all ? sideName(S.side) + ' ' : ''}재적 ${act.length}명 · ${new Set(act.map(p => p.hid)).size}가정`;
   if ($('#who')) $('#who').textContent = DEMO ? '' : ME.label;
 }
-async function go(view) { if (!(await guard())) return; S.view = view; render(); }
+async function go(view) { if (!(await guard())) return; if (S.r) { S.r.edit = false; S.r.hold = null; } S.view = view; render(); }
 /* 왼쪽 위의 이름을 누르면 처음 화면으로: 교적 카드 탭, 고른 카드 · 찾는 말 · 소속 추리기를 모두 비운다(고치던 것이 있으면 먼저 묻는다) */
 async function goHome() { if (!(await guard())) return; Object.assign(S, { view: 'card', q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null }); render(); }
 /* 서버에서 다른 사람이 고친 것이 들어왔을 때: 고치는 중이 아니면 지금 화면만 조용히 다시 그린다 */
 function refreshView() {
   topInfo(); if (S.editing || $('#app').hidden) return;
   if (S.view === 'card') { if ($('#list-body')) renderList(); keepScroll(renderCard); markList(); }
-  else if (S.view === 'roster' && $('#r-table')) drawRoster();
+  else if (S.view === 'roster' && $('#r-table')) { if (S.r.edit) patchRoster(); else drawRoster(); }   // 명단에서 고치는 중에는 줄의 자리를 바꾸지 않는다
   else if (S.view === 'stats') { const pg = $('#main .page'), t = pg ? pg.scrollTop : 0; renderStats(); const p2 = $('#main .page'); if (p2) p2.scrollTop = t; }
 }
 

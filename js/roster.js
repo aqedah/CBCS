@@ -53,9 +53,10 @@ const PRESETS = {
 };
 /* 전체 계정의 명단은 지금 보는 쪽(장년부 / 교육부 전체)에서 시작한다. 두 쪽을 함께 봐야 하는 명단(같은 이름 · 비교인 가족)은 "교회 전체"로. 소속 칸에서 "교회 전체"를 고르면 언제든 함께 볼 수 있다 */
 const deptSide = d => (d === ADULT ? 'a' : d && d !== '@none' ? 'e' : '');   // 소속 추리기가 어느 쪽 것인지('' = 어느 쪽도 아님: 교회 전체 · 빈 칸)
-function setPreset(k) { const p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false }; if (ME.all && !('dept' in f)) S.r.f.dept = S.side === 'e' ? EDU : ADULT; }
+function setPreset(k) { const ed = !!(S.r && S.r.edit) && k !== 'house', p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false, edit: ed, hold: null }; if (ME.all && !('dept' in f)) S.r.f.dept = S.side === 'e' ? EDU : ADULT; }
 
 function rosterRows() {
+  if (S.r.edit && S.r.hold) return S.r.hold.map(id => IDX.person.get(id)).filter(p => p && !p.shadow);   // 고치는 동안에는 이름 · 소속을 바꿔도 줄이 움직이거나 사라지지 않는다
   const f = S.r.f, mt = matcher(f.q), [sk, dir] = S.r.sort, cnt = new Map();
   if (f.dup) DB.people.forEach(p => { const k = nameKey(p); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); });
   const ok = p => {
@@ -91,10 +92,10 @@ function rosterRows() {
 }
 function renderRoster() {
   if (!S.r) setPreset('all');
-  if (ME.all) { const ds = deptSide(S.r.f.dept); if (ds && ds !== S.side) { S.r.f.dept = S.side === 'e' ? EDU : ADULT; S.r.f.mok = ''; } }   // 쪽이 바뀌었으면 소속 추리기도 그쪽으로
+  if (ME.all) { const ds = deptSide(S.r.f.dept); if (ds && ds !== S.side) { S.r.f.dept = S.side === 'e' ? EDU : ADULT; S.r.f.mok = ''; S.r.hold = null; } }   // 쪽이 바뀌었으면 소속 추리기도 그쪽으로
   const f = S.r.f, opt = (arr, cur, first, extra = []) => `<option value="">${first}</option>${extra.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('')}${arr.map(v => `<option${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   $('#main').innerHTML = `<div class="page fixed">
-    <header class="page-head"><h1>명단</h1><span class="sp"></span>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
+    <header class="page-head"><h1>명단</h1><span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
     <div class="chips-row">${Object.entries(PRESETS).filter(([k]) => (k !== 'same' && k !== 'house') || ME.all).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
@@ -113,29 +114,121 @@ function renderRoster() {
     <div class="sheet-wrap"><div class="sheet"><table class="roster" id="r-table"></table></div><div class="bulk pin" id="r-bulk" hidden></div></div>
     <div class="r-foot" id="r-foot"></div></div>`;
   $('#r-filters').addEventListener('input', e => {
-    const k = e.target.dataset.f; if (!k) return; S.r.f[k] = e.target.value.trim(); S.r.picked.clear();
+    const k = e.target.dataset.f; if (!k) return; S.r.f[k] = e.target.value.trim(); S.r.picked.clear(); S.r.hold = null;
     if (k === 'dept' && ME.all) { const ds = deptSide(f.dept); if (ds && ds !== S.side) setSide(ds, true); }   // 반대쪽 소속을 골랐으면 단추와 색도 그쪽으로
     if (k === 'dept') { const list = moksIn(f.dept), m = $('#r-filters [data-f="mok"]'); if (!list.includes(f.mok)) f.mok = ''; m.innerHTML = opt(list, f.mok, '목장 전체'); }   // 목장 목록은 고른 소속의 것만
     drawRoster();
   });
-  $('#r-order').addEventListener('change', e => { setOrder(e.target.value); renderRoster(); });
+  $('#r-order').addEventListener('change', e => { S.r.hold = null; setOrder(e.target.value); renderRoster(); });
   $('#r-cols').addEventListener('change', e => { const k = e.target.dataset.col; if (!k) return; S.r.cols = Object.keys(COLS).filter(c => (c === k ? e.target.checked : S.r.cols.includes(c))); drawRoster(); });
+  bindCells($('#r-table'));
   $('#r-table').addEventListener('change', e => {
-    const t = e.target; if (t.id === 'r-all') { const rows = rosterRows(); S.r.picked = new Set(t.checked ? rows.map(p => p.id) : []); drawRoster(); return; }
+    const t = e.target; if (t.closest('td.on')) return; if (t.id === 'r-all') { const rows = rosterRows(); S.r.picked = new Set(t.checked ? rows.map(p => p.id) : []); drawRoster(); return; }
     if (t.dataset.pick) { if (t.checked) S.r.picked.add(t.dataset.pick); else S.r.picked.delete(t.dataset.pick); markAll(); drawBulk(); }
   });
   drawRoster();
 }
+/* 한 줄의 칸들(고르는 칸 빼고). 고치는 중에는 이름도 누르는 글이 아니라 고치는 칸이다 */
+const rowCells = p => S.r.cols.map(k => { if (!S.r.edit && (k === 'name' || (S.r.f.house && k === 'head'))) return `<td><button class="lk" data-act="r-open" data-hid="${p.hid}" data-mid="${p.id}">${ripMark(p)}${esc(k === 'head' ? colVal(p, k) : p.name)}</button></td>`;
+  const v = String(colVal(p, k)); return `<td${S.r.edit ? ` data-c="${k}"${cellOK(p, k) ? ' class="e"' : ''}` : ''}${v.length > 8 ? ` title="${esc(v)}"` : ''}>${k === 'name' ? ripMark(p) : ''}${esc(v)}</td>`; }).join('');
 function drawRoster() {
+  if (S.r.edit && !S.r.hold) S.r.hold = rosterRows().map(p => p.id);
   const rows = rosterRows(), cols = S.r.cols, [sk, dir] = S.r.sort, CAP = 1500;
   { const W = cols.map(k => COLW[k] || 90), sum = W.reduce((a, b) => a + b, CKW), t = $('#r-table'); t.style.minWidth = Math.round(sum * 0.9) + 'px'; S.r.colgroup = `<colgroup><col style="width:${(CKW / sum * 100).toFixed(3)}%">${W.map(w => `<col style="width:${(w / sum * 100).toFixed(3)}%">`).join('')}</colgroup>`; }
   $('#r-table').innerHTML = `${S.r.colgroup}<thead><tr><th class="ck"><input type="checkbox" id="r-all" aria-label="모두 고르기" ${rows.length && rows.every(p => S.r.picked.has(p.id)) ? 'checked' : ''}></th>${cols.map(k => `<th data-act="r-sort" data-k="${k}" class="${sk === k ? 's' + (dir < 0 ? ' d' : '') : ''}">${COLS[k][0]}</th>`).join('')}</tr></thead>
-  <tbody>${rows.slice(0, CAP).map((p, i) => `<tr${(c => (c ? ` class="${c}"` : ''))([S.r.f.dup && i && nameKey(rows[i - 1]) !== nameKey(p) ? 'grp' : '', isRip(p) ? 'rip' : ''].filter(Boolean).join(' '))}><td class="ck"><input type="checkbox" data-pick="${p.id}" aria-label="${esc(pickLabel(p))}" ${S.r.picked.has(p.id) ? 'checked' : ''}></td>${cols.map(k => (k === 'name' || (S.r.f.house && k === 'head') ? `<td><button class="lk" data-act="r-open" data-hid="${p.hid}" data-mid="${p.id}">${ripMark(p)}${esc(k === 'head' ? colVal(p, k) : p.name)}</button></td>` : (v => `<td${v.length > 8 ? ` title="${esc(v)}"` : ''}>${esc(v)}</td>`)(String(colVal(p, k))))).join('')}</tr>`).join('')}</tbody>`;
+  <tbody>${rows.slice(0, CAP).map((p, i) => `<tr data-id="${p.id}"${(c => (c ? ` class="${c}"` : ''))([S.r.f.dup && i && nameKey(rows[i - 1]) !== nameKey(p) ? 'grp' : '', isRip(p) ? 'rip' : ''].filter(Boolean).join(' '))}><td class="ck"><input type="checkbox" data-pick="${p.id}" aria-label="${esc(pickLabel(p))}" ${S.r.picked.has(p.id) ? 'checked' : ''}></td>${rowCells(p)}</tr>`).join('')}</tbody>`;
+  $('#r-table').classList.toggle('ed', !!S.r.edit); undoBtn();
   const m = rows.filter(p => p.sex === '남').length, w = rows.filter(p => p.sex === '여').length;
   markAll(rows);
   if (S.r.f.house) $('#r-foot').innerHTML = rows.length ? `<b>${rows.length}가정</b> · ${rows.reduce((n, p) => n + famOf(p.hid).length, 0)}명` : '조건에 맞는 가정이 없습니다.';
   else $('#r-foot').innerHTML = rows.length ? `<b>${rows.length}명</b> (남 ${m} · 여 ${w}${rows.length - m - w ? ` · 성별 빈 칸 ${rows.length - m - w}` : ''}) · ${new Set(rows.map(p => p.hid)).size}가정${rows.length > CAP ? ` · 화면에는 ${CAP}명까지만 보입니다(인쇄·엑셀에는 모두 들어갑니다)` : ''}` : '조건에 맞는 사람이 없습니다.';
   drawBulk();
+}
+const sortBy = k => { S.r.hold = null; S.r.sort = S.r.sort[0] === k ? [k, -S.r.sort[1]] : [k, 1]; drawRoster(); const o = $('#r-order'); if (o) o.innerHTML = orderOpts(); };
+/* ---------- 명단에서 바로 고치기(2026-12-22 교역자: "교적카드 탭 말고 명단에서도 수정 가능하게 하세요") ----------
+   "수정"을 누르면 칸을 눌러 그 자리에서 고친다. 칸을 벗어나면 바로 저장한다(Enter = 아래 줄, Tab = 옆 칸, Esc = 그만두기).
+   칸 제목을 누르면 그 칸을 통째로 비우거나 한 값으로 바꾼다. 값을 다듬고 막는 규칙은 교적 카드와 같다 */
+const CELLS = { no: 't', made: 't', name: 't', hanja: 't', sex: 's', birth: 't', phone: 't', dept: 's', mok: 'l', cell: 'l', faith: 'l', office: 'l', society: 'l', training: 't', job: 't', school: 't', hobby: 't', guide: 't', religion: 't', pray: 't', note: 't' };
+const CLEARS = ['office', 'faith', 'society', 'mok', 'cell', 'training', 'job', 'school', 'hobby', 'guide'];
+const cellRaw = (p, k) => String((k === 'mok' ? mokOf(p) : k === 'cell' ? cellOf(p) : p[k]) || '');
+const cellOK = (p, k) => !!CELLS[k] && !(k === 'cell' && isSchool(p)) && !cellRaw(p, k).includes('\n');   // 여러 줄로 적은 글은 카드에서
+const youthNo = p => p.dept !== '청년부' && (isDeacon(p.office) || seemsMarried(p, famOf(p.hid)));
+/* 되돌리기: 바꾸기 전의 모습과 견주어 달라진 칸만 적어 둔다. 되돌릴 때 그 사이 다른 분이 또 고친 칸은 건드리지 않는다 */
+const UNDO = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function undoPush(label, befores) { const items = befores.map(b => { const p = IDX.person.get(b.id); if (!p) return null; const ks = [...new Set([...Object.keys(b), ...Object.keys(p)])].filter(k => !same(b[k], p[k]) && !/^(updated|upBy|upAt)$/.test(k)); return ks.length ? { id: p.id, ks, b, a: clone(p) } : null; }).filter(Boolean); if (!items.length) return null; const u = { label, items }; UNDO.push(u); if (UNDO.length > 30) UNDO.shift(); undoBtn(); return u; }
+function undoBtn() { const b = $('#r-undo'); if (!b) return; b.classList.toggle('on', !!UNDO.length); b.disabled = !UNDO.length; b.title = UNDO.length ? `방금 바꾼 것: ${UNDO[UNDO.length - 1].label}` : ''; }
+const touchH = p => { const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); };
+/* 한 칸의 값을 바꾼다. 돌려주는 것: { bad: 막는 까닭 } 또는 { note: 함께 알릴 말 } */
+function setCell(p, k, raw) {
+  const t = String(raw || '').trim(), was = clone(p), bad = m => ({ bad: m }); let note = '';
+  if (k === 'name') { const v = cleanName(t); if (!v) return bad('이름은 비울 수 없습니다.'); p.name = v; }
+  else if (k === 'no') { const v = normNo(t), c = v && DB.people.find(x => x !== p && x.no && noKey(x.no) === noKey(v)); if (c) return bad(`번호 ${v}은(는) ${c.name}님의 카드가 쓰고 있습니다.`); p.no = v; }
+  else if (k === 'made' || k === 'birth') {
+    const lun = k === 'birth' && /음/.test(t) ? true : k === 'birth' && /양/.test(t) ? false : null, v = normDate(k === 'birth' ? t.replace(/[(（]?\s*(음력|양력|음|양)\s*[)）]?/g, '').replace(/생$/, '').trim() : t, k !== 'birth');
+    if (v && (!/^(18|19|20)\d{2}(-\d{2}(-\d{2})?)?$/.test(v) || badDate(v) || dateOdd(v))) return bad(`"${t}"은(는) 날짜로 읽을 수 없습니다. 1965-03-12처럼 적어 주세요.`);
+    if (k === 'made') p.made = v;
+    else { if (v && v > today().slice(0, v.length)) return bad(`생년월일(${v})이 오늘보다 뒤입니다.`); const L = lun == null ? !!p.lunar : lun; if (L && /-31$/.test(v)) return bad('음력에는 31일이 없습니다.'); p.birth = v; p.lunar = v ? L : false; } }
+  else if (k === 'sex') { const v = normSex(t), rs = relSex(p.rel); if (v && rs && rs !== v) return bad(`가족사항의 관계가 "${p.rel}"이라 성별을 ${v}(으)로 바꿀 수 없습니다. 교적 카드에서 관계를 먼저 고쳐 주세요.`); p.sex = v;
+    const m = v && famOf(p.hid).find(q => q !== p && q.sex === v && ((p.rel === '세대주' && REL_SPOUSE.includes(q.rel)) || (REL_SPOUSE.includes(p.rel) && q.rel === '세대주'))); if (m) note = `배우자 ${m.name}님의 성별(${m.sex})도 확인해 주세요.`; }
+  else if (k === 'dept') { if (t === '청년부' && youthNo(p)) return bad(`${p.name}님은 혼인한(했던) 분이거나 집사 임명을 받은 분이라 청년부로 옮기지 않습니다(청년부는 미혼만).`); p.dept = t; fitUnits(p, was.dept); if (cellRaw(was, 'mok') && !cellRaw(p, 'mok')) note = `전에 있던 "${cellRaw(was, 'mok')}"은(는) 비웠습니다.`; }
+  else if (k === 'mok') { if (isSchool(p)) p.group = t; else p.parish = t; }
+  else if (k === 'cell') p.group = t;
+  else if (k === 'office') { p.office = normOffice(t); if (isDeacon(p.office) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); note = '집사 임명을 받은 분이라 장년부로 옮겼습니다.'; } }
+  else if (k === 'society') { if (t !== String(p.society || '').trim()) p.socBy = t && socByAge(p, socNow()).name === t ? '' : 'hand'; p.society = t; }
+  else p[k] = k === 'phone' ? normPhone(t) : k === 'faith' ? normFaith(t) : k === 'training' ? normTrain(t) : t;
+  if (k === 'birth' || k === 'sex') { const m = socMove(p, was, famOf(p.hid).map(q => (q === p ? was : q)), famOf(p.hid)); if (m) note = [note, `전도회(${socNow()}년 기준): ${m}.`].filter(Boolean).join(' '); }
+  return { note };
+}
+/* 고치는 중에 다른 분의 저장이 들어오면 달라진 줄만 새로 그린다(적고 있는 줄은 그대로) */
+function patchRoster() { $$('#r-table tbody tr').forEach(tr => { if (tr.querySelector('td.on')) return; const p = IDX.person.get(tr.dataset.id); if (!p) return tr.remove(); const h = rowCells(p); if (tr._h === h) return; tr._h = h; while (tr.children.length > 1) tr.lastChild.remove(); tr.insertAdjacentHTML('beforeend', h); tr.classList.toggle('rip', isRip(p)); }); undoBtn(); }
+function openCell(td) {
+  const p = IDX.person.get(td.parentElement.dataset.id), k = td.dataset.c; if (!p || td.classList.contains('on')) return;
+  if (!cellOK(p, k)) return toast(CELLS[k] && k !== 'cell' ? '여러 줄로 적힌 글은 교적 카드에서 고칩니다.' : k === 'cell' ? '교회학교에는 셀 칸이 없습니다.' : ['status', 'statusDate', 'statusNote'].includes(k) ? '상태는 왼쪽 칸에서 고른 뒤 아래 줄에서 바꿉니다.' : `${COLS[k][0]} 칸은 교적 카드에서 고칩니다.`);
+  const v0 = cellRaw(p, k), lists = { sex: ['남', '여'], dept: DB.lists.depts, faith: DB.lists.faiths, office: DB.lists.offices, society: [...SOC_NAMES] }, L = lists[k] || [...new Set(DB.people.filter(q => isSchool(q) === isSchool(p) && (!isSchool(p) || q.dept === p.dept)).map(q => cellRaw(q, k)))].filter(Boolean).sort(ko);
+  td.classList.add('on'); td.removeAttribute('title');
+  td.innerHTML = CELLS[k] === 's' ? `<select class="ce" aria-label="${esc(p.name)} ${COLS[k][0]}">${k === 'dept' && !ME.all && v0 ? '' : '<option value=""></option>'}${[...new Set([...L, v0].filter(Boolean))].map(v => `<option${v === v0 ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`
+    : `<input class="ce" value="${esc(v0 + (k === 'birth' && p.lunar && v0 ? ' (음)' : ''))}" aria-label="${esc(p.name)} ${COLS[k][0]}" autocomplete="off"${CELLS[k] === 'l' ? ' list="ce-dl"' : ''}>${CELLS[k] === 'l' ? `<datalist id="ce-dl">${L.map(v => `<option value="${esc(v)}">`).join('')}</datalist>` : ''}`;
+  const el = td.querySelector('.ce'); td._v0 = v0; td._t0 = el.value; el.focus(); if (el.select) el.select(); td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+/* 칸을 닫는다. save = 적은 것을 저장 · stay = 막히면 칸을 닫지 않고 다시 적게 한다. 돌려주는 것: 닫았는가 */
+function closeCell(td, save, stay) {
+  const el = td.querySelector('.ce'), tr = td.parentElement, k = td.dataset.c, p = IDX.person.get(tr.dataset.id); if (!el || td._busy) return true;
+  let res = null, b = null; const shut = () => { td._busy = true; td.classList.remove('on'); tr._h = ''; patchRoster(); };
+  if (save && p && el.value.trim() !== td._t0.trim()) {
+    if (cellRaw(p, k) !== td._v0) { shut(); toast(`${p.name}님의 ${COLS[k][0]} 칸을 다른 분이 방금 고쳤습니다. 바뀐 값을 보고 다시 고쳐 주세요.`, 'bad'); return true; }
+    b = clone(p); res = setCell(p, k, el.value);
+    if (res.bad) { if (stay) { toast(res.bad, 'bad'); el.focus(); return false; } shut(); toast(`${res.bad} 바꾸지 않았습니다.`, 'bad'); return true; }
+  }
+  if (res && !same(b, p)) { touchH(p); reindex(); const u = undoPush(`${b.name} ${COLS[k][0]}`, [b]), nm = p.name; shut(); topInfo(); commit().then(ok => { if (!ok) { const i = UNDO.indexOf(u); if (i >= 0) UNDO.splice(i, 1); undoBtn(); return; } toast([`${nm} — ${COLS[k][0]} 칸을 저장했습니다.`, res.note].filter(Boolean).join(' '), '', res.note ? 7000 : 0); if (k === 'name' && ME.all) dupAfterSave(p.id); }); }
+  else shut();
+  return true;
+}
+function bindCells(t) {
+  t.addEventListener('click', e => { if (!S.r.edit) return; const td = e.target.closest('tbody td[data-c]'); if (td && !e.target.closest('.ce')) openCell(td); });
+  t.addEventListener('focusout', e => { const td = e.target.closest('td.on'); if (td && e.target.classList.contains('ce')) closeCell(td, true); });
+  t.addEventListener('change', e => { const td = e.target.closest('td.on'); if (td && e.target.tagName === 'SELECT') closeCell(td, true); });
+  t.addEventListener('keydown', e => {
+    const td = e.target.closest('td.on'); if (!td || e.isComposing || e.keyCode === 229) return; const tr = td.parentElement, k = td.dataset.c;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCell(td, false); }
+    else if (e.key === 'Enter') { e.preventDefault(); const nx = e.shiftKey ? tr.previousElementSibling : tr.nextElementSibling; if (closeCell(td, true, true) && nx && $('#modal').hidden) { const c = nx.querySelector(`td.e[data-c="${k}"]`); if (c) openCell(c); } }
+    else if (e.key === 'Tab') { const ks = S.r.cols.filter(c => cellOK(IDX.person.get(tr.dataset.id), c)), n = ks[ks.indexOf(k) + (e.shiftKey ? -1 : 1)]; if (!n) return; e.preventDefault(); if (closeCell(td, true, true)) { const c = tr.querySelector(`td.e[data-c="${n}"]`); if (c) openCell(c); } }
+  });
+}
+/* 칸 제목 → 모두 비우기: 어떤 값이 몇 명인지 보여 주고, 고른 값만 비운다. 직분은 교회학교 · 청년부의 것만 미리 골라 두고 교역자(전도사 …)는 남긴다 */
+async function clearCol(k) {
+  const picked = S.r.picked.size > 0, rows = outRows().filter(p => cellRaw(p, k) && !(k === 'cell' && isSchool(p))), lab = COLS[k][0], G = new Map(); if (!rows.length) return toast(`${lab} 칸에 적힌 것이 없습니다.`);
+  rows.forEach(p => { const v = k === 'office' ? officeKind(p.office) : k === 'faith' ? faithKind(p.faith) : cellRaw(p, k); if (!G.has(v)) G.set(v, []); G.get(v).push(p); });
+  const gs = [...G].sort((a, b) => b[1].length - a[1].length || ko(a[0], b[0])), on = ([v, ps]) => k !== 'office' || (!/목사|강도사|전도사|선교사/.test(v) && ps.every(isSchool));
+  const a = await ask(`${lab} 비우기`, `<p>${picked ? `고른 ${S.r.picked.size}명` : '지금 명단'}에서 ${lab} 칸이 적힌 분은 <b>${rows.length}명</b>입니다. 표시한 것만 비웁니다.</p><div class="clr-list">${gs.map((g, i) => `<label><input type="checkbox" data-cl="${i}"${on(g) ? ' checked' : ''}> <b>${esc(g[0])}</b> ${g[1].length}명 <span>${esc(g[1].slice(0, 4).map(p => p.name).join(' · '))}${g[1].length > 4 ? ' …' : ''}</span></label>`).join('')}</div>${k === 'society' ? '<p>비운 분은 해가 바뀌어도 자동으로 채우지 않습니다.</p>' : ''}`,
+    [{ label: '표시한 것 비우기', cls: 'danger', val: () => { const v = $$('#modal [data-cl]').filter(c => c.checked).map(c => +c.dataset.cl); if (!v.length) { toast('비울 것을 표시해 주세요.', 'bad'); return STAY; } return v; } }, { label: '취소', cls: 'ghost', val: null }]);
+  if (!a) return; const ids = a.flatMap(i => gs[i][1].map(p => p.id)), ps = ids.map(id => IDX.person.get(id)).filter(p => p && cellRaw(p, k)), bs = ps.map(p => clone(p));
+  ps.forEach(p => { setCell(p, k, ''); touchH(p); }); reindex(); undoPush(`${lab} 비우기 ${ps.length}명`, bs); const done = commit(); S.r.picked.clear(); drawRoster(); topInfo(); if (await done) toast(`${ps.length}명의 ${lab} 칸을 비웠습니다. 잘못 비웠으면 위의 "되돌리기"를 누르세요.`, '', 7000);
+}
+function colMenu(th, k) {
+  const n = S.r.picked.size, who = n ? `고른 ${n}명` : '모두', L = [];
+  if (CLEARS.includes(k)) L.push({ label: `${who} 비우기 …`, danger: true, run: () => clearCol(k) });
+  if (BULK[k] && k !== 'status') L.push({ label: `${who} 한 값으로 바꾸기 …`, run: () => { if (!S.r.picked.size) S.r.picked = new Set(rosterRows().map(p => p.id)); S.r.bulkKey = k; S.r.bulkVal = ''; drawRoster(); const v = $('#bk-val'); if (v) v.focus(); } });
+  L.push({ label: '이 칸으로 정렬', run: () => sortBy(k) }); popMenu(th, L);
 }
 /* 고른 카드가 둘 이상이고 모두 같은 이름이면 한 장으로 합칠 수 있다(전체 계정) */
 const canMerge = () => { const ps = [...S.r.picked].map(id => IDX.person.get(id)).filter(Boolean); return ME.all && ps.length > 1 && new Set(ps.map(nameKey)).size === 1; };
@@ -193,7 +286,13 @@ function rosterPrint() {
 }
 Object.assign(ACT, {
   'r-preset': el => { setPreset(el.dataset.k); renderRoster(); },
-  'r-sort': el => { const k = el.dataset.k; S.r.sort = S.r.sort[0] === k ? [k, -S.r.sort[1]] : [k, 1]; drawRoster(); const o = $('#r-order'); if (o) o.innerHTML = orderOpts(); },
+  'r-sort': el => { if (S.r.edit) colMenu(el, el.dataset.k); else sortBy(el.dataset.k); },
+  'r-edit': () => { S.r.edit = !S.r.edit; S.r.hold = null; renderRoster(); if (S.r.edit) toast('칸을 누르면 고칩니다. 칸 제목을 누르면 그 칸을 한꺼번에 비우거나 바꿉니다.', '', 6000); },
+  'r-undo': async () => {
+    const u = UNDO.pop(); if (!u) return; let n = 0, skip = 0;
+    u.items.forEach(x => { const p = IDX.person.get(x.id); if (!p || x.ks.some(k => !same(p[k], x.a[k]))) { skip++; return; } x.ks.forEach(k => { if (x.b[k] === undefined) delete p[k]; else p[k] = clone(x.b[k]); }); touchH(p); n++; });
+    reindex(); const done = commit(); drawRoster(); topInfo(); if (await done) toast(`되돌렸습니다: ${u.label}${skip ? ` — 그 뒤에 다시 고친 ${skip}명은 그대로 두었습니다` : ''}.`, '', skip ? 7000 : 0);
+  },
   'r-cols': () => { S.r.colsOpen = !S.r.colsOpen; $('#r-cols').hidden = !S.r.colsOpen; },
   'r-open': el => openHouse(el.dataset.hid, el.dataset.mid),
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },
@@ -280,7 +379,7 @@ Object.assign(ACT, {
     if (noY.length) { noY.forEach(id => ids.splice(ids.indexOf(id), 1)); if (!ids.length) return toast(`${noYn.join(' · ')}님은 혼인한(했던) 분이거나 집사 임명을 받은 분이라 청년부로 옮기지 않습니다(청년부는 미혼만).`, 'bad', 7000); }
     const what = k === 'dept' && v ? `<b>${ids.length}명</b>을 <b>${esc(v)}</b>(으)로 옮깁니다.` : `<b>${ids.length}명</b>의 ${BULK[k]}을(를) <b>${v ? esc(v) : '빈 칸'}</b>(으)로 바꿉니다.`;
     if (!(await confirmBox(k === 'dept' && v ? `${ids.length}명을 ${v}(으)로 옮길까요?` : `${ids.length}명의 ${BULK[k]}을(를) 바꿀까요?`, `<p>${what}${skip ? ` 교회학교 학생 ${skip}명은 셀 칸이 없어 그대로 둡니다.` : ''}${noYn.length ? ` <b>${esc(noYn.join(' · '))}</b>님은 혼인한(했던) 분이거나 집사 임명을 받은 분이라 옮기지 않습니다(청년부는 미혼만).` : ''}</p>`, '바꾸기'))) return;
-    const now = nowISO(); let toAdult = 0;
+    const now = nowISO(), bs = ids.map(id => IDX.person.get(id)).filter(Boolean).map(p => clone(p)); let toAdult = 0;
     ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); }
       else if (k === 'faith') { const nv = normFaith(v); if (faithKind(p.faith) !== faithKind(nv) || faithYear(nv)) { if (p.faith && faithKind(p.faith) !== faithKind(nv)) p.note = tidyNote([p.note, `이전 신급 ${p.faith}`].filter(Boolean).join(' / ')); p.faith = nv; } }   // 이미 그 신급인 사람의 연도는 지우지 않는다
       else if (k === 'status') { const was = p.status; if (v === '재적' && GONE.includes(was)) setStanding([p], was === '소천' ? 'unrip' : 'in'); else if (v !== was) { p.status = v; if (GONE.includes(v)) { if (!GONE.includes(was)) { p.statusDate = today(); p.statusNote = ''; } } else p.statusDate = ''; } }   // 재적으로 돌리면 복적과 같은 기록을 남긴다. 새로 떠난 사람만 오늘 날짜
@@ -288,6 +387,7 @@ Object.assign(ACT, {
       else p[k] = v;
       if (k === 'office' && isDeacon(v) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); toAdult++; }   // 집사 임명을 받으면 장년부
       const h = IDX.house.get(p.hid); if (h) h.updated = now; });
+    reindex(); undoPush(`${BULK[k]} 바꾸기 ${bs.length}명`, bs);
     S.r.bulkVal = ''; const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast((k === 'dept' && v ? `${ids.length}명을 ${v}(으)로 옮겼습니다.` : `${ids.length}명을 바꿨습니다.`) + (toAdult ? ` 청년부였던 ${toAdult}명은 집사 임명을 받은 분이라 장년부로 옮겼습니다.` : ''), '', toAdult ? 8000 : 0);
   },
 });

@@ -944,6 +944,12 @@ function socByAge(p, Y, fam) {
   if (r[3] === 'wed' && !wed) return { a, name: r[2], unwed: true, office: deacon };
   return { a, name: r[2], office: wed ? deacon : '' };
 }
+/* 생년월일 · 성별을 바로잡아 표의 자리가 달라졌다: 표를 따르던 분(직접 고치지 않은 분)은 새 자리로 옮기고 알릴 말을 돌려준다(25차 발견 769). 카드 · 명단에서 함께 쓴다 */
+function socMove(p, was, famWas, fam) {
+  if (!was || p.socBy || p.dept !== ADULT || p.status !== '재적' || !p.society || p.society !== was.society || (was.birth === p.birth && was.sex === p.sex) || !p.birth || !p.sex) return '';
+  const Y = socNow(), a = socByAge(was, Y, famWas), b = socByAge(p, Y, fam); if (a.name !== p.society || a.name === b.name) return '';
+  if (b.name && !b.unwed) { p.society = b.name; return `${p.name} ${a.name} → ${b.name}`; } return `${p.name} ${a.name}(생년월일이 바뀌었으니 확인해 주세요)`;
+}
 /* 해가 바뀌면 자동으로(2026-12-22 교역자 요청): 새해에 전체 계정이 처음 들어올 때 그해 기준으로 한 번 다시 정한다. 표의 전도회 이름이거나 빈 칸인 분만 —
    카드에서 직접 고친 분(socBy) · 표에 없는 이름(1남전도회 …) · 기혼인지 알 수 없는 분은 그대로 둔다. 직분은 저절로 바꾸지 않는다 */
 const socPeople = () => DB.people.filter(p => !p.shadow && p.status === '재적' && sideOf(p) === 'a');

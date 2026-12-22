@@ -4840,6 +4840,31 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     EDIT(g['h'], g['k']); setv(own('society'), ''); setv(own('society'), '스데반'); save(); r.append(look(L, g))
     ok('생년을 바로잡으면 표를 따르던 전도회도 옮기고 알리며, 직접 고친 것은 두고, 표와 같은 이름을 다시 적으면 자동으로 돌아온다(768 · 769)', r == [True, True, ['바울', ''], ['스데반', 'hand'], ['스데반', 'hand'], ['스데반', '']], r)
 
+    section('명단에서 바로 고치기 · 칸 한꺼번에 비우기 (2026-12-22 교역자)')
+    g = fam20("""const h = nh(), a = mk(h, { name: '새벽가', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부', office: '집사' }), k = mk(h, { name: '새벽나', rel: '딸', sex: '여', birth: '2012-01-01', dept: '초등부', group: '5학년', office: '성도' }, 1), m = mk(h, { name: '새벽다', rel: '아들', sex: '남', birth: '2013-01-01', dept: '초등부', office: '성도' }, 2), h2 = nh(), t = mk(h2, { name: '새벽라', rel: '세대주', sex: '남', birth: '1995-01-01', dept: '청년부', office: '전도사' }); reindex(); return { a: a.id, k: k.id, m: m.id, t: t.id };""")
+    CE = lambda id, c: f'#r-table tr[data-id="{id}"] td[data-c="{c}"]'
+    def ros(q='새벽', dept=''):
+        page.click('.tab[data-view="roster"]'); ev("setPreset('all')"); ev("S.r.f.dept = ''"); ev("renderRoster()"); page.fill('#r-filters [data-f="q"]', q); page.wait_for_timeout(150)
+    ros(); BOX = "[...document.querySelectorAll('#r-table th, #r-table tbody tr, .page-head .btn:not(.r-undo), #r-foot')].map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); }).join('|')"
+    b0 = ev(BOX); page.click('[data-act="r-edit"]'); b1 = ev(BOX); page.click(CE(g['k'], 'name')); b2 = ev(BOX)
+    ok('수정을 켜고 칸을 열어도 명단의 자리와 크기가 그대로다', b0 == b1 == b2, [b0[:300], b1[:300], b2[:300]])
+    page.fill('.ce', '새 벽 마'); page.keyboard.press('Enter'); r = [toast('새벽마 — 이름 칸을 저장했습니다'), look("return P(o.k).name", g), page.locator(CE(g['m'], 'name') + '.on').count()]; page.keyboard.press('Escape')
+    page.click(CE(g['k'], 'dept')); page.select_option('.ce', '중고등부'); r += [toast('소속 칸을 저장했습니다'), look("return [P(o.k).dept, P(o.k).group]", g), page.locator(f'#r-table tr[data-id="{g["k"]}"]').count()]
+    ok('이름 · 소속을 명단에서 고치면 바로 저장되고, Enter는 아래 줄로 가며 줄은 제자리에 있다', r == [True, '새벽마', 1, True, ['중고등부', ''], 1], r)
+    r = []
+    for c, v, t in (('name', '', '비울 수 없습니다'), ('birth', '2013-13-40', '날짜로 읽을 수 없습니다'), ('birth', str(ev('YEAR()') + 1) + '-01-01', '오늘보다 뒤입니다'), ('phone', '01000001234', '휴대폰 칸을 저장했습니다'), ('birth', '1212', '날짜로')):
+        page.click(CE(g['m'], c)); page.fill('.ce', v); page.keyboard.press('Enter'); r.append(toast(t)); page.keyboard.press('Escape')
+    r.append(look("return [P(o.m).name, P(o.m).birth, P(o.m).phone]", g)); page.click(CE(g['a'], 'dept')); page.select_option('.ce', '청년부'); r += [toast('청년부로 옮기지 않습니다'), look("return P(o.a).dept", g)]
+    ok('명단에서도 카드와 같은 규칙으로 막거나 다듬는다(빈 이름 · 없는 날짜 · 혼인한 분의 청년부)', r == [True] * 5 + [['새벽다', '2013-01-01', '010-0000-1234'], True, '장년부'], r)
+    page.click(CE(g['a'], 'name')); page.fill('.ce', '버릴이름'); page.keyboard.press('Escape'); page.click(CE(g['a'], 'phone')); ev("o => { IDX.person.get(o.a).phone = '010-0000-9999'; }", g); page.fill('.ce', '010-0000-1111'); page.keyboard.press('Tab'); r = [toast('다른 분이 방금 고쳤습니다'), look("return [P(o.a).name, P(o.a).phone]", g)]; page.keyboard.press('Escape')
+    ok('Esc는 그만두기이고, 적는 사이 다른 분이 고친 칸은 덮어쓰지 않는다', r == [True, ['새벽가', '010-0000-9999']], r)
+    page.click('#r-table th[data-k="office"]'); page.click('#pop-menu button:has-text("비우기")'); r = [ev("[...document.querySelectorAll('#modal .clr-list label')].map(l => [l.querySelector('b').textContent, l.querySelector('input').checked]).sort()")]
+    modal('표시한 것 비우기'); r += [toast('2명의 직분 칸을 비웠습니다'), look("return [P(o.a).office, P(o.k).office, P(o.m).office, P(o.t).office]", g)]; page.click('#r-undo'); r += [toast('되돌렸습니다'), look("return [P(o.k).office, P(o.m).office]", g)]
+    ok('직분 칸 제목을 눌러 한꺼번에 비운다 — 교육부의 직분만 미리 골라 두고 전도사는 남기며, 되돌릴 수 있다', r == [[['성도', True], ['전도사', False], ['집사', False]], True, ['집사', '', '', '전도사'], True, ['성도', '성도']], r)
+    page.click('#r-table th[data-k="mok"]'); page.click('#pop-menu button:has-text("바꾸기")'); r = [ev("[S.r.picked.size, document.querySelector('#bk-key').value]")]; page.click('[data-act="r-unpick"]')
+    page.click('[data-act="r-edit"]'); page.click(f'#r-table tr[data-id="{g["a"]}"] .lk'); r += [ev("[S.view, S.mid]") == ['card', g['a']]]
+    ok('칸 제목에서 한 값으로 바꾸기로 이어지고, 수정을 끝내면 이름이 다시 카드로 간다', r == [[4, 'mok'], True], r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
