@@ -1110,3 +1110,4 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
 @media (max-width:860px){.lg .lg-hint{display:none}}
 .mk-p{display:flex!important;flex-wrap:wrap;gap:4px 10px;align-items:center}.mk-p span{min-width:120px}.mk-p select{flex:1 1 220px;min-width:0;max-width:100%}
 .page.fixed .chips-row{gap:5px}.page.fixed .chips-row .chip{padding-left:9px;padding-right:9px}   /* 환우 단추가 늘어도 한 줄에 */
+.mk-p span.tg{min-width:0}
