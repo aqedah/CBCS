@@ -714,6 +714,7 @@ async function saveCard3(d, next) {
     if (ME.all && isNewP(p) && !p.dept && p.status === '재적' && (REL_SPOUSE.includes(p.rel) || (p.rel === '세대주' && real().some(q => q !== p && REL_SPOUSE.includes(q.rel))))) p.dept = ADULT;   // 새로 적은 배우자: 생년월일을 몰라도 혼인한 분이므로 장년부(17차 발견 451)
     if (isSchool(p) && p.parish) { if (!p.group && !DB.lists.depts.includes(p.parish)) p.group = p.parish; p.parish = ''; }   // 교회학교는 "목장" 한 칸(구역 칸)만 쓴다
     if (!ME.all && was && was.dept && p.dept && p.dept !== was.dept && !ME.depts.includes(p.dept)) sent.push(`${p.name}님을 ${p.dept}(으)로 보냈습니다.`);   // 맡은 부서 밖으로 보낸 분: 어디로 갔는지 알린다(15차 발견 401)
+    { const v = String(p.society || '').trim(), v0 = String((was && was.society) || '').trim(); if (v !== v0) p.socBy = v && socByAge(p, (DB.soc && DB.soc.y) || YEAR()).name === v ? '' : 'hand'; }   // 카드에서 고친 전도회는 해가 바뀌어도 그대로. 표와 같은 이름으로 적으면 다시 표를 따른다
     p.photo = was ? was.photo : (pend[p.id] ? p.photo : '');   // 사진은 카드 저장과 따로 저장되므로 지금 서버에 있는 것을 따른다(새 사람만 함께 올린다)
   });
   if (ME.all && newSp && newSp.dept && newSp.dept !== ADULT && newSp.status !== '비교인') { const from = newSp.dept; newSp.dept = ADULT; fitUnits(newSp, from); if (!wed.includes(newSp.name)) wed.push(newSp.name); }   // 새로 부부가 된 두 분 모두 장년부(21차 발견 701)
@@ -988,7 +989,7 @@ async function mergePeople(keep, others, opt) {
     const hadBirth = !!A.birth;
     const pya = prayYAll(A), pym = Object.assign({}, prayYAll(B), pya), both = (x, y) => { const L = s => String(s || '').split('\n').map(t => t.trim()).filter(Boolean), a2 = L(x), b2 = L(y).filter(l => !a2.includes(l)); return !b2.length ? x : !a2.length ? y : [...a2, ...b2].join('\n'); };   /* 한 줄 전체가 같을 때만 한 번 — '회복'이 '아버지 회복'의 일부라고 빠지지 않게(18차 발견 483) */   // 새해 기도제목: 두 카드의 해를 모은다. 같은 해에 글이 다르면 둘 다 남긴다(남기는 카드 것을 위에 — 17차 발견 483)
     Object.keys(pym).forEach(y => { if (y in pya) pym[y] = both(pya[y], prayYAll(B)[y]); }); ['pray', 'prayT'].forEach(k => { if (A[k] && B[k]) A[k] = both(A[k], B[k]); });   // 상시 · 때마다도 같은 규칙
-    for (const k in B) { if (['id', 'hid', 'ord', 'status', 'statusDate', 'statusNote', 'lunar', 'rel', 'photo', 'note', 'dept', 'parish', 'group', 'links', 'pa', 'ma', 'paBy', 'maBy'].includes(k)) continue; if (B[k] && !A[k]) A[k] = B[k]; }
+    const soc0 = A.society; for (const k in B) { if (['id', 'hid', 'ord', 'status', 'statusDate', 'statusNote', 'lunar', 'rel', 'photo', 'note', 'dept', 'parish', 'group', 'links', 'pa', 'ma', 'paBy', 'maBy'].includes(k)) continue; if (k === 'socBy') { if (!soc0 && B.society) A.socBy = B.socBy || ''; continue; } if (B[k] && !A[k]) A[k] = B[k]; }   // 직접 고친 전도회라는 표시는 그 전도회와 함께만 옮긴다
     prayYSet(A, pym);
     ['pa', 'ma'].forEach(k => { if (B[k] && B[k] !== A.id && !A[k] && !plan.parMany[k]) { A[k] = B[k]; A[k + 'By'] = B[k + 'By'] || ''; } else if (B[k] && B[k] === A[k] && !B[k + 'By'] && A[k + 'By']) A[k + 'By'] = ''; });   // 부모 카드는 무엇으로 이었는지(paBy · maBy)와 함께 넘긴다. 같은 부모를 한쪽이 카드에서 직접 이었으면 어느 카드를 남기든 직접 이은 것으로 남긴다(12차 발견 242)
     /* 가져올 때 알아보는 표시(links)도 남기는 카드로 옮긴다 — 지우는 카드를 만든 명단의 줄('c' + 표시)은 그대로 두고, "사람이 같은 사람으로 정한 줄"(표시)로도 적어 둔다.

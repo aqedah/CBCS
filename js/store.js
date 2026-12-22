@@ -36,7 +36,7 @@ const houseDoc = hid => {
   return { address: h.address || '', tel: h.tel || '', housing: h.housing || '', updated: h.updated || '', depts: [...new Set(f.map(p => p.dept).filter(Boolean))].sort(),
     fam: f.map(p => ({ id: p.id, ord: p.ord || 0, name: p.name || '', rel: p.rel || '', phone: p.phone || '', dept: p.dept || '', status: stOut(p.status || '재적') })) };
 };
-const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '', cal: DB.cal || '' });   // cal: 월간 계획을 읽어 오는 주소(js/cal.js)
+const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '', cal: DB.cal || '', ...(DB.soc ? { soc: DB.soc } : {}) });   // soc: 전도회를 해마다 다시 정하기 · cal: 월간 계획을 읽어 오는 주소(js/cal.js)
 const photoIds = () => new Map(DB.people.filter(p => p.photo).map(p => [p.id, p.dept || '']));
 
 /* 체험판의 승인 명단: 가상 사람 · 가상 주소(example.com)뿐이다 */
@@ -182,7 +182,7 @@ const FireStore = {
   rebuild() {
     const m = this.rawM, merge = (to, from) => { to.clear(); from.forEach(q => q.forEach((d, id) => to.set(id, d))); };
     merge(this.rawP, this.qP); merge(this.rawH, this.qH);
-    if (m) { DB.church = m.church || DB.church; DB.lists = Object.assign(clone(LISTS0), m.lists || {}); for (const k in DB.lists) if (!LISTS0[k]) delete DB.lists[k]; DB.backupAt = m.backupAt || ''; DB.cal = typeof m.cal === 'string' ? m.cal : ''; }
+    if (m) { DB.church = m.church || DB.church; DB.lists = Object.assign(clone(LISTS0), m.lists || {}); for (const k in DB.lists) if (!LISTS0[k]) delete DB.lists[k]; DB.backupAt = m.backupAt || ''; DB.cal = typeof m.cal === 'string' ? m.cal : ''; DB.soc = socSet(m.soc); }
     const people = [], houses = [], visits = [], shadows = [], hs = new Set(), old = new Set();
     this.rawP.forEach((d, id) => people.push(Object.assign(P0(), d, { id })));
     this.rawH.forEach((d, id) => {
@@ -312,7 +312,7 @@ function showApp() {
   $('.tab[data-view="set"]').hidden = !ME.all; bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
-  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe();
+  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); socAuto();   // 해가 바뀌었으면 전도회를 다시 정한다
 }
 /* 관리자: 승인 명단 · 요청을 듣는다. 기다리는 분이 있으면 설정 탭에 점을 찍는다 */
 function adminWatch() {

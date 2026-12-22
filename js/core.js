@@ -146,7 +146,7 @@ function prayYSet(p, m) { const ys = Object.keys(m).filter(y => String(m[y] || '
 function praySwap(p, yr) { const all = prayYAll(p), rest = Object.assign({}, all); delete rest[yr]; p.prayY = all[yr] || ''; p.prayYr = yr; if (Object.keys(rest).length) p.prayH = rest; else delete p.prayH; }   // 고치는 동안: 칸에 올릴 해를 바꾼다(적던 글은 그 해 것으로 남는다)
 /* 기도제목(pray): 심방카드 위의 칸. 기타 칸에 "기도제목: …"으로 적혀 있던 것은 자료 → 가져온 자료 다듬기에서 옮긴다 */
 const prayOf = v => { const keep = [], pr = []; String(v || '').split(' / ').forEach(t => { const m = /^\s*기도\s*(?:제목|요청|부탁)?\s*[:：]\s*(.+)$/.exec(t) || /^\s*기도\s*제목\s+(.+)$/.exec(t); if (m) pr.push(m[1].trim()); else if (t.trim()) keep.push(t); }); return { note: keep.join(' / '), pray: pr.join(' / ') }; };
-const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', school: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', pray: '', prayY: '', prayYr: '', prayT: '', photo: '', pa: '', ma: '', paBy: '', maBy: '' });   // pa · ma: 아버지 · 어머니의 카드(다른 가정에 있어도 이어 둔다 — 친척을 찾는 데 쓴다) · paBy · maBy: 그 선을 무엇으로 이었나('' = 사람이 카드에서 직접 · 'f' + 줄의 표시 = 가져온 명단의 그 줄 — 그 줄을 "다른 사람"으로 정할 때 이 선만 끊는다, 10차 발견 180)
+const P0 = () => ({ id: uid(), hid: '', ord: 0, no: '', made: '', rel: '', name: '', hanja: '', sex: '', birth: '', lunar: false, phone: '', email: '', dept: '', parish: '', group: '', faith: '', office: '', service: '', career: '', job: '', school: '', pos: '', jobTel: '', hobby: '', edu: '', guide: '', society: '', socBy: '', training: '', religion: '', status: '재적', statusDate: '', statusNote: '', note: '', pray: '', prayY: '', prayYr: '', prayT: '', photo: '', pa: '', ma: '', paBy: '', maBy: '' });   // pa · ma: 아버지 · 어머니의 카드(다른 가정에 있어도 이어 둔다 — 친척을 찾는 데 쓴다) · paBy · maBy: 그 선을 무엇으로 이었나('' = 사람이 카드에서 직접 · 'f' + 줄의 표시 = 가져온 명단의 그 줄 — 그 줄을 "다른 사람"으로 정할 때 이 선만 끊는다, 10차 발견 180)
 /* 카드에 남기는 줄의 표시(links)는 개수로 잘라 버리지 않는다 — 사람이 정한 것이 열두 개를 넘어도 처음 정한 것을 잊지 않게(10차 발견 186). 안전을 위한 끝만 둔다 */
 const LINKMAX = 400;
 /* 표시 목록을 줄일 때는 **이 줄로 만들었다는 표시('c…')만** 오래된 것부터 뺀다. 사람이 정한 것(같은 사람으로 이은 줄 · "다른 사람" 표시 'x…')은 몇 개가 쌓여도 지우지 않는다(11차 발견 240) */
@@ -185,9 +185,11 @@ const VKEYS = ['date', 'by', 'bible', 'hymn', 'text', 'pray'], vv = (v, k) => St
 const sameVisit = (a, b) => VKEYS.every(k => vv(a, k) === vv(b, k)), coversVisit = (ex, inc) => VKEYS.every(k => !vv(inc, k) || vv(inc, k) === vv(ex, k));
 /* 가정이 합쳐질 때 심방 기록을 옮긴다. 모든 칸이 같은 기록이 이미 있을 때만 하나로 본다 */
 function moveVisitsTo(from, to) { DB.visits = DB.visits.filter(v => { if (v.hid !== from) return true; const o = DB.visits.find(x => x !== v && x.hid === to && sameVisit(x, v)); if (o) { if (o.src && v.src) { const all = [...new Set(o.src.split(',').concat(v.src.split(',')))].sort().join(','); if (all.length <= 300) o.src = all; } return false; } v.hid = to; return true; }); }   // 같은 기록은 하나로 — 두 기록의 출처(src)는 함께 남긴다(14차 발견 349)
-function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], att: [], reports: [], backupAt: '', cal: '', changed: '' }; }
+function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], att: [], reports: [], backupAt: '', cal: '', soc: null, changed: '' }; }
+/* 전도회를 해마다 다시 정하기(교적부 공통 설정): on = 켬 · y = 마지막으로 정한 기준 연도 · n = 그때 바뀐 분 수. 사람 칸 socBy: 'hand' = 카드에서 직접 고친 전도회(저절로 바꾸지 않는다) */
+const socSet = v => (v && typeof v === 'object' ? { on: !!v.on, y: +v.y || 0, n: +v.n || 0 } : null);
 function fixDB(d) {
-  d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회'; d.cal = typeof d.cal === 'string' ? d.cal : '';
+  d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회'; d.cal = typeof d.cal === 'string' ? d.cal : ''; d.soc = socSet(d.soc);
   d.lists = Object.assign(clone(LISTS0), d.lists || {}); for (const k in d.lists) if (!LISTS0[k]) delete d.lists[k];
   ['houses', 'people', 'visits', 'att', 'reports'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];   // att · reports = 출석부 · 보고서(js/books.js — 지금은 체험판에서만 쓴다)
   const p0 = P0(), v0 = V0('');

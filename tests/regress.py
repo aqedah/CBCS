@@ -4741,6 +4741,20 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     r += [XL([['물결포' + t, '물결포' + t, '세대주', '남', '1965-01-01', '', ''], ['물결호' + t, '물결포' + t, '배우자', '여', '1967-01-01', '', ''], ['물결구' + t, '물결포' + t, '아들', '남', y18, '물결누' + t, ''], ['물결두' + t, '물결포' + t, '아들', '남', '1998-01-01', '물결루' + t, ''], ['물결누' + t, '물결포' + t, '며느리', '여', '2006-01-01', '', ''], ['물결루' + t, '물결포' + t, '며느리', '여', '1999-01-01', '', '']], l) for t, l in (('가', True), ('나', False))]
     ok('같은 엑셀을 세 번 넣어도 미혼 아들은 분가하지 않고(749), 만 18세 부부가 늘지 않는다(750)', r == [[[4, 1]] * 3] * 2 + [[[6, 3]] * 3] * 2, r)
 
+    section('전도회: 해가 바뀌면 자동으로 · 직접 고친 것은 그대로 (2026-12-22 교역자)')
+    g = fam20("""const Y = YEAR(), h = nh(), mk2 = (n, x, i) => mk(h, Object.assign({ name: n, sex: '남', dept: '장년부' }, x), i), a = mk2('바람가', { rel: '세대주', birth: (Y - 60) + '-05-01', society: '샬롬' }, 0), b = mk2('바람나', { rel: '형제', birth: (Y - 71) + '-05-01', society: '스데반' }, 1), c = mk2('바람다', { rel: '형제', birth: (Y - 60) + '-05-01', society: '1남전도회' }, 2), e = mk2('바람라', { rel: '형제', birth: (Y - 30) + '-05-01', society: '' }, 3); reindex(); return { h: h.id, a: a.id, b: b.id, c: c.id, e: e.id };""")
+    EDIT(g['h'], g['b']); setv(own('society'), '샬롬'); r = [save(), look("return [P(o.b).society, P(o.b).socBy]", g)]
+    r.append(ev("""async o => { const Y = YEAR(), P = id => IDX.person.get(id), out = []; DB.soc = { on: false, y: Y - 1, n: 0 }; await socAuto(); out.push(P(o.a).society); DB.soc.on = true; await socAuto(); out.push(P(o.a).society, P(o.b).society, P(o.c).society, P(o.e).society, DB.soc.y === Y); P(o.a).society = '샬롬'; await socAuto(); out.push(P(o.a).society); P(o.a).society = '스데반'; return out; }""", g))
+    ok('새해에 처음 들어오면 표의 전도회를 한 번 다시 정하고, 직접 고친 분 · 표에 없는 이름 · 기혼인지 모르는 분은 그대로 둔다. 꺼 두면 바꾸지 않는다', r == [True, ['샬롬', 'hand'], ['샬롬', '스데반', '샬롬', '1남전도회', '', True, '샬롬']], r)
+    EDIT(g['h'], g['b']); setv(own('society'), '바울'); r = [save(), look("return [P(o.b).society, P(o.b).socBy]", g)]
+    EDIT(g['h'], g['b']); setv(own('society'), ''); r += [save(), look("return [P(o.b).society, P(o.b).socBy]", g)]
+    ok('표와 같은 이름으로 적으면 다시 자동을 따르고, 직접 비운 것도 직접 고친 것으로 남는다', r == [True, ['바울', ''], True, ['', 'hand']], r)
+    ev("DB.soc = null"); go_data(); page.select_option('#soc-year', str(ev('YEAR()'))); page.click('[data-act="d-soc"]')
+    r = [page.is_checked('#soc-auto'), '직접 고친 분이라 꺼 둠' in page.inner_text('#pv-soc'), ev("[...document.querySelectorAll('#pv-soc li')].filter(l => l.textContent.includes('바람나')).map(l => l.querySelector('input').checked)")]
+    page.click('[data-act="d-soc-go"]'); r += [toast('전도회를'), ev("[DB.soc.on, DB.soc.y === YEAR()]"), '처음 들어올 때 다시 정합니다' in page.inner_text('#soc-st')]
+    page.uncheck('#soc-auto'); r += [toast('바꾸지 않습니다'), ev('DB.soc.on'), ev("JSON.stringify(metaDoc().soc) === JSON.stringify(DB.soc) && JSON.stringify(fixDB(clone(DB)).soc) === JSON.stringify(DB.soc) && 'socBy' in personDoc(DB.people[0])")]
+    ok('전도회 정하기: 한 번 넣으면 자동으로 켜지고 끌 수 있으며, 설정이 서버 · 백업에 함께 남는다', r == [True, True, [False], True, [True, True], True, True, False, True], r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
