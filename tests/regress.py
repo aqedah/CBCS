@@ -4794,6 +4794,52 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     EDIT(g['h'], g['a']); setv(own('society'), ''); r += [save(), look("return [P(o.a).society, P(o.a).socBy]", g)]; EDIT(g['h'], g['a']); setv(own('job'), '가상일2'); r += [save(), look("return P(o.a).society", g)]
     ok('이미 있던 카드는 저장한 주인의 빈 전도회만 채우고, 직접 비운 것은 다시 채우지 않는다', r == [True, ['스데반', ''], True, ['', 'hand'], True, ''], r)
 
+    section('데려온 자녀 한 분씩 다시 대조 · 한 분은 한 집에 · 짝을 단정하지 않기 (25차 발견 760~769)')
+    ROW = lambda id, k: f'#pane-card [data-b="p|{id}|{k}"]'
+    def kid25(t, bro=False): return fam20("const h = nh(), k = mk(h, { name: '햇살가" + t + "', rel: '딸', sex: '여', birth: '2014-01-01', dept: '초등부', note: '부: 햇살나" + t + "' })" + (", b = mk(h, { name: '햇살다" + t + "', rel: '아들', sex: '남', birth: '2016-01-01', dept: '초등부' }, 1)" if bro else ", b = k") + "; h.address = '가상시 어린길 1'; h.tel = '010-0000-1155'; DB.visits.push({ id: uid(), hid: h.id, date: '2026-04-01', note: '가상' }); reindex(); return { h: h.id, k: k.id, b: b.id };")
+    def take(t, y='1970'): newc('햇살나' + t, sex='남', birth=y + '-01-01'); page.wait_for_selector('#k-hint [data-act="adopt-kids"]'); page.click('#k-hint [data-act="adopt-kids"]')
+    WH = "return [P(o.k).hid === o.h, P(o.b).hid === o.h, (IDX.vis.get(o.h) || []).length]"
+    r = []
+    g = kid25('가'); take('가'); setv(ROW(g['k'], 'note'), '부: 햇살나가B'); page.keyboard.press('Control+s'); r.append([toast('달라 잇지 않았습니다'), look(WH, g)])
+    g = kid25('나', True); take('나'); setv(ROW(g['b'], 'note'), '부: 햇살나나B'); page.keyboard.press('Control+s'); r.append([toast('달라 잇지 않았습니다'), look(WH, g)])
+    g = kid25('다', True); take('다'); ev("o => { IDX.person.get(o.b).note = '부: 햇살나다B'; }", g); page.keyboard.press('Control+s'); r.append([toast('달라 잇지 않았습니다'), look(WH, g)])
+    g = kid25('라'); take('라'); setv(own('birth'), '2004-01-01'); page.keyboard.press('Control+s'); r.append([toast('열다섯 살이 안 되어'), look(WH, g)])
+    g = kid25('마', True); take('마'); page.keyboard.press('Control+s'); r.append([toast('저장했습니다'), look(WH, g)])
+    ok('데려온 줄의 기타 · 부친의 생년을 고치거나 다른 담당자가 동생의 기타를 고치면, 어긋난 분만 원래 집에 남는다(760)', r == [[True, [True, True, 1]], [True, [False, True, 1]], [True, [False, True, 1]], [True, [True, True, 1]], [True, [False, False, 0]]], r)
+    r = []
+    for bro in (False, True):
+        t = '사' if bro else '바'; g = kid25(t, bro); f = fam20("const h = nh(), a = mk(h, { name: '햇살나" + t + "', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }); h.address = '가상시 행운길 1'; reindex(); return { f: h.id, a: a.id };"); g.update(f)
+        take(t); ev("o => ACT['dup-open'](null, null, o.a)", g); page.wait_for_function("!S.draft.isNew"); s = save()
+        X = "return [DB.people.filter(p => p.id === o.k || p.id === o.b || p.id === o.a).length, P(o.k).hid === o.f, P(o.b).hid === o.f, (IDX.vis.get(o.f) || []).length, (IDX.vis.get(o.h) || []).length, !!IDX.house.get(o.h) && famOf(o.h).length]"
+        a = look(X, g); EDIT(g['f'], g['a']); setv(own('job'), '가상일'); save(); EDIT(g['f'], g['k']); setv(own('hobby'), '가상') if page.locator(own('hobby')).count() else None; save(); r.append([s, a, look(X, g) == a])
+    ok('데려온 다음 이어 적어도 학생은 한 집에만 있고 심방은 한 번 옮긴다(761)', all(x[0] and x[2] and x[1][1:5] == [True, True, 1, 0] for x in r) and [x[1][0] for x in r] == [2, 3], r)
+    r = []
+    for t, me, hs, sp, kd in (('가', ('여', '며느리'), '남', '처', ('아들', '남')), ('나', ('남', '사위'), '여', '남편', ('딸', '여'))):
+        newc('햇살라' + t, sex=me[0], birth='1983-01-01', rel=me[1]); f_nw('햇살마' + t, '세대주', sex=hs, birth='1950-01-01'); f_nw('햇살바' + t, sp); f_nw('햇살사' + t, kd[0], birth='1992-01-01'); page.keyboard.press('Control+s'); s = toast('누구의 배우자인지 정하기'); g = ev("({ h: S.hid, k: S.mid })")
+        for q in ev("o => famOf(o.h).map(p => p.id)", g): EDIT(g['h'], q); setv(own('job'), '가상일'); save()   # 네 장을 모두 다시 저장해도 같은지
+        r.append([s, look("const n = c => famOf(o.h).find(p => p.name.startsWith('햇살' + c)); return [P(o.k).links, n('사').dept, n('사').society, ks(o.k).filter(x => /배우자$/.test(x)).length, ks(n('마').id).filter(x => /배우자$/.test(x)).length]", g)])
+    ok('며느리(사위) 카드의 "세대주 · 처 · 아들"은 아들의 생일이 있어도 짝을 정하지 않고, 정하는 곳을 알린다(762)', r == [[True, [['s~?'], '청년부', '', 0, 1]]] * 2, r)
+    r = []
+    for hb, sb in (('', '2007-01-01'), ('1950-01-01', ''), ('', '')):
+        newc('햇살아', sex='여', birth='2009-01-01', rel='며느리'); f_nw('햇살자', '세대주', sex='여', birth=hb); f_nw('햇살차', '남편', birth=sb); page.keyboard.press('Control+s'); r.append([toast('만 18세가 되지 않아'), ev('S.editing')]); drop_edit()
+    g = fam20("const h = nh(), a = mk(h, { name: '햇살카', rel: '세대주', sex: '여', birth: '1950-01-01', dept: '장년부' }), b = mk(h, { name: '햇살타', rel: '아들', sex: '남', birth: '2007-01-01' }, 1), c = mk(h, { name: '햇살파', rel: '며느리', sex: '여', birth: '2009-01-01' }, 2); reindex(); return { c: c.id };"); r.append(look("return ks(o.c).filter(x => /배우자$/.test(x))", g))
+    ok('어른 쪽 생일이 비어 있어도 어린 며느리의 남편을 세대주의 배우자로 돌리지 않는다(763)', r == [[True, True]] * 3 + [[]], r)
+    newc('햇살하', sex='여', birth='1990-01-01', rel='며느리'); f_nw('햇살거', '세대주', sex='여', birth='1950-01-01'); f_nw('햇살너', '시동생', birth='1998-01-01'); r = [save()]; g = ev("({ h: S.hid, k: S.mid })"); EDIT(g['h'], g['k']); f_nw('햇살더', '시동생', birth='1999-01-01'); r += [save(), look("return P(o.k).links.filter(v => v.startsWith('n~')).length", g)]
+    ok('시동생을 나눠 적어도 먼저 적은 분의 "배우자 아님"이 남는다(764)', r == [True, True, 2], r)
+    E18 = ev("(d => `${d.getFullYear() - 18}-${String(d.getMonth() + 1).padStart(2, '0')}-01`)(new Date())"); r = []
+    for t, ob, sb in (('가', '1990-01-01', ''), ('나', E18, E18)):
+        newc('햇살러' + t, sex='여', birth=ob, rel='며느리'); f_nw('햇살머' + t, '세대주', sex='여', birth='1950-01-01'); f_nw('햇살버' + t, '남편', birth=sb); s = save(); g = ev("({ h: S.hid, k: S.mid })"); r.append([s, look("const b = famOf(o.h).find(p => p.name.startsWith('햇살버')); return [P(o.k).dept, b.dept, b.society]", g)])
+    ok('배우자로 직접 적은 두 분은 생일이 비었거나 만 18세여도 장년부다(765)', r == [[True, ['장년부', '장년부', '']], [True, ['장년부', '장년부', '디모데']]], r)
+    newc('햇살서', rel='사위'); f_nw('햇살어', '세대주'); f_nw('햇살저', '남편'); f_nw('햇살처', '딸'); s = save(); g = ev("({ h: S.hid, k: S.mid })"); r = [s, look("return ks(o.k).filter(x => /햇살[어저]/.test(x)).map(x => x.split('/')[1])", g)]
+    ok('성별을 모르는 세대주 부부는 "배우자의 부모?"로 보인다(766)', r[0] and '배우자의 부모?' in r[1] and r[1].count('장인?') < 2, r)
+    ev("DB.soc = null"); go_data(); page.uncheck('#soc-auto'); page.wait_for_function("DB.soc && DB.soc.on === false"); newc('햇살커', sex='남', birth='1968-01-01'); r = [save(), ev("[DB.soc.on, DB.soc.y === socNow() && DB.soc.y > 0]")]; ev("DB.soc = null"); go_data(); r.append(page.is_checked('#soc-auto'))
+    ok('첫 카드 전에 끈 "해가 바뀌면 자동으로"는 카드를 저장해도 꺼진 채다(767)', r == [True, [False, True], True], r)
+    Y = ev("socNow()"); newc('햇살터', sex='남', birth=f'{Y - 58}-01-01'); page.keyboard.press('Control+s'); r = [toast(f'전도회({Y}년 기준): 햇살터 샬롬')]; g = ev("({ h: S.hid, k: S.mid })"); L = "return [P(o.k).society, P(o.k).socBy]"
+    EDIT(g['h'], g['k']); setv(own('birth'), f'{Y - 72}-01-01'); page.keyboard.press('Control+s'); r += [toast('햇살터 샬롬 → 바울'), look(L, g)]
+    EDIT(g['h'], g['k']); setv(own('society'), '스데반'); save(); r.append(look(L, g)); EDIT(g['h'], g['k']); setv(own('birth'), f'{Y - 65}-01-01'); save(); r.append(look(L, g))
+    EDIT(g['h'], g['k']); setv(own('society'), ''); setv(own('society'), '스데반'); save(); r.append(look(L, g))
+    ok('생년을 바로잡으면 표를 따르던 전도회도 옮기고 알리며, 직접 고친 것은 두고, 표와 같은 이름을 다시 적으면 자동으로 돌아온다(768 · 769)', r == [True, True, ['바울', ''], ['스데반', 'hand'], ['스데반', 'hand'], ['스데반', '']], r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════

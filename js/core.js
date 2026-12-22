@@ -302,7 +302,7 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
   if (r === '세대주' || (!r && !others.includes('세대주'))) return others.some(o => REL_SPOUSE.includes(o) || (!single(p) && relChild(o)));   // 기타에 "미혼"이라 적힌 한부모는 자녀가 있어도 혼인한 분으로 치지 않는다(17차 발견 462)
   /* 그 집에 며느리(사위)가 있어도 어느 아들(딸)의 배우자인지 알 수 있을 때만: 기타에 "미혼"이라 적힌 사람은 아니고, 며느리 수가 (미혼이라 적히지 않은) 아들 수보다 적으면 가릴 수 없어 짐작하지 않는다 */
   if (single(p)) return false; if (p.id && (fam || []).some(x => x !== p && (x.links || []).includes('s~' + p.id))) return true;   // 며느리(사위)가 배우자로 직접 적은 분(24차 발견 755)
-  const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !(skip && single(x)) && !(x.links || []).some(v => v === 's~?' || (v.startsWith('s~') && v !== 's~' + p.id))).length;   // 누구의 배우자인지 모른다고 적어 둔 며느리 · 사위로는 짐작하지 않는다
+  const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !((rel === '며느리' || rel === '사위') && tooYoung(x)) && !(skip && single(x)) && !(x.links || []).some(v => v === 's~?' || (v.startsWith('s~') && v !== 's~' + p.id))).length;   // 누구의 배우자인지 모른다고 적어 둔 며느리 · 사위로는 짐작하지 않는다
   const kids = (sex, skip) => kin.filter(x => kidSex(x.rel) === sex && !(skip && single(x))).length;
   return (kidSex(r) === '남' && n('며느리') > 0 && n('며느리') >= kids('남', true) + 1) || (kidSex(r) === '여' && n('사위') > 0 && n('사위') >= kids('여', true) + 1);
 };
@@ -507,7 +507,7 @@ function kinGraph() {
     f.filter(p => is(p, /^(조부|조모|할아버지|할머니)$/)).forEach(g => { if (head) upH.forEach(a => { add(head.id, a); add(a, g.id); }); });
     /* 며느리 · 사위: 그 집 아들(딸) 가운데 한 사람으로 정해질 때만 부부로 본다. 예전 명단의 어느 줄(아들 X의 배우자 칸)에서 온 분이면 그 아들만 짝이다 —
        그 아들이 분가해 이 집에 없으면 남은 다른 아들과 짝짓지 않는다(13차 발견 315) */
-    f.filter(p => p.rel === '며느리' || p.rel === '사위').sort((a, b) => (spId(b) || spOf(b) ? 1 : 0) - (spId(a) || spOf(a) ? 1 : 0)).forEach(w => { const of = spOf(w), sid = spId(w), cs = kids.filter(k => (sid ? k.id === sid : !of || String(k.name || '').replace(/\s/g, '') === of) && (w.rel === '며느리' ? k.sex !== '여' && kidSex(k.rel) !== '여' : k.sex !== '남' && kidSex(k.rel) !== '남')), twoW = !sid && !of && f.filter(q => q.rel === w.rel && !spId(q) && !spOf(q)).length > 1, one = cs.length === 1 && !mate.has(cs[0].id) && !twoW /* 아들 한 분에 며느리가 둘이면 먼저 적힌 쪽으로 정하지 않는다(21차 발견 709) */ && !tooYoung(cs[0]) && (sid || !saidSingle(cs[0])) ? cs[0] : null; if (one) wed(one.id, w.id); });   /* 한 며느리의 짝을 정했다고 남은 아들 · 며느리가 저절로 부부가 되지 않는다(19차 발견 603) */   // 아들(딸)이 여럿이면 나이가 가깝다는 것만으로 짝을 정하지 않는다 — 분가할 때 그 짐작이 사실로 굳는다(17차 발견 460)
+    f.filter(p => p.rel === '며느리' || p.rel === '사위').sort((a, b) => (spId(b) || spOf(b) ? 1 : 0) - (spId(a) || spOf(a) ? 1 : 0)).forEach(w => { const of = spOf(w), sid = spId(w), cs = kids.filter(k => (sid ? k.id === sid : !of || String(k.name || '').replace(/\s/g, '') === of) && (w.rel === '며느리' ? k.sex !== '여' && kidSex(k.rel) !== '여' : k.sex !== '남' && kidSex(k.rel) !== '남')), twoW = !sid && !of && f.filter(q => q.rel === w.rel && !spId(q) && !spOf(q)).length > 1, one = cs.length === 1 && !mate.has(cs[0].id) && !twoW /* 아들 한 분에 며느리가 둘이면 먼저 적힌 쪽으로 정하지 않는다(21차 발견 709) */ && !tooYoung(cs[0]) && !tooYoung(w) && (sid || !saidSingle(cs[0])) ? cs[0] : null; if (one) wed(one.id, w.id); });   /* 한 며느리의 짝을 정했다고 남은 아들 · 며느리가 저절로 부부가 되지 않는다(19차 발견 603) */   // 아들(딸)이 여럿이면 나이가 가깝다는 것만으로 짝을 정하지 않는다 — 분가할 때 그 짐작이 사실로 굳는다(17차 발견 460)
     /* 손자 · 손녀: 부모는 카드에 이어 둔 것(pa · ma)만 믿는다. 그 집에 아들 · 딸이 한 사람뿐이라는 것만으로는 부모로 정하지 않는다 —
        함께 살지 않는 다른 자녀의 아이일 수 있다(독립 검증 우선 3). 이어 둔 부모가 이 집 세대주 부부의 자녀이면 그 선으로 조부모까지 닿고,
        그렇지 않으면 "부모 미상" 자리(?c:)를 손주마다 따로 두고 세대주 부부의 손주로만 잇는다.
@@ -598,15 +598,16 @@ function kinOf(pid) {
     if (term) push(id, term, w.u + w.d, w.u - w.d, 'side', kinUnsure(w) ? 'ask' : 'calc', w, myMate); }); }
   /* 예전 명단의 아들(딸) X의 배우자 칸에서 만든 며느리(사위) 카드인데 짝을 정하지 못했다(X가 분가해 이 집에 없다 — 13차 발견 315):
      그 집의 세대주와 X에게 "확인 필요"로 보이고, 지금 배우자와 다른 분이면 어느 쪽이 맞는지 카드에서 확인한다 */
-  { const sq = v => String(v || '').replace(/\s/g, ''), headOf = q => DB.people.find(o => o.hid === q.hid && o.rel === '세대주' && o !== q), rec = (q, x) => `예전 명단의 ${x} 줄 배우자 칸에서 온 분입니다 — 지금 적힌 배우자와 다르면 어느 쪽이 맞는지 카드에서 확인하세요`;
+  { const ilTerm = h => (h.sex !== '여' && h.sex !== '남' ? '배우자의 부모' : me.rel === '며느리' ? (h.sex === '여' ? '시어머니' : '시아버지') : (h.sex === '여' ? '장모' : '장인'));   // 성별을 모르면 한쪽으로 부르지 않는다(25차 발견 766)
+    const sq = v => String(v || '').replace(/\s/g, ''), headOf = q => DB.people.find(o => o.hid === q.hid && o.rel === '세대주' && o !== q), rec = (q, x) => `예전 명단의 ${x} 줄 배우자 칸에서 온 분입니다 — 지금 적힌 배우자와 다르면 어느 쪽이 맞는지 카드에서 확인하세요`;
     const pushR = (id, term, why) => { const n = out.length; push(id, term, 1, 0, 'inlaw', 'ask'); if (out.length > n) out[n].spRec = why; };
     const kidOf = (x, h) => !!h && (G.par.get(x.id) || new Set()).has(h.id);
-    if ((me.rel === '며느리' || me.rel === '사위') && !myMate && spOf(me)) { const h = headOf(me), of = spOf(me); if (h) pushR(h.id, me.rel === '며느리' ? (h.sex === '여' ? '시어머니' : '시아버지') : (h.sex === '여' ? '장모' : '장인'), rec(me, of)); DB.people.filter(x => (spId(me) ? x.id === spId(me) : sq(x.name) === of && kidOf(x, h))).forEach(x => pushR(x.id, '배우자 기록', rec(me, of))); }
+    if ((me.rel === '며느리' || me.rel === '사위') && !myMate && spOf(me)) { const h = headOf(me), of = spOf(me); if (h) pushR(h.id, ilTerm(h), rec(me, of)); DB.people.filter(x => (spId(me) ? x.id === spId(me) : sq(x.name) === of && kidOf(x, h))).forEach(x => pushR(x.id, '배우자 기록', rec(me, of))); }
     DB.people.forEach(q => { if (q === me || seen.has(q.id) || G.mate.has(q.id) || !(q.rel === '며느리' || q.rel === '사위')) return; const of = spOf(q); if (!of) return; const h = headOf(q);
       if (h === me) pushR(q.id, q.rel, rec(q, of)); else if (spId(q) ? spId(q) === me.id : sq(me.name) === of && kidOf(me, h)) pushR(q.id, '배우자 기록', rec(q, of)); });
     /* 누구의 배우자인지 정해지지 않은 며느리 · 사위(아들 · 딸이 여럿이거나 "짝 미정"): 나이로 짝짓지 않되 가족 관계에서 사라지지 않게, 그 집의 세대주 부부와 본인에게 "확인 필요"로 보인다(18차 발견 541) */
     { const lone = q => (q.rel === '며느리' || q.rel === '사위') && !G.mate.has(q.id) && !spOf(q), why = '누구의 배우자인지 정해지지 않았습니다 — 그분 카드의 정리 ▾ → "누구의 배우자인지 정하기"에서 골라 주세요', isLead = o => o.rel === '세대주' || REL_SPOUSE.includes(o.rel);
-      if (lone(me)) DB.people.filter(o => o.hid === me.hid && isLead(o)).forEach(h => pushR(h.id, me.rel === '며느리' ? (h.sex === '여' ? '시어머니' : '시아버지') : (h.sex === '여' ? '장모' : '장인'), why));
+      if (lone(me)) DB.people.filter(o => o.hid === me.hid && isLead(o)).forEach(h => pushR(h.id, ilTerm(h), why));
       else if (isLead(me)) DB.people.forEach(q => { if (q.hid === me.hid && q !== me && lone(q)) pushR(q.id, q.rel, why); }); } }
   const rank = { mate: 0, blood: 1, inlaw: 2, side: 3 };
   const sx = x => (x.p.sex === '남' ? 0 : x.p.sex === '여' ? 1 : 2);

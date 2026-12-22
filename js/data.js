@@ -41,7 +41,7 @@ function renderData() {
      "오래된 명단" 표시를 바꿔도 이미 가져온 파일의 미리 보기가 다시 나오지 않는다 */
   const showXls = (aoa, from) => { S.data.xls = aoa; S.data.xlsFrom = from || S.data.xlsFrom || ''; const bd = buildSheet(aoa, xlsLite()); bd.from = `${S.data.xlsFrom}${S.data.xlsFrom ? ' · ' : ''}사람 ${bd.rows}줄 · ${xlsLite() ? '오래된 명단 방식' : '모든 칸 가져오기'}`; bd.done = () => { S.data.xls = null; S.data.xlsFrom = ''; }; previewBundle('#pv-xls', bd); };
   onFile('#d-xls', '#pv-xls', async (fs, fresh) => { S.data.xls = null; S.data.xlsFrom = ''; const aoa = await readSheetFile(fs[0]); if (fresh()) showXls(aoa, fs[0].name); });
-  $('#soc-auto').onchange = async e => { if (!DB.soc) return; const on = e.target.checked; DB.soc = Object.assign({}, DB.soc, { on }); const ok = await commit(); if ($('#soc-st')) $('#soc-st').textContent = socState(); if (ok) toast(on ? '해가 바뀌면 전도회를 자동으로 다시 정합니다.' : '전도회를 자동으로 바꾸지 않습니다.'); };
+  $('#soc-auto').onchange = async e => { const on = e.target.checked; DB.soc = Object.assign({ on, y: 0, n: 0 }, DB.soc, { on });   /* 처음 넣기 전에 고른 것도 기억한다(25차 발견 767) */ const ok = await commit(); if ($('#soc-st')) $('#soc-st').textContent = socState(); if (ok) toast(on ? '해가 바뀌면 전도회를 자동으로 다시 정합니다.' : '전도회를 자동으로 바꾸지 않습니다.'); };
   $('#d-xls-lite').onchange = e => { try { localStorage.setItem('cbcs-xls', e.target.checked ? 'lite' : 'all'); } catch (er) { /* 기억하지 못해도 이번에는 고른 대로 */ } S.data.lite = e.target.checked; if (S.data.xls && $('#pv-xls').innerHTML) { try { showXls(S.data.xls); } catch (er) { $('#pv-xls').innerHTML = `<div class="pv w">${esc(er.message)}</div>`; } } };
   /* "교육부 명단 옮겨 오기"(예전 CBCS 백업 파일) 칸은 뺐다(2026-12-18 교역자). 읽는 함수(legacyFromFile · buildCBCS)는 남겨 둔다 — 시험이 교육부 명단 방식(같은 부서의 같은 이름 등)을 이것으로 본다 */
   $('#d-paste').addEventListener('input', e => {
@@ -947,7 +947,7 @@ function socByAge(p, Y, fam) {
 /* 해가 바뀌면 자동으로(2026-12-22 교역자 요청): 새해에 전체 계정이 처음 들어올 때 그해 기준으로 한 번 다시 정한다. 표의 전도회 이름이거나 빈 칸인 분만 —
    카드에서 직접 고친 분(socBy) · 표에 없는 이름(1남전도회 …) · 기혼인지 알 수 없는 분은 그대로 둔다. 직분은 저절로 바꾸지 않는다 */
 const socPeople = () => DB.people.filter(p => !p.shadow && p.status === '재적' && sideOf(p) === 'a');
-const socState = () => { const s = DB.soc, h = DB.people.filter(p => p.socBy && !p.shadow).length, em = socPeople().filter(p => !p.society && !p.socBy).length; return (!s ? '아직 넣지 않았습니다. 한 번 넣으면 해마다 1월에 처음 들어올 때 다시 정합니다.' : s.on ? `${s.y}년 기준까지 정함 — ${s.y + 1}년에 처음 들어올 때 다시 정합니다.` : `자동 꺼짐(${s.y ? s.y + '년 기준까지 정함' : '아직 정하지 않음'})`) + (h ? ` 카드에서 직접 고친 ${h}명은 그대로 둡니다.` : '') + (s && em ? ` 전도회가 빈 분 ${em}명은 "바뀔 분 보기"에서 넣을 수 있습니다.` : ''); };
+const socState = () => { const s = DB.soc, h = DB.people.filter(p => p.socBy && !p.shadow).length, em = socPeople().filter(p => !p.society && !p.socBy).length; return (!s || (s.on && !s.y) ? '아직 넣지 않았습니다. 한 번 넣으면 해마다 1월에 처음 들어올 때 다시 정합니다.' : s.on ? `${s.y}년 기준까지 정함 — ${s.y + 1}년에 처음 들어올 때 다시 정합니다.` : `자동 꺼짐(${s.y ? s.y + '년 기준까지 정함' : '아직 정하지 않음'})`) + (h ? ` 카드에서 직접 고친 ${h}명은 그대로 둡니다.` : '') + (s && s.y && em ? ` 전도회가 빈 분 ${em}명은 "바뀔 분 보기"에서 넣을 수 있습니다.` : ''); };
 async function socAuto() {
   const s = DB.soc, Y = YEAR(); if (!ME.all || !s || !s.on || !s.y || s.y >= Y || S.editing) return;
   const ch = []; socPeople().forEach(p => { if (p.socBy || (p.society && !SOC_NAMES.has(p.society))) return; const r = socByAge(p, Y); if (!r.name || r.unwed || r.name === p.society) return; p.society = r.name; ch.push(p); const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });
