@@ -1096,6 +1096,7 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
 #lg-t th{cursor:default}#lg-t.ed th:not(.ck):not(.s)::after{content:""}
 #lg-t td.no{color:var(--label);font-weight:700;text-align:right;padding-right:12px}
 #lg-t td.auto{color:var(--muted);cursor:default}
+#lg-t td.auto2{color:var(--muted)}#lg-t td.mg{color:var(--muted);box-shadow:inset 1px 0 0 var(--line-soft),inset -1px 0 0 var(--line-soft)}
 #lg-t td.on{padding:0;overflow:visible}
 #lg-t .ce{display:block;width:100%;height:33px;box-sizing:border-box;margin:0;padding:0 8px;border:2px solid var(--accent);border-radius:3px;background:#fff;font:inherit;color:inherit;outline:0}
 .lg .r-foot{display:flex;align-items:center;gap:10px}
@@ -1108,3 +1109,4 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
 @media (max-width:860px){.lg-pg{flex-wrap:nowrap;overflow-x:auto}.lg-pg button{flex:none;min-height:36px}}
 @media (max-width:860px){.lg .lg-hint{display:none}}
 .mk-p{display:flex!important;flex-wrap:wrap;gap:4px 10px;align-items:center}.mk-p span{min-width:120px}.mk-p select{flex:1 1 220px;min-width:0;max-width:100%}
+.page.fixed .chips-row{gap:5px}.page.fixed .chips-row .chip{padding-left:9px;padding-right:9px}   /* 환우 단추가 늘어도 한 줄에 */

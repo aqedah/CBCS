@@ -950,7 +950,7 @@ def run(pw):
     page.click('[data-act="d-lists"]')
     ok('고르는 목록 고치기(설정)', toast('목록을 저장했습니다') and ev("DB.lists.depts.includes('새가족부')") and ev("S.view") == 'set')
     go_data()
-    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '전도회 정하기', '목장편성표 가져오기 (엑셀)', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
+    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '전도회 정하기', '목장편성표 가져오기 (엑셀 · 한글 · 워드)', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
     ok('백업은 묻는 것 없이 바로 받는다(암호를 넣지 않는다)', not page.is_visible('#modal'))
@@ -4930,17 +4930,17 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.click('.tab[data-view="reg"]'); r = []
     for k in 'bil': page.click(f'[data-act="lg-tab"][data-k="{k}"]'); r.append(ev("[document.querySelectorAll('#lg-pg button').length, document.querySelector('#lg-pg button:last-child').textContent, document.querySelectorAll('#lg-t tbody tr').length, [...document.querySelectorAll('#lg-t th')].map(t => t.textContent).join()]"))
     page.click('#lg-pg button:last-child'); r.append(ev("[...document.querySelectorAll('#lg-t tbody tr')].map(t => t.dataset.no).join()")); page.click('#lg-pg button:first-child'); r.append(page.locator('[data-act="lg-photo"]').count())
-    ok('번호가 미리 들어 있고 백 개씩 나누어 보인다: 세례 1~1471 · 유아세례 1~314 · 학습 1~1207, 종이와 같은 칸. 사진 보며 적기는 없다', r == [[15, '1401~1471', 100, '번호,이름,성별,나이(세례 때),생년월일,직분,학습받은 날,세례받은 날,주례자,비고'], [4, '301~314', 100, '번호,이름,성별,나이(세례 때),생년월일,아버지 이름,어머니 이름,아버지 교적,어머니 교적,유아세례일,주례자,비고'], [13, '1201~1207', 100, '번호,이름,성별,나이(학습 때),생일,직분,학습받은 날,주례자,비고'], '1201,1202,1203,1204,1205,1206,1207', 0], r)
-    page.click('[data-act="lg-tab"][data-k="b"]'); B0 = ev("JSON.stringify([...document.querySelectorAll('#lg-t th')].map(t => t.getBoundingClientRect().x | 0))"); page.click('[data-act="lg-next"]'); page.keyboard.type('새싹가'); page.keyboard.press('Tab'); page.keyboard.type('ㅇ'); page.keyboard.press('Tab'); page.keyboard.type('19400510'); page.keyboard.press('Tab'); page.keyboard.type('집사'); page.keyboard.press('Tab'); page.keyboard.press('Tab'); page.keyboard.type('1958.4.6'); page.click(LC(1, 'note')); page.keyboard.type('세례'); page.keyboard.press('Tab')
+    ok('번호가 미리 들어 있고 백 개씩 나누어 보인다: 세례 1~1471 · 유아세례 1~314 · 학습 1~1207, 종이와 같은 칸. 사진 보며 적기는 없다', r == [[15, '1401~1471', 100, '번호,이름,성별,나이(세례 때),생년월일,학습받은 날,세례받은 날,주례자,비고'], [4, '301~314', 100, '번호,이름,성별,나이(세례 때),생년월일,아버지 이름,어머니 이름,아버지 교적,어머니 교적,유아세례일,주례자,비고'], [13, '1201~1207', 100, '번호,이름,성별,나이(학습 때),생일,학습받은 날,주례자,비고'], '1201,1202,1203,1204,1205,1206,1207', 0], r)
+    page.click('[data-act="lg-tab"][data-k="b"]'); B0 = ev("JSON.stringify([...document.querySelectorAll('#lg-t th')].map(t => t.getBoundingClientRect().x | 0))"); page.click('[data-act="lg-next"]'); page.keyboard.type('새싹가'); page.keyboard.press('Tab'); page.keyboard.type('ㅇ'); page.keyboard.press('Tab'); page.keyboard.type('19400510'); page.keyboard.press('Tab'); page.keyboard.press('Tab'); page.keyboard.type('1958.4.6'); page.click(LC(1, 'note')); page.keyboard.type('세례'); page.keyboard.press('Tab')
     r = [ev("JSON.stringify(DB.reg.b['1'])"), page.inner_text(LC(1, 'age')), page.locator(LC(2, 'name') + '.on').count(), B0 == ev("JSON.stringify([...document.querySelectorAll('#lg-t th')].map(t => t.getBoundingClientRect().x | 0))")]; page.keyboard.press('Escape')
-    ok('"이어 적기"로 첫 빈 번호부터 Tab으로 적으면 바로 저장되고, 나이는 세례받은 날 기준으로 셈하며, 같은 줄의 다른 칸을 눌러도 이어진다', json.loads(r[0]) == {'name': '새싹가', 'sex': '여', 'birth': '1940-05-10', 'office': '집사', 'bdate': '1958-04-06', 'note': '세례'} and r[1:] == ['17', 1, True], r)
+    ok('"이어 적기"로 첫 빈 번호부터 Tab으로 적으면 바로 저장되고, 나이는 세례받은 날 기준으로 셈하며, 같은 줄의 다른 칸을 눌러도 이어진다', json.loads(r[0]) == {'name': '새싹가', 'sex': '여', 'birth': '1940-05-10', 'bdate': '1958-04-06', 'note': '세례'} and r[1:] == ['17', 1, True], r)
     page.click(LC(1, 'age')); r = [toast('나이는 생년월일과 세례받은 날로 셈합니다')]; lw(2, 'name', '새싹나'); lw(2, 'age', '23'); lw(2, 'bdate', '1961년 부활절'); r += [toast('날짜로 읽을 수 없어'), page.inner_text(LC(2, 'age')), page.inner_text(LC(2, 'bdate'))]
     page.click('[data-act="lg-tab"][data-k="i"]'); lw(3, 'birth', '20200110'); lw(3, 'bdate', '20200820'); r += [page.inner_text(LC(3, 'age'))]
     ok('날짜가 다 있지 않으면 적은 나이를 두고, 읽을 수 없는 날짜도 적은 그대로 둔다. 돌 전 유아세례는 개월 수로', r == [True, True, '23', '1961년 부활절', '7개월'], r)
     PASTE = "([s, t]) => { const e = document.querySelector(s), d = new DataTransfer(); d.setData('text/plain', t); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }"
     page.click('[data-act="lg-tab"][data-k="l"]'); page.click(LC(1, 'name')); ev(PASTE, ['.ce', '번호\t이름\t성별\t나이\t생일\t직분\t학습받은날\n1200\t새싹다\t남\t\t1950-03-01\t\t1970-03-02\n1201\t새싹라\t여\t30\t\t성도\t\n']); r = [toast('2개 번호에 붙여 넣었습니다'), ev("[DB.reg.l['1200'], DB.reg.l['1201'], DB.reg.l['1'] || null]"), page.click('#lg-pg button:nth-child(12)') or page.inner_text(LC(1200, 'age'))]
     page.click(LC(1200, 'name')); ev(PASTE, ['.ce', '새싹마\t남\n새싹바\t남']); page.wait_for_function("document.querySelector('#modal h2') && document.querySelector('#modal h2').textContent.includes('이미 적힌')"); modal('바꾸며 붙여 넣기'); r += [toast('2개 번호에'), ev("[DB.reg.l['1200'].name, DB.reg.l['1201'].sex]")]; page.click('#lg-undo'); r += [toast('되돌렸습니다'), ev("[DB.reg.l['1200'].name, DB.reg.l['1201'].sex]")]
-    ok('표를 붙여 넣는다: 번호가 있으면 그 번호의 줄에, 이미 적힌 칸은 묻고, 되돌릴 수 있다', r == [True, [{'name': '새싹다', 'sex': '남', 'birth': '1950-03-01', 'ldate': '1970-03-02'}, {'name': '새싹라', 'sex': '여', 'age': '30', 'office': '성도'}, None], '20', True, ['새싹마', '남'], True, ['새싹다', '여']], r)
+    ok('표를 붙여 넣는다: 번호가 있으면 그 번호의 줄에, 이미 적힌 칸은 묻고, 되돌릴 수 있다', r == [True, [{'name': '새싹다', 'sex': '남', 'birth': '1950-03-01', 'ldate': '1970-03-02'}, {'name': '새싹라', 'sex': '여', 'age': '30'}, None], '20', True, ['새싹마', '남'], True, ['새싹다', '여']], r)
     page.fill('#lg-q', '새싹라'); r = [ev("[...document.querySelectorAll('#lg-t tbody tr')].map(t => t.dataset.no)")]; page.fill('#lg-q', '77'); r += [ev("[...document.querySelectorAll('#lg-t tbody tr')].map(t => t.dataset.no)")]; page.fill('#lg-q', ''); page.click('[data-act="lg-add"]'); r += [ev("document.querySelector('td.on').parentElement.dataset.no")]; page.keyboard.press('Escape')
     r += [ev("(() => { const d = document.createElement('div'); d.innerHTML = lgPrintHTML(); return [d.querySelector('.pt').textContent, d.querySelectorAll('tbody tr').length]; })()"), ev("(() => { const f = fixDB(clone(DB)); return JSON.stringify(f.reg) === JSON.stringify(regSet(DB.reg)) && regCount(f.reg); })()")]
     ok('이름 · 번호로 찾고, 번호를 더하고, 적은 줄만 인쇄하며, 백업에 들어간다', r == [['1201'], ['77'], '1208', ['학습 명부', 2], 5], r)
@@ -4995,6 +4995,53 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('카드가 없는 이름은 새 카드를 만들어 목장 · 셀을 넣고, 만든 분들만 명단에 모아 바로 채우게 한다. 한 글자만 다른 이름 · 두 곳에 적힌 이름은 미리 고르지 않는다', r == [[['모래나', '1-1', 0, False], ['모래다', '1-1', 0, False], ['모래라', '1-2', 0, False], ['모래진회', '1-2', 1, False], ['모래마', '1-2', 0, True], ['모래마', '2-1', 0, True]], [True, True, True, False, False], True, ['roster', True, ['모래나/장년부/재적/세대주/1목장/1-1/', '모래다/장년부/재적/세대주/1목장/1-1/권사', '모래라/장년부/재적/세대주/1목장/1-2/']], ['1-1', '1-2']], r)
     page.click('#r-undo'); r = [toast('되돌렸습니다'), look("return [DB.people.length === o.n, P(o.p).group, DB.houses.every(h => famOf(h.id).length)]", g2)]; mok2(CSV2); r += [ev("MK.res.make.length")]; page.click('[data-act="mk-go"]'); modal('만들고 채우기'); toast('새 카드 3장'); mok2(CSV2); r += [ev("[MK.res.make.map(x => x.name).join(), MK.res.rows.length]")]
     ok('되돌리면 만든 카드도 지워지고, 같은 편성표를 다시 불러와도 카드가 또 생기지 않는다', r == [True, [True, '', True], 6, ['모래진회,모래마,모래마', 0]], r)
+
+    section('명부 — 같은 날 세례받은 분들의 날짜 한 번만 적기 (2026-12-22 교역자)')
+    g = fam20("const p = mk(nh(), { name: '버섯다', rel: '세대주', sex: '남', birth: '1980-01-01', dept: '장년부' }); reindex(); lgSnap(); return { p: p.id };")
+    page.click('.tab[data-view="reg"]'); page.click('[data-act="lg-tab"][data-k="b"]'); page.click('#lg-pg button:first-child')
+    for i, n in enumerate(['버섯가', '버섯나', '버섯다', '버섯라', '버섯마']): lw(i + 1, 'name', n)
+    lw(3, 'birth', '19800101'); page.wait_for_timeout(1200); lw(1, 'bdate', '20231105'); r = [page.inner_text(LC(2, 'bdate'))]; lw(4, 'bdate', '20241103'); r += [toast('2번 ~ 3번 2명을 2023-11-05로'), [page.inner_text(LC(i, 'bdate')) for i in range(1, 6)], page.inner_text(LC(3, 'age'))]; page.wait_for_timeout(1200); r += [look("return P(o.p).faith", g)]
+    ok('다음 날짜를 적으면 그 사이의 빈 날짜는 위의 날짜로 보이고, 나이 · 교적의 신급도 따라간다. 마지막 날짜 아래는 비워 둔다', r == ['', True, ['2023-11-05', '2023-11-05', '2023-11-05', '2024-11-03', ''], '43', '세례(2023)'], r)
+    lw(1, 'bdate', '20221106'); page.wait_for_timeout(1200); r = [page.inner_text(LC(3, 'bdate')), look("return P(o.p).faith", g), ev("[DB.reg.b['3'].bdate || '', lgPrintHTML().split('2022-11-06').length - 1]")]; lw(2, 'bdate', '모름'); r += [page.inner_text(LC(2, 'bdate')), page.inner_text(LC(3, 'bdate'))]
+    ok('위의 날짜를 고치면 함께 바뀌고, 인쇄에도 나온다. "모름"이라고 적으면 거기서 끊긴다', r == ['2022-11-06', '세례(2022)', ['', 3], '모름', ''], r)
+    ev("DB.reg = regSet({ l: { 7: { name: '버섯바', birth: '1950-01-01', ldate: '1970-03-01' }, 8: { name: '버섯사', birth: '1951-01-01' }, 9: { name: '버섯아', birth: '1952-01-01', ldate: '1970-09-01' } }, b: { 1: { name: '버섯바', birth: '1950-01-01' }, 2: { name: '버섯사', birth: '1951-01-01' }, 3: { name: '버섯아', birth: '1960-01-01' }, 4: { name: '버섯바', birth: '1950-01-01', ldate: '유아세례' } } }); drawLg()")
+    r = [[page.inner_text(LC(i, 'ldate')) for i in range(1, 5)], ev("lgPrintHTML().split('1970-03-01').length - 1"), ev("DB.reg.b['1'].ldate || ''")]
+    ok('학습 명부에도 있는 분은 세례교인 명부의 빈 학습받은 날이 저절로 보인다(같은 날 묶음까지). 이름만 같은 분 · 적어 둔 것은 그대로', r == [['1970-03-01', '1970-03-01', '', '유아세례'], 2, ''], r)
+    ev("DB.reg = regSet(null); LGS.undo = []; LocalStore.push()")
+
+    section('환우 — 명단의 단추 · 엑셀 · 한글 · 워드의 표 불러오기 (2026-12-22 교역자)')
+    g = fam20("""const one = (n, x) => mk(nh(), Object.assign({ name: n, rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }, x)).id;
+      const o = { a: one('솔방가', { parish: '1목장', group: '1-1' }), b: one('솔방나', { office: '시무권사' }), c1: one('솔방다', { group: '1-2', parish: '1목장' }), c2: one('솔방다', { group: '2-1', parish: '2목장' }), d: one('솔방라'), e1: one('솔방마'), e2: one('솔방마', { birth: '1960-01-01' }), h: one('솔방바'), z: one('솔방사', { sick: '전부터' }), k: one('솔방아', { dept: '초등부', birth: '2017-01-01' }), t: one('솔방자', { status: '이명' }) }; reindex(); return o;""")
+    import zipfile, io as _io
+    def zp(files):
+        b = _io.BytesIO(); z = zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED); [z.writestr(k, v) for k, v in files.items()]; z.close(); return b.getvalue()
+    # (글, 가로 합침, 세로 합침)
+    SKT = [[('목장장', 1, 1), ('총무', 1, 1), ('셀', 1, 1), ('셀 리더', 1, 1), ('환우', 1, 1)], [('1목장\n솔방바 집사', 1, 2), ('', 1, 2), ('1-1', 1, 1), ('솔방라', 1, 1), ('솔방가(무릎 수술) 솔방나 권사 고혈압\n솔방마', 1, 1)], [('1-2', 1, 1), ('', 1, 1), ('솔방다 - 요양병원 입원', 1, 1)], [('2목장', 1, 1), ('', 1, 1), ('2-1', 1, 1), ('', 1, 1), ('솔방차 솔방자 솔방아(17)', 1, 1)]]
+    def docx():
+        W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'; tc = lambda t, x='': f'<w:tc><w:tcPr>{x}</w:tcPr>' + ''.join(f'<w:p><w:r><w:t>{q}</w:t></w:r></w:p>' for q in t.split('\n')) + '</w:tc>'; out = ''
+        for i, r in enumerate(SKT): out += '<w:tr>' + (tc('', '<w:vMerge/>') * 2 if i == 2 else '') + ''.join(tc(t, '<w:vMerge w:val="restart"/>' if rs > 1 else '') for t, cs, rs in r) + '</w:tr>'
+        return zp({'[Content_Types].xml': '<Types/>', 'word/document.xml': f'<w:document {W}><w:body><w:p><w:r><w:t>환우 명단</w:t></w:r></w:p><w:tbl>{out}</w:tbl></w:body></w:document>'})
+    def hwpx():
+        out = ''
+        for i, r in enumerate(SKT):
+            out += '<hp:tr>'; c = 2 if i == 2 else 0
+            for t, cs, rs in r: out += '<hp:tc><hp:subList>' + ''.join(f'<hp:p><hp:run><hp:t>{q}</hp:t></hp:run></hp:p>' for q in t.split('\n')) + f'</hp:subList><hp:cellAddr colAddr="{c}" rowAddr="{i}"/><hp:cellSpan colSpan="{cs}" rowSpan="{rs}"/></hp:tc>'; c += cs
+            out += '</hp:tr>'
+        return zp({'mimetype': 'application/hwp+zip', 'Contents/section0.xml': f'<hs:sec xmlns:hs="s" xmlns:hp="p"><hp:p><hp:run><hp:tbl>{out}</hp:tbl></hp:run></hp:p></hs:sec>'})
+    def sk(name, data):
+        with page.expect_file_chooser() as fc: page.click('[data-act="sk-in"]')
+        fc.value.set_files({'name': name, 'mimeType': 'application/octet-stream', 'buffer': data}); page.wait_for_selector('#modal .pv-from'); return ev("[[...document.querySelectorAll('#modal [data-skp]')].map(c => c.parentElement.innerText.replace(/\\s+/g, ' ').trim()), [...document.querySelectorAll('#modal [data-skc], #modal [data-skm]')].map(c => c.getAttribute('aria-label')), document.querySelector('#modal').innerText]")
+    page.click('.tab[data-view="roster"]'); page.click('[data-act="r-preset"][data-k="sick"]'); r = [ev("[...document.querySelectorAll('#r-table tbody tr')].map(t => IDX.person.get(t.dataset.id).name).join()")]
+    A = sk('가상 환우.docx', docx()); modal('취소'); B = sk('가상 환우.hwpx', hwpx()); r += [A[:2] == B[:2], B[0], B[1], '솔방자(이명)' in B[2] and '2명은 환우로 넣지 않습니다' in B[2]]
+    page.select_option('[data-skc="0"]', g['e1']); modal('환우로 넣기'); r += [toast('환우 5명을 넣었습니다'), look("return ['a', 'b', 'c1', 'c2', 'd', 'e1', 'e2', 'h', 'z', 'k'].map(k => P(o[k]).sick)", g)]
+    ok('한글 · 워드의 환우 표(목장편성표 꼴)를 읽어 이름과 형편을 넣는다: 합친 칸 · 동명이인 · 리더 칸은 빼기 · 카드 없는 이름', r == ['솔방사', True, ['솔방가 1목장 1-1 — 무릎 수술', '솔방나 시무권사 — 고혈압', '솔방다 1목장 1-2 — 요양병원 입원', '솔방아 초등부'], ['솔방마', '솔방차'], True, True, ['무릎 수술', '고혈압', '요양병원 입원', '', '', '환우', '', '', '전부터', '환우']], r)
+    CS = '번호,성명,생년월일,병명,비고\n1,솔방마,1960-01-01,당뇨,통원\n2,솔방차,,골절,\n'.encode(); A = sk('가상.csv', CS); page.select_option('[data-skm="0"]', 'new'); page.check('#sk-rest'); modal('환우로 넣기'); r = [A[0], toast('환우 2명을 넣었습니다'), look("return [P(o.a).sick, P(o.z).sick, P(o.e2).sick, DB.people.find(p => p.name === '솔방차').sick]", g), ev("[...document.querySelectorAll('#r-table tbody tr')].length"), ev("S.r.preset")]; page.click('#r-undo'); r += [toast('되돌렸습니다'), look("return [P(o.a).sick, P(o.e2).sick, DB.people.some(p => p.name === '솔방차')]", g)]
+    ok('이름 · 병명 칸이 있는 표도 읽고, 표에 없는 분을 빼고, 새 카드를 만들며, 되돌린다', r == [['솔방마 — 당뇨 · 통원'], True, ['', '', '당뇨 · 통원', '골절'], 2, 'sick', True, ['무릎 수술', '', False]], r)
+    page.click('[data-act="sk-add"]'); page.fill('#pk-q', '솔방라'); page.click('#pk-list .li'); page.fill('#sk-note', '회복 중'); modal('환우로 넣기'); r = [toast('솔방라님을 환우로'), look("return P(o.d).sick", g)]; page.click('[data-act="r-edit"]'); page.click(f'#r-table tr[data-id="{g["d"]}"] td[data-c="sick"]'); page.fill('.ce', ''); page.keyboard.press('Enter'); page.keyboard.press('Escape'); page.wait_for_timeout(300); r += [look("return P(o.d).sick", g)]; page.click('[data-act="r-edit"]'); r += [ev("[...document.querySelectorAll('#r-table tbody tr')].some(t => IDX.person.get(t.dataset.id).name === '솔방라')")]
+    ok('한 분씩 더하고, 수정에서 환우 칸을 비우면 명단에서 빠진다', r == [True, '회복 중', '', False], r)
+    r = []
+    for nm, d in (('편성.docx', docx()), ('편성.hwpx', hwpx())): go_data(); page.set_input_files('#d-mok', {'name': nm, 'mimeType': 'application/octet-stream', 'buffer': d}); page.wait_for_selector('#pv-mok [data-act="mk-go"]'); r.append(page.inner_text('#pv-mok').split('\n')[1].split(' — ')[0]); page.click('[data-act="mk-x"]')
+    ok('목장편성표도 한글 · 워드 파일로 넣을 수 있다', r == ['2개 목장 · 3개 셀'] * 2, r)
 
     ctx.close()
 

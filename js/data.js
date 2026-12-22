@@ -20,8 +20,8 @@ function renderData() {
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
     <div class="panel"><h2>전도회 정하기</h2><p>표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다(연나이 = 기준 연도 − 태어난 해). 남: 바울 71세부터 · 스데반 60~70 · 샬롬 45~59 · 디모데 36~44(기혼자는 35세까지도 — 집사 직분을 함께). 여: 마리아 76세 이상 · 요게벳 71~75 · 사라 65~70 · 드보라 59~64 · 한나 53~58 · 에스더 47~52 · 루디아 46세까지 기혼자.</p>
       <div class="row"><select id="soc-year" aria-label="기준 연도">${[YEAR() - 1, YEAR(), YEAR() + 1, YEAR() + 2].map(y => `<option${y === socYear() ? ' selected' : ''}>${y}</option>`).join('')}</select><button class="btn" data-act="d-soc">바뀔 분 보기</button><label class="chk" style="align-self:center;margin:0"><input type="checkbox" id="soc-auto" ${!DB.soc || DB.soc.on ? 'checked' : ''}> 해가 바뀌면 자동으로</label></div><p class="hint" id="soc-st">${socState()}</p><div id="pv-soc"></div></div>
-    <div class="panel"><h2>목장편성표 가져오기 (엑셀)</h2><p>목장장 · 총무 · 셀(1-1 …) · 셀 리더 · 셀 원이 적힌 편성표를 고르면, 이름을 찾아 <b>장년부 재적</b> 교인의 목장과 셀을 채웁니다. 넣기 전에 바뀔 분을 먼저 보여 줍니다.</p>
-      <div class="row"><label class="btn">편성표 고르기<input type="file" id="d-mok" accept=".xlsx,.xls,.csv" class="vh"></label></div><div id="pv-mok"></div></div>
+    <div class="panel"><h2>목장편성표 가져오기 (엑셀 · 한글 · 워드)</h2><p>목장장 · 총무 · 셀(1-1 …) · 셀 리더 · 셀 원이 적힌 편성표를 고르면, 이름을 찾아 <b>장년부 재적</b> 교인의 목장과 셀을 채웁니다. 넣기 전에 바뀔 분을 먼저 보여 줍니다.</p>
+      <div class="row"><label class="btn">편성표 고르기<input type="file" id="d-mok" accept="${SHEET_ACCEPT}" class="vh"></label></div><div id="pv-mok"></div></div>
     <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
       <div class="row"><button class="btn" data-act="d-tidy">손볼 것 찾기</button></div><div id="pv-tidy"></div></div>
     <div class="panel"><h2>모두 지우기</h2><p>교적부를 통째로 비웁니다. 되돌릴 수 없으니 먼저 백업을 받으세요.</p>
@@ -42,7 +42,7 @@ function renderData() {
   /* 엑셀: 어느 파일의 미리 보기인지(파일 이름 · 줄 수) 보이고, 새 파일을 읽는 동안에는 앞 파일의 미리 보기 · 가져오기 단추를 치운다. 가져온 뒤에는 읽어 둔 표를 버려,
      "오래된 명단" 표시를 바꿔도 이미 가져온 파일의 미리 보기가 다시 나오지 않는다 */
   const showXls = (aoa, from) => { S.data.xls = aoa; S.data.xlsFrom = from || S.data.xlsFrom || ''; const bd = buildSheet(aoa, xlsLite()); bd.from = `${S.data.xlsFrom}${S.data.xlsFrom ? ' · ' : ''}사람 ${bd.rows}줄 · ${xlsLite() ? '오래된 명단 방식' : '모든 칸 가져오기'}`; bd.done = () => { S.data.xls = null; S.data.xlsFrom = ''; }; previewBundle('#pv-xls', bd); };
-  onFile('#d-mok', '#pv-mok', async (fs, fresh) => { MK.res = null; const L = await readSheetFile(fs[0], true); if (fresh()) mkLoad(L, fs[0].name); });
+  onFile('#d-mok', '#pv-mok', async (fs, fresh) => { MK.res = null; const L = await readTables(fs[0]); if (fresh()) mkLoad(L, fs[0].name); });
   onFile('#d-xls', '#pv-xls', async (fs, fresh) => { S.data.xls = null; S.data.xlsFrom = ''; const aoa = await readSheetFile(fs[0]); if (fresh()) showXls(aoa, fs[0].name); });
   $('#soc-auto').onchange = async e => { const on = e.target.checked; DB.soc = Object.assign({ on, y: 0, n: 0 }, DB.soc, { on });   /* 처음 넣기 전에 고른 것도 기억한다(25차 발견 767) */ const ok = await commit(); if ($('#soc-st')) $('#soc-st').textContent = socState(); if (ok) toast(on ? '해가 바뀌면 전도회를 자동으로 다시 정합니다.' : '전도회를 자동으로 바꾸지 않습니다.'); };
   $('#d-xls-lite').onchange = e => { try { localStorage.setItem('cbcs-xls', e.target.checked ? 'lite' : 'all'); } catch (er) { /* 기억하지 못해도 이번에는 고른 대로 */ } S.data.lite = e.target.checked; if (S.data.xls && $('#pv-xls').innerHTML) { try { showXls(S.data.xls); } catch (er) { $('#pv-xls').innerHTML = `<div class="pv w">${esc(er.message)}</div>`; } } };

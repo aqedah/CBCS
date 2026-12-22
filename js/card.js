@@ -419,7 +419,7 @@ function pickPerson(title, exclude) {
   return new Promise(res => {
     openModal(`<h2>${esc(title)}</h2><input id="pk-q" class="search" type="search" placeholder="이름 · 전화 뒷자리" autofocus autocomplete="off"><div class="pk-list" id="pk-list"></div><div class="modal-btns"><button class="btn ghost" id="pk-x">닫기</button></div>`);
     modalResolve = res;
-    const draw = () => { const mt = matcher($('#pk-q').value), rows = mt ? DB.people.filter(q => !q.shadow && q.id !== exclude && q.name && mt.p(q)).sort((a, b) => ko(a.name, b.name) || ko(a.birth || '9', b.birth || '9')).slice(0, 40) : [];
+    const draw = () => { const mt = matcher($('#pk-q').value), rows = mt ? DB.people.filter(q => !q.shadow && !(typeof exclude === 'function' ? exclude(q) : q.id === exclude) && q.name && mt.p(q)).sort((a, b) => ko(a.name, b.name) || ko(a.birth || '9', b.birth || '9')).slice(0, 40) : [];
       $('#pk-list').innerHTML = pickRows(rows).map(([q, t]) => `<button class="li${isRip(q) ? ' rip' : ''}" data-pk="${q.id}"><span><b>${ripMark(q)}${esc(q.name)}</b><i>${esc(t)}</i></span><span class="sub">${esc(houseName(q.hid))} 가정${q.rel ? '의 ' + esc(q.rel) : ''}&nbsp;</span></button>`).join('') || `<div class="empty-s">${mt ? '찾는 분이 없습니다.' : '이름을 적어 찾으세요.'}</div>`; };
     $('#pk-q').oninput = draw; $('#pk-x').onclick = () => closeModal(null);
     $('#pk-list').onclick = e => { const b = e.target.closest('[data-pk]'); if (b) closeModal(b.dataset.pk); };

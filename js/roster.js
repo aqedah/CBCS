@@ -6,7 +6,7 @@ const COLS = {
   bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], society: ['전도회'],
   training: ['교육내용'], job: ['직장'], school: ['학교'], hobby: ['취미'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''],
   famn: ['가족 수', p => famOf(p.hid).length], fam: ['가족', p => famOf(p.hid).filter(q => q !== p).map(q => q.name + (q.rel ? `(${q.rel})` : '')).join(' · ')],
-  religion: ['종교'], prayY: ['새해 기도제목', p => (String(p.prayY || '').trim() ? `${p.prayYr ? `(${p.prayYr}) ` : ''}${p.prayY}` : '')], prayH: ['지난 새해 기도제목', p => Object.keys(p.prayH || {}).sort().reverse().map(y => `(${y}) ${p.prayH[y]}`).join(' / ')], pray: ['상시 기도제목'], prayT: ['때마다 기도제목'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
+  religion: ['종교'], prayY: ['새해 기도제목', p => (String(p.prayY || '').trim() ? `${p.prayYr ? `(${p.prayYr}) ` : ''}${p.prayY}` : '')], prayH: ['지난 새해 기도제목', p => Object.keys(p.prayH || {}).sort().reverse().map(y => `(${y}) ${p.prayH[y]}`).join(' / ')], pray: ['상시 기도제목'], prayT: ['때마다 기도제목'], sick: ['환우'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
   /* 같은 이름 가운데 같은 사람으로 보이는 카드: 휴대폰이 같거나 같은 가정에 있다(한 집에 같은 이름이 둘일 수 없다) — 생년월일이 다르게 적혀 두 장이 된 것을 찾기 쉽게 */
   kin: ['다른 가정의 친척', p => kinOf(p.id).filter(x => x.far && x.p.status === '재적').map(x => `${x.term.replace(/\(.*\)/, '')} ${x.p.name}`).join(' · ')], gens: ['함께하는 세대', p => (n => (n >= 2 ? n + '대' : ''))(kinGens(p.id))],
   twin: ['같은 사람?', p => { const k = nameKey(p), o = k && DB.people.find(q => q !== p && nameKey(q) === k && ((p.phone && q.phone === p.phone) || q.hid === p.hid)); return o ? (p.phone && o.phone === p.phone ? '휴대폰이 같음' : '같은 가정') : ''; }],
@@ -14,9 +14,9 @@ const COLS = {
 /* 칸의 너비(px 기준값): 표는 내용과 상관없이 이 비율로 나눈다 — 사람이 있든 없든, 누구의 이름이 길든 칸 제목과 세로줄의 자리가 같다
    (2026-12-18 교역자: "명단이 있을 때랑 없을 때랑 레이아웃이 다르네요" — 전에는 내용에 맞춰 칸이 넓어지고 좁아졌다). 넘치는 글은 끝을 줄이고 마우스를 올리면 다 보인다 */
 const COLW = { no: 60, made: 106, name: 92, hanja: 72, sex: 50, birth: 128, age: 84, bday: 90, phone: 128, dept: 76, mok: 90, cell: 62, faith: 116, office: 96, society: 86, training: 170, job: 100, school: 104, hobby: 70, guide: 88, head: 78, rel: 64,
-  address: 280, tel: 114, famn: 68, fam: 320, religion: 60, prayY: 250, prayH: 250, pray: 250, prayT: 250, status: 62, statusDate: 104, statusNote: 180, note: 220, kin: 320, gens: 104, twin: 104 }, CKW = 36;
+  address: 280, tel: 114, famn: 68, fam: 320, religion: 60, prayY: 250, prayH: 250, pray: 250, prayT: 250, sick: 220, status: 62, statusDate: 104, statusNote: 180, note: 220, kin: 320, gens: 104, twin: 104 }, CKW = 36;
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
-const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', kin: '', pray: '', house: '', age1: '', age2: '', q: '' });
+const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', kin: '', pray: '', sick: '', house: '', age1: '', age2: '', q: '' });
 const nameKey = p => { const n = String(p.name || '').replace(/\s/g, ''), t = titleSplit(n); return t ? t[0] : n; };   // "홍길동자매"도 "홍길동"과 같은 이름으로 모아 보인다(같은 이름 · 한 장으로 합치기)
 /* 정렬 고르기(교적 정리): 고른 차례대로 화면 · 인쇄 · 엑셀 · 교적 카드 인쇄가 나온다. 직분순(남) · (여)는 그 성별만 추려서 세운다.
    칸 제목을 눌러 정한 차례는 여기에 없는 것이면 "칸 제목으로 정함"으로 보인다 */
@@ -36,6 +36,7 @@ const PRESETS = {
   all: { label: '전체 명단', cols: ['no', 'name', 'sex', 'birth', 'age', 'phone', 'dept', 'mok', 'cell', 'office', 'faith'], f: {}, sort: ['name', 1] },
   addr: { label: '주소록', cols: ['name', 'phone', 'head', 'address', 'tel', 'mok'], f: {}, sort: ['name', 1] },
   mok: { label: '목장별', cols: ['dept', 'mok', 'cell', 'name', 'sex', 'age', 'phone', 'office'], f: {}, sort: ['mok', 1] },
+  sick: { label: '환우', cols: ['name', 'sex', 'age', 'dept', 'mok', 'cell', 'sick', 'phone', 'address'], f: { sick: '1' }, sort: ['mok', 1] },   // js/sick.js
   bap: { label: '세례교인', cols: ['name', 'sex', 'birth', 'faith', 'office', 'note'], f: { faith: '@bap' }, sort: ['name', 1] },
   office: { label: '직분자', cols: ['office', 'name', 'sex', 'age', 'phone', 'mok', 'society'], f: { office: '@any' }, sort: ['office', 1] },
   newc: { label: '올해 등록 · 재적', cols: ['made', 'no', 'name', 'sex', 'age', 'phone', 'guide', 'dept', 'note'], f: () => ({ madeYear: String(YEAR()) }), sort: ['made', -1] },
@@ -62,6 +63,7 @@ function rosterRows() {
   const ok = p => {
     if (f.dup && !(cnt.get(nameKey(p)) > 1)) return false;   // 같은 이름이 둘 이상인 사람만
     if (f.kin && !kinOf(p.id).some(x => x.far && x.p.status === '재적')) return false;
+    if (f.sick && !String(p.sick || '').trim()) return false;
     if (f.pray && !hasPray(p)) return false;   // 기도제목이 적힌 분만   // 다른 가정에 친척이 있는 분만
     if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status === '@away') { if (p.status !== '이명' && p.status !== '소천') return false; } else if (f.status && p.status !== f.status) return false;
     if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept === ADULT ? ADU : f.dept))) return false;   // "장년부" = 장년부 쪽 모두(소속이 빈 사람 포함 — 위쪽 숫자 · 카드 · 현황과 같은 기준)
@@ -95,7 +97,7 @@ function renderRoster() {
   if (ME.all) { const ds = deptSide(S.r.f.dept); if (ds && ds !== S.side) { S.r.f.dept = S.side === 'e' ? EDU : ADULT; S.r.f.mok = ''; S.r.hold = null; } }   // 쪽이 바뀌었으면 소속 추리기도 그쪽으로
   const f = S.r.f, opt = (arr, cur, first, extra = []) => `<option value="">${first}</option>${extra.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('')}${arr.map(v => `<option${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   $('#main').innerHTML = `<div class="page fixed">
-    <header class="page-head"><h1>명단</h1><span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
+    <header class="page-head"><h1>명단</h1><span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}${S.r.preset === 'sick' ? '<button class="btn" data-act="sk-in" title="엑셀 · 한글 · 워드의 표">환우 명단 불러오기</button><button class="btn" data-act="sk-add">환우 더하기</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
     <div class="chips-row">${Object.entries(PRESETS).filter(([k]) => (k !== 'same' && k !== 'house') || ME.all).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
@@ -148,8 +150,8 @@ const sortBy = k => { S.r.hold = null; S.r.sort = S.r.sort[0] === k ? [k, -S.r.s
 /* ---------- 명단에서 바로 고치기(2026-12-22 교역자: "교적카드 탭 말고 명단에서도 수정 가능하게 하세요") ----------
    "수정"을 누르면 칸을 눌러 그 자리에서 고친다. 칸을 벗어나면 바로 저장한다(Enter = 아래 줄, Tab = 옆 칸, Esc = 그만두기).
    칸 제목을 누르면 그 칸을 통째로 비우거나 한 값으로 바꾼다. 값을 다듬고 막는 규칙은 교적 카드와 같다 */
-const CELLS = { no: 't', made: 't', name: 't', hanja: 't', sex: 's', birth: 't', phone: 't', dept: 's', mok: 'l', cell: 'l', faith: 'l', office: 'l', society: 'l', training: 't', job: 't', school: 't', hobby: 't', guide: 't', religion: 't', pray: 't', note: 't' };
-const CLEARS = ['office', 'faith', 'society', 'mok', 'cell', 'training', 'job', 'school', 'hobby', 'guide'];
+const CELLS = { no: 't', made: 't', name: 't', hanja: 't', sex: 's', birth: 't', phone: 't', dept: 's', mok: 'l', cell: 'l', faith: 'l', office: 'l', society: 'l', training: 't', job: 't', school: 't', hobby: 't', guide: 't', religion: 't', pray: 't', sick: 't', note: 't' };
+const CLEARS = ['office', 'faith', 'society', 'mok', 'cell', 'training', 'job', 'school', 'hobby', 'guide', 'sick'];
 const cellRaw = (p, k) => String((k === 'mok' ? mokOf(p) : k === 'cell' ? cellOf(p) : p[k]) || '');
 const cellOK = (p, k) => !!CELLS[k] && !(k === 'cell' && isSchool(p)) && !cellRaw(p, k).includes('\n');   // 여러 줄로 적은 글은 카드에서
 const youthNo = p => p.dept !== '청년부' && (isDeacon(p.office) || seemsMarried(p, famOf(p.hid)));
@@ -278,13 +280,13 @@ function rosterTitle() {
   const st = { '': '모든 상태', '재적': '', '@away': '이명·소천', '@gone': '떠난 분 모두' }, w = [dep, f.mok,
     f.status in st ? st[f.status] : f.status, f.sex, f.age1 !== '' || f.age2 !== '' ? `만 ${f.age1}~${f.age2}세` : '',
     f.office === '@any' ? '직분자' : f.office, f.faith === '@bap' ? '세례·입교 교인' : f.faith === '@none' ? '신급 빈 칸' : f.faith ? f.faith + ' 교인' : '',
-    f.madeYear && f.madeYear + '년 등록', f.bmonth && f.bmonth + '월 생일', f.noNo && '번호 없는 카드', f.kin && '친척이 함께', f.pray && '기도제목', f.dup && '같은 이름', f.q && `"${f.q}"`].filter(Boolean);
+    f.madeYear && f.madeYear + '년 등록', f.bmonth && f.bmonth + '월 생일', f.noNo && '번호 없는 카드', f.kin && '친척이 함께', f.pray && '기도제목', f.sick && '환우', f.dup && '같은 이름', f.q && `"${f.q}"`].filter(Boolean);
   return (w.length > 1 || (w.length === 1 && w[0] !== dep) ? w.join(' ') : `${dep} 명단`.trim()) + tail;
 }
 function rosterPrint() {
   const t = rosterTable();
   return { land: t.keys.length > 7, html: `<section class="pg${S.side === 'e' ? ' pedu' : ''}"><div class="pt n">${esc(rosterTitle())}</div><div class="pmeta"><span>${esc(DB.church)}</span><span>${t.rows.length}${S.r.f.house ? '가정' : '명'} · 출력 ${today()}</span></div>
-    <table class="plist"><thead><tr><th>순번</th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr${isRip(t.people[i]) ? ' class="rip"' : ''}><td>${i + 1}</td>${r.map((c, j) => `<td${['address', 'note', 'pray', 'prayY', 'prayH', 'prayT', 'fam', 'statusNote', 'service', 'career'].includes(t.keys[j]) ? ' class="l"' : ''}>${esc(t.keys[j] === 'name' && isRip(t.people[i]) ? '✝ ' + c : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` };
+    <table class="plist"><thead><tr><th>순번</th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr${isRip(t.people[i]) ? ' class="rip"' : ''}><td>${i + 1}</td>${r.map((c, j) => `<td${['address', 'note', 'pray', 'prayY', 'prayH', 'prayT', 'fam', 'sick', 'statusNote', 'service', 'career'].includes(t.keys[j]) ? ' class="l"' : ''}>${esc(t.keys[j] === 'name' && isRip(t.people[i]) ? '✝ ' + c : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` };
 }
 Object.assign(ACT, {
   'r-preset': el => { setPreset(el.dataset.k); renderRoster(); },
