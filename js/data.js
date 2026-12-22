@@ -3,30 +3,30 @@
 /* 설정 안의 두 화면: 일반(사용자 승인 · 월간 계획 · 고르는 목록) | 자료(백업 · 가져오기 · 다듬기) — 2026-12-19 밤 교역자: "자료 탭도 설정 안에 넣어둘 수 있죠" */
 const subTabs = on => `<span class="subtabs" role="group" aria-label="설정 화면">${[['set', '일반'], ['data', '자료']].map(([v, t]) => `<button type="button" class="subtab${on === v ? ' on' : ''}" data-act="go-sub" data-view="${v}" aria-pressed="${on === v}">${t}</button>`).join('')}</span>`;
 ACT['go-sub'] = el => go(el.dataset.view);
+/* 자료 화면(2026-12-22 교역자: "이것저것 난잡하게 들어있는데 정리좀 해보세요"): 하는 일로 묶고(백업 · 명단 불러오기 · 정리하기 · 지우기), 한 줄에 이름 · 한마디 · 단추만 둔다. 긴 설명은 "자세히"에. 펴 둔 것은 창을 닫을 때까지 기억한다 */
+const DMORE = new Set();
+const dItem = (k, name, line, ctl, pv, more, label) => `<div class="di" data-k="${k}"><div class="di-h"><div class="di-t"><h3>${name}</h3><p>${line}</p></div><div class="row">${ctl}</div></div>${more ? `<details class="di-more" data-k="${k}"${DMORE.has(k) ? ' open' : ''}><summary>${label || '자세히'}</summary><div><p>${more}</p></div></details>` : ''}${pv ? `<div id="${pv}"></div>` : ''}</div>`;
+const grp = (name, items) => `<div class="panel dgrp"><h2>${name}</h2>${items.join('')}</div>`;
 function renderData() {
   const fire = Store.kind === 'fire';
   $('#main').innerHTML = `<div class="page">
   <header class="page-head"><h1>설정</h1>${subTabs('data')}${fire ? '' : '<span class="note">체험판입니다. 자료는 이 브라우저에만 저장됩니다.</span>'}</header>
-  <div class="panels">
-    <div class="panel"><h2>백업</h2><p>교적부 전체(사진 포함)를 파일 하나로 받습니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b></p>
-      <div class="row"><button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" class="vh"></label></div><div id="pv-restore"></div></div>
-    <div class="panel"><h2>엑셀 명단 가져오기</h2><p>첫 줄에 칸 이름(이름 · 성별 · 생년월일 · 직분 · 세대주 · 관계 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p>
-      <label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계 · 교적 상태만 가져오기(변동일 · 사유는 넣지 않음)</label>
-      <div class="row"><label class="btn">엑셀 파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" class="vh"></label><button class="btn ghost" data-act="d-template">빈 양식 받기</button></div>
-      <textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><div id="pv-xls"></div></div>
-    <div class="panel"><h2>주일학교 학생 명단 가져오기 (한글 파일)</h2><p>주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.</p>
-      <div class="row"><select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">한글 파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple class="vh"></label></div><div id="pv-hwp"></div></div>
-    <div class="panel"><h2>가정 합치기 도우미</h2><p>한 집이 둘로 나뉘어 들어간 경우(자녀의 "기타"에 적힌 부모 이름, 같은 주소)와 <b>같은 분이 두 번 적힌 경우</b>(한 가정에 같은 이름 두 줄 · 같은 식구가 두 가정에)를 찾습니다.</p>
-      <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
-    <div class="panel"><h2>전도회 정하기</h2><p>표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다(연나이 = 기준 연도 − 태어난 해). 남: 바울 71세부터 · 스데반 60~70 · 샬롬 45~59 · 디모데 36~44(기혼자는 35세까지도 — 집사 직분을 함께). 여: 마리아 76세 이상 · 요게벳 71~75 · 사라 65~70 · 드보라 59~64 · 한나 53~58 · 에스더 47~52 · 루디아 46세까지 기혼자.</p>
-      <div class="row"><select id="soc-year" aria-label="기준 연도">${[YEAR() - 1, YEAR(), YEAR() + 1, YEAR() + 2].map(y => `<option${y === socYear() ? ' selected' : ''}>${y}</option>`).join('')}</select><button class="btn" data-act="d-soc">바뀔 분 보기</button><label class="chk" style="align-self:center;margin:0"><input type="checkbox" id="soc-auto" ${!DB.soc || DB.soc.on ? 'checked' : ''}> 해가 바뀌면 자동으로</label></div><p class="hint" id="soc-st">${socState()}</p><div id="pv-soc"></div></div>
-    <div class="panel"><h2>목장편성표 가져오기 (엑셀 · 한글 · 워드)</h2><p>목장장 · 총무 · 셀(1-1 …) · 셀 리더 · 셀 원이 적힌 편성표를 고르면, 이름을 찾아 <b>장년부 재적</b> 교인의 목장과 셀을 채웁니다. 넣기 전에 바뀔 분을 먼저 보여 줍니다.</p>
-      <div class="row"><label class="btn">편성표 고르기<input type="file" id="d-mok" accept="${SHEET_ACCEPT}" class="vh"></label></div><div id="pv-mok"></div></div>
-    <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
-      <div class="row"><button class="btn" data-act="d-tidy">손볼 것 찾기</button></div><div id="pv-tidy"></div></div>
-    <div class="panel"><h2>모두 지우기</h2><p>교적부를 통째로 비웁니다. 되돌릴 수 없으니 먼저 백업을 받으세요.</p>
-      <div class="row"><button class="btn danger" data-act="d-wipe">모두 지우기</button></div></div>
+  <div class="panels one">
+    ${grp('백업', [
+      dItem('bk', '교적부 백업', `교적부 전체를 파일 하나로 받습니다. 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b>`, '<button class="btn primary" data-act="d-backup">백업 파일 받기</button><label class="btn">백업 불러오기<input type="file" id="d-restore" accept=".json,application/json" class="vh"></label>', 'pv-restore', '사진도 함께 들어갑니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다).')])}
+    ${grp('명단 불러오기', [
+      dItem('mok', '목장편성표', '교인의 목장과 셀을 채웁니다. 엑셀 · 한글 · 워드', `<label class="btn">파일 고르기<input type="file" id="d-mok" accept="${SHEET_ACCEPT}" class="vh"></label>`, 'pv-mok', `목장장 · 총무 · 셀(1-1 …) · 셀 리더 · 셀 원이 적힌 편성표를 고르면, 이름을 찾아 <b>장년부 재적</b> 교인의 목장과 셀을 채웁니다. 넣기 전에 바뀔 분을 먼저 보여 줍니다. 카드가 없는 분은 새 카드를 만들 수 있습니다.`),
+      dItem('sick', '환우 명단', '환우의 내용 · 장소를 넣습니다. 엑셀 · 한글 · 워드', '<button class="btn" data-act="sk-in">파일 고르기</button>', '', '목장 · 총무 · 셀 · 리더 · 환우 · 내용 · 전화번호가 적힌 표를 읽습니다. 넣기 전에 먼저 보여 주고, 넣으면 명단의 "환우"가 열립니다. 카드가 없는 분은 새 카드를 만들 수 있습니다.'),
+      dItem('xls', '교적 명단 (엑셀)', '예전 교적 명단으로 교적 카드를 만듭니다.', '<label class="btn">파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" class="vh"></label>', 'pv-xls', `첫 줄에 칸 이름(이름 · 성별 · 생년월일 · 직분 · 세대주 · 관계 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p><label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계 · 교적 상태만 가져오기(변동일 · 사유는 넣지 않음)</label><div class="row"><button class="btn ghost sm" data-act="d-template">빈 양식 받기</button></div><textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><p hidden>`, '가져올 칸 · 붙여넣기 · 양식'),
+      dItem('hwp', '주일학교 학생 명단 (한글)', '학생 카드를 사진 · 가족과 함께 만듭니다.', `<select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple class="vh"></label>`, 'pv-hwp', '주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.')])}
+    ${grp('정리하기', [
+      dItem('soc', '전도회 정하기', `나이에 맞게 전도회를 채웁니다. <span id="soc-st">${socState()}</span>`, `<label class="chk"><input type="checkbox" id="soc-auto" ${!DB.soc || DB.soc.on ? 'checked' : ''}> 해가 바뀌면 자동으로</label><select id="soc-year" aria-label="기준 연도">${[YEAR() - 1, YEAR(), YEAR() + 1, YEAR() + 2].map(y => `<option${y === socYear() ? ' selected' : ''}>${y}</option>`).join('')}</select><button class="btn" data-act="d-soc">바뀔 분 보기</button>`, 'pv-soc', '표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다(연나이 = 기준 연도 − 태어난 해). 남: 바울 71세부터 · 스데반 60~70 · 샬롬 45~59 · 디모데 36~44(기혼자는 35세까지도 — 집사 직분을 함께). 여: 마리아 76세 이상 · 요게벳 71~75 · 사라 65~70 · 드보라 59~64 · 한나 53~58 · 에스더 47~52 · 루디아 46세까지 기혼자.', '나이 표'),
+      dItem('cands', '가정 합치기', '둘로 나뉜 가정, 두 번 적힌 분을 찾습니다.', '<button class="btn" data-act="d-cands">찾아보기</button>', 'pv-cands', '한 집이 둘로 나뉘어 들어간 경우(자녀의 "기타"에 적힌 부모 이름, 같은 주소)와 <b>같은 분이 두 번 적힌 경우</b>(한 가정에 같은 이름 두 줄 · 같은 식구가 두 가정에)를 찾습니다.'),
+      dItem('tidy', '가져온 자료 다듬기', '예전 명단에서 온 카드의 되풀이된 글 · 소속 · 세례 연도를 손봅니다.', '<button class="btn" data-act="d-tidy">찾아보기</button>', 'pv-tidy', '예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.')])}
+    ${grp('지우기', [
+      dItem('wipe', '모두 지우기', '교적부를 통째로 비웁니다. 되돌릴 수 없으니 먼저 백업을 받으세요.', '<button class="btn danger" data-act="d-wipe">모두 지우기</button>', '', '')])}
   </div></div>`;
+  $$('#main details.di-more').forEach(d => { d.ontoggle = () => { DMORE[d.open ? 'add' : 'delete'](d.dataset.k); }; });
   /* 파일을 읽는 동안 다른 파일을 또 고르면, 먼저 고른 파일이 늦게 읽혀도 나중에 고른 파일의 미리 보기를 덮지 않는다(fresh() — 후속 검증 미해결 4) */
   /* 새 파일을 고르면 **그 순간** 앞 파일의 미리 보기와 실행 단추를 치운다. 새 파일을 읽지 못해도 앞 파일의 "이 백업으로 바꾸기 · 가져오기"가 남아 있지 않게(10차 발견 229).
      실행 직전에도 한 번 더 본다(fresh) — 그 미리 보기가 마지막으로 고른 파일의 것인지 */

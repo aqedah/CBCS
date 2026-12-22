@@ -1111,3 +1111,9 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
 .mk-p{display:flex!important;flex-wrap:wrap;gap:4px 10px;align-items:center}.mk-p span{min-width:120px}.mk-p select{flex:1 1 220px;min-width:0;max-width:100%}
 .page.fixed .chips-row{gap:5px}.page.fixed .chips-row .chip{padding-left:9px;padding-right:9px}   /* 환우 단추가 늘어도 한 줄에 */
 .mk-p span.tg{min-width:0}
+/* 자료 화면: 한 줄에 하나씩 */
+.panels.one{grid-template-columns:minmax(0,1fr);max-width:1040px}.dgrp{padding:14px 18px 6px}.dgrp>h2{margin:0;font-size:13px;color:var(--accent)}
+.di{padding:9px 0;border-top:1px solid var(--line-soft)}.dgrp>h2+.di{border-top:0;padding-top:8px}
+.di-h{display:flex;gap:10px 20px;align-items:center}.di-t{flex:1 1 0;min-width:0}.di-t h3{font-size:15px;margin:0}.di-t p{margin:2px 0 0!important}.di-h .row{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0}.di-h .chk{margin:0}.di-h .row>.btn{min-width:112px;text-align:center;justify-content:center}
+.di-more{font-size:13px;margin-top:2px}.di-more summary{cursor:pointer;color:var(--muted);width:max-content}.di-more[open]>div{padding:8px 12px;margin-top:6px;background:var(--bg);border-radius:8px}
+@media (max-width:860px){.di-h{flex-direction:column;align-items:stretch}.di-t{flex:none}}

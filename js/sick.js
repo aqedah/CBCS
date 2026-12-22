@@ -97,7 +97,7 @@ async function skLoad(f) {
   reindex(); undoPush(`환우 명단 ${ps.length + made.length}명`, bs, made); const done = commit(); skShow(made); if (await done) toast(`환우 ${todo.size + made.length}명을 넣었습니다${rest.length ? `(${rest.length}명은 뺌)` : ''}.${made.length ? ` 새 카드 ${made.length}장은 성별 · 생년월일을 여기서 바로 채우세요.` : ''} 잘못 넣었으면 "되돌리기"를 누르세요.`, '', 7000);
 }
 /* 환우 명단을 연다. 새로 만든 카드가 있으면 그분들만 모아 바로 고칠 수 있게("수정 끝"을 누르면 전체 환우) */
-const skShow = made => { if (S.view !== 'roster') return; const ed = S.r && S.r.edit, d = S.r && S.r.f.dept; setPreset('sick'); S.r.edit = ed; if (d != null) S.r.f.dept = d; if (made && made.length) { S.r.edit = true; S.r.hold = made.slice(); S.r.cols.splice(S.r.cols.indexOf('sex') + 1, 0, 'birth'); } renderRoster(); };
+const skShow = made => { const away = S.view !== 'roster'; if (away) { S.r = null; S.view = 'roster'; } if (made && made.length && S.side !== 'a') setSide('a'); const ed = !!(S.r && S.r.edit), d = S.r && S.r.f.dept; setPreset('sick'); S.r.edit = ed; if (d != null) S.r.f.dept = d; if (made && made.length) { S.r.edit = true; S.r.hold = made.slice(); S.r.cols.splice(S.r.cols.indexOf('sex') + 1, 0, 'birth'); } render(); };
 Object.assign(ACT, {
   'sk-in': () => { const f = document.createElement('input'); f.type = 'file'; f.accept = SHEET_ACCEPT; f.id = 'sk-file'; f.hidden = true; document.body.appendChild(f); f.onchange = async () => { const x = f.files[0]; f.remove(); if (!x) return; try { await skLoad(x); } catch (e) { toast(e.message || '파일을 읽지 못했습니다.', 'bad', 7000); } }; f.click(); },
   'sk-add': async () => {

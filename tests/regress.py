@@ -108,6 +108,7 @@ def run(pw):
     def go_data():   # 자료는 설정 안에 있다(2026-12-19 밤 교역자: "자료 탭도 설정 안에 넣어둘 수 있죠")
         page.click('.tab[data-view="set"]')
         page.click('#main [data-act="go-sub"][data-view="data"]')
+        for i in range(page.locator('#main .di-more:not([open])').count()): page.locator('#main .di-more:not([open]) > summary').first.click()   # 접어 둔 설명 · 붙여넣기 칸을 편다
     def modal(label):
         page.locator('#modal').get_by_role('button', name=label, exact=True).click()
 
@@ -950,7 +951,8 @@ def run(pw):
     page.click('[data-act="d-lists"]')
     ok('고르는 목록 고치기(설정)', toast('목록을 저장했습니다') and ev("DB.lists.depts.includes('새가족부')") and ev("S.view") == 'set')
     go_data()
-    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '전도회 정하기', '목장편성표 가져오기 (엑셀 · 한글 · 워드)', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
+    r = [[g.locator('h2').inner_text(), g.locator('h3').all_inner_texts()] for g in page.locator('.dgrp').all()]
+    ok('자료 화면은 하는 일로 묶는다: 백업 · 명단 불러오기 · 정리하기 · 지우기', r == [['백업', ['교적부 백업']], ['명단 불러오기', ['목장편성표', '환우 명단', '교적 명단 (엑셀)', '주일학교 학생 명단 (한글)']], ['정리하기', ['전도회 정하기', '가정 합치기', '가져온 자료 다듬기']], ['지우기', ['모두 지우기']]], r)
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
     ok('백업은 묻는 것 없이 바로 받는다(암호를 넣지 않는다)', not page.is_visible('#modal'))
@@ -5041,6 +5043,10 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('이름 · 병명 칸이 있는 표도 읽고, 표에 없는 분을 빼며, 되돌리면 만든 카드도 지워진다', r == [6, ['솔방마 — 당뇨 · 통원'], True, ['', '', '', '당뇨 · 통원'], 1, ['무릎 수술', '은평 성모병원 302호', ''], ['', '', False]], r)
     page.click('[data-act="sk-add"]'); page.fill('#pk-q', '솔방라'); page.click('#pk-list .li'); page.fill('#sk-note', '요양병원에서 회복 중'); modal('환우로 넣기'); r = [toast('솔방라님을 환우로'), look("return P(o.d).sick + '@' + P(o.d).sickAt", g)]; page.click('[data-act="r-edit"]'); page.click(f'#r-table tr[data-id="{g["d"]}"] td[data-c="sick"]'); page.fill('.ce', ''); page.keyboard.press('Enter'); page.keyboard.press('Escape'); page.wait_for_timeout(300); r += [look("return P(o.d).sick + P(o.d).sickAt", g)]; page.click('[data-act="r-edit"]'); r += [ev("[...document.querySelectorAll('#r-table tbody tr')].some(t => IDX.person.get(t.dataset.id).name === '솔방라')")]
     ok('한 분씩 더하고, 수정에서 환우 칸을 비우면 명단에서 빠진다', r == [True, '회복 중@요양병원', '', False], r)
+    go_data()
+    with page.expect_file_chooser() as fc: page.click('.di[data-k="sick"] [data-act="sk-in"]')
+    fc.value.set_files({'name': '가상.csv', 'mimeType': 'text/csv', 'buffer': '환우,내용\n솔방라,골절 병원\n'.encode()}); page.wait_for_selector('#modal .pv-from'); modal('환우로 넣기'); r = [toast('환우 1명을 넣었습니다'), look("return P(o.d).sickAt", g), ev("[S.view, S.r.preset]"), page.locator('.tab[data-view="roster"].on').count()]
+    ok('설정 → 자료에서도 환우 명단을 불러오고, 넣으면 명단의 환우가 열린다', r == [True, '병원', ['roster', 'sick'], 1], r)
     r = []
     for nm, d in (('편성.docx', docx()), ('편성.hwpx', hwpx())): go_data(); page.set_input_files('#d-mok', {'name': nm, 'mimeType': 'application/octet-stream', 'buffer': d}); page.wait_for_selector('#pv-mok [data-act="mk-go"]'); r.append(page.inner_text('#pv-mok').split('\n')[1].split(' — ')[0]); page.click('[data-act="mk-x"]')
     ok('목장편성표도 한글 · 워드 파일로 넣을 수 있다', r == ['2개 목장 · 3개 셀'] * 2, r)
