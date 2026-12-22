@@ -16,7 +16,7 @@ const COLS = {
 const COLW = { no: 60, made: 106, name: 92, hanja: 72, sex: 50, birth: 128, age: 84, bday: 90, phone: 128, dept: 76, mok: 90, cell: 62, faith: 116, office: 96, society: 86, training: 170, job: 100, school: 104, hobby: 70, guide: 88, head: 78, rel: 64,
   address: 280, tel: 114, famn: 68, fam: 320, religion: 60, prayY: 250, prayH: 250, pray: 250, prayT: 250, sick: 200, sickAt: 140, status: 62, statusDate: 104, statusNote: 180, note: 220, kin: 320, gens: 104, twin: 104 }, CKW = 36;
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
-const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', kin: '', pray: '', sick: '', house: '', age1: '', age2: '', q: '' });
+const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', kin: '', pray: '', sick: '', house: '', age1: '', age2: '', q: '', ids: null, idsT: '' });   // ids: 현황에서 고른 분들만(js/stats.js)
 const nameKey = p => { const n = String(p.name || '').replace(/\s/g, ''), t = titleSplit(n); return t ? t[0] : n; };   // "홍길동자매"도 "홍길동"과 같은 이름으로 모아 보인다(같은 이름 · 한 장으로 합치기)
 /* 정렬 고르기(교적 정리): 고른 차례대로 화면 · 인쇄 · 엑셀 · 교적 카드 인쇄가 나온다. 직분순(남) · (여)는 그 성별만 추려서 세운다.
    칸 제목을 눌러 정한 차례는 여기에 없는 것이면 "칸 제목으로 정함"으로 보인다 */
@@ -61,6 +61,7 @@ function rosterRows() {
   const f = S.r.f, mt = matcher(f.q), [sk, dir] = S.r.sort, cnt = new Map();
   if (f.dup) DB.people.forEach(p => { const k = nameKey(p); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); });
   const ok = p => {
+    if (f.ids && !f.ids.has(p.id)) return false;
     if (f.dup && !(cnt.get(nameKey(p)) > 1)) return false;   // 같은 이름이 둘 이상인 사람만
     if (f.kin && !kinOf(p.id).some(x => x.far && x.p.status === '재적')) return false;
     if (f.sick && !String(p.sick || '').trim()) return false;
@@ -97,7 +98,7 @@ function renderRoster() {
   if (ME.all) { const ds = deptSide(S.r.f.dept); if (ds && ds !== S.side) { S.r.f.dept = S.side === 'e' ? EDU : ADULT; S.r.f.mok = ''; S.r.hold = null; } }   // 쪽이 바뀌었으면 소속 추리기도 그쪽으로
   const f = S.r.f, opt = (arr, cur, first, extra = []) => `<option value="">${first}</option>${extra.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('')}${arr.map(v => `<option${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   $('#main').innerHTML = `<div class="page fixed">
-    <header class="page-head"><h1>명단</h1><span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}${S.r.preset === 'sick' ? '<button class="btn" data-act="sk-in" title="엑셀 · 한글 · 워드의 표">환우 명단 불러오기</button><button class="btn" data-act="sk-add">환우 더하기</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
+    <header class="page-head"><h1>명단</h1>${f.ids ? `<span class="r-ids">현황에서 고른 분: <b>${esc(f.idsT)}</b><button type="button" data-act="r-ids-x" aria-label="전체 명단으로">✕</button></span>` : ''}<span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}${S.r.preset === 'sick' ? '<button class="btn" data-act="sk-in" title="엑셀 · 한글 · 워드의 표">환우 명단 불러오기</button><button class="btn" data-act="sk-add">환우 더하기</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
     <div class="chips-row">${Object.entries(PRESETS).filter(([k]) => (k !== 'same' && k !== 'house') || ME.all).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
@@ -418,36 +419,7 @@ function statsData() {
     age: by(p => { const a = ageOf(p.birth); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),
   };
 }
-function renderStats() {
-  const d = statsData(), y = YEAR(), goneN = d.gone.reduce((s, x) => s + x[1], 0);
-  const bars = rows => { const max = Math.max(1, ...rows.map(r => r.n)); return `<div class="bars">${rows.map(r => `<span>${esc(r.k)}</span><span class="bar"><i style="width:${r.m / max * 100}%"></i><i style="width:${r.f / max * 100}%"></i><i class="u" style="width:${(r.n - r.m - r.f) / max * 100}%"></i></span><span class="n">남 ${r.m} · 여 ${r.f} · <b>${r.n}</b></span>`).join('')}</div>`; };
-  const legend = '<div class="legend"><span><i></i>남</span><span><i class="f2"></i>여</span></div>';
-  $('#main').innerHTML = `<div class="page">
-    <header class="page-head"><h1>${ME.all ? sideName(S.side) + ' ' : ''}현황</h1><span class="note">${today()} 재적 기준${d.out ? ` (비교인 가족 ${d.out}명은 빼고)` : ''}${ME.all ? ` · 교회 전체 재적 ${d.whole.n}명(장년부 ${d.whole.a} · 교육부 ${d.whole.e}) · ${d.whole.houses}가정` : ''}</span><span class="sp"></span><button class="btn" data-act="s-print">인쇄</button></header>
-    <div class="tiles">
-      <div class="tile"><span>재적 교인</span><b>${d.n}</b><small>남 ${d.m} · 여 ${d.f}</small></div>
-      <div class="tile"><span>가정</span><b>${d.houses}</b></div>
-      <div class="tile"><span>세례교인 (세례·입교)</span><b>${d.bap}</b></div>
-      <div class="tile"><span>${y}년 등록 전체(떠난 분 포함)</span><b>${d.reg}</b></div>
-      <div class="tile"><span>${y}년 떠난 분</span><b>${goneN}</b><small>${d.gone.map(x => x[0] + ' ' + x[1]).join(' · ')}</small></div>
-    </div>
-    <div class="panels">
-      <div class="panel"><h2>소속별</h2>${legend}${bars(d.dept)}</div>
-      <div class="panel"><h2>나이대별(만 나이)</h2>${legend}${bars(d.age)}</div>
-      <div class="panel"><h2>직분별</h2>${legend}${bars(d.office)}</div>
-      <div class="panel"><h2>신급별</h2>${legend}${bars(d.faith)}</div>
-      <div class="panel" style="grid-column:1/-1"><h2>목장별</h2>${legend}${bars(d.group)}</div>
-    </div></div>`;
-}
-function statsPrintHTML() {
-  const d = statsData(), y = YEAR(), goneN = d.gone.reduce((s, x) => s + x[1], 0);
-  const tbl = (title, rows) => `<div><h3>${title}</h3><table class="plist"><thead><tr><th>구분</th><th>남</th><th>여</th><th>계</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.k)}</td><td>${r.m}</td><td>${r.f}</td><td class="b">${r.n}</td></tr>`).join('')}</tbody></table></div>`;
-  const scope = ME.all ? sideName(S.side) : (ME.depts || []).join(' · ') || '';   // 화면 제목과 같은 쪽(15차 발견 423 — 두 쪽 모두 "교세 현황"이던 것)
-  return `<section class="pg${S.side === 'e' ? ' pedu' : ''}"><div class="pt n">${esc(DB.church)} ${esc(scope)} 현황</div><div class="pmeta"><span>${today()} 재적 기준${ME.all ? ` · 교회 전체 재적 ${d.whole.n}명` : ''}</span><span>${today()}</span></div>
-    <div class="ptiles"><div>재적 교인<b>${d.n}</b>남 ${d.m} · 여 ${d.f}</div><div>가정<b>${d.houses}</b></div><div>세례교인<b>${d.bap}</b></div><div>${y}년 등록 전체<b>${d.reg}</b></div><div>${y}년 떠난 분<b>${goneN}</b></div></div>
-    <div class="pcols">${tbl('소속별', d.dept)}${tbl('나이대별', d.age)}${tbl('직분별', d.office)}${tbl('신급별', d.faith)}</div>${tbl('목장별', d.group)}</section>`;
-}
-ACT['s-print'] = () => printDoc(statsPrintHTML());
+/* 현황의 화면 · 인쇄: js/stats.js */
 
 /* ── 새해 기도제목을 엑셀로 한꺼번에(2026-12-20 교역자: "한 번에 엑셀로 넣을 수 있도록 만들어 보세요") — 명단 → 기도제목의 "새해 기도제목 넣기 (엑셀)".
    엑셀 · CSV의 "이름" 칸과 "…기도…" 칸을 읽어 교적부의 같은 이름(재적)을 찾고, 고른 해의 새해 기도제목으로 넣는다. 지난 해의 것은 그대로 남는다(prayH).

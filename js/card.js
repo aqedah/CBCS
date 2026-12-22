@@ -235,7 +235,7 @@ function cardHTML(vm) {
       <div class="kmeta r" id="k-units">${unitsHTML(p)}</div>
     </div>
     <div class="kgrid kform">
-      ${L('이름')}${V(1, sub('한글', inp(b('name'), p.name, { cls: 'nm', label: '이름(한글)' })) + sub('한문', inp(b('hanja'), p.hanja, { label: '이름(한문)' })))}
+      ${L('이름')}${V(1, inp(b('name'), p.name, { cls: 'nm', label: '이름' }))}
       ${L('성별')}${V(1, inp(b('sex'), p.sex, { n: 'sex', ph: 'ㄴ 남 · ㅇ 여', label: '성별' }))}
       ${L('생년월일')}${V(3, `${inp(b('birth'), p.birth, { n: 'date', label: '생년월일', ph: '650312' })}${lunBtn(p)}<em class="age" id="own-age">${agePText(p)}</em>`, 'bd')}
       ${photoCell(p)}
@@ -244,7 +244,7 @@ function cardHTML(vm) {
       ${L('직분')}${V(1, inp(b('office'), p.office, { list: 'dl-offices', label: '직분(받은 해)', n: 'office', ph: '장로(21)' }))}
       ${L('전화(집)')}${V(3, inp('h|tel', h.tel, { n: 'phone', label: '전화(집)' }))}
       ${L('전도회')}${V(3, inp(b('society'), p.society, { list: 'dl-societies', label: '전도회' }))}
-      ${L('주소')}${V(3, !ed && h.address ? `<a class="f addr" href="${esc(mapURL(h.address))}" target="_blank" rel="noopener noreferrer" title="구글 지도에서 보기(동 · 호수는 보내지 않습니다)">${esc(h.address)}</a>` : inp('h|address', h.address, { label: '주소' }), 'addr2')}
+      ${L('주소')}${V(3, !ed && h.address ? `<a class="f addr${pLen(h.address) > 26 ? ' long' : ''}" href="${esc(mapURL(h.address))}" target="_blank" rel="noopener noreferrer" title="구글 지도에서 보기(동 · 호수는 보내지 않습니다)">${esc(h.address)}</a>` : inp('h|address', h.address, { label: '주소' }), 'addr2')}
       ${L('교육내용')}${V(3, area(b('training'), p.training, '교육내용', { n: 'train', ph: '새가족 수료(26)' }))}
       ${workCells(p, b)}
       ${L('취미')}${V(3, inp(b('hobby'), p.hobby, { label: '취미' }))}
@@ -263,7 +263,7 @@ function cardHTML(vm) {
       <div class="kl l2">세대주와의<br>관계</div>${V(1, inp(b('rel'), p.rel, { list: 'dl-rels', label: '세대주와의 관계' }))}
       ${L('교적 상태')}${V(1, `<select class="f" data-b="${b('status')}"${ed ? '' : ' disabled tabindex="-1"'} aria-label="교적 상태">${STATUSES.map(st => `<option${st === p.status ? ' selected' : ''}>${st}</option>`).join('')}</select>`)}
       ${L('변동일')}${V(3, inp(b('statusDate'), p.statusDate, { n: 'date', label: '변동일', hint: '이명 · 소천 · 제적한 날' }))}
-      ${L('사유')}${V(1, inp(b('statusNote'), p.statusNote, { label: '사유 · 옮겨 간 교회', hint: '이명 · 제적한 까닭, 옮겨 간 교회' }))}
+      ${L('사유')}${V(1, inp(b('statusNote'), p.statusNote, { label: '사유 · 옮겨 간 교회', hint: '까닭 · 옮긴 교회' }))}
       ${L('종교')}${V(1, inp(b('religion'), p.religion, { list: 'dl-religion', label: '종교(교인이 아닌 가족)', hint: '비교인만' }))}
       ${L('기타')}${V(5, inp(b('note'), p.note, { label: '기타', hint: '그 밖에 적어 둘 것', tip: true }))}
     </div></section>
@@ -1732,7 +1732,7 @@ function bindCardEvents() {
 
 /* ---------- 인쇄: 종이 교인기록카드 · 심방카드와 같은 자리에 같은 칸 ---------- */
 /* 인쇄한 카드의 세로줄 자리: 화면(style.css의 .kgrid)과 같은 비율 — 종이 카드를 재서 옮긴 것 */
-const KCOLS = [6.9, 29, 8.4, 7.7, 8.2, 9.8, 6, 8.5, 6.2, 9.3];
+const KCOLS = [6.9, 15, 7.1, 15, 7.6, 13, 6, 13.9, 6.2, 9.3];   // 2026-12-22 교역자: 한문 칸을 없애고 성별을 직장 칸의 자리로 — 생년월일 · 신급 · 직분이 잘리지 않게
 /* 인쇄의 글 길이 가늠: 한글 한 자 = 1, 숫자 · 영문 · 띄어쓰기 = 0.55. 칸 너비(mm)와 글자 크기(9.5pt ≈ 3.35mm)로 몇 줄이 될지 본다 */
 const pLen = t => [...String(t || '')].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.55), 0);
 const pLines = (t, mm) => String(t || '').split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(pLen(l) / (mm / 3.35))), 0);
@@ -1752,7 +1752,7 @@ function cardPrintHTML(hid, mid, photo, back) {   // back: false = 앞면(교인
   const front = `<section class="pg kc${isSchool(s) ? ' pedu' : ''}">
   <div class="kc-head"><div class="kc-m"><span><i>번호</i><b>${e(s.no)}</b></span><span><i>작성일</i><b>${e(s.made)}</b></span></div><div class="pt">교인기록카드</div><div class="kc-m r"><span><i>${u1}</i><b>${e(v1)}</b></span><span><i>${u2}</i><b>${e(v2)}</b></span></div></div>
   <table class="kc-t"><colgroup>${KCOLS.map(w => `<col style="width:${w}%">`).join('')}</colgroup>
-    <tr><th>이름</th><td class="l"><span class="h2"><small>한글</small><b>${e(ripName(s))}</b></span><span class="h2"><small>한문</small>${e(s.hanja)}</span></td><th>성별</th><td>${e(s.sex)}</td><th>생년월일</th><td colspan="3">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="2" rowspan="4" class="photo">${photo ? `<img src="${photo}" alt="">` : '사진'}</td></tr>
+    <tr><th>이름</th><td class="l"><b>${e(ripName(s))}</b></td><th>성별</th><td>${e(s.sex)}</td><th>생년월일</th><td colspan="3">${bd(s)}${s.birth ? (s.lunar ? ' (음)' : ' (양)') : ''}</td><td colspan="2" rowspan="4" class="photo">${photo ? `<img src="${photo}" alt="">` : '사진'}</td></tr>
     <tr><th>휴대폰</th><td colspan="3" class="l">${e(s.phone)}</td><th>신급</th><td>${e(s.faith)}</td><th>직분</th><td>${e(s.office)}</td></tr>
     <tr><th>전화(집)</th><td colspan="3" class="l">${e(h.tel)}</td><th>전도회</th><td colspan="3" class="l">${e(s.society)}</td></tr>
     <tr><th>주소</th><td colspan="3" class="l">${e(h.address)}</td><th>교육내용</th><td colspan="3" class="l">${e(s.training)}</td></tr>

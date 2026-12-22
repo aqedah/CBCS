@@ -416,7 +416,7 @@ function refreshView() {
   else if (S.view === 'roster' && $('#r-table')) { if (S.r.edit) patchRoster(); else drawRoster(); }   // 명단에서 고치는 중에는 줄의 자리를 바꾸지 않는다
   else if (S.view === 'att' || S.view === 'rep') bookRefresh();
   else if (S.view === 'reg') patchLg();
-  else if (S.view === 'stats') { const pg = $('#main .page'), t = pg ? pg.scrollTop : 0; renderStats(); const p2 = $('#main .page'); if (p2) p2.scrollTop = t; }
+  else if (S.view === 'stats') { const pg = $('#st-main'), t = pg ? pg.scrollTop : 0; renderStats(); const p2 = $('#st-main'); if (p2) p2.scrollTop = t; }
 }
 
 /* 표의 한 줄을 새 모습으로: 칸은 그대로 두고 안의 글만 바꾼다 — 적던 칸을 벗어나며 같은 줄의 다른 칸을 눌러도 그 누름이 사라지지 않게. skip = 앞에서 건너뛸 칸 수 */
