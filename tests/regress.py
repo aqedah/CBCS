@@ -2838,8 +2838,8 @@ def run(pw):
     ok('15차 387 · 381: "주영훈B"는 한 분 남은 주영훈을 열지 않고 알린다 · 이름 찾기는 띄어쓰기와 상관없이', u15['guideB'] == '주영훈B(으)로 확인된 카드가 없습니다.' and u15['space'], u15)
     ok('호칭이 붙은 이름: 뗀 이름이 있으면 그 이름으로(직분은 직분 칸으로), 없으면 그대로 두고 알린다 · 같은 이름으로 모아 보인다', u15['title2'] == ['주영훈', '집사', '낯선이름자매', True] and u15['nameKey'], u15)
     soc = ev("""(() => { const t = (sex, birth, wed) => { const h = newHouse({}); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, sex, birth, rel: '세대주', dept: '장년부', status: '재적', name: '전가' + DB.people.length }); DB.people.push(p); if (wed) DB.people.push(Object.assign(P0(), { id: uid(), hid: h.id, sex: '남', rel: '배우자', name: '전배' + DB.people.length })); reindex(); const r = socByAge(p, 2027); DB.people = DB.people.filter(q => q.hid !== h.id); DB.houses = DB.houses.filter(x => x !== h); reindex(); return (r.name || '-') + (r.unwed ? '?' : '') + (r.office && !r.unwed ? '+' + r.office : ''); };
-      return [t('남', '1956-03-01'), t('남', '1957-03-01'), t('남', '1968-03-01'), t('남', '1981-03-01'), t('남', '1982-03-01'), t('남', '1991-03-01'), t('남', '1992-03-01'), t('남', '1992-03-01', true), t('여', '1951-03-01'), t('여', '1952-03-01'), t('여', '1957-03-01'), t('여', '1963-03-01'), t('여', '1969-03-01'), t('여', '1975-03-01'), t('여', '1980-03-01'), t('여', '1981-03-01', true), t('여', '1981-03-01')]; })()""")
-    ok('전도회(2027년 표, 연나이): 바울 71~ · 스데반 60~70 · 샬롬 46~59(1981년생은 46세 — 표의 오기를 바로잡음) · 디모데 36~45, 기혼은 35세까지도(서리집사를 함께), 미혼 35세까지는 묻는다 · 마리아 76~ · 요게벳 · 사라 · 드보라 · 한나 · 에스더 · 루디아 46세까지 기혼(미혼으로 보이면 묻는다)', soc == ['바울', '스데반', '샬롬', '샬롬', '디모데', '디모데', '디모데?', '디모데+서리집사', '마리아', '요게벳', '사라', '드보라', '한나', '에스더', '에스더', '루디아', '루디아?'], soc)
+      return [t('남', '1956-03-01'), t('남', '1957-03-01'), t('남', '1968-03-01'), t('남', '1982-03-01'), t('남', '1983-03-01'), t('남', '1991-03-01'), t('남', '1992-03-01'), t('남', '1992-03-01', true), t('여', '1951-03-01'), t('여', '1952-03-01'), t('여', '1957-03-01'), t('여', '1963-03-01'), t('여', '1969-03-01'), t('여', '1975-03-01'), t('여', '1980-03-01'), t('여', '1981-03-01', true), t('여', '1981-03-01')]; })()""")
+    ok('전도회(2027년 표, 연나이): 바울 71~ · 스데반 60~70 · 샬롬 45~59(만 45세가 되는 해부터) · 디모데 36~44, 기혼은 35세까지도(서리집사를 함께), 미혼 35세까지는 묻는다 · 마리아 76~ · 요게벳 · 사라 · 드보라 · 한나 · 에스더 · 루디아 46세까지 기혼(미혼으로 보이면 묻는다)', soc == ['바울', '스데반', '샬롬', '샬롬', '디모데', '디모데', '디모데?', '디모데+서리집사', '마리아', '요게벳', '사라', '드보라', '한나', '에스더', '에스더', '루디아', '루디아?'], soc)
     ok('15차 420 · 421: 앞면은 늘 한 장(긴 가족 기타는 뒷면에 이름과 함께) · 앞면만이면 이어지는 면 · 아래 줄은 로그인 화면의 가운데 맞춤과 따로', u15['print'] == [2, 2, True, True], u15)
 
     for w in (1366, 320):
@@ -4781,6 +4781,18 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('카드를 합친 뒤 부모 카드가 이어진 자녀의 빈 관계를 채운다(704)', r == [True, '아들'], r)
     openH = ev("DB.people[0].hid"); f_open(openH, ev("DB.people[0].id")); page.click('[data-act="edit"]'); x1 = ev("document.querySelector('.card-actions .btn').getBoundingClientRect().x"); drop_edit(); newc('들꽃어'); x2 = ev("document.querySelector('.card-actions .btn').getBoundingClientRect().x"); drop_edit()
     ok('저장 단추의 자리가 새 카드에서도 같다(759)', abs(x1 - x2) < 1, [x1, x2])
+
+    section('새 카드를 저장하면 전도회도 채운다 (2026-12-22 교역자)')
+    ev("DB.soc = null"); Y = ev("socNow()")
+    newc('구름가', sex='남', birth=f'{Y - 50}-01-01'); f_nw('구름나', '배우자', birth=f'{Y - 44}-01-01'); f_nw('구름다', '아들', birth=f'{Y - 10}-01-01'); s = save(); g = ev("({ h: S.hid, k: S.mid })")
+    r = [s, look("return famOf(o.h).map(p => [p.society, p.socBy])", g), ev("[DB.soc.on, DB.soc.y]")]
+    newc('구름라', sex='남', birth=f'{Y - 50}-01-01'); setv(own('society'), '1남전도회'); r += [save(), ev("(p => [p.society, p.socBy])(IDX.person.get(S.mid))")]
+    newc('구름마', sex='여', birth=f'{Y - 44}-01-01'); r += [save(), ev("(p => [p.dept, p.society])(IDX.person.get(S.mid))")]
+    ok('새 카드를 저장하면 표대로 전도회가 채워지고(자녀는 비움), 직접 적은 것 · 기혼인지 모르는 분은 그대로다', r == [True, [['샬롬', ''], ['루디아', ''], ['', '']], [True, Y], True, ['1남전도회', 'hand'], True, ['장년부', '']], r)
+    g = fam20("const h = nh(), Y = socNow(), a = mk(h, { name: '구름바', rel: '세대주', sex: '남', birth: (Y - 62) + '-01-01', dept: '장년부' }), b = mk(h, { name: '구름사', rel: '배우자', sex: '여', birth: (Y - 61) + '-01-01', dept: '장년부' }, 1); reindex(); return { h: h.id, a: a.id, b: b.id };")
+    EDIT(g['h'], g['a']); setv(own('job'), '가상일'); r = [save(), look("return [P(o.a).society, P(o.b).society]", g)]
+    EDIT(g['h'], g['a']); setv(own('society'), ''); r += [save(), look("return [P(o.a).society, P(o.a).socBy]", g)]; EDIT(g['h'], g['a']); setv(own('job'), '가상일2'); r += [save(), look("return P(o.a).society", g)]
+    ok('이미 있던 카드는 저장한 주인의 빈 전도회만 채우고, 직접 비운 것은 다시 채우지 않는다', r == [True, ['스데반', ''], True, ['', 'hand'], True, ''], r)
 
     ctx.close()
 
