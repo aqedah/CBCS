@@ -30,31 +30,32 @@ function openPhotoEditor(file) {
   const url = URL.createObjectURL(file), img = new Image();
   img.onerror = () => { URL.revokeObjectURL(url); ask('사진을 열 수 없습니다', '<p>이 파일은 사진으로 읽을 수 없습니다. JPG나 PNG 사진을 골라 주세요.</p>', [{ label: '확인', cls: 'primary', val: null }]); };
   img.onload = () => {
-    const W = 450, H = 600, iw = img.naturalWidth, ih = img.naturalHeight;
+    const W = 450, H = 600, ZMAX = 8 /* 단체 사진에서 한 분만 잘라 쓸 만큼(2026-12-22 교역자 — 전에는 4) */, iw = img.naturalWidth, ih = img.naturalHeight;
     openModal(`<h2>사진 자르기</h2><p class="lead">끌어서 옮기고, 마우스 휠이나 아래 막대로 크기를 맞추세요.</p>
       <div class="ped-stage"><canvas id="ped-cv" width="${W}" height="${H}" aria-label="사진 자르기"></canvas></div>
-      <div class="ped-zoom"><span aria-hidden="true">−</span><input type="range" id="ped-zoom" min="1" max="4" step="0.01" value="1" aria-label="확대 · 축소"><span aria-hidden="true">+</span><button type="button" class="btn sm" id="ped-rot" title="옆으로 누운 사진을 돌립니다">돌리기</button></div>
+      <div class="ped-zoom"><span aria-hidden="true">−</span><input type="range" id="ped-zoom" min="1" max="${ZMAX}" step="0.01" value="1" aria-label="확대 · 축소"><span aria-hidden="true">+</span><button type="button" class="btn sm" id="ped-rot" title="옆으로 누운 사진을 돌립니다">돌리기</button></div>
       <div class="modal-btns"><button class="btn primary" id="ped-save">저장</button><button class="btn ghost" id="ped-x">취소</button></div>`);
     $('#modal .modal').classList.add('hold', 'ped');   // 바깥을 눌러도 닫히지 않게
     const cv = $('#ped-cv'), ctx = cv.getContext('2d'), zr = $('#ped-zoom'); let z = 1, ox = 0, oy = 0, rot = 0;
     const dims = () => (rot % 2 ? [ih, iw] : [iw, ih]);
     const base = () => { const [w, h] = dims(); return Math.max(W / w, H / h); };
     const clamp = () => { const [w0, h0] = dims(), k = base() * z, mx = Math.max(0, (w0 * k - W) / 2), my = Math.max(0, (h0 * k - H) / 2); ox = Math.min(mx, Math.max(-mx, ox)); oy = Math.min(my, Math.max(-my, oy)); };
-    const paint = (c, k) => { const s = base() * z * k; c.save(); c.fillStyle = '#fff'; c.fillRect(0, 0, W * k, H * k); c.translate((W / 2 + ox) * k, (H / 2 + oy) * k); c.rotate(rot * Math.PI / 2); c.drawImage(img, -iw * s / 2, -ih * s / 2, iw * s, ih * s); c.restore(); };
+    const paint = (c, k) => { const s = base() * z * k; c.save(); c.imageSmoothingQuality = 'high'; c.fillStyle = '#fff'; c.fillRect(0, 0, W * k, H * k); c.translate((W / 2 + ox) * k, (H / 2 + oy) * k); c.rotate(rot * Math.PI / 2); c.drawImage(img, -iw * s / 2, -ih * s / 2, iw * s, ih * s); c.restore(); };
     const draw = () => { clamp(); paint(ctx, 1); };
-    const setZ = nz => { z = Math.min(4, Math.max(1, nz)); zr.value = z; draw(); };
+    /* 보고 있던 자리(px · py = 틀 가운데에서 떨어진 거리)를 붙잡고 크기를 바꾼다 — 키우는 동안 얼굴이 틀 밖으로 밀려나지 않게 */
+    const setZ = (nz, px = 0, py = 0) => { const n = Math.min(ZMAX, Math.max(1, nz)), f = n / z; ox = px + (ox - px) * f; oy = py + (oy - py) * f; z = n; zr.value = z; draw(); };
     zr.oninput = () => setZ(+zr.value);
     $('#ped-rot').onclick = () => { rot = (rot + 1) % 4; ox = 0; oy = 0; draw(); };
     const ratio = () => W / cv.getBoundingClientRect().width, pts = new Map(); let last = null, pinch = null;
     cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z }; } else last = { x: e.clientX, y: e.clientY }; };
     cv.onpointermove = e => {
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; setZ(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); return; }
+      if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; const q = cv.getBoundingClientRect(), r = ratio(); setZ(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, ((a.x + b.x) / 2 - q.left) * r - W / 2, ((a.y + b.y) / 2 - q.top) * r - H / 2); return; }
       if (last) { const r = ratio(); ox += (e.clientX - last.x) * r; oy += (e.clientY - last.y) * r; last = { x: e.clientX, y: e.clientY }; draw(); }
     };
     const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (pts.size === 1) { const q = [...pts.values()][0]; last = { x: q.x, y: q.y }; } else last = null; };
     cv.onpointerup = up; cv.onpointercancel = up;
-    cv.onwheel = e => { e.preventDefault(); setZ(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); };
+    cv.onwheel = e => { e.preventDefault(); const b = cv.getBoundingClientRect(), r = ratio(); setZ(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08), (e.clientX - b.left) * r - W / 2, (e.clientY - b.top) * r - H / 2); };
     const close = () => { URL.revokeObjectURL(url); closeModal(null); };
     $('#ped-x').onclick = close;
     $('#ped-save').onclick = () => {

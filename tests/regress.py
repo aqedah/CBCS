@@ -658,6 +658,13 @@ def run(pw):
     ok('사진을 누르면 크게 보이고 바꾸기 · 지우기가 있다', page.locator('#modal .modal-btns button').all_inner_texts() == ['새 사진 고르기', '사진 지우기', '닫기'])
     pick(lambda: modal('새 사진 고르기'), 300, 500, 30)
     page.wait_for_selector('#ped-cv')
+    # 단체 사진: 오른쪽 위 구석의 작은 점을 가리키고 끝까지 키워도 그 점이 가리킨 자리에 그대로 있다
+    zb = page.locator('#ped-cv').bounding_box(); zp = [zb['x'] + zb['width'] * .8, zb['y'] + zb['height'] * .25]; page.mouse.move(*zp)
+    ZPX = "() => { const c = document.querySelector('#ped-cv'); return [...c.getContext('2d').getImageData(c.width * .8 | 0, c.height * .25 | 0, 1, 1).data].slice(0, 3); }"
+    z0 = ev(ZPX)
+    for _ in range(40): page.mouse.wheel(0, -100)
+    page.wait_for_timeout(100); z1 = ev(ZPX)
+    ok('사진은 여덟 배까지 커지고, 가리킨 자리를 중심으로 커진다', ev("+document.querySelector('#ped-zoom').value") == 8 and max(abs(a - b) for a, b in zip(z0, z1)) <= 12, [z0, z1])
     page.click('#ped-save')
     ok('바꾸기', toast('사진을 바꿨습니다') and ev("IDX.person.get('%s').photo" % pid) not in ('', v1))
     page.click('[data-act="edit"]')
