@@ -629,7 +629,7 @@ function kinWhy(pid, x) {
     return one ? `${g.name}님은 ${one.sex === '여' ? '어머니' : '아버지'}(${one.name}) 카드만 이어져 있고 ${one.sex === '여' ? '아버지' : '어머니'}가 누구인지는 적혀 있지 않습니다` : '손주로만 적혀 있고 부모가 누구인지 적혀 있지 않습니다'; }
   const k = w.u + ',' + w.d, up = G.P.get(w.first), dn = G.P.get(w.via), top = G.P.get(w.anc);
   if (k === '1,0') return how(me, x.p); if (k === '0,1') return how(x.p, me);
-  if (k === '1,1') { if (!top) return '같은 가정에 형제자매로 적혀 있습니다'; const sp = G.mate.get(top.id), both = [me, x.p], kind = both.every(q => q.sex === '남') ? '아들' : both.every(q => q.sex === '여') ? '딸' : '자녀'; const both2 = a => [...(G.par.get(pid) || [])].includes(a) && [...(G.par.get(x.p.id) || [])].includes(a); return `${me.name} · ${x.p.name} 두 분은 ${nm(top.id)}${sp && G.P.get(sp) && both2(sp) && ![me, x.p].some(q => candSays(q, G.P.get(sp).sex === '여' ? 'ma' : 'pa')) ? ' · ' + nm(sp) : ''}의 ${kind}입니다`; }   // 두 사람에게 모두 이어진 부모만 적는다 — 한쪽에만 이어 둔 어머니를 둘 다의 어머니처럼 적지 않는다(후속 검증 새 발견 8)
+  if (k === '1,1') { if (!top) return me.hid === x.p.hid ? '같은 가정에 형제자매로 적혀 있습니다' : '카드에 직접 형제자매로 적었습니다'; const sp = G.mate.get(top.id), both = [me, x.p], kind = both.every(q => q.sex === '남') ? '아들' : both.every(q => q.sex === '여') ? '딸' : '자녀'; const both2 = a => [...(G.par.get(pid) || [])].includes(a) && [...(G.par.get(x.p.id) || [])].includes(a); return `${me.name} · ${x.p.name} 두 분은 ${nm(top.id)}${sp && G.P.get(sp) && both2(sp) && ![me, x.p].some(q => candSays(q, G.P.get(sp).sex === '여' ? 'ma' : 'pa')) ? ' · ' + nm(sp) : ''}의 ${kind}입니다`; }   // 두 사람에게 모두 이어진 부모만 적는다 — 한쪽에만 이어 둔 어머니를 둘 다의 어머니처럼 적지 않는다(후속 검증 새 발견 8)
   if (k === '2,0') return up ? `${nm(up.id)}의 ${x.p.sex === '여' ? '어머니' : '아버지'}입니다` : '같은 가정에 조부모와 손주로 적혀 있습니다';
   if (k === '0,2') return dn ? `${nm(dn.id)}의 자녀입니다` : '같은 가정에 조부모와 손주로 적혀 있습니다';
   if (k === '2,1') return up && top ? `${nm(up.id)}의 형제자매입니다(두 분 모두 ${nm(top.id)}의 자녀)` : '';
@@ -720,6 +720,7 @@ function linkParent(p, k, q, alone, src) {
   const G = kinGraph(), down = new Set([p.id]); let fr = [p.id]; while (fr.length) { const nx = []; fr.forEach(x => (G.kids.get(x) || []).forEach(c => { if (!down.has(c)) { down.add(c); nx.push(c); } })); fr = nx; }
   if (down.has(q.id)) return { bad: true };
   if (p[k === 'pa' ? 'ma' : 'pa'] === q.id) return { bad: true, same: true };   // 같은 카드를 아버지 · 어머니 양쪽에 잇지 않는다(12차 발견 291)
+  { const mt = src ? null : G.P.get(G.mate.get(p.id)); if (mt && (mt.pa === q.id || mt.ma === q.id)) return { bad: true, mate: mt.name }; }   // 부부 두 분에게 같은 부모를 잇지 않는다(23차 발견 747)
   p[k] = q.id; p[k + 'By'] = src || ''; const o = k === 'pa' ? 'ma' : 'pa', sp = G.mate.get(q.id), also = !alone && !p[o] && sp && G.P.get(sp) && !down.has(sp) ? G.P.get(sp) : null; if (also) { p[o] = also.id; p[o + 'By'] = src || ''; }
   const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); KINC.key = '';
   return { also, o };

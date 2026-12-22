@@ -4694,6 +4694,53 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     r = ev("""(() => { const s0 = DB.reports; DB.reports = [{ kind: 'sun', why: {}, lng: {}, auto: { cls: [], lng: [{ pid: '울X', name: '지운이름' }, { pid: '울Z', name: '남긴이름' }] } }]; bookMove('울X', '울Z'); const r = DB.reports[0]; DB.reports = s0; return r.auto.lng.map(g => [g.name, g._mv || 0]); })()""")
     ok('합친 장기결석 줄에도 남긴 카드의 이름이 남는다(736)', r == [['남긴이름', 0]], r)
 
+    section('잇기 다시 대조 · 생일 없는 줄 · 분가를 그만둘 때 (23차 발견 737~750)')
+    g = fam20("""const h = nh(), a = mk(h, { name: '물결가', rel: '세대주', sex: '남', birth: '1999-01-01', dept: '장년부' }), b = mk(h, { name: '물결나', rel: '배우자', sex: '여', birth: '2001-01-01', dept: '장년부', note: '부: 물결다' }, 1); reindex(); return { h: h.id, k: b.id };""")
+    newc('물결다', sex='남', birth='1970-01-01'); page.wait_for_selector('#k-hint [data-act="adopt-kids"]'); page.click('#k-hint [data-act="adopt-kids"]'); setv(own('name'), '물결다B'); page.keyboard.press('Control+s'); r = [toast('달라 잇지 않았습니다'), look("return P(o.k).pa || ''", g)]
+    ok('부모 카드로 잇기를 누른 뒤 이름에 B를 붙이면 잇지 않고 알린다(737)', r == [True, ''], r)
+
+    g = fam20("""const h = nh(), a = mk(h, { name: '물결라', rel: '세대주', sex: '남', birth: '1940-01-01', dept: '장년부' }), w = mk(h, { name: '물결마', rel: '며느리', sex: '여', birth: '1970-01-01', dept: '장년부' }, 1), k = mk(h, { name: '물결바', rel: '', sex: '남', birth: '1990-01-01', dept: '청년부' }, 2); reindex(); return { h: h.id, a: a.id, w: w.id, k: k.id };""")
+    EDIT(g['h'], g['w']); setv(f'[data-b="p|{g["k"]}|rel"]', '시동생'); r = [save(), look("return [P(o.k).rel, P(o.k).dept, ks(o.w).filter(t => t.endsWith('/배우자')), ks(o.a).includes('물결바/아들')]", g)]
+    ok('며느리가 적은 시동생은 세대주의 아들이고, 며느리의 배우자나 장년부가 되지 않는다(738)', r == [True, ['아들', '청년부', [], True]], r)
+    g = fam20("""const h = nh(), a = mk(h, { name: '물결사', rel: '세대주', sex: '남', birth: '1940-01-01', dept: '장년부' }), s = mk(h, { name: '물결아', rel: '아들', sex: '남', birth: '1968-01-01', dept: '장년부' }, 1), w = mk(h, { name: '물결자', rel: '며느리', sex: '여', birth: '1970-01-01', dept: '장년부' }, 2); reindex(); return { h: h.id, a: a.id, s: s.id, w: w.id };""")
+    EDIT(g['h'], g['w']); f_nw('물결차', '시동생', birth='1975-01-01'); r = [save(), look("return [ks(o.w).filter(t => /물결[아차]/.test(t)), ks(o.s).includes('물결자/배우자')]", g)]
+    ok('남편이 이미 있는 며느리가 시동생을 더 적어도 남편은 그대로다(738)', r[0] and '물결아/배우자' in r[1][0] and r[1][1] and '물결차/배우자' not in r[1][0], r)
+
+    newc('물결카', sex='여', birth='1983-01-01', rel='며느리'); f_nw('물결타', '세대주', sex='여', birth='1950-01-01'); f_nw('물결파', '아들'); page.keyboard.press('Control+s'); s = toast('물결카님의 자녀로 적었습니다'); g = ev("({ h: S.hid, k: S.mid })"); r = [s, look("return [ks(o.k), DB.people.find(p => p.name === '물결파').rel]", g)]
+    newc('물결하', sex='여', birth='1983-01-01', rel='며느리'); f_nw('물결거', '세대주', sex='여', birth='1950-01-01'); f_nw('물결너', '남편'); f_nw('물결더', '시누이', birth='1985-01-01'); f_nw('물결러', '아들', birth='2010-01-01'); s = save(); g = ev("({ h: S.hid, k: S.mid })"); r += [s, look("return ks(o.k)", g)]
+    ok('며느리의 새 카드에 세대주와 함께 적은 생일 없는 아들 · 남편도 며느리의 아들 · 남편이다(739)', r[:2] == [True, [['물결타/시어머니?', '물결파/아들'], '손자']] and r[2] and '물결너/배우자' in r[3] and '물결러/아들' in r[3] and '물결거/시어머니' in r[3], r)
+    newc('물결머', sex='여', birth='1983-01-01', rel='딸'); f_nw('물결버', '세대주', sex='남', birth='1950-01-01'); f_nw('물결서', '배우자', sex='여', birth='1957-01-01'); f_nw('물결어', '아들', birth='2000-01-01'); s = save(); g = ev("({ h: S.hid, k: S.mid })"); r = [s, look("return ks(o.k)", g)]
+    ok('세대주 · 배우자 · 아들로 적은 카드는 터울이 커도 남동생으로 읽고 막지 않는다(744)', r == [True, ['물결버/아버지', '물결서/어머니', '물결어/남동생']], r)
+    newc('물결저', sex='여', birth='2010-01-01', rel='며느리'); f_nw('물결처', '시어머니', birth='1970-01-01'); f_nw('물결커', '남편', birth='2000-01-01'); page.keyboard.press('Control+s'); r = [toast('만 18세가 되지 않아'), ev('S.editing')]; drop_edit()
+    ok('어린 며느리의 카드에도 남편을 저장하지 않는다(745)', r == [True, True], r)
+
+    HM = lambda t: fam20("const h = nh(), a = mk(h, { name: '물결터" + t + "', rel: '세대주', sex: '남', birth: '1965-01-01', dept: '장년부' }), k = mk(h, { name: '물결퍼" + t + "', rel: '아들', sex: '남', birth: '1995-01-01', dept: '청년부' }, 1); h.address = '가상시 본가길 1'; h.tel = '010-0000-1111'; reindex(); return { h: h.id, k: k.id };")
+    def drop_sp(n): ev("n => { const p = S.draft.fam.find(q => q.name === n); S.draft.fam = S.draft.fam.filter(q => q !== p); S.dirty = true; renderCard(); }", n)
+    r = []
+    for t in '가나':
+        g = HM(t); newc('물결퍼' + t, sex='남', birth='1995-01-01')
+        if t == '가': newh('가상시 새길 2', '010-0000-7777'); f_nw('물결허' + t, '배우자', birth='1996-01-01'); ev("o => ACT['dup-open'](null, null, o.k)", g); setv('[data-b^="h|"][data-b$="|tel"]', '010-0000-8888')
+        else: ev("o => ACT['dup-open'](null, null, o.k)", g); newh('가상시 새길 2', '010-0000-7777'); f_nw('물결허' + t, '배우자', birth='1996-01-01')
+        drop_sp('물결허' + t); page.keyboard.press('Control+s'); r.append([toast('그대로 두었습니다'), look("const h = IDX.house.get(o.h); return [h.address, h.tel]", g)])
+    ok('이어 적다가 배우자를 지워 분가를 그만두면 새집 주소 · 전화를 본가에 쓰지 않는다(740)', r == [[True, ['가상시 본가길 1', '010-0000-1111']]] * 2, r)
+    g = HM('다'); newc('물결퍼다', sex='남', birth='1995-01-01'); newh('가상시 새길 2', '010-0000-7777'); f_nw('물결허다', '배우자', birth='1996-01-01'); ev("o => ACT['dup-open'](null, null, o.k)", g); setv('[data-b^="h|"][data-b$="|tel"]', ''); page.click('[data-act="add-visit"]'); vid = ev("S.draft.visits[S.draft.visits.length - 1].id"); setv(f'[data-b="v|{vid}|date"]', '2026-03-01'); page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); t = page.inner_text('#modal'); modal('분가하고 저장'); toast('저장했습니다')
+    r = ['심방 1건은 새 가정' in t, look("const H = IDX.house, v = h => (IDX.vis.get(h) || []).map(x => x.date); return [H.get(P(o.k).hid).address, H.get(P(o.k).hid).tel || '', H.get(o.h).tel, v(o.h), v(P(o.k).hid)]", g)]
+    ok('이어 적은 뒤에 쓴 심방도 새 가정으로 가고(741), 지운 새집 전화는 되살아나지 않는다(743)', r == [True, ['가상시 새길 2', '', '010-0000-1111', [], ['2026-03-01']]], r)
+
+    g = fam20("""const h = nh(), a = mk(h, { name: '물결고', rel: '세대주', sex: '남', birth: '1998-01-01', dept: '장년부' }), h2 = nh(), w = mk(h2, { name: '물결노A', rel: '세대주', sex: '여', birth: '1999-01-01', phone: '010-0000-2121', dept: '장년부' }), o = mk(nh(), { name: '물결노B', rel: '세대주', sex: '여', birth: '1999-01-01', phone: '010-0000-7666', dept: '장년부' }); reindex(); return { h: h.id, a: a.id, h2: h2.id, w: w.id, o: o.id };""")
+    EDIT(g['h'], g['a']); f_nw('물결노', '배우자', birth='1999-01-01'); wait_sm(); f_pick('물결노', 'move'); ev("o => { IDX.person.get(o.w).phone = '010-0000-9999'; IDX.person.get(o.o).phone = '010-0000-2121'; reindex(); }", g); page.click('#sm-go'); page.wait_for_timeout(700); r = [look("return P(o.w).hid === o.h2", g), ev('S.editing')]; drop_edit()
+    ok('이름 끝의 A · B로 나눈 두 분도 고를 때 본 번호가 바뀌면 다시 묻는다(742)', r == [True, True], r)
+
+    r = fam20("""const f = mk(nh(), { name: '물결도', rel: '세대주', sex: '남', birth: '1945-01-01', dept: '장년부' }), h = nh(), a = mk(h, { name: '물결로', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), b = mk(h, { name: '물결모', rel: '배우자', sex: '여', birth: '1972-01-01', dept: '장년부', pa: f.id }, 1), s1 = mk(nh(), { name: '물결보', rel: '세대주', sex: '여', birth: '1990-01-01', dept: '장년부' }), s2 = mk(nh(), { name: '물결소', rel: '세대주', sex: '여', birth: '1995-01-01', dept: '장년부', links: ['sb~' + s1.id] }); reindex(); KINC.key = ''; const r = linkParent(a, 'pa', f, true); KINC.key = ''; return [r.mate || '', a.pa || '', kinWhy(s1.id, kinOf(s1.id).find(x => x.p.id === s2.id))];""")
+    ok('배우자의 아버지를 주인의 아버지로 또 잇지 않고(747), 다른 집 자매를 "같은 가정"이라고 하지 않는다(746)', r == ['물결모', '', '카드에 직접 형제자매로 적었습니다'], r)
+    newc('물결오', sex='남'); setv(own('birth'), '2016-04-05 (양력)'); page.click('#pane-card [data-act="lunar"]'); setv(own('birth'), ''); setv(own('birth'), '2016-04-06 (음력)'); r = [page.inner_text('#pane-card [data-act="lunar"]')]; setv(own('birth'), '2016-04-06 (양력)'); r += [page.inner_text('#pane-card [data-act="lunar"]'), save(), ev("IDX.person.get(S.mid).lunar")]
+    ok('생일을 다시 적으면 글의 음 · 양이 단추에도 바로 보인다(748)', r == ['음', '양', True, False], r)
+    XL = lambda rows, lite: ev("""async ([L, lite]) => { const H = ['이름', '세대주', '관계', '성별', '생년월일', '배우자', '결혼'], out = []; for (let i = 0; i < 3; i++) { await applyBundle(buildSheet([H, ...L], lite)); KINC.key = ''; reindex(); const P = DB.people.filter(p => L.some(r => r[0] === p.name)); out.push([P.length, new Set(P.map(p => p.hid)).size]); } return out; }""", [rows, lite])
+    r = [XL([['물결조' + t, '물결조' + t, '세대주', '남', '1965-01-01', '', ''], ['물결초' + t, '물결조' + t, '배우자', '여', '1967-01-01', '', ''], ['물결코' + t, '물결조' + t, '아들', '남', '1998-01-01', '', '미혼'], ['물결토' + t, '물결조' + t, '며느리', '여', '1999-01-01', '', '']], l) for t, l in (('가', True), ('나', False))]
+    y18 = ev("(d => `${+d.slice(0, 4) - 18}-01-01`)(today())")
+    r += [XL([['물결포' + t, '물결포' + t, '세대주', '남', '1965-01-01', '', ''], ['물결호' + t, '물결포' + t, '배우자', '여', '1967-01-01', '', ''], ['물결구' + t, '물결포' + t, '아들', '남', y18, '물결누' + t, ''], ['물결두' + t, '물결포' + t, '아들', '남', '1998-01-01', '물결루' + t, ''], ['물결누' + t, '물결포' + t, '며느리', '여', '2006-01-01', '', ''], ['물결루' + t, '물결포' + t, '며느리', '여', '1999-01-01', '', '']], l) for t, l in (('가', True), ('나', False))]
+    ok('같은 엑셀을 세 번 넣어도 미혼 아들은 분가하지 않고(749), 만 18세 부부가 늘지 않는다(750)', r == [[[4, 1]] * 3] * 2 + [[[6, 3]] * 3] * 2, r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════

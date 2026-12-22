@@ -197,7 +197,7 @@ function applyBundle(b, trace) {
   const ckey = p => [p.rel, p.sex, p.birth, p.phone, p.note, p.job, p.school, p.office, p.faith, p.email].join('\u0001');   // 줄의 내용 — 차례를 정해야 할 때 "적힌 순서"가 아니라 이것으로 정한다
   const sexBad = (p, e) => !!(p.sex && e.sex && p.sex !== e.sex);
   /* 자기 가정을 이룬 어른: 세대주(배우자)이고 열아홉 살이 넘었거나(생년을 모르면 그 가정에 다른 식구가 있음) */
-  const grownE = e => !!e && (e.rel === '세대주' || REL_SPOUSE.includes(e.rel)) && (yr(e.birth) ? YEAR() - yr(e.birth) >= 19 : DB.people.some(o => o.hid === e.hid && o !== e));
+  const grownE = e => !!e && (e.rel === '세대주' || REL_SPOUSE.includes(e.rel)) && (yr(e.birth) ? !tooYoung({ birth: e.birth }) : DB.people.some(o => o.hid === e.hid && o !== e));
   const yr = v => (/^(19|20)\d{2}/.test(v || '') ? +v.slice(0, 4) : 0), sibAge = (a, c) => !!(a && c) && gapOver15(a.birth, c.birth, a.lunar, c.lunar) === false, sibSure = (a, c) => { if (!(a && c) || !yr(a.birth) || !yr(c.birth)) return false; if (b.roster) return yr(c.birth) - yr(a.birth) <= 12;
     /* 그 밖의 명단: 열 해를 넘지 않는 것이 확실할 때만 틀림없는 형제자매다 — 날짜를 다 알면 날짜로, 연도만 알면 연도 차 9 이하. "○○의 아들"로 적힌 열 해 남짓 차이(1981-01-01 ↔ 1991-12-31)는 형제로 바꾸지 않고 명단대로 둔다(가족 관계에서 "확인 필요" — 14차 발견 287) */
     const full = v => /^\d{4}-\d{2}-\d{2}$/.test(v || ''); if (full(a.birth) && full(c.birth)) { const d = new Date(a.birth + 'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() + 10); return new Date(c.birth + 'T00:00:00Z') <= d; } return yr(c.birth) - yr(a.birth) <= 9; }, /* 틀림없는 형제자매: 학생 명단은 열두 살 이하, 그 밖의 명단은 열 살 이하 차이(열한 살부터는 명단에 아들로 적힌 대로 두고 확인받는다 — 11차 발견 246) */ sibDoubt = (a, c) => sibAge(a, c) && !sibSure(a, c);   // sibSure: 틀림없는 형제자매 · sibDoubt: 부모 · 자식인지 가릴 수 없는 나이 차(열세 ~ 열다섯 살, 음력 · 양력이 섞인 경계)   // 부모 · 자식이라기엔 나이가 가깝다
@@ -345,7 +345,7 @@ function applyBundle(b, trace) {
   /* 짝짓기 전에 가늠하는 "분가한 자녀의 줄": 이 줄은 아들 · 딸 줄이고 그분(e)은 다른 가정의 세대주(배우자)이며, 그 집에 이 가족의 세대주와 이름이 같은 사람이 없다 */
   const awayLike = (x, p, e) => { if (lead(p) || !grownE(e)) return false; const hd = x.inc.find(q => q.rel === '세대주'); return !!hd && hd !== p && !DB.people.some(m => m.hid === e.hid && m !== e && nm(m.name) === nm(hd.name)); };
   /* 나이로 보아 그 부모의 자녀일 수 있는가: 가져온 세대주보다 열다섯 살 넘게 어리고, 그분의 집에 있는 자녀보다 열다섯 살 넘게 위다(둘 다 생년을 알 때만 따진다) */
-  const agesOK = (x, p, e) => { const hd = x.inc.find(q => q.rel === '세대주'), y = yr(e.birth) || yr(p.birth); if (y && YEAR() - y < 19) return false;   /* 열아홉 살이 안 된 사람은 다른 가정의 세대주(배우자)일 수 없다 */ const by = yr(e.birth) ? e.birth : p.birth; if (hd && gapOver15(hd.birth, by) === false) return false; return !DB.people.some(m => m.hid === e.hid && isKid(m.rel) && gapOver15(by, m.birth) === false); };
+  const agesOK = (x, p, e) => { const hd = x.inc.find(q => q.rel === '세대주'), y = [e.birth, p.birth].find(v => yr(v)); if (y && tooYoung({ birth: y })) return false;   /* 만 18세 — 처음 분가할 때와 같은 잣대(23차 발견 750) */   /* 열아홉 살이 안 된 사람은 다른 가정의 세대주(배우자)일 수 없다 */ const by = yr(e.birth) ? e.birth : p.birth; if (hd && gapOver15(hd.birth, by) === false) return false; return !DB.people.some(m => m.hid === e.hid && isKid(m.rel) && gapOver15(by, m.birth) === false); };
   const Tof = x => { const live = x.dup.map((e, i) => (e && !away(x, i) ? e : null)); return (live[x.how.findIndex((w, i) => w === 'same' && !!live[i])] || {}).hid || (x.hint && houseOf(x.hint) ? x.hint : null) || (live.find(Boolean) || {}).hid || null; };
   /* 얼마나 잘 맞는가: 닿은 가정 안 64 · 휴대폰 32 · 주소 16 · 관계 8 · 같은 부서 명단 6 · 전에 넣었던 줄 4 · 같은 반 2 · 적힌 생년이 같음 1.
      가정 · 휴대폰 · 주소 가운데 하나도 없으면 견주지 않는다. 다만 교육부 명단(예전 교육부 명단 · 학생 명단 한글 파일)은 "같은 부서의 같은 이름"도 근거로 본다 —
@@ -702,6 +702,8 @@ function applyBundle(b, trace) {
   /* 배우자 칸에서 만든 카드: 누구의 배우자인지 그분의 카드 id로 남긴다(links 's~') — 이름만 남기면 분가한 뒤 같은 집의 같은 이름 형제와 부부로 보인다(14차 발견 363) */
   DB.people.forEach(q => { if (!q._spOf) return; const t = ids.get(q._spOf); if (t && IDX.person && t !== q.id) q.links = (q.links || []).filter(v => !v.startsWith('s~')).concat('s~' + t); });
   if (!b.roster) splitMarried();
+  /* "미혼"이라 적힌 아들(딸)만 있는 집의 며느리(사위): 짝 미정이라고 카드에 남긴다 — 오래된 명단은 결혼 칸을 남기지 않아, 다시 넣을 때 부부로 보고 분가하던 것(23차 발견 749) */
+  { KINC.key = ''; const G = kinGraph(); DB.people.filter(q => /^(며느리|사위)$/.test(q.rel || '') && !G.mate.has(q.id) && !spId(q) && !spOf(q) && DB.people.some(k => k.hid === q.hid && k._single && isKid(k.rel))).forEach(q => { q.links = capLinks((q.links || []).concat('s~?')); }); KINC.key = ''; }
   DB.people.forEach(p => { ['_wed', '_single', '_ph', '_row', '_spOf', '_spNo', '_apart', '_amb', '_ambTo', '_ambNote', '_ambPick', '_hid0', '_vis', '_mem', '_memPick', '_mem0', '_fam', '_fromRow'].forEach(k => { delete p[k]; }); }); DB.visits.forEach(v => { delete v._from; delete v._src; }); DB.houses.forEach(h => { delete h._addr; delete h._rows; });   // 알아보는 데에만 쓴 전화 · 주소는 남기지 않는다
   twins.forEach((t, id) => { ids.set(id, ids.get(t.own.id)); if (trace) trace.set(id, ids.get(t.own.id) ? { how: 'twin', house: t.house, tw: t.tw } : { how: 'skip', by: 'fam' }); });
   if (trace) { twAsk.forEach((a, id) => { const t = trace.get(id); if (t) t.twAsk = a; }); twOne.forEach((a, id) => { const t = trace.get(id); if (t) t.tw = a; }); }
