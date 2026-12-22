@@ -32,7 +32,7 @@ function renderCardView() {
 /* 찾기: 26-1 같은 꼴은 카드 번호, 숫자는 번호 · 전화(세 자리부터), 초성만 적으면 초성, 그 밖에는 이름 · 목장 · 셀 · 주소 */
 function matcher(q) {
   q = String(q || '').trim(); if (!q) return null;
-  const digits = q.replace(/[\s-]/g, ''), nk = noKey(q), isNo = p => !!p.no && noKey(p.no) === nk;
+  const digits = q.replace(/[\s-]/g, ''), nk = noKey(q), un = UNIT_N.exec(q), isNo = p => (!!p.no && noKey(p.no) === nk) || (!!un && !isSchool(p) && p.parish === `${un[1]}목장` && p.group === `${un[2]}셀`);   // "2-3"은 2목장 3셀도 찾는다
   if (/^\d+$/.test(digits)) { const tel = digits.length >= (/^\d{2}-\d+$/.test(normNo(q)) ? 5 : 3); return { p: p => isNo(p) || (tel && ((p.phone || '').replace(/\D/g, '').includes(digits) || (String(p.note || '').match(/\d[\d\-.\s]{2,}\d/g) || []).some(t => t.replace(/\D/g, '').includes(digits)))), h: h => tel && (h.tel || '').replace(/\D/g, '').includes(digits) }; }
   if (/^[ㄱ-ㅎ]+$/.test(q)) return { p: p => chosung(p.name).includes(q), h: () => false };
   const l = q.toLowerCase(), ls = l.replace(/\s/g, '');   // 이름은 띄어쓰기를 빼고 견준다 — "신해서A"와 "신해서 A"가 같은 결과(15차 발견 381, 명단의 "같은 이름"과 같은 기준)
@@ -809,6 +809,7 @@ function afterField(el, typing) {   // 고친 칸에 따라 옆에 보이는 것
   if (k === 'parish' && !typing && !p.dept && DB.lists.depts.includes(p.parish) && (ME.all || ME.depts.includes(p.parish))) {   // 교구 자리에 부서 이름(청년부, 초등부 …)을 적고 칸을 떠나면 그 소속이 된다(치는 도중에는 바꾸지 않는다 — 한글을 조합하는 중일 수 있다)
     p.dept = p.parish; p.parish = ''; deptChanged(p); setTimeout(() => focusSel(`[data-b="p|${p.id}|group"]`), 0);
   }
+  if ((k === 'parish' || k === 'group') && !typing) { unitFix(p); ['parish', 'group'].forEach(f => { const i = $(`#k-units [data-b="p|${p.id}|${f}"]`); if (i && i.value !== p[f]) i.value = p[f]; }); }   // 5 → 5목장, 2-3 → 3셀(칸을 떠날 때)
   if (k === 'statusNote' && !typing) {   // 사유 칸에 "소천"(별세 · 사망 …)이라고만 적으면 교적 상태도 소천으로(2026-12-20 교역자: "사유에 적어도 변동이 없고요").
     /* 글이 통째로 그 말일 때만 — "소천하신 아버지를 모심" · "소천 예정"은 이분의 상태가 아니다. 저절로 바꾼 뒤 글을 고치면 상태 · 날짜도 되돌린다(17차 발견 442) */
     const exact = /^(소천|\uBCC4\uC138|사망|작고|타계)$/.test(String(p.statusNote || '').trim()), dr = S.draft, ss = $(`[data-b="p|${id}|status"]`);

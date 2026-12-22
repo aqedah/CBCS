@@ -205,7 +205,7 @@ function fixDB(d) {
 }
 function reindex() {
   KINC.key = '';   // 가족 관계는 다시 계산한다
-  DB.people.forEach(p => { if (p.status === ST_OLD) p.status = '소천'; }); (DB.shadows || []).forEach(p => { if (p.status === ST_OLD) p.status = '소천'; });   // 예전 말로 저장된 것(서버 · 옛 백업)
+  DB.people.forEach(p => { if (p.status === ST_OLD) p.status = '소천'; unitFix(p); }); (DB.shadows || []).forEach(p => { if (p.status === ST_OLD) p.status = '소천'; });   // 예전 말로 저장된 것(서버 · 옛 백업)
   const fam = new Map(), house = new Map(), person = new Map(), vis = new Map();
   DB.houses.forEach(h => { house.set(h.id, h); fam.set(h.id, []); });
   DB.people.forEach(p => { person.set(p.id, p); if (!fam.has(p.hid)) fam.set(p.hid, []); fam.get(p.hid).push(p); });
@@ -231,6 +231,17 @@ const regYear = p => (p.made ? p.made.slice(0, 4) : (a => (a ? String(a.y) : '')
 const ADULT = '장년부';
 const MEM_OK = ['재적', '비교인'];   // 가져올 때 사람이 골라 바꿀 수 있는 상태(제적 · 보관 · 이명 · 소천는 카드에서만 바꾼다)
 const isSchool = p => !!p.dept && p.dept !== ADULT;
+/* 장년부의 목장 · 셀은 한 가지 꼴로: "5목장" · "2셀" (2026-12-22 교역자: "목장에 2목장이나 2나 2구역을 써도, 셀에 2-1이나 1이라고 써도 … 카드나 왼쪽이나 5목장 2셀로 통일하세요").
+   숫자로 된 것만 맞춘다 — "믿음 목장" 같은 이름과 교육부의 반은 적은 그대로. 셀의 앞 숫자가 목장과 다르면("2목장"에 "3-1") 어느 쪽이 맞는지 모르므로 그대로 둔다.
+   reindex가 부르므로 손으로 적은 것 · 가져온 것 · 서버에 전부터 있던 것이 모두 같은 꼴로 보인다(서버의 값은 그 카드를 다음에 저장할 때 바뀐다) */
+const MOK_N = /^(?:제\s*)?0?(\d{1,2})\s*(?:목장|구역|목)?$/, CELL_N = /^(?:제\s*)?0?(\d{1,2})\s*셀?$/, UNIT_N = /^0?(\d{1,2})\s*(?:[-–—~]|목장)\s*0?(\d{1,2})\s*셀?$/;
+function unitFix(p) {
+  if (isSchool(p) || (!p.parish && !p.group)) return p; let a = String(p.parish || '').trim(), b = String(p.group || '').trim(), m = UNIT_N.exec(a);
+  if (m && !b) { a = m[1]; b = m[2]; } m = MOK_N.exec(a); if (m) a = `${m[1]}목장`;
+  m = UNIT_N.exec(b); if (m && (!a || a === `${m[1]}목장`)) { a = `${m[1]}목장`; b = `${m[2]}셀`; } else if ((m = CELL_N.exec(b))) b = `${m[1]}셀`;
+  if (p.parish !== a) p.parish = a; if (p.group !== b) p.group = b; return p;
+}
+const unitOfCode = c => { const m = UNIT_N.exec(c || ''); return m ? `${m[1]}목장 ${m[2]}셀` : c || ''; }, cellOfCode = c => { const m = UNIT_N.exec(c || ''); return m ? `${m[2]}셀` : c || ''; };   // 편성표 · 환우 표의 "2-3"
 const mokOf = p => (isSchool(p) ? p.group : p.parish) || '';
 const cellOf = p => (isSchool(p) ? '' : p.group) || '';
 const unitText = p => (isSchool(p) ? p.group : [p.parish, p.group].filter(Boolean).join(' ')) || '';
