@@ -43,21 +43,29 @@ function mkPlan(R) {
     const L = out.by.get(x.c[0].id); if (L.some(y => y !== x && y.mok === x.mok && y.cell && (!x.cell || (y.cell === x.cell && L.indexOf(y) < L.indexOf(x)))) || (!x.cell && L.some(y => y !== x && !y.cell && y.mok === x.mok && L.indexOf(y) < L.indexOf(x)))) return;
     if (L.some(y => y.mok !== x.mok || (y.cell && x.cell && y.cell !== x.cell))) { x.twice = true; return out.pick.push(x); }
     const p = x.c[0], to = mkTo(p, x); if ((p.parish || '') === to[0] && (p.group || '') === to[1]) out.same++; else out.rows.push({ p, x, to }); });
+  /* 교적부에 없는 이름: 새 카드를 만들 수 있다(2026-12-22 교역자). 목장장 · 총무 · 셀 리더로 거듭 적힌 이름은 한 번만. 한 글자만 다른 분이 편성표에 안 나왔으면 잘못 적은 이름일 수 있어 고르게 한다 */
+  const inT = new Set(items.flatMap(x => x.c.map(p => p.id))), adults = DB.people.filter(p => !p.shadow && p.status === '재적' && sideOf(p) === 'a' && !inT.has(p.id)), off1 = (a, b) => a.length === b.length && a.length > 2 && [...a].filter((c, i) => c !== b[i]).length === 1;
+  const nw = out.none.filter(x => !x.lost); out.none = out.none.filter(x => x.lost); out.make = nw.filter((x, i) => !nw.some((y, j) => j !== i && y.name === x.name && y.mok === x.mok && ((!x.cell && y.cell) || (y.cell === x.cell && j < i))));
+  out.make.forEach(x => { x.near = adults.filter(p => off1(nameKey(p), x.name)).slice(0, 6); x.dbl = out.make.some(y => y !== x && y.name === x.name); });
   const told = new Set([...items.flatMap(x => x.c.map(p => p.id))]); out.rest = DB.people.filter(p => !p.shadow && p.status === '재적' && sideOf(p) === 'a' && (p.parish || p.group) && !told.has(p.id));
   return out;
 }
 const mkTo = (p, x) => [`${x.mok}목장`, x.cell || (p.parish === `${x.mok}목장` ? p.group || '' : '')];   // 셀에 이름이 없는 목장장 · 총무는 목장만
 const mkNow = p => [p.parish, p.group].filter(Boolean).join(' ') || '빈 칸';
 function mkDraw() {
-  const box = $('#pv-mok'); if (!box) return; const S0 = MK.sheets, use = MK.many ? [S0[MK.at]] : S0, R = { list: use.flatMap(s => s.r.list), odd: use.flatMap(s => s.r.odd), codes: new Set(use.flatMap(s => [...s.r.codes])) }, P = MK.res = mkPlan(R), moks = new Set([...R.codes].map(c => c.split('-')[0])), at = x => x.cell || `${x.mok}목장 ${x.role === 'h' ? '목장장' : '총무'}`;
+  const box = $('#pv-mok'); if (!box) return; const S0 = MK.sheets, use = MK.many ? [S0[MK.at]] : S0, R = { list: use.flatMap(s => s.r.list), odd: use.flatMap(s => s.r.odd), codes: new Set(use.flatMap(s => [...s.r.codes])) }, P = MK.res = mkPlan(R),  moks = new Set([...R.codes].map(c => c.split('-')[0])), at = x => x.cell || `${x.mok}목장 ${x.role === 'h' ? '목장장' : '총무'}`;
+  MK.known = new Set(DB.people.map(p => p.id));
   box.innerHTML = `<div class="pv"><div class="pv-from">${esc(MK.file)}</div>${MK.many ? `<div class="row"><label>어느 시트를 쓸까요? <select id="mk-sheet">${S0.map((s, i) => `<option value="${i}"${i === MK.at ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>` : ''}
-    <b>${moks.size}개 목장 · ${R.codes.size}개 셀</b> — 바뀔 분 ${P.rows.length}명 · 이미 같은 분 ${P.same}명${P.pick.length ? ` · 골라야 할 이름 ${P.pick.length}개` : ''}${P.none.length ? ` · 찾지 못한 이름 ${P.none.length}개` : ''}
+    <b>${moks.size}개 목장 · ${R.codes.size}개 셀</b> — 바뀔 분 ${P.rows.length}명 · 이미 같은 분 ${P.same}명${P.pick.length ? ` · 골라야 할 이름 ${P.pick.length}개` : ''}${P.make.length ? ` · 카드가 없는 이름 ${P.make.length}개` : ''}${P.none.length ? ` · 넣지 못하는 이름 ${P.none.length}개` : ''}
     ${P.pick.length ? `<div class="pv-near"><b>누구인지 골라 주세요</b><div class="hint">같은 이름이 여럿이거나 한 분이 두 셀에 적혀 있습니다. 고르지 않으면 넣지 않습니다.</div>${P.pick.map((x, i) => `<label class="mk-p"><span><b>${esc(x.name)}</b> ${at(x)}</span><select data-mk="${i}" aria-label="${esc(x.name)} ${at(x)}"><option value="">넣지 않음</option>${pickRows(x.c).map(([q, t]) => `<option value="${q.id}">${esc(`${q.name} · ${t} · 지금 ${mkNow(q)}`)}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
-    ${P.none.length ? `<div class="pv-near"><b>넣지 못하는 이름</b><ul class="pv-scroll">${P.none.map(x => `<li><b>${esc(x.name)}</b> ${at(x)} — ${!x.lost ? '교적부에 없음' : x.lost.status !== '재적' ? `재적이 아님(${esc(x.lost.status)})` : `교육부 소속(${esc(x.lost.dept)})`}</li>`).join('')}</ul></div>` : ''}
+    ${P.make.some(x => x.near.length) ? `<div class="pv-near"><b>잘못 적은 이름인지 봐 주세요</b><div class="hint">교적부에 없는데 한 글자만 다른 분이 있습니다.</div>${P.make.map((x, i) => (x.near.length ? `<label class="mk-p"><span><b>${esc(x.name)}</b> ${at(x)}</span><select data-mkn="${i}" aria-label="${esc(x.name)} ${at(x)}"><option value="">넣지 않음</option><option value="new">새 카드 만들기</option>${pickRows(x.near).map(([q, t]) => `<option value="${q.id}">${esc(`${q.name}님임 · ${t} · 지금 ${mkNow(q)}`)}</option>`).join('')}</select></label>` : '')).join('')}</div>` : ''}
+    ${(n => (n ? `<div class="pv-near"><b>카드가 없는 분 — 새 카드 만들기</b><div class="hint">표시한 분은 장년부 새 카드를 만들어 목장 · 셀을 넣습니다. 성별 · 생년월일은 비어 있으니 만든 뒤 채워 주세요.</div><label><input type="checkbox" id="mk-all"> <b>모두 표시</b></label><ul class="pv-scroll mk-new">${P.make.map((x, i) => (x.near.length ? '' : `<li><label><input type="checkbox" data-mkm="${i}"${x.dbl ? '' : ' checked'}> <b>${esc(x.name)}</b>${x.title ? ' ' + esc(x.title) : ''} ${at(x)}${x.dbl ? ' <span class="hint">두 곳에 적혀 있음 — 다른 두 분일 때만 모두 표시하세요</span>' : ''}</label></li>`)).join('')}</ul></div>` : ''))(P.make.filter(x => !x.near.length).length)}
+    ${P.none.length ? `<div class="pv-near"><b>넣지 못하는 이름</b><ul class="pv-scroll">${P.none.map(x => `<li><b>${esc(x.name)}</b> ${at(x)} — ${x.lost.status !== '재적' ? `재적이 아님(${esc(x.lost.status)})` : `교육부 소속(${esc(x.lost.dept)})`}</li>`).join('')}</ul></div>` : ''}
     ${P.odd.length ? `<p class="hint">이름으로 읽지 못한 글: ${esc(P.odd.slice(0, 20).join(', '))}${P.odd.length > 20 ? ` … 모두 ${P.odd.length}개` : ''}</p>` : ''}
     ${P.rows.length ? `<ul class="pv-scroll">${P.rows.map((r, i) => `<li><label><input type="checkbox" data-mkr="${i}" checked> <b>${esc(r.p.name)}</b> ${esc(mkNow(r.p))} → <b>${esc(r.to.filter(Boolean).join(' '))}</b></label></li>`).join('')}</ul>` : ''}
     ${P.rest.length ? `<label class="chk"><input type="checkbox" id="mk-rest"> 편성표에 없는 장년부 재적 교인 <b>${P.rest.length}명</b>의 목장 · 셀은 비우기 <span class="hint">(${esc(P.rest.slice(0, 5).map(p => p.name).join(' · '))}${P.rest.length > 5 ? ' …' : ''})</span></label>` : ''}
     <div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="mk-go">목장 · 셀 채우기</button><button class="btn ghost sm" data-act="mk-x">취소</button></div></div>`;
+  { const a = $('#mk-all'), L = $$('[data-mkm]'), see = () => { if (a) { const n = L.filter(c => c.checked).length; a.checked = n === L.length; a.indeterminate = n > 0 && n < L.length; } }; if (a) a.onchange = () => { L.forEach(c => { c.checked = a.checked; }); }; L.forEach(c => { c.onchange = see; }); see(); }
   if ($('#mk-sheet')) $('#mk-sheet').onchange = e => { MK.at = +e.target.value; mkDraw(); };
 }
 /* 시트마다 읽는다. 같은 셀 번호가 두 시트에 있으면(지난해 · 올해) 하나를 고르게 하고, 목장마다 시트가 나뉘어 있으면 모두 합친다 */
@@ -70,11 +78,18 @@ Object.assign(ACT, {
   'mk-go': async () => {
     const P = MK.res; if (!P) return; const todo = new Map(), clash = [], put = (id, x) => { const y = todo.get(id), p = IDX.person.get(id); if (!p) return; if (y && (y.mok !== x.mok || (y.cell && x.cell && y.cell !== x.cell))) clash.push(p.name); if (!y || !y.cell) todo.set(id, x); };
     $$('[data-mkr]').forEach(c => { if (c.checked) { const r = P.rows[+c.dataset.mkr]; put(r.p.id, r.x); } }); $$('[data-mk]').forEach(s => { if (s.value) put(s.value, P.pick[+s.dataset.mk]); });
+    const make = $$('[data-mkm]').filter(c => c.checked).map(c => P.make[+c.dataset.mkm]); $$('[data-mkn]').forEach(s => { const x = P.make[+s.dataset.mkn]; if (s.value === 'new') make.push(x); else if (s.value) put(s.value, x); });
     if (clash.length) return toast(`${[...new Set(clash)].join(' · ')}님을 두 셀에 골랐습니다 — 한 곳은 "넣지 않음"으로 바꿔 주세요.`, 'bad', 7000);
-    const rest = $('#mk-rest') && $('#mk-rest').checked ? P.rest.map(p => IDX.person.get(p.id)).filter(Boolean) : []; if (!todo.size && !rest.length) return toast('바꿀 분이 없습니다.', 'bad');
+    const rest = $('#mk-rest') && $('#mk-rest').checked ? P.rest.map(p => IDX.person.get(p.id)).filter(Boolean) : []; if (!todo.size && !rest.length && !make.length) return toast('바꿀 분이 없습니다.', 'bad');
     if (rest.length && !(await confirmBox('편성표에 없는 분의 목장 · 셀을 비울까요?', `<p>편성표대로 <b>${todo.size}명</b>을 채우고, 편성표에 없는 <b>${rest.length}명</b>의 목장 · 셀은 비웁니다.</p>`, '채우고 비우기'))) return;
+    /* 창을 열어 둔 사이 그 이름의 카드가 생겼으면 또 만들지 않는다 */
+    { const dup = make.filter(x => DB.people.some(p => !p.shadow && nameKey(p) === x.name && !(MK.known && MK.known.has(p.id)))); if (dup.length) { mkDraw(); return toast(`${dup.map(x => x.name).join(' · ')}님의 카드가 그 사이 생겼습니다. 다시 보고 눌러 주세요.`, 'bad', 7000); } }
+    if (make.length && !(await confirmBox(`새 카드 ${make.length}장을 만들까요?`, `<p>교적부에 없는 <b>${make.length}명</b>을 장년부 재적 교인으로 새로 등록하고 목장 · 셀을 넣습니다. 한 분이 한 가정으로 들어가니, 가족은 나중에 카드에서 이어 주세요.</p><p>${esc(make.slice(0, 12).map(x => x.name).join(' · '))}${make.length > 12 ? ' …' : ''}</p>`, '만들고 채우기'))) return;
     const ps = [...todo.keys()].map(id => IDX.person.get(id)).concat(rest), bs = ps.map(p => clone(p)), miss = P.none.length;
     todo.forEach((x, id) => { const p = IDX.person.get(id), to = mkTo(p, x); p.parish = to[0]; p.group = to[1]; touchH(p); }); rest.forEach(p => { p.parish = ''; p.group = ''; touchH(p); });
-    reindex(); undoPush(`목장편성표 ${ps.length}명`, bs); const ok = await commit(); if (!ok) return; ACT['mk-x'](); toast(`${todo.size}명의 목장 · 셀을 채웠습니다${rest.length ? `(편성표에 없는 ${rest.length}명은 비움)` : ''}.${miss ? ` 찾지 못한 이름 ${miss}개는 넣지 않았습니다.` : ''} 잘못 넣었으면 명단의 "되돌리기"를 누르세요.`, '', 9000);
+    const made = make.map(x => { const h = H0(), p = Object.assign(P0(), { hid: h.id, name: x.name, rel: '세대주', dept: ADULT, status: '재적', parish: `${x.mok}목장`, group: x.cell || '', office: normOffice(x.title || '') }); h.updated = nowISO(); DB.houses.push(h); DB.people.push(p); return p.id; });
+    reindex(); undoPush(`목장편성표 ${ps.length + made.length}명`, bs, made); const ok = await commit(); if (!ok) return; ACT['mk-x']();
+    if (made.length) { await go('roster'); setPreset('all'); S.r.f.dept = ADULT; S.r.edit = true; S.r.hold = made.slice().sort((a, b) => ko(IDX.person.get(a).name, IDX.person.get(b).name)); if (S.side !== 'a') setSide('a', true); render(); }   // 만든 분들만 모아 바로 고칠 수 있게 연다
+    toast(`${made.length ? `새 카드 ${made.length}장을 만들었습니다. 성별 · 생년월일을 여기서 바로 채우세요. ` : ''}${todo.size}명의 목장 · 셀을 채웠습니다${rest.length ? `(편성표에 없는 ${rest.length}명은 비움)` : ''}.${miss ? ` 넣지 못한 이름 ${miss}개는 넣지 않았습니다.` : ''} 잘못 넣었으면 명단의 "되돌리기"를 누르세요.`, '', 9000);
   },
 });

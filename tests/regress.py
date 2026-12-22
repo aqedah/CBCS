@@ -4956,9 +4956,9 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
       const M = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }, { s: { r: 0, c: 4 }, e: { r: 1, c: 4 } }, { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } }, { s: { r: 2, c: 1 }, e: { r: 4, c: 1 } }]; X.utils.book_append_sheet(wb, mkS(A, M), '2027'); if (two) X.utils.book_append_sheet(wb, mkS([['목장장', '총무', '셀', '셀 리더', '셀 원'], ['1목장', '', '1-1', '파도가', '']], []), '2026');
       const b = X.write(wb, { bookType: 'xlsx', type: 'base64' }); return b; }"""
     def mok(two=False):
-        go_data(); page.set_input_files('#d-mok', {'name': '가상 편성표.xlsx', 'mimeType': 'application/octet-stream', 'buffer': __import__('base64').b64decode(ev(MKX, two))}); page.wait_for_selector('#pv-mok [data-act="mk-go"]')
-    mok(); txt = page.inner_text('#pv-mok'); r = ['2개 목장 · 5개 셀' in txt, ev("MK.res.rows.map(r => r.p.name + ':' + r.to.join('/')).sort()"), ev("MK.res.pick.map(x => x.name + ':' + x.cell + ':' + x.c.length)"), ev("MK.res.none.map(x => x.name).sort()"), all(t in txt for t in ('교적부에 없음', '재적이 아님(이명)', '교육부 소속(초등부)', '???', '3목장 3-2 → 1목장 1-1'))]
-    ok('편성표를 읽어 바뀔 분을 보여 준다: 합친 칸 · 날짜로 바뀐 1-1 · 직분과 태어난 해로 동명 가리기 · 못 찾은 이름', r == [True, ['파도가:1목장/', '파도나:1목장/', '파도다:1목장/1-1', '파도라:1목장/1-1', '파도마:1목장/1-1', '파도바:1목장/1-2'], ['파도사:1-2:2', '파도카:1-3:1', '파도카:2-1:1'], ['없는이름', '파도아', '파도자'], True], r)
+        go_data(); page.set_input_files('#d-mok', {'name': '가상 편성표.xlsx', 'mimeType': 'application/octet-stream', 'buffer': __import__('base64').b64decode(ev(MKX, two))}); page.wait_for_selector('#pv-mok [data-act="mk-go"]'); ev("document.querySelectorAll('[data-mkm]').forEach(c => { c.checked = false; })")
+    mok(); txt = page.inner_text('#pv-mok'); r = ['2개 목장 · 5개 셀' in txt, ev("MK.res.rows.map(r => r.p.name + ':' + r.to.join('/')).sort()"), ev("MK.res.pick.map(x => x.name + ':' + x.cell + ':' + x.c.length)"), ev("MK.res.none.map(x => x.name).sort()"), ev("MK.res.make.map(x => x.name)") == ['없는이름'] and all(t in txt for t in ('새 카드 만들기', '재적이 아님(이명)', '교육부 소속(초등부)', '???', '3목장 3-2 → 1목장 1-1'))]
+    ok('편성표를 읽어 바뀔 분을 보여 준다: 합친 칸 · 날짜로 바뀐 1-1 · 직분과 태어난 해로 동명 가리기 · 못 찾은 이름', r == [True, ['파도가:1목장/', '파도나:1목장/', '파도다:1목장/1-1', '파도라:1목장/1-1', '파도마:1목장/1-1', '파도바:1목장/1-2'], ['파도사:1-2:2', '파도카:1-3:1', '파도카:2-1:1'], ['파도아', '파도자'], True], r)
     page.select_option('[data-mk="0"]', g['z2']); page.select_option('[data-mk="1"]', g['t']); page.select_option('[data-mk="2"]', g['t']); page.click('[data-act="mk-go"]'); r = [toast('파도카님을 두 셀에 골랐습니다')]; page.select_option('[data-mk="1"]', ''); page.click('[data-act="mk-go"]')
     Q = "return ['h','s','l','m','x1','x2','y1','y2','z1','z2','e','r','t'].map(k => [P(o[k]).parish, P(o[k]).group].join('/')).join(' ')"
     r += [toast('8명의 목장 · 셀을 채웠습니다'), look(Q, g)]
@@ -4968,6 +4968,16 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('다시 넣으면 바뀔 분이 없고, 원하면 편성표에 없는 분을 비우며, 명단에서 되돌린다', r == [[0, 6], True, True, ['', '', '1-3'], True, ['7-7', '2-1']], r)
     mok(True); r = [page.locator('#mk-sheet option').all_inner_texts()]; page.select_option('#mk-sheet', '1'); r += [ev("MK.res.rows.map(r => r.p.name + r.to.join('/'))")]; page.click('[data-act="mk-x"]'); r += [page.inner_html('#pv-mok')]
     ok('같은 셀이 두 시트에 있으면(지난해 · 올해) 어느 시트인지 고른다', r == [['2027', '2026'], ['파도가1목장/1-1'], ''], r)
+
+    g2 = fam20("const h = nh(), p = mk(h, { name: '모래가', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), q = mk(nh(), { name: '모래진희', rel: '세대주', sex: '여', birth: '1971-01-01', dept: '장년부' }); reindex(); return { p: p.id, q: q.id, n: DB.people.length };")
+    def mok2(txt):
+        go_data(); page.set_input_files('#d-mok', {'name': '가상.csv', 'mimeType': 'text/csv', 'buffer': txt.encode()}); page.wait_for_selector('#pv-mok [data-act="mk-go"]')
+    CSV2 = '목장장,총무,셀,셀 리더,셀 원\n1목장,,1-1,모래나,모래가 모래나 모래다 권사\n모래라 장로,,1-2,,모래라 모래진회 모래마\n2목장,,2-1,,모래마\n'
+    mok2(CSV2); r = [ev("MK.res.make.map(x => [x.name, x.cell, x.near.length, x.dbl])"), ev("[...document.querySelectorAll('[data-mkm]')].map(c => c.checked)")]; page.select_option('[data-mkn]', g2['q']); page.click('[data-act="mk-go"]'); page.wait_for_function("document.querySelector('#modal h2') && document.querySelector('#modal h2').textContent.includes('새 카드 3장')"); modal('만들고 채우기')
+    r += [toast('새 카드 3장을 만들었습니다'), ev("[S.view, S.r.edit, [...document.querySelectorAll('#r-table tbody tr')].map(t => IDX.person.get(t.dataset.id)).map(p => [p.name, p.dept, p.status, p.rel, p.parish, p.group, p.office].join('/'))]"), look("return [P(o.p).group, P(o.q).group]", g2)]
+    ok('카드가 없는 이름은 새 카드를 만들어 목장 · 셀을 넣고, 만든 분들만 명단에 모아 바로 채우게 한다. 한 글자만 다른 이름 · 두 곳에 적힌 이름은 미리 고르지 않는다', r == [[['모래나', '1-1', 0, False], ['모래다', '1-1', 0, False], ['모래라', '1-2', 0, False], ['모래진회', '1-2', 1, False], ['모래마', '1-2', 0, True], ['모래마', '2-1', 0, True]], [True, True, True, False, False], True, ['roster', True, ['모래나/장년부/재적/세대주/1목장/1-1/', '모래다/장년부/재적/세대주/1목장/1-1/권사', '모래라/장년부/재적/세대주/1목장/1-2/']], ['1-1', '1-2']], r)
+    page.click('#r-undo'); r = [toast('되돌렸습니다'), look("return [DB.people.length === o.n, P(o.p).group, DB.houses.every(h => famOf(h.id).length)]", g2)]; mok2(CSV2); r += [ev("MK.res.make.length")]; page.click('[data-act="mk-go"]'); modal('만들고 채우기'); toast('새 카드 3장'); mok2(CSV2); r += [ev("[MK.res.make.map(x => x.name).join(), MK.res.rows.length]")]
+    ok('되돌리면 만든 카드도 지워지고, 같은 편성표를 다시 불러와도 카드가 또 생기지 않는다', r == [True, [True, '', True], 6, ['모래진회,모래마,모래마', 0]], r)
 
     ctx.close()
 

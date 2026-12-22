@@ -155,7 +155,8 @@ const cellOK = (p, k) => !!CELLS[k] && !(k === 'cell' && isSchool(p)) && !cellRa
 const youthNo = p => p.dept !== '청년부' && (isDeacon(p.office) || seemsMarried(p, famOf(p.hid)));
 /* 되돌리기: 바꾸기 전의 모습과 견주어 달라진 칸만 적어 둔다. 되돌릴 때 그 사이 다른 분이 또 고친 칸은 건드리지 않는다 */
 const UNDO = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-function undoPush(label, befores) { const items = befores.map(b => { const p = IDX.person.get(b.id); if (!p) return null; const ks = [...new Set([...Object.keys(b), ...Object.keys(p)])].filter(k => !same(b[k], p[k]) && !/^(updated|upBy|upAt)$/.test(k)); return ks.length ? { id: p.id, ks, b, a: clone(p) } : null; }).filter(Boolean); if (!items.length) return null; const u = { label, items }; UNDO.push(u); if (UNDO.length > 30) UNDO.shift(); undoBtn(); return u; }
+function undoPush(label, befores, made) { const items = befores.map(b => { const p = IDX.person.get(b.id); if (!p) return null; const ks = [...new Set([...Object.keys(b), ...Object.keys(p)])].filter(k => !same(b[k], p[k]) && !/^(updated|upBy|upAt)$/.test(k)); return ks.length ? { id: p.id, ks, b, a: clone(p) } : null; }).filter(Boolean); if (!items.length && !(made && made.length)) return null; const u = { label, items, made: (made || []).map(id => clone(IDX.person.get(id))) };   // made: 이번에 새로 만든 카드 — 되돌리면 지운다(그 뒤에 고친 카드는 둔다)
+  UNDO.push(u); if (UNDO.length > 30) UNDO.shift(); undoBtn(); return u; }
 function undoBtn() { const b = $('#r-undo'); if (!b) return; b.classList.toggle('on', !!UNDO.length); b.disabled = !UNDO.length; b.title = UNDO.length ? `방금 바꾼 것: ${UNDO[UNDO.length - 1].label}` : ''; }
 const touchH = p => { const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); };
 /* 한 칸의 값을 바꾼다. 돌려주는 것: { bad: 막는 까닭 } 또는 { note: 함께 알릴 말 } */
@@ -292,6 +293,7 @@ Object.assign(ACT, {
   'r-undo': async () => {
     const u = UNDO.pop(); if (!u) return; let n = 0, skip = 0;
     u.items.forEach(x => { const p = IDX.person.get(x.id); if (!p || x.ks.some(k => !same(p[k], x.a[k]))) { skip++; return; } x.ks.forEach(k => { if (x.b[k] === undefined) delete p[k]; else p[k] = clone(x.b[k]); }); touchH(p); n++; });
+    { const gone = new Set((u.made || []).filter(m => { const p = IDX.person.get(m.id); if (!p) return false; if (Object.keys(m).some(k => !/^(ord|updated|upBy|upAt)$/.test(k) && !same(p[k], m[k])) || famOf(p.hid).length > 1) { skip++; return false; } return true; }).map(m => m.id)); if (gone.size) { DB.people = DB.people.filter(p => !gone.has(p.id)); if (S.r) S.r.hold = null; } }
     reindex(); const done = commit(); drawRoster(); topInfo(); if (await done) toast(`되돌렸습니다: ${u.label}${skip ? ` — 그 뒤에 다시 고친 ${skip}명은 그대로 두었습니다` : ''}.`, '', skip ? 7000 : 0);
   },
   'r-cols': () => { S.r.colsOpen = !S.r.colsOpen; $('#r-cols').hidden = !S.r.colsOpen; },
