@@ -189,8 +189,8 @@ function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서�
 /* 전도회를 해마다 다시 정하기(교적부 공통 설정): on = 켬 · y = 마지막으로 정한 기준 연도 · n = 그때 바뀐 분 수. 사람 칸 socBy: 'hand' = 카드에서 직접 고친 전도회(저절로 바꾸지 않는다) */
 const socSet = v => (v && typeof v === 'object' ? { on: !!v.on, y: +v.y || 0, n: +v.n || 0 } : null);
 /* 명부(js/ledger.js): { b: 세례교인, i: 유아세례교인, l: 학습 } — 번호 → 칸 */
-const LG_KEYS = ['name', 'sex', 'age', 'birth', 'office', 'ldate', 'bdate', 'by', 'note', 'fa', 'mo', 'fch', 'mch'];
-const regSet = v => { const o = { b: {}, i: {}, l: {} }; Object.keys(o).forEach(k => Object.entries((v && v[k]) || {}).forEach(([no, r]) => { if (!/^[1-9]\d{0,3}$/.test(no) || !r || typeof r !== 'object') return; const x = {}; LG_KEYS.forEach(c => { if (r[c]) x[c] = String(r[c]).slice(0, 300); }); if (Object.keys(x).length) o[k][no] = x; })); return o; };
+const LG_KEYS = ['name', 'sex', 'age', 'birth', 'office', 'ldate', 'bdate', 'by', 'note', 'fa', 'mo', 'fch', 'mch', 'pid', 'nid', 'kd'], LG_LINK = ['pid', 'nid', 'kd'];   // pid · nid · kd: 교적 카드와 이은 표시(js/ledger.js)
+const regSet = v => { const o = { b: {}, i: {}, l: {} }; Object.keys(o).forEach(k => Object.entries((v && v[k]) || {}).forEach(([no, r]) => { if (!/^[1-9]\d{0,3}$/.test(no) || !r || typeof r !== 'object') return; const x = {}; LG_KEYS.forEach(c => { if (r[c]) x[c] = String(r[c]).slice(0, LG_LINK.includes(c) ? 3000 : 300); }); if (Object.keys(x).length) o[k][no] = x; })); return o; };
 const regCount = v => ['b', 'i', 'l'].reduce((n, k) => n + Object.keys((v && v[k]) || {}).length, 0);
 function fixDB(d) {
   d.reg = regSet(d.reg);
@@ -374,9 +374,10 @@ function leftToChurch(p, kind, reason, date) {
 async function commit() {
   DB.changed = nowISO(); reindex();
   if (DB.houses.some(h => !famOf(h.id).length)) { DB.houses = DB.houses.filter(h => famOf(h.id).length); DB.visits = DB.visits.filter(v => IDX.house.has(v.hid) && famOf(v.hid).length); reindex(); }
+  const reg = lgFromCards();   // 고친 카드와 이은 명부의 줄
   topInfo();
   const slow = setTimeout(() => toast('아직 서버에 저장하는 중입니다. 인터넷을 확인하고, 이 창을 닫지 마세요.', 'bad'), 7000);
-  try { await Store.push(); return true; } catch (e) { toast(Store.why(e), 'bad'); return false; } finally { clearTimeout(slow); }
+  try { await Store.push(); for (const [k, ch] of reg) await Store.regPut(k, ch); return true; } catch (e) { toast(Store.why(e), 'bad'); return false; } finally { clearTimeout(slow); }
 }
 
 /* ---------- 화면 상태 · 틀 ---------- */

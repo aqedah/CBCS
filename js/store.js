@@ -201,7 +201,7 @@ const FireStore = {
     people.forEach(p => { if (!hs.has(p.hid)) { hs.add(p.hid); houses.push({ id: p.hid, address: '', tel: '', housing: '', updated: '', ghost: true }); } });
     { const g = { b: {}, i: {}, l: {} }; this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && g[d.reg]) Object.assign(g[d.reg], d.rows || {}); }); DB.reg = regSet(g); }
     this.rawV.forEach((d, hid) => (d.items || []).forEach((v, i) => visits.push(Object.assign(V0(hid), v, { id: v.id || hid + '-v' + i, hid }))));
-    DB.houses = houses; DB.people = people; DB.visits = visits; DB.shadows = shadows; reindex();
+    DB.houses = houses; DB.people = people; DB.visits = visits; DB.shadows = shadows; reindex(); lgSnap();
     /* 지금 서버에 있는 모습을 적어 둔다(다음에 저장할 때 달라진 것만 올리려고) */
     this.syncP.clear(); this.syncH.clear(); this.syncV.clear();
     people.forEach(p => { if (this.rawP.has(p.id)) this.syncP.set(p.id, JSON.stringify(personDoc(p))); });   // 첫 판의 짜임에서 읽어 들인 사람은 아직 사람 문서가 없다 → 다음 저장 때 올라간다
@@ -322,7 +322,7 @@ async function waitApproval(note) {
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
-  $('.tab[data-view="set"]').hidden = !ME.all; $('.tab[data-view="reg"]').hidden = !ME.all; Object.assign(LGS, { k: 'b', q: '', undo: [] }); lgPhotoClear(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
+  $('.tab[data-view="set"]').hidden = !ME.all; $('.tab[data-view="reg"]').hidden = !ME.all; Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
   PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); socAuto();   // 해가 바뀌었으면 전도회를 다시 정한다
@@ -382,7 +382,7 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { $('#print').innerHTML = ''; lgPhotoClear(); LGS.undo = []; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { $('#print').innerHTML = ''; LGS.undo = []; LGS.old = null; LGS.ix = null; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 한 시간 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로 · 한 번 눌러 푼다) — js/lock.js */
 
 /* ---------- 시작 ---------- */
