@@ -11,6 +11,8 @@
                                       부서만 보는 사람은 자기 부서 사람이 있는 집만 읽는다(부모는 요약으로만 보인다)
          member/main/visits/{가정}   심방카드 items[].  전체를 보는 사람만
          member/main/photos/{사람}   사진 한 장(줄인 JPEG) + 소속.  카드를 열 때만 읽는다
+         member/main/photos/att~{부서}~{주일} · rep~{보고서}   교육부 출석부 · 보고서(bk: 1, dept).  사진과 같은 자리에 두는 까닭: "자기 부서 것만 읽고 쓰고 지운다"는 규칙이 이미 그대로 걸려 있어
+                                      규칙을 새로 게시하지 않아도 된다(2026-12-22). 출석부는 바뀐 칸만 덧써서 두 분이 함께 적어도 서로의 것을 지우지 않는다
    체험(?demo=1 또는 파일을 직접 연 경우): 가상 자료, 이 브라우저에만 저장 */
 const DEMO = new URLSearchParams(location.search).has('demo') || location.protocol === 'file:';
 const LOGINS = window.CBCS_LOGINS || {};
@@ -84,8 +86,8 @@ const LocalStore = {
 };
 
 const FireStore = {
-  kind: 'fire', f: null, auth: null, db: null, unsub: [], unsubMe: [], unsubA: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(), qP: [], qH: [],
-  syncP: new Map(), syncH: new Map(), syncV: new Map(), meta: '', pq: new Map(), photoDept: new Map(),
+  kind: 'fire', f: null, auth: null, db: null, unsub: [], unsubMe: [], unsubA: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(), rawB: new Map(), qP: [], qH: [], qB: [],
+  syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), meta: '', pq: new Map(), photoDept: new Map(),
   async load() {
     if (this.f) return;
     const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
@@ -155,7 +157,7 @@ const FireStore = {
   async logout() { this.stop(); this.stopMe(); this.stopAdmin(); try { await this.f.signOut(this.auth); } catch (e) { /* 이미 나간 상태 */ } },
   stop() {
     clearTimeout(this.timer); this.unsub.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsub = []; this.rawM = null;
-    [this.rawP, this.rawH, this.rawV, this.syncP, this.syncH, this.syncV, this.pq, this.photoDept].forEach(m => m.clear()); this.qP = []; this.qH = []; this.meta = '';
+    [this.rawP, this.rawH, this.rawV, this.rawB, this.syncP, this.syncH, this.syncV, this.syncB, this.pq, this.photoDept].forEach(m => m.clear()); this.qP = []; this.qH = []; this.qB = []; this.meta = '';
   },
   col(name) { return this.f.collection(this.db, ROOT, 'main', name); },
   ref(name, id) { return this.f.doc(this.db, ROOT, 'main', name, id); },
@@ -164,15 +166,16 @@ const FireStore = {
      두 부서에 걸친 집은 두 물음에서 다 올 수 있어, 부서마다 따로 받아 두고 합친다(한쪽에서 빠져도 다른 쪽에 있으면 남는다) */
   start() {
     const f = this.f; this.stop(); DB = blankDB(); reindex();
-    const ds = ME.all ? [''] : ME.depts; this.qP = ds.map(() => new Map()); this.qH = ds.map(() => new Map());
+    const ds = ME.all ? [''] : ME.depts; this.qP = ds.map(() => new Map()); this.qH = ds.map(() => new Map()); this.qB = ds.map(() => new Map());
     return new Promise((res, rej) => {
-      const need = new Set(['meta'].concat(ds.map((d, i) => 'p' + i), ds.map((d, i) => 'h' + i), ME.all ? ['visits'] : [])); let done = false;
+      const need = new Set(['meta'].concat(ds.map((d, i) => 'p' + i), ds.map((d, i) => 'h' + i), ds.map((d, i) => 'b' + i), ME.all ? ['visits'] : [])); let done = false;
       const got = k => { if (done) return this.soon(); need.delete(k); if (!need.size) { done = true; this.rebuild(); res(); } };
       const fail = e => { if (!done) { done = true; rej(e); } else this.lost(e); };
-      const listen = (k, q, raw) => this.unsub.push(f.onSnapshot(q, snap => { snap.docChanges().forEach(ch => { if (ch.type === 'removed') raw.delete(ch.doc.id); else raw.set(ch.doc.id, ch.doc.data()); }); got(k); }, fail));
+      this.bookOff = false; const listen = (k, q, raw, bad) => this.unsub.push(f.onSnapshot(q, snap => { snap.docChanges().forEach(ch => { if (ch.type === 'removed') raw.delete(ch.doc.id); else raw.set(ch.doc.id, ch.doc.data()); }); got(k); }, bad || fail));
       this.unsub.push(f.onSnapshot(f.doc(this.db, ROOT, 'main'), s => { this.rawM = s.exists() ? s.data() : null; got('meta'); }, fail));
       ds.forEach((d, i) => {
         listen('p' + i, d ? f.query(this.col('people'), f.where('dept', '==', d)) : this.col('people'), this.qP[i]);
+        listen('b' + i, f.query(this.col('photos'), ...(d ? [f.where('dept', '==', d)] : []), f.where('bk', '==', 1)), this.qB[i], () => { this.bookOff = true; if (!done) got('b' + i); else bookTabs(); });   // 출석부 · 보고서(사진은 함께 오지 않는다)
         listen('h' + i, d ? f.query(this.col('houses'), f.where('depts', 'array-contains', d)) : this.col('houses'), this.qH[i]);
       });
       if (ME.all) listen('visits', this.col('visits'), this.rawV);
@@ -182,7 +185,7 @@ const FireStore = {
   soon() { clearTimeout(this.timer); this.timer = setTimeout(() => { this.rebuild(); refreshView(); }, 0); },
   rebuild() {
     const m = this.rawM, merge = (to, from) => { to.clear(); from.forEach(q => q.forEach((d, id) => to.set(id, d))); };
-    merge(this.rawP, this.qP); merge(this.rawH, this.qH);
+    merge(this.rawP, this.qP); merge(this.rawH, this.qH); merge(this.rawB, this.qB);
     if (m) { DB.church = m.church || DB.church; DB.lists = Object.assign(clone(LISTS0), m.lists || {}); for (const k in DB.lists) if (!LISTS0[k]) delete DB.lists[k]; DB.backupAt = m.backupAt || ''; DB.cal = typeof m.cal === 'string' ? m.cal : ''; DB.soc = socSet(m.soc); }
     const people = [], houses = [], visits = [], shadows = [], hs = new Set(), old = new Set();
     this.rawP.forEach((d, id) => people.push(Object.assign(P0(), d, { id })));
@@ -201,7 +204,7 @@ const FireStore = {
     people.forEach(p => { if (!hs.has(p.hid)) { hs.add(p.hid); houses.push({ id: p.hid, address: '', tel: '', housing: '', updated: '', ghost: true }); } });
     { const g = { b: {}, i: {}, l: {} }; this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && g[d.reg]) Object.assign(g[d.reg], d.rows || {}); }); DB.reg = regSet(g); }
     this.rawV.forEach((d, hid) => (d.items || []).forEach((v, i) => visits.push(Object.assign(V0(hid), v, { id: v.id || hid + '-v' + i, hid }))));
-    DB.houses = houses; DB.people = people; DB.visits = visits; DB.shadows = shadows; reindex(); lgSnap();
+    DB.houses = houses; DB.people = people; DB.visits = visits; DB.shadows = shadows; this.booksIn(); reindex(); lgSnap();
     /* 지금 서버에 있는 모습을 적어 둔다(다음에 저장할 때 달라진 것만 올리려고) */
     this.syncP.clear(); this.syncH.clear(); this.syncV.clear();
     people.forEach(p => { if (this.rawP.has(p.id)) this.syncP.set(p.id, JSON.stringify(personDoc(p))); });   // 첫 판의 짜임에서 읽어 들인 사람은 아직 사람 문서가 없다 → 다음 저장 때 올라간다
@@ -209,6 +212,23 @@ const FireStore = {
     this.old = old.size;
     this.rawV.forEach((d, hid) => { if (/^reg~/.test(hid)) return; const it = IDX.vis.get(hid) || []; if (it.length) this.syncV.set(hid, JSON.stringify({ items: it.map(normV) })); else this.syncV.set(hid, '{"items":[]}'); });
     this.meta = m ? JSON.stringify(metaDoc()) : ''; this.photoDept = photoIds();
+  },
+  /* 출석부 · 보고서: 서버 → DB.att · DB.reports. names = 그때 적은 이름 · 성별(부서만 보는 분에게는 진급해 간 학생의 카드가 오지 않는다 — 지난 출석의 이름과 합계가 사라지지 않게) */
+  booksIn() {
+    DB.att = []; DB.reports = []; DB.gone = new Map(); this.syncB.clear();
+    this.rawB.forEach((d, id) => {
+      if (d.k === 'att' && d.dept && d.date) { const m = {}; Object.entries(d.m || {}).forEach(([pid, v]) => { if (v === 0 || v === 1) m[pid] = v; }); this.syncB.set(id, Object.assign({}, m)); if (Object.keys(m).length) DB.att.push({ id: `${d.dept}|${d.date}`, dept: d.dept, date: d.date, m });
+        if (!ME.all) Object.keys(m).forEach(pid => { const n = (d.n || {})[pid]; if (Array.isArray(n) && !this.rawP.has(pid)) DB.gone.set(pid, Object.assign(P0(), { id: pid, name: n[0] || '', sex: n[1] || '', moved: true })); }); }
+      else if (d.k === 'rep') { try { const r = JSON.parse(d.json); if (r && r.id && r.kind) { DB.reports.push(r); this.syncB.set(id, d.json); } } catch (e) { /* 읽을 수 없는 문서는 건너뛴다 */ } }
+    });
+  },
+  booksOut(ops) {
+    const seen = new Set(), key = s => String(s).replace(/\//g, '／'), by = { upBy: ME.name || ME.label || '', upAt: nowISO() };
+    const mark = (id, dept, date, m) => { const was = this.syncB.get(id) || {}, ch = {}, n = {}; Object.keys(m).forEach(pid => { if (was[pid] !== m[pid]) { ch[pid] = m[pid]; const p = IDX.person.get(pid); if (p) n[pid] = [p.name || '', p.sex || '']; } }); Object.keys(was).forEach(pid => { if (m[pid] == null) ch[pid] = null; });
+      if (Object.keys(ch).length) ops.push(['photos', id, Object.assign({ bk: 1, k: 'att', dept, date, m: ch, n }, by), JSON.stringify(ch).length * 3, true]); this.syncB.set(id, Object.assign({}, m)); };
+    (DB.att || []).forEach(d => { const id = `att~${key(d.dept)}~${d.date}`; seen.add(id); mark(id, d.dept, d.date, d.m); });
+    (DB.reports || []).forEach(r => { if (!r.dept) return; const id = `rep~${key(r.id)}`, js = JSON.stringify(r); seen.add(id); if (this.syncB.get(id) === js) return; ops.push(['photos', id, Object.assign({ bk: 1, k: 'rep', dept: r.dept, json: js }, by), js.length]); this.syncB.set(id, js); });
+    for (const id of [...this.syncB.keys()]) if (!seen.has(id)) { if (/^rep~/.test(id)) { ops.push(['photos', id, null, 0]); this.syncB.delete(id); } else { const d = this.rawB.get(id); if (d && Object.keys(this.syncB.get(id)).length) mark(id, d.dept, d.date, {}); else if (!d) { const [, dept, date] = id.split('~'); mark(id, dept, date, {}); } } }   // 비운 주는 칸만 비운다(다른 분이 방금 적은 칸은 남는다)
   },
   /* 지금 화면의 자료와 서버에 올라간 자료를 견주어, 달라진 문서만 올린다 */
   push() {
@@ -223,6 +243,7 @@ const FireStore = {
       for (const h of DB.houses) { const it = IDX.vis.get(h.id) || []; put('visits', h.id, it.length ? { items: it.map(normV) } : null, this.syncV); }
       const mj = JSON.stringify(metaDoc()); if (mj !== this.meta) { this.meta = mj; ops.push(['@meta', '', metaDoc(), mj.length]); }
     }
+    this.booksOut(ops);
     /* 사진: 넣기 · 바꾸기 · 지우기로 줄 선 것 + 사람이 지워져 주인 없는 사진 지우기 + 소속이 바뀐 사람의 사진에 새 소속 적기 */
     const now = photoIds();
     this.pq.forEach((data, id) => { if (data) { ops.push(['photos', id, { data, dept: now.get(id) || '', at: nowISO() }, data.length]); this.photoDept.set(id, now.get(id) || ''); } else if (this.photoDept.has(id)) { ops.push(['photos', id, null, 0]); this.photoDept.delete(id); } });

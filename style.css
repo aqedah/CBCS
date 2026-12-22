@@ -867,7 +867,7 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .pin-pv .bad{color:var(--bad);font-weight:700}
 .pin-pv select.f{width:100%;max-width:420px;height:32px;margin-top:3px;border:1px solid var(--line);border-radius:6px;background:#fff}
 
-/* ── 출석부 · 주일 보고서 · 목장 보고서 (js/books.js · 지금은 체험판에서만) ── */
+/* ── 출석부 · 주일 보고서 · 목장 보고서 (js/books.js) ── */
 .bk-sel{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-weight:700;color:var(--accent);min-width:0}
 .bk-sel.wide{width:100%}
 .bk-dept{color:var(--accent);font-size:15px}

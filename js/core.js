@@ -196,7 +196,7 @@ function fixDB(d) {
   d.reg = regSet(d.reg);
   d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회'; d.cal = typeof d.cal === 'string' ? d.cal : ''; d.soc = socSet(d.soc);
   d.lists = Object.assign(clone(LISTS0), d.lists || {}); for (const k in d.lists) if (!LISTS0[k]) delete d.lists[k];
-  ['houses', 'people', 'visits', 'att', 'reports'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];   // att · reports = 출석부 · 보고서(js/books.js — 지금은 체험판에서만 쓴다)
+  ['houses', 'people', 'visits', 'att', 'reports'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];   // att · reports = 출석부 · 보고서(js/books.js)
   const p0 = P0(), v0 = V0('');
   d.people.forEach(p => { for (const k in p0) if (k !== 'id' && p[k] == null) p[k] = p0[k]; p.no = String(p.no == null ? '' : p.no); });
   d.houses.forEach(h => { ['address', 'tel', 'housing', 'updated'].forEach(k => { if (h[k] == null) h[k] = ''; }); });
@@ -403,6 +403,7 @@ function refreshView() {
   topInfo(); if (S.editing || $('#app').hidden) return;
   if (S.view === 'card') { if ($('#list-body')) renderList(); keepScroll(renderCard); markList(); }
   else if (S.view === 'roster' && $('#r-table')) { if (S.r.edit) patchRoster(); else drawRoster(); }   // 명단에서 고치는 중에는 줄의 자리를 바꾸지 않는다
+  else if (S.view === 'att' || S.view === 'rep') bookRefresh();
   else if (S.view === 'reg') patchLg();
   else if (S.view === 'stats') { const pg = $('#main .page'), t = pg ? pg.scrollTop : 0; renderStats(); const p2 = $('#main .page'); if (p2) p2.scrollTop = t; }
 }

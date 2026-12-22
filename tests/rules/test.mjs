@@ -76,6 +76,13 @@ await t('두부서 새 사람(장년부)', setDoc(doc(two, R + 'people/n2'), { d
 await t('두부서 사람 지우기', deleteDoc(doc(two, R + 'people/p1')), false);
 await t('두부서 심방', getDoc(doc(two, R + 'visits/h1')), false);
 await t('두부서 사진', getDoc(doc(two, R + 'photos/p1')), true);
+await setDoc(doc(two, R + 'photos/att~초등부~2026-12-20'), { bk: 1, k: 'att', dept: '초등부', date: '2026-12-20', m: { p1: 1 } }, { merge: true });
+await t('두부서 출석부 덧쓰기', setDoc(doc(two, R + 'photos/att~초등부~2026-12-20'), { bk: 1, dept: '초등부', m: { p1: null } }, { merge: true }), true);
+await t('두부서 출석부 · 보고서 목록', getDocs(query(collection(two, R + 'photos'), where('dept', '==', '초등부'), where('bk', '==', 1))), true);
+await t('두부서 다른 부서 보고서 목록', getDocs(query(collection(two, R + 'photos'), where('dept', '==', '청년부'), where('bk', '==', 1))), false);
+await t('두부서 부서를 가리지 않은 출석부 목록', getDocs(query(collection(two, R + 'photos'), where('bk', '==', 1))), false);
+await t('두부서 다른 부서 보고서 쓰기', setDoc(doc(two, R + 'photos/rep~x'), { bk: 1, k: 'rep', dept: '청년부', json: '{}' }), false);
+await t('두부서 자기 부서 보고서 지우기', deleteDoc(doc(two, R + 'photos/att~초등부~2026-12-20')), true);
 await t('두부서 사진 목록', getDocs(query(collection(two, R + 'photos'), where('dept', '==', '초등부'))), true);
 await t('두부서 목록 읽기', getDoc(doc(two, 'member/main')), true);
 await t('두부서 목록 고치기', setDoc(doc(two, 'member/main'), { lists: {} }), false);

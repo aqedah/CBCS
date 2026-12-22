@@ -52,11 +52,11 @@ function allowList(q) {
   if (!r) return false;
   const m = /^member\/main\/(people|houses|visits|photos)$/.exec(q.path); if (!m) return false;
   if (r.all) return true;
-  const col = m[1], w = q.where; if (!w || col === 'visits') return false;
+  const col = m[1], w = q.where; F.lists = (F.lists || []).concat([[col, [q.where, ...(q.more || [])].filter(Boolean)]]); if (!w || col === 'visits') return false;
   F.asked = (F.asked || []).concat([col + ':' + w[2]]);
   return col === 'houses' ? w[0] === 'depts' && w[1] === 'array-contains' && r.depts.includes(w[2]) : w[0] === 'dept' && w[1] === '==' && r.depts.includes(w[2]);
 }
-const hit = (q, d) => !q.where || (q.where[1] === '==' ? d[q.where[0]] === q.where[2] : (d[q.where[0]] || []).includes(q.where[2]));
+const hit = (q, d) => (q.more || []).every(w => d[w[0]] === w[2]) && hit1(q, d), hit1 = (q, d) => !q.where || (q.where[1] === '==' ? d[q.where[0]] === q.where[2] : (d[q.where[0]] || []).includes(q.where[2]));
 const docSnap = path => ({ id: idOf(path), exists: () => F.docs.has(path), data: () => (F.docs.has(path) ? clone(F.docs.get(path)) : undefined) });
 function notify(paths) {
   F.ls.forEach(l => {
@@ -78,7 +78,7 @@ export function getFirestore(app) { return { app }; }
 export function doc(db, ...seg) { return { type: 'doc', path: seg.join('/') }; }
 export function collection(db, ...seg) { return { type: 'col', path: seg.join('/') }; }
 export function where(field, op, value) { return [field, op, value]; }
-export function query(col, w) { return { type: 'col', path: col.path, where: w }; }
+export function query(col, ...ws) { return { type: 'col', path: col.path, where: ws[0], more: ws.slice(1) }; }
 export function onSnapshot(ref, next, err) {
   const l = { ref, next, seen: new Set() }; let off = false;
   setTimeout(() => {

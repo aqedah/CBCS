@@ -5126,7 +5126,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     login('bible')
     page.wait_for_selector('#app:not([hidden])')
     ok('ID와 비밀번호로 들어간다(전체 계정)', ev("__fakeAuthState.user.email") == 'bible@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar') and page.inner_text('#who') == '전체')
-    ok('출석부 · 보고서는 아직 체험판에서만: 서버로 들어온 화면에는 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,reg,stats,set' and ev("(S.view = 'att', render(), S.view)") == 'card' and ev("!document.body.classList.contains('books')"))
+    ok('서버로 들어온 화면: 장년부 쪽에는 출석부 · 보고서 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,reg,stats,set' and ev("(S.view = 'att', render(), S.view)") == 'card')
     ok('로그인 유지를 고르지 않으면 이 창에서만', ev("!!sessionStorage.getItem('fake-auth') && !localStorage.getItem('fake-auth')"))
     page.wait_for_function("() => !!__fake.get('member/main/people/oldp')")
     oh = get(H + 'oldh')
@@ -5439,7 +5439,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.wait_for_function("() => DB.people.length > 0")
     served = ev("[...__fake.served]")
     sp = [get(x)['dept'] for x in served if x.startswith(P) and get(x)]
-    ok('관리자가 승인하면 기다리던 화면이 저절로 넘어가고, 맡은 두 부서 사람만 내려온다', sorted(set(sp)) == ['중고등부', '초등부'] and page.inner_text('#who') == '중고등부 · 초등부' and not [x for x in served if x.startswith(V)] and sorted(ev("__fake.asked.slice(-4)")) == ['houses:중고등부', 'houses:초등부', 'people:중고등부', 'people:초등부'], (sorted(set(sp)), page.inner_text('#who'), ev("__fake.asked.slice(-4)")))
+    ok('관리자가 승인하면 기다리던 화면이 저절로 넘어가고, 맡은 두 부서 사람만 내려온다', sorted(set(sp)) == ['중고등부', '초등부'] and page.inner_text('#who') == '중고등부 · 초등부' and not [x for x in served if x.startswith(V)] and sorted(ev("__fake.asked.slice(-6)")) == ['houses:중고등부', 'houses:초등부', 'people:중고등부', 'people:초등부', 'photos:중고등부', 'photos:초등부'], (sorted(set(sp)), page.inner_text('#who'), ev("__fake.asked.slice(-6)")))
     page.wait_for_function("() => { const i = document.querySelector('#me img.me-av'); return i && i.complete && i.naturalWidth > 0; }")
     ok('구글로 들어오면 오른쪽 위 로그아웃 옆에 프로필(구글 사진 · 이름)', page.is_visible('#me') and ev("document.querySelector('#logout').previousElementSibling.id") == 'me' and page.inner_text('#me') == '가상 두부서' and 'googleusercontent' in page.get_attribute('#me img.me-av', 'src') and page.is_hidden('#me-pop'))
     page.click('#me')
@@ -5969,6 +5969,38 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.click('#lk-pwf button')
     page.wait_for_selector('#lock', state='hidden')
     ok('공용 계정은 비밀번호로 푼다(틀리면 그대로 잠겨 있다)', not page.is_visible('#lock'))
+    ctx.close()
+
+    section('교육부 출석부 · 보고서 — 서버에 함께 쓰기 (2026-12-22 교역자: "교육부에 출석부와 보고서를 넣으세요")')
+    ctx = new_ctx()
+    ctx.route('https://www.gstatic.com/firebasejs/**', lambda r: r.fulfill(path=str(HERE / 'fake' / r.request.url.rsplit('/', 1)[1].split('?')[0]), content_type='text/javascript', headers={'access-control-allow-origin': '*'}))
+    seed = {'member/main': {'church': '중앙성서교회'}, 'member/main/photos/k1': {'dept': '초등부', 'data': 'data:image/jpeg;base64,AAAA', 'at': ''}}
+    for i, (n, sx, dp) in enumerate([('책갈가', '남', '초등부'), ('책갈나', '여', '초등부'), ('책갈다', '남', '초등부'), ('책갈라', '여', '중고등부')]):
+        seed[f'member/main/people/k{i + 1}'] = {'hid': f'h{i + 1}', 'ord': 0, 'name': n, 'rel': '세대주', 'status': '재적', 'sex': sx, 'birth': '2015-01-01', 'dept': dp, 'parish': '1반', 'photo': 'x' if i == 0 else ''}
+        seed[f'member/main/houses/h{i + 1}'] = {'address': '', 'tel': '', 'housing': '', 'updated': '', 'depts': [dp], 'fam': [{'id': f'k{i + 1}', 'ord': 0, 'name': n, 'rel': '세대주', 'phone': '', 'dept': dp, 'status': '재적'}]}
+    ctx.add_init_script("if (!localStorage.getItem('fake-fs')) localStorage.setItem('fake-fs', %s);" % json.dumps(json.dumps(seed, ensure_ascii=False)))
+    ctx.add_init_script("setInterval(() => { try { LOCK.seen = Date.now(); } catch (e) {} }, 500);")
+    page = ctx.new_page(); watch(page); ev = page.evaluate; page.goto(BASE + '/'); login('bible'); page.wait_for_selector('#app:not([hidden])')
+    page.click('#side-tg [data-side="e"]') if page.locator('#side-tg [data-side="e"]').count() else ev("setSide('e')")
+    SUN = ev("sundaysIn(+today().slice(0, 4), +today().slice(5, 7))[0]"); DOC = f'member/main/photos/att~초등부~{SUN}'; get = lambda p: ev("p => __fake.get(p)", p); fakeset = lambda p, js: ev("([p, js]) => { const d = __fake.get(p); (new Function('d', js))(d); __fake.remoteSet(p, d); }", [p, js])
+    C = lambda i: f'#att-table [data-act="b-att"][data-pid="k{i}"][data-date="{SUN}"]'
+    tabs = ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()"); page.click('.tab[data-view="att"]'); page.select_option('[data-bksel="dept"]', '초등부'); page.click(C(1)); page.wait_for_function("p => __fake.get(p)", arg=DOC)
+    fakeset(DOC, "d.m.k2 = 0; d.n.k2 = ['책갈나', '여'];"); page.wait_for_function("s => document.querySelector(s).textContent === '×'", arg=C(2)); page.click(C(3)); page.wait_for_function("p => __fake.get(p).m.k3 === 1", arg=DOC); d = get(DOC); page.click(C(1)); page.click(C(1)); page.wait_for_function("p => __fake.get(p).m.k1 == null", arg=DOC); page.wait_for_timeout(200)
+    r = [tabs, d['m'], d['dept'], d['n']['k1'], get(DOC)['m'], page.inner_text(C(1)), page.inner_text(C(2)), ev("DB.att.length"), get('member/main/photos/k1')['data'][:10]]
+    ok('교육부 쪽에 출석부 · 보고서 탭이 있고, 출석을 누르면 바로 서버에 남으며 다른 분이 적은 칸은 그대로다. 비운 칸도 저장된다', r == ['card,roster,reg,att,rep,stats,set', {'k1': 1, 'k2': 0, 'k3': 1}, '초등부', ['책갈가', '남'], {'k1': None, 'k2': 0, 'k3': 1}, '', '×', 1, 'data:image'], r)
+    page.click('.tab[data-view="rep"]'); page.select_option('[data-bksel="sdept"]', '초등부'); ev("d => ACT['b-sun-open']({ dataset: { date: d } })", SUN); page.wait_for_selector('[data-bk="title"]'); page.fill('[data-bk="title"]', '가상 제목'); page.keyboard.press('Control+s'); RP = f'member/main/photos/rep~sun|초등부|{SUN}'
+    r = [toast('주일 보고서를 저장했습니다'), json.loads(get(RP)['json'])['title'], get(RP)['dept'], json.loads(get(RP)['json'])['auto']['a']]
+    page.click('[data-act="b-rep-edit"]'); page.fill('[data-bk="title"]', '내가 고친 제목'); fakeset(RP, "const r = JSON.parse(d.json); r.title = '남이 고친 제목'; r.upBy = '가상 전도사'; r.upAt = '2099-01-01T00:00:00.000Z'; d.json = JSON.stringify(r);"); page.wait_for_function("DB.reports[0].title === '남이 고친 제목'"); r += [page.input_value('[data-bk="title"]')]; page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); r += [page.inner_text('#modal h2'), '가상 전도사' in page.inner_text('#modal')]; modal('취소'); r += [json.loads(get(RP)['json'])['title']]; page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); modal('내 것으로 저장'); r += [toast('저장했습니다'), json.loads(get(RP)['json'])['title']]
+    ok('보고서도 서버에 남고, 적는 사이에 다른 분이 저장했으면 먼저 묻는다', r == [True, '가상 제목', '초등부', [1, 0, 1], '내가 고친 제목', '다른 분이 먼저 저장했습니다', True, '남이 고친 제목', True, '내가 고친 제목'], r)
+    page.click('[data-act="b-rep-edit"]'); page.fill('[data-bk="title"]', '거절될 제목'); ev('__fake.deny = true'); page.keyboard.press('Control+s'); r = [toast('권한 없음'), page.input_value('[data-bk="title"]'), ev("bk().sun.ed")]; ev('__fake.deny = false'); page.keyboard.press('Control+s'); modal('내 것으로 저장') if page.locator('#modal:not([hidden])').count() else None; r += [toast('저장했습니다'), json.loads(get(RP)['json'])['title']]
+    ok('서버가 받지 못하면 적던 보고서를 잃지 않고, 다시 저장할 수 있다', r == [True, '거절될 제목', True, True, '거절될 제목'], r)
+    # 진급: 책갈다는 중고등부로. 중고등부 출석도 하나
+    ev("(async () => { attDoc('중고등부', '" + SUN + "', true).m.k4 = 1; IDX.person.get('k3').dept = '중고등부'; await commit(); })()"); page.wait_for_timeout(300)
+    with page.expect_download() as dl: go_data() or page.click('[data-act="d-backup"]'); page.wait_for_timeout(300); page.locator('#modal .modal-btns .primary').click() if page.locator('#modal:not([hidden])').count() else None
+    page.click('#logout'); page.wait_for_selector('#login:not([hidden])'); ev("__fake.served.clear()"); login('youth'); page.wait_for_selector('#app:not([hidden])'); r = [ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()"), ev("[...__fake.served].filter(p => p.includes('/photos/')).sort()"), ev("[DB.att.length, DB.reports.length]")]
+    page.click('.tab[data-view="att"]'); page.wait_for_selector('#att-table tbody tr'); r += [page.inner_text(C(3)), '책갈다' in page.inner_text('#att-table'), '책갈라' in page.inner_text('#att-table')]; page.click(C(2)); page.wait_for_function("p => __fake.get(p).m.k2 == null", arg=DOC); r += [get(DOC)['m']['k3']]
+    page.click('.tab[data-view="rep"]'); page.wait_for_selector('.bsheet'); r += [ev("bkDepts()"), page.locator('[data-bksel="sdept"]').count()]
+    ok('부서만 보는 분은 자기 부서의 출석부 · 보고서만 받는다(다른 부서 것은 서버가 내주지 않는다). 진급해 간 학생의 지난 출석은 이름과 함께 남는다', r == ['card,roster,att,rep,stats', [DOC, RP], [1, 1], '○', True, False, 1, ['초등부'], 0], r)
     ctx.close()
 
     section('카카오톡 · 밴드 같은 앱 안의 브라우저: 구글 로그인 대신 바깥 브라우저로 열라고 안내')
