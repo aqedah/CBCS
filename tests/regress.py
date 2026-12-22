@@ -2921,7 +2921,7 @@ def run(pw):
   return R;
 }""")
     ok('가정 합치기 — 옮겨 오는 세대주가 남는 세대주의 아들이면: 아들 · 며느리(누구의 배우자인지 표시) · 손자 · 손녀(아버지 카드로 이음), 가족 · 심방이 옮겨 오고 옛 가정은 없어진다', hj['kid'][0] == '세대주,배우자,아들,며느리,손자,손녀,딸' and hj['kid'][1:6] == [7, 1, False, True, True] and hj['kid'][6].startswith('s~') and hj['kid'][7:] == ['할아버지', '며느리', '아버지', '아버지'], hj['kid'])
-    ok('… 배우자이면 그 자녀는 그대로 · 부모이면 부 · 모 · 형제 · 자매 · 형제자매이면 그 자녀는 조카(부모 카드로 남김) · 모르면 관계 칸을 비우고 부모 카드만 남긴다', hj['sp'][0] == '세대주,배우자,배우자,-,아들,딸,딸' and hj['par'][0] == '세대주,배우자,부,모,형제,자매,딸' and hj['par'][7:] == ['형', '어머니', '아버지', '아들'] and hj['sib'][0] == '세대주,배우자,형제,-,조카,조카,딸' and hj['sib'][7] == '삼촌' and hj['none'][0] == '세대주,배우자,-,-,-,-,딸' and hj['none'][4:6] == [True, True] and hj['none'][9] == '아버지', (hj['sp'], hj['par'], hj['sib'], hj['none']))
+    ok('… 두 분에게 이미 배우자가 있으면 배우자로 합치지 않고 관계 칸을 비운다(19차 발견 600) · 부모이면 부 · 모 · 형제 · 자매 · 형제자매이면 그 자녀는 조카(부모 카드로 남김) · 모르면 관계 칸을 비우고 부모 카드만 남긴다', hj['sp'][0] == '세대주,배우자,-,-,-,-,딸' and hj['par'][0] == '세대주,배우자,부,모,형제,자매,딸' and hj['par'][7:] == ['형', '어머니', '아버지', '아들'] and hj['sib'][0] == '세대주,배우자,형제,-,조카,조카,딸' and hj['sib'][7] == '삼촌' and hj['none'][0] == '세대주,배우자,-,-,-,-,딸' and hj['none'][4:6] == [True, True] and hj['none'][9] == '아버지', (hj['sp'], hj['par'], hj['sib'], hj['none']))
     ok('… 남길 가정에 세대주가 없으면 처음 오는 세대주가 세대주로 남고(주소도 채움), 그다음 세대주부터 관계를 묻는다 · 가정을 지우면 그분을 가리키던 부모 카드도 풀린다', hj['headless'] == '합가갑>합가병' and hj['headless2'] == '부,모,세대주,배우자,아들,딸,딸|합가병|가상시 합동 2' and hj['del'] == [6, '', False, False], (hj['headless'], hj['headless2'], hj['del']))
     hu = ev("""async () => {
   const w = ms => new Promise(r => setTimeout(r, ms)), R = {}, q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
@@ -3838,7 +3838,7 @@ def run(pw):
     page.click('[data-act="edit"]'); f_new('가상삼', '삼촌', birth='1973-03-03'); f_new('가상이', '이모', birth='1978-08-08'); save()
     r = [sorted(x for x in f_fam(m['h']) if '가상삼' in x or '가상이' in x), sorted(x.split('(')[0].split('/')[0] + '/' + x.split('/')[1].split('(')[0] for x in f_rows(False) if '가상삼' in x or '가상이' in x)]
     x = ev("n => DB.people.find(p => p.name === n).id", '가상삼'); f_open(m['h'], x); r.append([y for y in f_rows(False) if y.startswith('가상좌/')])
-    ok('아들의 카드에 적은 삼촌 · 이모: 세대주(어머니) 기준으로 시숙 · 자매로 저장되고 아들의 카드에는 삼촌 · 이모, 삼촌의 카드에는 조카로 보인다(전에는 적은 말 그대로 남고 상대 카드에는 "아들"로 보였다 — 449)', r == [['가상삼/시숙/남/장년부', '가상이/자매/여/장년부'], ['가상삼/삼촌', '가상이/이모'], ['가상좌/조카/남']], r)
+    ok('아들의 카드에 적은 삼촌 · 이모: 세대주(어머니) 기준으로 배우자의 형제(아버지의 생년월일을 몰라 위아래를 정하지 않음 — 595) · 자매로 저장되고 아들의 카드에는 삼촌 · 이모, 삼촌의 카드에는 조카로 보인다(전에는 적은 말 그대로 남고 상대 카드에는 "아들"로 보였다 — 449)', r == [['가상삼/배우자의 형제/남/장년부', '가상이/자매/여/장년부'], ['가상삼/삼촌', '가상이/이모'], ['가상좌/조카/남']], r)
     n = ev("(async () => { " + F_MK + """ const h = nh(), mo = mk(h, { name: '가상후', rel: '배우자', sex: '여', birth: '1975-01-01', dept: '장년부' }), k = mk(h, { name: '가상내', rel: '딸', sex: '여', birth: '2003-03-03', dept: '청년부' }, 1); reindex(); await openHouse(h.id, k.id); return { h: h.id, k: k.id }; })()""")
     page.click('[data-act="edit"]'); rid = f_new('가상외', '어머니'); page.keyboard.press('Control+s')
     r = [toast('어머니가 두 분이 됩니다'), ev('S.editing')]
@@ -3931,7 +3931,7 @@ def run(pw):
     page.click('[data-act="new-card"]'); page.wait_for_function('S.editing && S.draft.isNew')
     setv(own('name'), '가상초'); setv(own('sex'), '남'); setv(own('birth'), '1968-01-01'); f_new('가상토', '딸', birth='1999-01-01')
     page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])')
-    t = [modal_title(), page.inner_text('#modal .modal-body'), page.locator('#modal .modal-btns button').all_inner_texts()]
+    t = [modal_title(), page.inner_text('#modal .modal-body'), page.locator('#modal .own-list button').evaluate_all('L => L.map(b => b.getAttribute("aria-label"))') + page.locator('#modal .modal-btns button').all_inner_texts()]
     ok('새 카드: 이름 · 생년월일이 같은 카드가 둘이면 먼저 저장된 쪽으로 정하지 않고 고르게 한다 — 함께 있는 가족이 보이고, 성별이 다른 카드는 나오지 않는다(468)', t[0] == '이미 있는 분입니다' and '카드가 2장' in t[1] and '가상코(배우자)' in t[1] and '혼자 있는 카드' in t[1] and t[2] == ['1번 카드에 이어 적기', '2번 카드에 이어 적기', '따로 새로 저장', '취소'], t)
     modal('2번 카드에 이어 적기')
     r = [toast('저장했습니다.'), ev("o => { const p = IDX.person.get(o.x2), h = IDX.house.get(p.hid); return [famOf(p.hid).map(q => q.name + '/' + q.rel).join(), h.address, h.tel, (IDX.vis.get(p.hid) || []).map(v => v.text).join(), DB.people.length - o.n, IDX.person.get(o.x1) && famOf(IDX.person.get(o.x1).hid).length]; }", b)]
@@ -4154,12 +4154,12 @@ def run(pw):
     ok('아들이 있는 집의 배우자를 딸로 적으면 "옮겨 오기"는 내지 않고 잇기만 — 그 집의 아들이 어머니를 잃지 않는다(529)', t == [['모의라', 'link', ',link,new']] and r == [True, '배우자', True, ['어머니']], (t, r))
     r = ev("(async () => { " + F_MK + """ const h = nh(), x = mk(h, { name: '모의바', rel: '세대주', sex: '여', birth: '1972-01-01', dept: '장년부' }), h2 = nh(), y = mk(h2, { name: '모의아', rel: '세대주', sex: '남', birth: '1968-01-01', dept: '장년부' }); reindex(); const out = [];
       await ACT['new-card'](); let me = S.draft.fam[0]; me.name = '모의바'; me.sex = '남'; me.birth = '1972-01-01'; S.dirty = true; ACT['dup-open'](null, null, x.id); out.push(S.draft.isNew, document.querySelector('#toast').textContent.includes('성별이 다릅니다')); drawHint(); out.push(document.querySelector('#k-hint').textContent.includes('이어 적기'));
-      me.name = '모의아'; me.sex = '남'; me.birth = '1968-01-01'; me.lunar = true; ACT['dup-open'](null, null, y.id); const o = S.draft.fam.find(p => p.id === y.id); out.push(!S.draft.isNew, o.birth, o.lunar); await cancelEdit(true); return out; })()""")
-    ok('새 카드를 이미 있는 카드에 이어 적기: 성별이 다른 카드에는 잇지 않고(위의 "같은 이름" 띠에도 권하지 않는다 — 530), 있던 생년월일을 두면 음력 표시도 바뀌지 않는다(531)', r == [True, True, False, True, '1968-01-01', False], r)
+      me.name = '모의아'; me.sex = '남'; me.birth = '1968-01-01'; me.lunar = true; ACT['dup-open'](null, null, y.id); out.push(S.draft.isNew, document.querySelector('#toast').textContent.includes('음 · 양')); me.birth = '1968'; me.lunar = false; ACT['dup-open'](null, null, y.id); const o = S.draft.fam.find(p => p.id === y.id); out.push(!S.draft.isNew, o.birth, o.lunar); await cancelEdit(true); return out; })()""")
+    ok('새 카드를 이미 있는 카드에 이어 적기: 성별이 다른 카드에는 잇지 않고(위의 "같은 이름" 띠에도 권하지 않는다 — 530), 날짜가 같아도 음 · 양이 다르면 잇지 않으며, 이으면 있던 생년월일을 둔다(531)', r == [True, True, False, True, True, True, '1968-01-01', False], r)
     k5 = ev("(async () => { " + F_MK + """ const ids = []; for (let i = 0; i < 5; i++) { const h = nh(); ids.push(mk(h, { name: '모의자B', rel: '세대주', sex: '남', birth: '1968-01-01', dept: '장년부', phone: '010-0000-201' + i }).id); } reindex();
       await ACT['new-card'](); const me = S.draft.fam[0]; me.name = '모의자B'; me.sex = '남'; me.birth = '1968-01-01'; const k = S.draft.fam[1]; k.name = '모의딸'; k.rel = '딸'; S.dirty = true; renderCard(); return ids; })()""")
     page.keyboard.press('Control+s'); f_title('이미 있는 분입니다')
-    r = [page.locator('#modal .modal-btns .btn').count(), page.inner_text('#modal .modal-body').count('휴대폰 끝 201'), page.locator('#modal').get_by_role('button', name='5번 카드에 이어 적기', exact=True).count()]
+    r = [page.locator('#modal .btn').count(), page.inner_text('#modal .modal-body').count('휴대폰 끝 201'), page.locator('#modal').get_by_role('button', name='5번 카드에 이어 적기', exact=True).count()]
     modal('취소'); page.click('[data-act="cancel"]'); modal('버리기')
     ok('이름 · 생년월일이 같은 카드가 다섯 장이면 다섯 장 모두 고를 수 있고, 휴대폰 끝자리로 가릴 수 있다(532)', r == [7, 5, 1], r)
 
@@ -4242,6 +4242,188 @@ def run(pw):
     page.click('[data-act="edit"]'); sel = f'[data-b="p|{q["k"]}|school"]'; r = [page.locator(sel).count(), page.get_attribute(sel, 'placeholder')]
     setv(sel, ''); ev("keepScroll(renderCard)"); r.append(page.locator(sel).count()); page.click('[data-act="cancel"]'); modal('버리기')
     ok('가족 줄의 직업 칸: 학교로 저장되는 줄은 칸에 "학교"라고 알리고, 고치는 동안 학교를 지워도 직장 칸으로 바뀌지 않는다(564)', r == [1, '학교', 1], r)
+    ctx.close()
+
+    # ══ 19차 검토(GPT) — 새 발견 573~632와 18차에서 남은 부분 (2026-12-22)
+    ctx = new_ctx(); page = ctx.new_page(); watch(page); ev = page.evaluate; page.goto(BASE + '/?demo=1'); page.wait_for_selector('#app:not([hidden])')
+    section('같은 분 창 — 다른 사람을 잘못 바꾸지 않기 (19차 발견 573~586)')
+    EDIT = lambda h, m: (f_open(h, m), page.click('[data-act="edit"]'))
+    def f_new9(n, rel, **kw): page.click('[data-act="add-person"]'); return f_new(n, rel, **kw)   # 빈 줄이 모자라면 새 줄을 만들고
+    def wait_sm(): page.keyboard.press('Control+s'); page.wait_for_selector('#sm-go')
+    def drop_edit():
+        if page.locator('#modal:not([hidden])').count(): ev("closeModal(null)")
+        ev("cancelEdit(true)"); page.wait_for_function('!S.editing')
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉가', rel: '세대주', sex: '여', birth: '1970-01-01', dept: '장년부' }), gf = mk(h, { name: '시늉나', rel: '부', sex: '남', birth: '1940-01-01', dept: '장년부' }, 1), k = mk(h, { name: '시늉다', rel: '손녀', sex: '여', birth: '1996-01-01', dept: '청년부' }, 2); reindex(); return { h: h.id, k: k.id, gf: gf.id }; })()""")
+    EDIT(g['h'], g['k']); f_new9('시늉나', '남편', birth='1940-01-01'); page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])')
+    r = [modal_title(), page.locator('#sm-go').count()]; ev('closeModal(null)'); page.wait_for_timeout(100); drop_edit()
+    ok('같은 집의 할아버지(부)와 이름 · 생년월일이 같은 남편을 손녀의 카드에 적어도 할아버지를 "이미 적힌 같은 분"으로 고르지 않는다(573)', r == ['시늉다님 — 새 가정으로 분가합니다', 0], r)
+
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉라', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), h2 = nh(), x = mk(h2, { name: '시늉마', rel: '세대주', sex: '여', birth: '1996-02-02', dept: '청년부' }), h3 = nh(); mk(h3, { name: '시늉바', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }); reindex(); return { h: h.id, a: a.id, x: x.id, h3: h3.id }; })()""")
+    EDIT(g['h'], g['a']); f_new9('시늉마', '딸', birth='1996-02-02'); wait_sm(); f_pick('시늉마', 'link')
+    ev("o => { const x = IDX.person.get(o.x); x.birth = '1995-05-05'; reindex(); }", g); page.click('#sm-go')
+    r = [toast('다른 분이 방금 고쳤거나 지웠습니다'), ev("o => [S.editing, S.draft.fam.some(p => p.name === '시늉마'), IDX.person.get(o.x).pa]", g)]
+    ok('같은 분 창을 열어 둔 사이 그 카드가 고쳐졌으면 고른 것을 쓰지 않고 다시 묻는다 — 적은 줄은 그대로(580)', r == [True, [True, True, '']], r)
+    ev("o => { const x = IDX.person.get(o.x); x.birth = '1996-02-02'; reindex(); }", g)
+    wait_sm(); f_pick('시늉마', 'link')
+    ev("o => { DB.people = DB.people.filter(p => p.id !== o.x); reindex(); }", g); page.click('#sm-go')
+    r = [toast('다른 분이 방금 고쳤거나 지웠습니다'), ev("S.editing && S.draft.fam.some(p => p.name === '시늉마')")]
+    ok('그 사이 지워진 카드를 고르고 저장해도 새 카드를 말없이 만들지 않는다(579 · 580)', r == [True, True], r); drop_edit()
+
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉사', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), k = mk(h, { name: '시늉아', rel: '아들', sex: '남', birth: '1999-01-01', dept: '청년부', phone: '010-0000-1901' }, 1), h2 = nh(), hh = mk(h2, { name: '시늉자', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }), y = mk(h2, { name: '시늉차', rel: '아들', sex: '남', birth: '1998', lunar: true, dept: '청년부' }, 1); reindex(); return { h: h.id, a: a.id, k: k.id, h2: h2.id, hh: hh.id, y: y.id }; })()""")
+    EDIT(g['h'], g['a']); f_new9('시늉아', '아들', birth='2001-07-07', phone='010-0000-1901'); wait_sm(); r = f_sm(); drop_edit()
+    ok('이름과 휴대폰이 같아도 생년월일이 다르면 "이미 적힌 같은 분"을 미리 고르지 않는다(581)', r == [['시늉아', '', ',have,new']], r)
+    EDIT(g['h2'], g['hh']); f_new9('시늉차', '아들', birth='1998-03-03'); wait_sm(); t = page.inner_text('#modal'); f_pick('시늉차', 'have'); page.click('#sm-go'); toast('저장했습니다')
+    r = ['음 · 양' in t, ev("o => { const y = IDX.person.get(o.y); return [y.birth, y.lunar, famOf(o.h2).length]; }", g)]
+    ok('음력으로 해만 적힌 줄에 양력 날짜를 넣지 않는다 — 다르다고 알리고 있던 값을 둔다(583)', r == [True, ['1998', True, 2]], r)
+
+    g = ev("(async () => { " + F_MK + """ const h = nh(), f = mk(h, { name: '시늉카', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), k = mk(h, { name: '시늉타', rel: '딸', sex: '여', birth: '1999-01-01', dept: '청년부' }, 1), h2 = nh(), m = mk(h2, { name: '시늉파', rel: '세대주', sex: '남', birth: '1968-01-01', dept: '장년부' }), h3 = nh(), w = mk(h3, { name: '시늉하', rel: '세대주', sex: '여', birth: '1971-01-01', dept: '장년부' }); reindex(); return { h: h.id, f: f.id, k: k.id, h2: h2.id, m: m.id, h3: h3.id, w: w.id }; })()""")
+    EDIT(g['h2'], g['m']); f_new9('시늉타', '딸', birth='1999-01-01'); wait_sm(); f_pick('시늉타', 'move'); page.click('#sm-go')
+    r = [toast('이미 아버지(시늉카)가 있습니다'), ev("o => IDX.person.get(o.k).hid === o.h", g)]; drop_edit()
+    ok('다른 집에 아버지가 있는 딸을 이 집 세대주의 딸로 옮겨 와 아버지가 바뀌지 않는다(582)', r == [True, True], r)
+    EDIT(g['h3'], g['w']); f_new9('시늉타', '딸', birth='1999-01-01'); wait_sm(); f_pick('시늉타', 'move'); page.click('#sm-go'); toast('저장했습니다')
+    r = ev("o => { const k = IDX.person.get(o.k); KINC.key = ''; return [k.hid === o.h3, k.pa === o.f, kinOf(k.id).filter(x => x.p.id === o.w).map(x => x.term)]; }", g)
+    ok('아버지 집의 딸을 어머니 집으로 옮겨 오면 아버지는 부모 카드로 남는다(582)', r == [True, True, ['어머니']], r)
+
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉거', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), h2 = nh(), b = mk(h2, { name: '시늉너', rel: '세대주', sex: '남', birth: '1968-01-01', dept: '장년부' }), w = mk(h2, { name: '시늉더', rel: '배우자', sex: '여', birth: '1971-01-01', dept: '장년부' }, 1); reindex(); return { h: h.id, a: a.id }; })()""")
+    EDIT(g['h'], g['a']); f_new9('시늉더', '배우자', birth='1971-01-01'); wait_sm(); t = page.inner_text('#modal'); b0 = page.locator('#sm-go').bounding_box()['y']; drop_edit()
+    ok('다른 집의 배우자를 배우자로 적으면 "두 세대주를 합치라"고 하지 않고 그 집의 배우자라고 알린다(584)', '가정의 배우자로 적혀 있어' in t and '다른 가정을 이 가정에 합치기' not in t, t[-400:])
+
+    g = ev("(async () => { " + F_MK + """ for (let i = 0; i < 8; i++) { const h = nh(); mk(h, { name: '시늉러', rel: '세대주', sex: '남', birth: '1968-01-01', dept: '장년부', phone: '010-0000-192' + i }); } reindex(); await ACT['new-card'](); const me = S.draft.fam[0]; me.name = '시늉러'; me.sex = '남'; me.birth = '1968-01-01'; const k = S.draft.fam[1]; k.name = '시늉머'; k.rel = '딸'; S.dirty = true; renderCard(); })()""")
+    page.set_viewport_size({'width': 390, 'height': 700}); page.keyboard.press('Control+s'); page.wait_for_selector('#own-new')
+    r = [page.locator('#modal [data-own]').count(), page.locator('#own-new').bounding_box()['y'] + page.locator('#own-new').bounding_box()['height'] <= 700, page.locator('#own-x').bounding_box()['y'] < 700]
+    ok('이어 적을 후보가 여덟 장이어도 휴대폰에서 "따로 새로 저장 · 취소"가 늘 보인다(585)', r == [8, True, True], r); page.click('#own-x'); page.set_viewport_size({'width': 1440, 'height': 900}); drop_edit()
+
+    g = ev("(async () => { " + F_MK + """ const h = nh(), x = mk(h, { name: '시늉버', rel: '세대주', sex: '남', birth: '1968-01-01', dept: '장년부' }); reindex(); await ACT['new-card'](); const me = S.draft.fam[0]; me.name = '시늉버'; me.sex = '남'; me.birth = '1968-01-01'; const k = S.draft.fam[1]; k.name = '시늉서'; k.rel = '딸'; S.dirty = true; renderCard(); return { x: x.id, n: DB.people.length }; })()""")
+    page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); ev("o => { IDX.person.get(o.x).birth = '1960-01-01'; reindex(); }", g); modal('그 카드에 이어 적기')
+    r = [toast('방금 고쳤거나 지웠습니다'), ev("o => [S.editing, DB.people.length === o.n]", g)]; drop_edit()
+    ok('이어 적기 창을 열어 둔 사이 그 카드가 고쳐졌으면 이어 적지 않고 다시 묻는다(578)', r == [True, [True, True]], r)
+
+    section('주인 기준 관계 — 같은 뜻의 말 · 어린 주인 · 세대주 없는 가정 (19차 발견 576 · 577 · 590~595)')
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉어', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), w = mk(h, { name: '시늉저', rel: '배우자', sex: '여', birth: '1972-01-01', dept: '장년부' }, 1), k = mk(h, { name: '시늉처', rel: '딸', sex: '여', birth: '1999-01-01', dept: '청년부' }, 2), br = mk(h, { name: '시늉커', rel: '동생', sex: '여', birth: '1975-01-01', dept: '장년부' }, 3); reindex(); return { h: h.id, a: a.id, w: w.id, k: k.id, br: br.id }; })()""")
+    EDIT(g['h'], g['k']); setv(f'[data-b="p|{g["w"]}|rel"]', '모'); r = [save(), ev("o => IDX.person.get(o.w).rel", g)]
+    ok('딸의 카드에서 "어머니"를 "모"로 고쳐 적어도 같은 뜻이면 저장된 관계(배우자)가 그대로다(576)', r == [True, '배우자'], r)
+    EDIT(g['h'], g['br']); setv(own('rel'), '여동생'); f_new9('시늉터', '남편', birth='1973-01-01'); page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])')
+    r = [modal_title()]; modal('분가하고 저장'); toast('저장했습니다'); r.append(ev("o => { const b = IDX.person.get(o.br); return [b.rel, famOf(b.hid).map(p => p.name + '/' + p.rel).join()]; }", g))
+    ok('동생을 여동생으로 고치면서 남편을 적어도 남편은 그분의 배우자로(세대주의 배우자가 아니라) 저장된다(592)', r == ['시늉커님 — 새 가정으로 분가합니다', ['세대주', '시늉커/세대주,시늉터/배우자']], r)
+    ev("(async () => { await ACT['new-card'](); })()"); page.wait_for_function('S.editing && S.draft.isNew'); setv(own('name'), '시늉퍼'); setv(own('sex'), '여'); setv(own('birth'), ev("(YEAR() - 14) + '-01-01'")); f_new9('시늉허', '남편')
+    page.keyboard.press('Control+s'); r = [toast('만 18세가 되지 않아'), ev('S.editing')]; drop_edit()
+    ok('세대주로 시작한 새 카드도 어린 주인에게 배우자 · 자녀를 적으면 막는다(593)', r == [True, True], r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), k = mk(h, { name: '시늉고', rel: '손녀', sex: '여', birth: '1999-01-01', dept: '청년부' }), h2 = nh(), y = mk(h2, { name: '시늉노', rel: '손녀', sex: '여', birth: (YEAR() - 12) + '-01-01', dept: '초등부' }); reindex(); return { h: h.id, k: k.id, h2: h2.id, y: y.id }; })()""")
+    EDIT(g['h'], g['k']); f_new9('시늉도', '남동생', birth='2003-01-01'); r = [save(), sorted(f_fam(g['h'])), f_rows(False)]
+    ok('세대주 없는 손녀의 카드에 남동생: 손자로 저장되고 두 분은 형제자매로 이어진다(594)', r[0] and r[1] == sorted(['시늉고/손녀/여/청년부', '시늉도/손자/남/청년부']) and r[2] and r[2][0].split('/')[1] in ('남동생', '동생'), r)
+    EDIT(g['h2'], g['y']); f_new9('시늉로', '남편'); page.keyboard.press('Control+s'); r = [toast('만 18세가 되지 않아'), ev('S.editing')]; drop_edit()
+    ok('세대주 없는 손녀의 카드도 어린 주인에게 배우자를 적으면 막는다(594)', r == [True, True], r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉모', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), w = mk(h, { name: '시늉보', rel: '배우자', sex: '여', birth: '1972-06-01', dept: '장년부' }, 1), b = mk(h, { name: '시늉소', rel: '아들', sex: '남', birth: '1996-01-01', dept: '청년부' }, 2), k = mk(h, { name: '시늉오', rel: '딸', sex: '여', birth: '1999-01-01', dept: '청년부' }, 3); reindex(); return { h: h.id, k: k.id, b: b.id }; })()""")
+    EDIT(g['h'], g['k']); f_new9('시늉조', '형수', birth='1996-01-01'); f_new9('시늉초', '올케', birth='1997-01-01'); f_new9('시늉코', '이모'); rid = f_new9('시늉토', '이모', birth='1972-04-25'); ev("id => { S.draft.fam.find(p => p.id === id).lunar = true; }", rid)
+    r = [save(), ev("o => { const f = famOf(o.h), l = n => (f.find(p => p.name === n).links || []).join(); return [l('시늉조') === 's~' + o.b, l('시늉초'), f.find(p => p.name === '시늉코').rel, f.find(p => p.name === '시늉토').rel]; }", g), [x for x in f_rows(False) if '이모' in x]]
+    ok('한 오빠에게 형수 · 올케가 둘이면 둘째는 "짝 미정"(590) · 이모의 위아래를 모르면(생일 없음 · 음 · 양이 다른 같은 해) "배우자의 자매"로 두고 딸에게는 이모로 보인다(595)', r[0] and r[1] == [True, 's~?', '배우자의 자매', '배우자의 자매'] and len(r[2]) == 2, r)
+    EDIT(g['h'], g['k']); f_new9('시늉포', '형부', sex='여'); page.keyboard.press('Control+s'); r = toast('맞지 않습니다'); drop_edit()
+    ok('형부 + 여처럼 관계 말과 성별이 어긋나면 알린다(591)', r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), p = mk(h, { name: '시늉호', rel: '형제', sex: '남', birth: '1999-01-01', dept: '청년부' }), q = mk(h, { name: '시늉구', rel: '', sex: '여', birth: '2000-01-01', dept: '청년부' }, 1); reindex(); ME.all = false; ME.depts = ['청년부']; ME.dept = '청년부'; S.side = 'e'; go('card'); await openHouse(h.id, p.id); return { h: h.id, q: q.id }; })()""")
+    page.click('[data-act="edit"]'); setv(f'[data-b="p|{g["q"]}|rel"]', '배우자'); page.keyboard.press('Control+s'); r = [toast('전체 계정에서 합니다'), ev("o => IDX.person.get(o.q).rel", g)]; drop_edit(); ev("ME.all = true; ME.depts = []; ME.dept = ''; go('card')")
+    ok('부서 계정이 이미 있던 줄을 배우자로 바꿔 적어도 저장하지 않는다(577)', r == [True, ''], r)
+
+    section('분가 창 · 두 집 합치기 · 옮기기 (19차 발견 575 · 587 · 597~603 · 18차 536 · 538)')
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉누', rel: '세대주', sex: '남', birth: '1965-01-01', dept: '장년부' }), k = mk(h, { name: '시늉두', rel: '아들', sex: '남', birth: '1995-01-01', dept: '청년부' }, 1), h2 = nh(), w = mk(h2, { name: '시늉루', rel: '세대주', sex: '여', birth: '1996-01-01', dept: '청년부' }); h.address = '가상시 한빛로 11'; h2.address = '가상시 새봄로 22'; h2.tel = '02-000-3456'; reindex(); return { h: h.id, k: k.id, h2: h2.id, w: w.id }; })()""")
+    EDIT(g['h'], g['k']); f_new9('시늉루', '아내', birth='1996-01-01'); wait_sm(); f_pick('시늉루', 'move'); page.click('#sm-go'); page.wait_for_selector('#sp-addr')
+    page.select_option('#sp-addr', 'home'); y0 = page.locator('#modal .modal-btns .primary').bounding_box()['y']; modal('계속 적기'); page.wait_for_function("document.querySelector('#modal').hidden"); page.wait_for_timeout(150)
+    page.keyboard.press('Control+s'); page.wait_for_selector('#sp-addr'); r = [page.input_value('#sp-addr')]
+    ev("o => { IDX.person.get(o.w).job = '시늉회사'; IDX.house.get(o.h2).updated = 'zz'; reindex(); }", g); modal('분가하고 저장'); toast('저장했습니다')
+    r.append(ev("o => { const w = IDX.person.get(o.w); return [w.job, w.rel, w.note.includes('새봄로 22'), w.note.includes('02-000-3456'), IDX.house.get(w.hid).address]; }", g))
+    ok('분가 창에서 고른 주소는 "계속 적기"로 다녀와도 그대로이고(597), 창을 열어 둔 사이 다른 담당자가 적은 직장은 옛 값으로 덮이지 않는다(575)', r == ['home', ['시늉회사', '배우자', True, True, '가상시 한빛로 11']], r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉무', rel: '세대주', sex: '남', birth: '1965-01-01', dept: '장년부' }), h2 = nh(), w = mk(h2, { name: '시늉부', rel: '세대주', sex: '여', birth: '1966-01-01', dept: '장년부' }), h3 = nh(), c = mk(h3, { name: '시늉수', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }), h4 = nh(), e = mk(h4, { name: '시늉우', rel: '세대주', sex: '여', birth: '1961-01-01', dept: '장년부' }); h.address = '가상시 한빛로 1'; h2.address = '가상시 새봄로 2'; h2.tel = '02-000-3456'; h3.address = '가상시 한빛로 3'; h4.tel = '02-000-3456'; reindex(); return { h: h.id, a: a.id, w: w.id, h3: h3.id, c: c.id, e: e.id }; })()""")
+    for (hh, mm, nn, bb) in ((g['h'], g['a'], '시늉부', '1966-01-01'), (g['h3'], g['c'], '시늉우', '1961-01-01')):
+        EDIT(hh, mm); f_new9(nn, '배우자', birth=bb); wait_sm(); f_pick(nn, 'move'); page.click('#sm-go'); toast('저장했습니다')
+    r = ev("o => [IDX.person.get(o.w).note, IDX.house.get(o.h).tel, IDX.person.get(o.e).note, IDX.house.get(o.h3).tel]", g)
+    ok('함께 살게 되어 옛집이 없어질 때 옛 주소 · 전화를 기타에 남기고(598), 주소 없이 전화만 있던 집의 번호를 새 주소에 붙이지 않는다(538)', '새봄로 2' in r[0] and '02-000-3456' in r[0] and r[1] == '' and '02-000-3456' in r[2] and r[3] == '', r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉주', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), ak = mk(h, { name: '시늉추', rel: '딸', sex: '여', birth: '2005-01-01', dept: '중고등부' }, 1), h2 = nh(), b = mk(h2, { name: '시늉쿠', rel: '세대주', sex: '여', birth: '1972-01-01', dept: '청년부' }), bk2 = mk(h2, { name: '시늉투', rel: '아들', sex: '남', birth: '2006-01-01', dept: '중고등부' }, 1); reindex();
+      const why = wedBad(b, a); await joinHouses(h.id, [h2.id], { [h2.id]: 'sp' }); KINC.key = ''; const G = kinGraph(), P = id => [...(G.par.get(id) || [])];
+      return [why, b.rel, b.dept, ak.pa === a.id, P(ak.id).includes(b.id), bk2.ma === b.id, P(bk2.id).includes(a.id), kinOf(ak.id).filter(x => x.p.id === b.id).map(x => x.sure)[0], kinOf(bk2.id).filter(x => x.p.id === a.id).map(x => x.sure)[0]]; })()""")
+    ok('자녀가 있는 두 집을 부부로 합치면 양쪽 자녀 모두 친부모는 남고 새 배우자는 "확인 필요"(599), 배우자가 된 분은 장년부로(602)', r == ['', '배우자', '장년부', True, False, True, False, 'ask', 'ask'], r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉푸', rel: '세대주', sex: '남', birth: '1945-01-01', dept: '장년부' }), h2 = nh(), b = mk(h2, { name: '시늉후', rel: '세대주', sex: '여', birth: '1972-01-01', dept: '장년부' }), h3 = nh(), c = mk(h3, { name: '시늉그', rel: '세대주', sex: '여', birth: (YEAR() - 15) + '-01-01', dept: '중고등부' }), h4 = nh(), e = mk(h4, { name: '시늉느', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }), w = mk(h4, { name: '시늉드', rel: '배우자', sex: '여', birth: '1951-01-01', dept: '장년부' }, 1); b.pa = a.id; reindex(); return [wedBad(b, a), wedBad(c, a), wedBad(b, e)]; })()""")
+    ok('합칠 때 배우자로 고를 수 없는 사이와 까닭: 부모 · 자녀 · 만 18세 미만(601), 이미 배우자가 있음(600)', '부모 · 자녀' in r[0] and '만 18세' in r[1] and '이미 배우자(시늉드)' in r[2], r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), e = mk(h, { name: '시늉르', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }), w = mk(h, { name: '시늉므', rel: '배우자', sex: '여', birth: '1951-01-01', dept: '장년부' }, 1), h2 = nh(), b = mk(h2, { name: '시늉브', rel: '세대주', sex: '여', birth: '1955-01-01', dept: '장년부' }); reindex(); await openHouse(h.id, e.id); return { h2: h2.id }; })()""")
+    page.click('[data-act="card-menu"]'); page.get_by_text('다른 가정을 이 가정에 합치기').click(); page.fill('#pk-q', '시늉브'); page.click(f'[data-pk="{g["h2"]}"]'); page.wait_for_selector('#modal .modal-btns')
+    r = [page.locator('#modal').get_by_role('button', name='배우자', exact=True).count(), '배우자는 고를 수 없습니다' in page.inner_text('#modal')]; modal('취소')
+    ok('정리의 합치기 창: 이미 배우자가 있으면 배우자 단추가 없고 까닭이 보인다(600)', r == [0, True], r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉스', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }), s1 = mk(h, { name: '시늉으', rel: '아들', sex: '남', birth: '1980-01-01', dept: '장년부' }, 1), s2 = mk(h, { name: '시늉즈', rel: '아들', sex: '남', birth: '1982-01-01', dept: '장년부' }, 2), w1 = mk(h, { name: '시늉츠', rel: '며느리', sex: '여', dept: '장년부' }, 3), w2 = mk(h, { name: '시늉크', rel: '며느리', sex: '여', dept: '장년부' }, 4); w1.links = ['s~' + s1.id]; reindex(); KINC.key = ''; const G = kinGraph(), m = [G.mate.get(s1.id) === w1.id, G.mate.has(s2.id)]; await openHouse(h.id, a.id); document.querySelector('[data-act="kin-tree"]').click(); return m; })()"""); page.wait_for_selector('#modal:not([hidden])'); t = page.inner_text('#modal'); ev('closeModal(null)')
+    ok('며느리 한 분의 짝을 정해도 남은 아들 · 며느리가 저절로 부부가 되지 않고(603), 가계도에는 "배우자 확인 필요"로 보인다(541)', r == [True, False] and '시늉크' in t and '배우자 확인 필요' in t, (r, t[:300]))
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉트', rel: '딸', sex: '여', birth: '1999-01-01', dept: '청년부' }), b = mk(h, { name: '시늉프', rel: '아들', sex: '남', birth: '2001-01-01', dept: '청년부' }, 1), h2 = nh(), b2 = mk(h2, { name: '시늉프', rel: '세대주', sex: '남', birth: '2001-01-01', dept: '청년부' }); a.links = ['sb~' + b2.id]; b.links = []; reindex(); await mergePeople(b.id, [b2.id], { stay: true }); KINC.key = ''; return [a.links.join() === 'sb~' + b.id, kinOf(a.id).filter(x => x.p.id === b.id).map(x => x.sure)[0]]; })()""")
+    ok('형제로 이어 둔 카드를 합치면 표시가 남는 카드로 옮겨져 형제 관계가 남는다(587)', r[0] and r[1] == 'ok', r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉흐', rel: '세대주', sex: '남', birth: '1965-01-01', dept: '장년부' }), w = mk(h, { name: '시늉기', rel: '배우자', sex: '여', birth: '1967-01-01', dept: '장년부' }, 1), k = mk(h, { name: '시늉니', rel: '딸', sex: '여', birth: '1995-01-01', dept: '장년부' }, 2), h2 = nh(), z = mk(h2, { name: '시늉디', rel: '세대주', sex: '남', birth: '1990-01-01', dept: '장년부' }); reindex(); await movePerson(k.id, h2.id); return [k.pa === a.id, k.ma === w.id]; })()""")
+    ok('딸이 먼저 떠나도 아버지 · 어머니 두 분과의 선이 남는다(536)', r == [True, True], r)
+
+    section('합칠 만한 가정 · 출석 기록 · 표시한 짝 (19차 발견 612~621)')
+    r = ev("(async () => { " + F_MK + """ const two = (o1, o2) => { const h = nh(), h2 = nh(); return [h, h2, ...o1.map((o, i) => mk(h, o, i)), ...o2.map((o, i) => mk(h2, o, i))]; };
+      const A = two([{ name: '시늉리', rel: '세대주', sex: '남', birth: '1960-01-01' }, { name: '시늉미', rel: '배우자', sex: '여', birth: '1962-01-01' }, { name: '시늉비', rel: '아들', sex: '남' }], [{ name: '시늉리', rel: '세대주', sex: '남', birth: '1960-01-01' }, { name: '시늉시', rel: '배우자', sex: '여', birth: '1965-01-01' }, { name: '시늉비', rel: '아들', sex: '남' }]);
+      const B = two([{ name: '시늉이', rel: '세대주', sex: '남' }, { name: '시늉지', rel: '딸', sex: '여', birth: '1990-01-01' }], [{ name: '시늉치', rel: '세대주', sex: '남' }, { name: '시늉지', rel: '딸', sex: '여', birth: '1990-01-01', lunar: true }, { name: '시늉키', rel: '아들', sex: '남' }]); mk(B[0], { name: '시늉키', rel: '아들', sex: '남' }, 3);
+      reindex(); const D = dupHouses(), a = D.find(d => [d.keep, d.drop].includes(A[0].id)), b = D.find(d => [d.keep, d.drop].includes(B[0].id)); return [a && a.pairs.length, a && a.weak.length, b ? b.pairs.length : 'none']; })()""")
+    ok('세대주가 같아도 배우자가 다르면 이름만 같은 자녀는 합칠 짝에서 뺀다(615) · 음 · 양이 다른 같은 날짜는 같은 생일로 보지 않는다(616)', r[0] == 1 and r[1] == 1 and r[2] in (0, 'none'), r)
+    r = ev("""(() => { const mkd = (dept, date, m) => ({ id: dept + date, dept, date, m }), keep = DB.att; const a = DB.people[0], b = DB.people[1], d0 = a.dept; DB.att = [mkd('초등부', '2026-03-01', { [a.id]: 0 }), mkd('중고등부', '2026-03-01', { [b.id]: 1 }), mkd('초등부', '2026-03-08', { [a.id]: 1 }), mkd('중고등부', '2026-03-08', { [b.id]: 1 }), mkd('초등부', '2026-02-01', { [a.id]: 1 }), mkd('중고등부', '2026-02-01', { [a.id]: 1 })];
+      const R0 = DB.reports; DB.reports = [{ kind: 'sun', why: { [a.id]: '감기 / 여행', [b.id]: '감기' }, auto: { cls: [{ gone: [{ pid: a.id, n: 'x' }, { pid: b.id, n: 'x' }] }], lng: [] } }];
+      bookMove(b.id, a.id); const out = [DB.att.map(d => d.dept.slice(0, 2) + d.date.slice(5) + ':' + JSON.stringify(Object.values(d.m))).join(' '), DB.reports[0].why[a.id], DB.reports[0].auto.cls[0].gone.length]; DB.att = keep; DB.reports = R0; return out; })()""")
+    ok('카드를 합칠 때 출석한 부서의 기록을 지키고, 둘 다 출석이면 남는 카드가 출석한 부서, 전부터 겹치던 다른 날짜는 그대로(617) · 결석 사유는 되풀이하지 않는다(545)', r == ['중고03-01:[1] 초등03-08:[1] 초등02-01:[1] 중고02-01:[1]', '감기 / 여행', 1], r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { id: 'hzz1', name: '시늉티', rel: '세대주', sex: '남' }), h2 = nh(), b = mk(h2, { id: 'hzz2', name: '시늉티', rel: '세대주', sex: '남' }); a.links = ['xhzz2']; b.links = ['xhzz1']; reindex(); return apartList().P.some(p => p[0].name === '시늉티'); })()""")
+    ok('카드 번호가 h로 시작해도 "다른 사람" 목록에 나온다(618)', r is True, r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉피', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), k = mk(h, { name: '시늉히', rel: '아들', sex: '남', birth: '1999-01-01', dept: '청년부' }, 1), h2 = nh(), f = mk(h2, { name: '시늉개', rel: '세대주', sex: '남', birth: '1968-01-01', dept: '장년부' }); k.pa = f.id; reindex(); await openHouse(h.id, a.id); return [...document.querySelectorAll('.fam tbody tr[data-mid] input')].slice(0, 2).map(i => i.value); })()""")
+    ok('다른 집의 아버지가 이어진 아들은 세대주의 카드에 "아들?"로 보인다(621)', r == ['시늉히', '아들?'], r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉내', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }), s = mk(h, { name: '시늉대', rel: '아들', birth: '1980-01-01', dept: '장년부' }, 1), h2 = nh(), s2 = mk(h2, { name: '시늉대', rel: '세대주', birth: '1980-01-01', dept: '장년부' }), g1 = mk(h2, { name: '시늉래', rel: '아들', sex: '남', birth: '2010-01-01', dept: '중고등부' }, 1); s2.sex = ''; s.sex = ''; s.rel = '자녀'; reindex(); await dupHouseJoin({ keep: h.id, drop: h2.id, pairs: [[s.id, s2.id]], weak: [] }); return [g1.hid === h.id, g1.rel]; })()""")
+    ok('성별이 빈 두 카드를 합쳐도 손자가 조부의 아들로 되지 않는다(613)', r == [True, '손자'], r)
+
+    section('날짜 · 직분 · 종교 · 복적 (19차 발견 604~609 · 18차 555)')
+    r = ev("[normDate('261311'), normDate('2016년13월11일'), normDate('20280101'.replace('2028', String(YEAR() + 2))), normDate('201603'), normDate('260311'), normDate('650312')].map((v, i) => (i === 2 ? !dateOK(v) : v))")
+    ok('없는 날짜는 날짜 꼴로 풀려 저장할 때 걸리고, 바른 날짜는 그대로 읽는다(606)', r == ['2026-13-11', '2016-13-11', True, '2016-03', '2026-03-11', '1965-03-12'], r)
+    r = ev("[['집사 교육', '집사 교육 수료', '집사 미 임명', '집사 임명 안 받음'].map(isDeacon), ['교육목사', '집사', '권사(20)', '교육부 집사'].map(isDeacon), ['기독교(장로교 아님)', '기독교', '불교에서 기독교로 개종'].map(isChristian), ['기독교에서 불교로 개종', '기독교 아님', '비기독교'].map(isChristian)]")
+    ok('집사 교육 · 미 임명 · 안 받음은 임명이 아니다(607) · "장로교 아님"은 기독교, "불교로 개종"은 비교인(609)', r == [[False] * 4, [True] * 4, [True] * 3, [False] * 3], r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉매', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부', status: '이명', statusDate: '2010-01-01' }), b = mk(h, { name: '시늉배', rel: '배우자', sex: '여', birth: '1972-01-01', dept: '장년부', status: '이명', statusDate: '20161311' }, 1); reindex(); return { h: h.id, a: a.id, b: b.id }; })()""")
+    EDIT(g['h'], g['a']); page.select_option(own('status'), '재적'); setv(own('statusDate'), '2012-02-02'); r = [save(), ev("o => [IDX.person.get(o.a).note, IDX.person.get(o.a).statusDate, IDX.person.get(o.b).statusDate]", g)]
+    ok('재적을 먼저 고른 뒤 적은 날짜가 복적 기록에 남고(604), 손대지 않은 배우자의 옛 변동일은 저장을 막지 않고 적힌 그대로다(555)', r[0] and '이명 2012-02-02' in r[1][0] and r[1][1:] == ['', '20161311'], r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉새', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부', status: '이명', statusDate: '1960-01-01' }); reindex(); return { h: h.id, a: a.id }; })()""")
+    EDIT(g['h'], g['a']); page.select_option(own('status'), '재적'); page.keyboard.press('Control+s'); r = [toast('생년월일보다 앞섭니다'), ev('S.editing')]; drop_edit()
+    ok('태어나기 전의 옛 이명일은 복적 기록으로 남기지 않고 알린다(605)', r == [True, True], r)
+
+    section('월별 보고서 · 기도제목 · 엑셀 (19차 발견 610 · 611 · 622~632)')
+    r = ev("[['1만5천', '3만2천5백', '1만5000', '8만원', '2천'].map(numOf), ['2원5천원', '1만2만', '5천1만'].map(numOf), gsum({ g: ['8만원', '20,000', '', ''] }), gsum({ g: ['몰라', '1', '', ''] })]")
+    ok("'8만원'은 80,000 · 자리가 겹친 '1만2만' · '2원5천원'은 읽지 않는다(626) · 주일 헌금도 같게 읽는다(625)", r == [[15000, 32500, 15000, 80000, 2000], [None, None, None], '100,000', '확인 필요'], r)
+    r = ev("""(() => { const m = Object.assign(MON0(), { id: 'zz', dept: '초등부', ym: '2026-05', bud: '100000', prev: '80000', dprev: '10000', acc: [{ item: '간식', amt: '10000' }, { item: '교재', amt: '몰라' }, {}] }), C = monCalc(m), m2 = Object.assign({}, m, { acc: [{ k: '찬조금 지출', item: '간식', amt: '몰라' }] }), C2 = monCalc(m2); return [C.brem, C.rate, C.drem, C2.brem, C2.drem]; })()""")
+    ok('읽지 못한 지출이 있으면 그 재원의 잔액만 비워 둔다(627)', r == ['', '', '10,000', '80,000', ''], r)
+    r = ev("""(() => { const R0 = DB.reports; DB.reports = R0.filter(x => x.dept !== '초등부'); const p = Object.assign(MON0(), { id: monId('초등부', '2026-04'), dept: '초등부', ym: '2026-04', bud: '100000', acc: [{ item: '가', amt: '몰라' }] }); DB.reports.push(p); const n = monNew('초등부', '2026-05'), a = [n.gapk, monCalc(n).brem]; p.acc[0].amt = '1000'; const g = monCalc(n).gap; DB.reports = R0; return [...a, g.includes('잔액이 채워졌습니다')]; })()""")
+    ok('지난달에 읽지 못한 지출이 있으면 이달 잔액도 비워 두고(627), 지난달을 고치면 다시 가져오라고 알린다(624)', r == ['blank', '', True], r)
+    r = ev("""(() => { const R0 = DB.reports, dept = '초등부', ym = '2026-05', ss = monSuns(ym); DB.reports = R0.filter(x => x.dept !== dept); const sr = Object.assign(SUN0(), { id: sunId(dept, ss[0]), dept, date: ss[0], g: ['1000', '', '', ''], newc: [{ k: '새친구', n: '가나' }] }); DB.reports.push(sr);
+      S.side = 'e'; const b = bk(); b.dept = dept; b.kind = 'mon'; const d = monNew(dept, ym); Object.assign(b.mon, { ed: true, d, id: null }); S.view = 'rep'; renderRep(); d.w[0].x = '새친구 가나다'; d.w[1].g = '7000'; d.w[1].n = '2'; sr.newc.push({ k: '새친구', n: '라마' }); ACT['b-mrep-pull'](); const out = [d.w[0].x, d.w[1].g, d.w[1].n, d.w[0].g]; b.mon.ed = false; b.mon.d = null; b.mon.dirty = false; DB.reports = R0; S.side = 'a'; go('card'); return out; })()""")
+    ok('이름을 고쳐 적은 뒤 새 이름이 더해지면 그 이름만 덧붙이고(622), 주일 보고서가 없는 주의 손으로 적은 헌금 · 새친구는 남긴다(623)', r == ['새친구 가나다 · 새친구 라마', '7000', '2', '1,000'], r)
+    r = ev("""(() => { const y = YEAR(), n = DB.people.find(p => p.status === '재적' && DB.people.filter(q => q.name === p.name).length === 1).name, t = rows => { PIN.rows = prayInRead(rows); PIN.fileYr = PIN.rows.fileYr || ''; return prayInPlan(String(y)); };
+      const a = t([['이름', y + ' 새해 기도제목'], [n, `(${y - 1}) 기도 하나`]]), b = t([['이름', y + ' 새해 기도제목'], [n, `(${y}) 기도 둘`]]); PIN.rows = []; PIN.fileYr = ''; return [a.put.length, a.offYr.length, b.put.length]; })()""")
+    ok('칸 이름의 해와 줄의 해가 다르면 넣지 않는다(629)', r == [0, 1, 1], r)
+    r = ev("""(() => { const H = ['이름', '세대주', '관계', '생년월일', '음양', '상태', '교적 상태'], rows = [H, ['시늉해', '시늉해', '세대주', '1970-13-01', '', '소천', '이명'], ['시늉애', '시늉해', '배우자', '1972-01-31', '음', '', ''], ['시늉재', '시늉해', '아들', (YEAR() + 1) + '-01-01', '', '', '']]; return [false, true].map(l => { const b = buildSheet(rows, l); return [b.people.map(p => [p.name, p.birth, p.status, p.note.includes('확인 필요')].join('/')), b.notes.some(n => n.includes('어느 쪽인지 정하지 않고')), b.notes.some(n => n.includes('음력 31일'))]; }); })()""")
+    ok('엑셀: 상태가 소천 · 이명으로 어긋나면 보관에 두고 알리며(610), 없는 생년월일은 믿을 수 있는 데까지만 넣고 기타에 남긴다(611) — 오래된 명단도 같다', all(x == [['시늉해/1970/보관/true', '시늉애/1972-01/재적/true', '시늉재//재적/true'], True, True] for x in r), r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉채', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부', guide: '시늉캐(B)', note: '부: 시늉태 (B) / 모: 시늉패 B' }), h2 = nh(), b = mk(h2, { name: '시늉캐B', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }), h3 = nh(), f = mk(h3, { name: '시늉태B', rel: '세대주', sex: '남', birth: '1940-01-01', dept: '장년부' }), h4 = nh(), m = mk(h4, { name: '시늉패B', rel: '세대주', sex: '여', birth: '1942-01-01', dept: '장년부' }); reindex(); await openHouse(h.id, a.id); const s = kinSuggest(a).map(x => x.k + x.parent.name).sort().join(); document.querySelector('[data-act="open-guide"]').click(); return { s, b: b.id }; })()"""); page.wait_for_timeout(200)
+    r = [g['s'], ev('S.mid') == g['b']]
+    ok('기타의 "부: 이름 (B)" · "이름 B"(588)와 인도자 "이름(B)"(589)도 그 카드를 찾는다', r == ['ma시늉패B,pa시늉태B', True], r)
+    EDIT(ev("IDX.person.get(S.mid).hid"), g['b']); a0 = page.inner_text('#vis-n'); page.click('[data-act="add-visit"]'); page.fill('.vis textarea >> nth=0', '시늉 심방'); page.dispatch_event('.vis textarea >> nth=0', 'change'); r = [a0, page.inner_text('#vis-n')]; drop_edit()
+    ok('심방 기록을 적는 동안 건수가 바로 바뀐다(514)', r == ['', '1건'], r)
+
+    r = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉강', rel: '세대주', sex: '남', birth: '1950-01-01' }), k = mk(h, { name: '시늉낭', rel: '아들', sex: '남' }, 1), h2 = nh(), a2 = mk(h2, { name: '시늉강', rel: '세대주', sex: '남', birth: '1950-01-01' }), w = mk(h2, { name: '시늉당', rel: '아들', sex: '남', birth: '1980-01-01' }, 1), k2 = mk(h2, { name: '시늉낭', rel: '아들', sex: '남' }, 2); k.pa = a2.id; reindex(); await dupHouseJoin({ keep: h.id, drop: h2.id, pairs: [[a.id, a2.id]], weak: [[k.id, k2.id]] }); reindex(); KINC.key = ''; const t = famTwins().find(t => [t.a.id, t.b.id].includes(k2.id)); return [k2.hid === h.id, t ? t.sure : 'none']; })()""")
+    ok('이름만 같아 합치지 않은 두 줄은 한 집이 된 뒤에도 약한 후보로만 남는다(614)', r == [True, False], r)
+    r = ev("(async () => { " + F_MK + """ const h = nh(), p1 = mk(h, { name: '시늉랑', rel: '세대주', sex: '남', birth: '1950-01-01' }), h2 = nh(), q = mk(h2, { name: '시늉랑', rel: '세대주', sex: '남', birth: '1950-01-01' }), c = mk(h2, { name: '시늉망', rel: '아들', sex: '남', birth: '1980-01-01' }, 1); p1.pa = c.id; reindex(); KINC.key = ''; const n = await dupHouseJoin({ keep: h.id, drop: h2.id, pairs: [[p1.id, q.id]], weak: [] }); return [n, c.pa]; })()""")
+    ok('합치지 못한 짝이면 미리 이어 둔 부모 카드도 되돌린다(612)', r == [0, ''], r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉방', rel: '세대주', sex: '남', birth: '1940-01-01', dept: '장년부' }), w = mk(h, { name: '시늉상', rel: '배우자', sex: '여', birth: '1942-01-01', dept: '장년부' }, 1); for (let i = 0; i < 3; i++) { const h2 = nh(), s = mk(h2, { name: '시늉아들' + '가나다'[i], rel: '세대주', sex: '남', birth: (1965 + i) + '-01-01', dept: '장년부' }), d = mk(h2, { name: '시늉며늘' + '가나다'[i], rel: '배우자', sex: '여', birth: (1966 + i) + '-01-01', dept: '장년부' }, 1); s.pa = a.id; s.ma = w.id; for (let j = 0; j < 3; j++) { const c = mk(h2, { name: '시늉손주' + i + j, rel: '아들', sex: '남', birth: '199' + j + '-01-01', dept: '장년부' }, 2 + j); } } reindex(); await openHouse(h.id, a.id); const cut = [...document.querySelectorAll('#kinsum .ks-g')].slice(0, 2).map(e => e.scrollWidth <= e.clientWidth + 1); return [document.querySelector('#kinsum').innerText, cut]; })()""")
+    ok('요약 줄: 배우자 · 자녀의 이름은 줄어들지 않고 며느리 · 손주는 수로 보인다(596)', '시늉상' in g[0] and '시늉아들다' in g[0] and '9명' in g[0] and g[1] == [True, True], g)
+    page.set_viewport_size({'width': 1280, 'height': 860}); ys = []
+    for n in (1, 3):
+        ev("async n => { const p = ask('높이 시험', '<p>' + '긴 글입니다. '.repeat(n * 40) + '</p>', [{ label: '저장', cls: 'primary', val: 1 }], 'fit still'); }", n); page.wait_for_timeout(50); ys.append(round(page.locator('#modal .primary').bounding_box()['y'])); ev('closeModal(null)')
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    ok('넓은 화면에서도 글의 길고 짧음에 따라 창의 단추가 움직이지 않는다(543 · 586)', ys[0] == ys[1], ys)
+    r = ev("""(() => { const y = YEAR(), one = DB.people.filter(p => p.status === '재적' && DB.people.filter(q => q.name === p.name).length === 1).slice(0, 2).map(p => p.name); prayInOpen(); const st = rows => { PIN.rows = prayInRead(rows); PIN.fileYr = PIN.rows.fileYr || ''; PIN.file = 'x'; prayInPreview(); return document.querySelector('#pin-pv').innerText; };
+      document.querySelector('#pin-year').value = String(y); const a = st([['이름', '새해 기도제목'], [one[0], `(${y - 7}) 기도 하나`]]); PIN.rows = [{ line: 2, name: 'x', pray: 'y', yr: '', cands: [IDX.person.values().next().value.id], pid: IDX.person.values().next().value.id, st: 'amb' }]; PIN.fileYr = ''; prayInPreview(); const b = document.querySelector('#pin-pv').innerText; closeModal(null); PIN.rows = []; return [a.includes('년만 넣을 수 있습니다'), a.includes('파일의 해로 바꾸면'), b.includes('모두 골랐습니다')]; })()""")
+    ok('고를 수 없는 해이면 "바꾸면 넣습니다"라고 하지 않고(631), 이미 고른 줄은 "고르지 못한" 수에서 뺀다(632)', r == [True, False, True], r)
+    r = ev("""()=>{const H=['이름','세대주','관계','성별','생년월일','교적 상태','주소'],y=YEAR(),A='가상시 무지개길 1';
+const P=[['시늉부','시늉부','세대주','남','1965-01-01','재적',A],['시늉모','시늉부','배우자','여','1967-01-01','재적',A],['시늉자','시늉부','아들','남',(y-30)+'-01-01','재적',A]],Q=[['시늉자','시늉자','세대주','남',(y-30)+'-01-01','재적',A],['시늉처','시늉자','배우자','여',(y-29)+'-01-01','재적',A],['시늉딸','시늉자','딸','여',(y-3)+'-01-01','재적',A]];
+return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);return b.people.map(p=>[p.name,p.rel,p.dept,b.houses.findIndex(h=>h.id===p.hid),(p.links||[]).join(),p.pa?1:0].join('/'));});}""")
+    ok('부모 집의 아들 줄과 자기 집의 세대주 줄이 한 엑셀에 함께 있어도 혼인한 분은 두 줄 모두 장년부(463)', all([x.split('/')[2] for x in L if x.startswith('시늉자/')] == ['장년부', '장년부'] for L in r), r)
+    g = ev("(async () => { " + F_MK + """ const h = nh(), a = mk(h, { name: '시늉앙', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), k = mk(h, { name: '시늉장', rel: '딸', sex: '여', birth: (YEAR() - 14) + '-01-01', dept: '중고등부', school: '가상별빛중' }, 1); reindex(); return { h: h.id, a: a.id, k: k.id }; })()""")
+    EDIT(g['h'], g['a']); bt = f'[data-act="job-kind"][data-mid="{g["k"]}"]'; r = [page.inner_text(bt)]; page.click(bt); r.append(page.inner_text(bt)); setv(f'[data-b="p|{g["k"]}|job"]', '가상일터'); r += [save(), ev("o => { const k = IDX.person.get(o.k); return [k.job, k.school]; }", g)]
+    ok('가족 줄의 직업 칸: 학교인지 직장인지 늘 보이고 그 자리에서 바꿀 수 있다(564)', r == ['학교', '직장', True, ['가상일터', '']], r)
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
