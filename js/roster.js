@@ -181,12 +181,12 @@ function setCell(p, k, raw) {
   return { note };
 }
 /* 고치는 중에 다른 분의 저장이 들어오면 달라진 줄만 새로 그린다(적고 있는 줄은 그대로) */
-function patchRoster() { $$('#r-table tbody tr').forEach(tr => { if (tr.querySelector('td.on')) return; const p = IDX.person.get(tr.dataset.id); if (!p) return tr.remove(); const h = rowCells(p); if (tr._h === h) return; tr._h = h; while (tr.children.length > 1) tr.lastChild.remove(); tr.insertAdjacentHTML('beforeend', h); tr.classList.toggle('rip', isRip(p)); }); undoBtn(); }
+function patchRoster() { $$('#r-table tbody tr').forEach(tr => { if (tr.querySelector('td.on')) return; const p = IDX.person.get(tr.dataset.id); if (!p) return tr.remove(); const h = rowCells(p); if (tr._h === h) return; tr._h = h; morphRow(tr, h, 1); tr.classList.toggle('rip', isRip(p)); }); undoBtn(); }
 function openCell(td) {
   const p = IDX.person.get(td.parentElement.dataset.id), k = td.dataset.c; if (!p || td.classList.contains('on')) return;
   if (!cellOK(p, k)) return toast(CELLS[k] && k !== 'cell' ? '여러 줄로 적힌 글은 교적 카드에서 고칩니다.' : k === 'cell' ? '교회학교에는 셀 칸이 없습니다.' : ['status', 'statusDate', 'statusNote'].includes(k) ? '상태는 왼쪽 칸에서 고른 뒤 아래 줄에서 바꿉니다.' : `${COLS[k][0]} 칸은 교적 카드에서 고칩니다.`);
   const v0 = cellRaw(p, k), lists = { sex: ['남', '여'], dept: DB.lists.depts, faith: DB.lists.faiths, office: DB.lists.offices, society: [...SOC_NAMES] }, L = lists[k] || [...new Set(DB.people.filter(q => isSchool(q) === isSchool(p) && (!isSchool(p) || q.dept === p.dept)).map(q => cellRaw(q, k)))].filter(Boolean).sort(ko);
-  td.classList.add('on'); td.removeAttribute('title');
+  td.classList.add('on'); td._busy = false; td.removeAttribute('title');
   td.innerHTML = CELLS[k] === 's' ? `<select class="ce" aria-label="${esc(p.name)} ${COLS[k][0]}">${k === 'dept' && !ME.all && v0 ? '' : '<option value=""></option>'}${[...new Set([...L, v0].filter(Boolean))].map(v => `<option${v === v0 ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`
     : `<input class="ce" value="${esc(v0 + (k === 'birth' && p.lunar && v0 ? ' (음)' : ''))}" aria-label="${esc(p.name)} ${COLS[k][0]}" autocomplete="off"${CELLS[k] === 'l' ? ' list="ce-dl"' : ''}>${CELLS[k] === 'l' ? `<datalist id="ce-dl">${L.map(v => `<option value="${esc(v)}">`).join('')}</datalist>` : ''}`;
   const el = td.querySelector('.ce'); td._v0 = v0; td._t0 = el.value; el.focus(); if (el.select) el.select(); td.scrollIntoView({ block: 'nearest', inline: 'nearest' });

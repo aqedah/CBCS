@@ -185,10 +185,15 @@ const VKEYS = ['date', 'by', 'bible', 'hymn', 'text', 'pray'], vv = (v, k) => St
 const sameVisit = (a, b) => VKEYS.every(k => vv(a, k) === vv(b, k)), coversVisit = (ex, inc) => VKEYS.every(k => !vv(inc, k) || vv(inc, k) === vv(ex, k));
 /* 가정이 합쳐질 때 심방 기록을 옮긴다. 모든 칸이 같은 기록이 이미 있을 때만 하나로 본다 */
 function moveVisitsTo(from, to) { DB.visits = DB.visits.filter(v => { if (v.hid !== from) return true; const o = DB.visits.find(x => x !== v && x.hid === to && sameVisit(x, v)); if (o) { if (o.src && v.src) { const all = [...new Set(o.src.split(',').concat(v.src.split(',')))].sort().join(','); if (all.length <= 300) o.src = all; } return false; } v.hid = to; return true; }); }   // 같은 기록은 하나로 — 두 기록의 출처(src)는 함께 남긴다(14차 발견 349)
-function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], att: [], reports: [], backupAt: '', cal: '', soc: null, changed: '' }; }
+function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서교회', lists: clone(LISTS0), houses: [], people: [], visits: [], shadows: [], att: [], reports: [], backupAt: '', cal: '', soc: null, reg: regSet(null), changed: '' }; }
 /* 전도회를 해마다 다시 정하기(교적부 공통 설정): on = 켬 · y = 마지막으로 정한 기준 연도 · n = 그때 바뀐 분 수. 사람 칸 socBy: 'hand' = 카드에서 직접 고친 전도회(저절로 바꾸지 않는다) */
 const socSet = v => (v && typeof v === 'object' ? { on: !!v.on, y: +v.y || 0, n: +v.n || 0 } : null);
+/* 명부(js/ledger.js): { b: 세례교인, i: 유아세례교인, l: 학습 } — 번호 → 칸 */
+const LG_KEYS = ['name', 'sex', 'age', 'birth', 'office', 'ldate', 'bdate', 'by', 'note', 'fa', 'mo', 'fch', 'mch'];
+const regSet = v => { const o = { b: {}, i: {}, l: {} }; Object.keys(o).forEach(k => Object.entries((v && v[k]) || {}).forEach(([no, r]) => { if (!/^[1-9]\d{0,3}$/.test(no) || !r || typeof r !== 'object') return; const x = {}; LG_KEYS.forEach(c => { if (r[c]) x[c] = String(r[c]).slice(0, 300); }); if (Object.keys(x).length) o[k][no] = x; })); return o; };
+const regCount = v => ['b', 'i', 'l'].reduce((n, k) => n + Object.keys((v && v[k]) || {}).length, 0);
 function fixDB(d) {
+  d.reg = regSet(d.reg);
   d.v = 2; d.church = d.church || window.CBCS_CHURCH || '중앙성서교회'; d.cal = typeof d.cal === 'string' ? d.cal : ''; d.soc = socSet(d.soc);
   d.lists = Object.assign(clone(LISTS0), d.lists || {}); for (const k in d.lists) if (!LISTS0[k]) delete d.lists[k];
   ['houses', 'people', 'visits', 'att', 'reports'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); d.shadows = [];   // att · reports = 출석부 · 보고서(js/books.js — 지금은 체험판에서만 쓴다)
@@ -376,7 +381,7 @@ async function commit() {
 
 /* ---------- 화면 상태 · 틀 ---------- */
 const S = { view: 'card', side: savedSide(), q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
-const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
+const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), reg: () => renderReg(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
 function render() {
   if ((S.view === 'att' || S.view === 'rep') && !bookOn()) S.view = 'card';   // 출석부 · 보고서가 없는 쪽(서버 화면 · 체험판의 장년부)
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || (b.dataset.view === 'set' && S.view === 'data')));   // 자료는 설정 안에 있다
@@ -397,8 +402,12 @@ function refreshView() {
   topInfo(); if (S.editing || $('#app').hidden) return;
   if (S.view === 'card') { if ($('#list-body')) renderList(); keepScroll(renderCard); markList(); }
   else if (S.view === 'roster' && $('#r-table')) { if (S.r.edit) patchRoster(); else drawRoster(); }   // 명단에서 고치는 중에는 줄의 자리를 바꾸지 않는다
+  else if (S.view === 'reg') patchLg();
   else if (S.view === 'stats') { const pg = $('#main .page'), t = pg ? pg.scrollTop : 0; renderStats(); const p2 = $('#main .page'); if (p2) p2.scrollTop = t; }
 }
+
+/* 표의 한 줄을 새 모습으로: 칸은 그대로 두고 안의 글만 바꾼다 — 적던 칸을 벗어나며 같은 줄의 다른 칸을 눌러도 그 누름이 사라지지 않게. skip = 앞에서 건너뛸 칸 수 */
+function morphRow(tr, html, skip = 0) { const t = document.createElement('tr'); t.innerHTML = html; [...t.children].forEach((b, i) => { const a = tr.children[i + skip]; if (!a) return tr.appendChild(b.cloneNode(true)); if (a.className !== b.className) a.className = b.className; if (a.title !== b.title) { if (b.title) a.title = b.title; else a.removeAttribute('title'); } if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; }); while (tr.children.length > t.children.length + skip) tr.lastChild.remove(); }
 
 /* ---------- 창 · 알림 ---------- */
 let modalResolve = null;
@@ -449,6 +458,7 @@ window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 �
   if ($('#print').innerHTML || !DB || $('#app').hidden) return;
   if (S.view === 'card' && S.hid && IDX.house.get(S.hid)) { $('#print').innerHTML = cardPrintHTML(S.hid, S.mid, PHOTO.peek(IDX.person.get(S.mid))); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'roster') { const d = rosterPrint(); $('#print').innerHTML = d.html; $('#page-style').textContent = pageCSS(d.land); }
+  else if (S.view === 'reg') { $('#print').innerHTML = lgPrintHTML(); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'stats') { $('#print').innerHTML = statsPrintHTML(); $('#page-style').textContent = pageCSS(false); }
   else if (S.view === 'att') { $('#print').innerHTML = attPrintHTML(); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'rep' && repPrintHTML()) { $('#print').innerHTML = repPrintHTML(); $('#page-style').textContent = pageCSS(false, bkFoot()); }

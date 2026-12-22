@@ -1089,3 +1089,20 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
 .tw-hint{min-height:1.6em}
 @media (max-width:420px){.tw-hint{min-height:3.2em}}
 .sm-t select.f{appearance:auto;-webkit-appearance:auto}   /* 고르는 칸임이 보이게 */
+
+/* 명부(js/ledger.js) */
+#lg-t td.e{cursor:text;box-shadow:inset 0 0 0 1px var(--line-soft)}
+#lg-t td.e:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+#lg-t th{cursor:default}#lg-t.ed th:not(.ck):not(.s)::after{content:""}
+#lg-t td.no{color:var(--label);font-weight:700;text-align:right;padding-right:12px}
+#lg-t td.auto{color:var(--muted);cursor:default}
+#lg-t td.on{padding:0;overflow:visible}
+#lg-t .ce{display:block;width:100%;height:33px;box-sizing:border-box;margin:0;padding:0 8px;border:2px solid var(--accent);border-radius:3px;background:#fff;font:inherit;color:inherit;outline:0}
+.lg .r-foot{display:flex;align-items:center;gap:10px}
+.lg .lg-hint{align-self:center}
+.lg-ph{border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:10px;overflow:hidden;flex:none}
+.lg-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line-soft);font-size:13px}
+.lg-view{height:34vh;min-height:180px;overflow:auto;background:#eee;cursor:grab;touch-action:none}
+.lg-view img{display:block;max-width:none;user-select:none}
+@media (max-width:860px){.lg .lg-hint{display:none}}
+.mk-p{display:flex!important;flex-wrap:wrap;gap:4px 10px;align-items:center}.mk-p span{min-width:120px}.mk-p select{flex:1 1 220px;min-width:0;max-width:100%}

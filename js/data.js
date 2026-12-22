@@ -20,6 +20,8 @@ function renderData() {
       <div class="row"><button class="btn" data-act="d-cands">합칠 만한 가정 찾기</button></div><div id="pv-cands"></div></div>
     <div class="panel"><h2>전도회 정하기</h2><p>표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다(연나이 = 기준 연도 − 태어난 해). 남: 바울 71세부터 · 스데반 60~70 · 샬롬 45~59 · 디모데 36~44(기혼자는 35세까지도 — 집사 직분을 함께). 여: 마리아 76세 이상 · 요게벳 71~75 · 사라 65~70 · 드보라 59~64 · 한나 53~58 · 에스더 47~52 · 루디아 46세까지 기혼자.</p>
       <div class="row"><select id="soc-year" aria-label="기준 연도">${[YEAR() - 1, YEAR(), YEAR() + 1, YEAR() + 2].map(y => `<option${y === socYear() ? ' selected' : ''}>${y}</option>`).join('')}</select><button class="btn" data-act="d-soc">바뀔 분 보기</button><label class="chk" style="align-self:center;margin:0"><input type="checkbox" id="soc-auto" ${!DB.soc || DB.soc.on ? 'checked' : ''}> 해가 바뀌면 자동으로</label></div><p class="hint" id="soc-st">${socState()}</p><div id="pv-soc"></div></div>
+    <div class="panel"><h2>목장편성표 가져오기 (엑셀)</h2><p>목장장 · 총무 · 셀(1-1 …) · 셀 리더 · 셀 원이 적힌 편성표를 고르면, 이름을 찾아 <b>장년부 재적</b> 교인의 목장과 셀을 채웁니다. 넣기 전에 바뀔 분을 먼저 보여 줍니다.</p>
+      <div class="row"><label class="btn">편성표 고르기<input type="file" id="d-mok" accept=".xlsx,.xls,.csv" class="vh"></label></div><div id="pv-mok"></div></div>
     <div class="panel"><h2>가져온 자료 다듬기</h2><p>예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.</p>
       <div class="row"><button class="btn" data-act="d-tidy">손볼 것 찾기</button></div><div id="pv-tidy"></div></div>
     <div class="panel"><h2>모두 지우기</h2><p>교적부를 통째로 비웁니다. 되돌릴 수 없으니 먼저 백업을 받으세요.</p>
@@ -40,6 +42,7 @@ function renderData() {
   /* 엑셀: 어느 파일의 미리 보기인지(파일 이름 · 줄 수) 보이고, 새 파일을 읽는 동안에는 앞 파일의 미리 보기 · 가져오기 단추를 치운다. 가져온 뒤에는 읽어 둔 표를 버려,
      "오래된 명단" 표시를 바꿔도 이미 가져온 파일의 미리 보기가 다시 나오지 않는다 */
   const showXls = (aoa, from) => { S.data.xls = aoa; S.data.xlsFrom = from || S.data.xlsFrom || ''; const bd = buildSheet(aoa, xlsLite()); bd.from = `${S.data.xlsFrom}${S.data.xlsFrom ? ' · ' : ''}사람 ${bd.rows}줄 · ${xlsLite() ? '오래된 명단 방식' : '모든 칸 가져오기'}`; bd.done = () => { S.data.xls = null; S.data.xlsFrom = ''; }; previewBundle('#pv-xls', bd); };
+  onFile('#d-mok', '#pv-mok', async (fs, fresh) => { MK.res = null; const L = await readSheetFile(fs[0], true); if (fresh()) mkLoad(L, fs[0].name); });
   onFile('#d-xls', '#pv-xls', async (fs, fresh) => { S.data.xls = null; S.data.xlsFrom = ''; const aoa = await readSheetFile(fs[0]); if (fresh()) showXls(aoa, fs[0].name); });
   $('#soc-auto').onchange = async e => { const on = e.target.checked; DB.soc = Object.assign({ on, y: 0, n: 0 }, DB.soc, { on });   /* 처음 넣기 전에 고른 것도 기억한다(25차 발견 767) */ const ok = await commit(); if ($('#soc-st')) $('#soc-st').textContent = socState(); if (ok) toast(on ? '해가 바뀌면 전도회를 자동으로 다시 정합니다.' : '전도회를 자동으로 바꾸지 않습니다.'); };
   $('#d-xls-lite').onchange = e => { try { localStorage.setItem('cbcs-xls', e.target.checked ? 'lite' : 'all'); } catch (er) { /* 기억하지 못해도 이번에는 고른 대로 */ } S.data.lite = e.target.checked; if (S.data.xls && $('#pv-xls').innerHTML) { try { showXls(S.data.xls); } catch (er) { $('#pv-xls').innerHTML = `<div class="pv w">${esc(er.message)}</div>`; } } };
@@ -95,7 +98,7 @@ async function doBackup() {
   try { const all = await Store.photoAll(), ids = photoIds(); for (const id in all) if (ids.has(id) && all[id]) photos[id] = all[id]; }
   catch (e) { toast('사진을 읽지 못해 백업을 받지 못했습니다. 인터넷을 확인하고 다시 해 주세요.', 'bad'); return false; }
   DB.backupAt = nowISO(); const done = commit(); logAct('백업 받기', DB.people.length);
-  download(`${DB.church} 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, ...(DB.soc ? { soc: DB.soc } : {}), houses: DB.houses.map(h => ({ id: h.id, address: h.address, tel: h.tel, housing: h.housing, updated: h.updated })), people: DB.people, visits: DB.visits, ...(BOOKS ? { att: DB.att, reports: DB.reports, books: 1 } : {}) }, photos }), 'application/json');
+  download(`${DB.church} 교적부 백업 ${today()}.json`, JSON.stringify({ kind: 'cbcs-gyojeok-backup', v: 2, saved: DB.backupAt, db: { church: DB.church, lists: DB.lists, ...(DB.soc ? { soc: DB.soc } : {}), houses: DB.houses.map(h => ({ id: h.id, address: h.address, tel: h.tel, housing: h.housing, updated: h.updated })), people: DB.people, visits: DB.visits, reg: DB.reg, ...(BOOKS ? { att: DB.att, reports: DB.reports, books: 1 } : {}) }, photos }), 'application/json');
   return done;
 }
 /* 12/16 첫 시제품(파일 한 장짜리)의 백업을 지금 짜임으로 바꾼다 */
@@ -116,16 +119,16 @@ function upgradeV1(o) {
 function previewRestore(j, fname, fresh, locked) {
   if (!j || j.kind !== 'cbcs-gyojeok-backup' || !j.db || !Array.isArray(j.db.people)) throw new Error('교적부 백업 파일이 아닙니다.');
   const nd = fixDB(j.v === 2 ? clone(j.db) : upgradeV1(j.db)), ph = (j.v === 2 && j.photos) || {}, nph = nd.people.filter(p => p.photo && ph[p.id]).length;
-  $('#pv-restore').innerHTML = `<div class="pv"><b>${esc(dayOf(j.saved))}</b>에 받은 백업 — ${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건${nph ? ` · 사진 ${nph}장` : ''}${j.v === 2 ? '' : ' (첫 시제품 백업을 지금 짜임으로 바꿔 넣습니다)'}${fname ? `<div class="pv-from">${esc(fname)}${locked ? ' · 암호를 건 백업' : ''}</div>` : ''}<div class="row" style="margin-top:8px"><button class="btn primary sm" id="rs-go">이 백업으로 바꾸기</button><button class="btn ghost sm" id="rs-x">취소</button></div></div>`;
+  $('#pv-restore').innerHTML = `<div class="pv"><b>${esc(dayOf(j.saved))}</b>에 받은 백업 — ${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건${regCount(nd.reg) ? ` · 명부 ${regCount(nd.reg)}줄` : ''}${nph ? ` · 사진 ${nph}장` : ''}${j.v === 2 ? '' : ' (첫 시제품 백업을 지금 짜임으로 바꿔 넣습니다)'}${fname ? `<div class="pv-from">${esc(fname)}${locked ? ' · 암호를 건 백업' : ''}</div>` : ''}<div class="row" style="margin-top:8px"><button class="btn primary sm" id="rs-go">이 백업으로 바꾸기</button><button class="btn ghost sm" id="rs-x">취소</button></div></div>`;
   $('#rs-x').onclick = () => { $('#pv-restore').innerHTML = ''; };
   $('#rs-go').onclick = async () => {
     if (fresh && !fresh()) { $('#pv-restore').innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 백업 파일을 다시 고르세요.', 'bad'); }   // 마지막으로 고른 파일의 미리 보기가 아니면 바꾸지 않는다
     const has = DB.people.length > 0;
     const a = await ask('백업으로 바꿀까요?', `<p>지금 교적부(${DB.houses.length}가정 · ${DB.people.length}명 · 심방 ${DB.visits.length}건)를 <b>모두 지우고</b> ${fname ? `<b>${esc(fname)}</b> — ` : ''}${esc(dayOf(j.saved))}에 받은 백업(<b>${nd.houses.length}가정 · ${nd.people.length}명 · 심방 ${nd.visits.length}건</b>)으로 바꿉니다.${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면이 바뀝니다.' : ''}</p>`, [...(has ? [{ label: '지금 것을 백업 받고 바꾸기', cls: 'primary', val: 'b' }] : []), { label: has ? '그냥 바꾸기' : '바꾸기', cls: has ? 'danger' : 'primary', val: 'y' }, { label: '취소', cls: 'ghost', val: null }]);
     if (!a) return; if (fresh && !fresh()) { $('#pv-restore').innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 백업 파일을 다시 고르세요.', 'bad'); } if (a === 'b' && !(await doBackup())) return;
-    DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; if (nd.soc) DB.soc = nd.soc; DB.shadows = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' });
+    DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; const hasReg = regCount(nd.reg) > 0; if (hasReg) DB.reg = nd.reg;   /* 명부가 없는 예전 백업이면 지금 명부를 그대로 둔다 */ if (nd.soc) DB.soc = nd.soc; DB.shadows = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' });
     PHOTO.clear(); DB.people.forEach(p => { if (!p.photo) return; if (ph[p.id]) { Store.photoQueue(p.id, ph[p.id]); PHOTO.put(p.id, p.photo, ph[p.id]); } else p.photo = ''; });   // 사진: 백업에 든 것만 되살린다
-    const ok = await commit(); render(); if (ok) toast('백업 내용으로 바꿨습니다.');
+    let ok = await commit(); if (ok && hasReg) { try { await Store.regAll(DB.reg); } catch (e) { ok = false; toast('명부를 되살리지 못했습니다. ' + Store.why(e), 'bad'); } } render(); if (ok) toast('백업 내용으로 바꿨습니다.');
   };
 }
 
@@ -1078,17 +1081,19 @@ function loadXLSX() {
   if (!XLSXP) XLSXP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js?v=0.18.5'; s.onload = () => (window.XLSX ? res(window.XLSX) : rej(new Error('xlsx'))); s.onerror = () => { XLSXP = null; s.remove(); rej(new Error('offline')); }; document.head.appendChild(s); });
   return XLSXP;
 }
-async function readSheetFile(f) {
+async function readSheetFile(f, every) {   // every: 시트마다 [{ name, rows }]
   if (/\.csv$/i.test(f.name)) {   // 엑셀이 저장한 CSV는 한글 윈도우 글자표(CP949)일 때가 많다
     const buf = await f.arrayBuffer(); let t;
     try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder('euc-kr').decode(buf); }
-    return parseCSV(t.replace(/^\ufeff/, ''));
+    { const rows = parseCSV(t.replace(/^\ufeff/, '')); return every ? [{ name: f.name, rows }] : rows; }
   }
   let X; try { X = await loadXLSX(); } catch (e) { throw new Error('엑셀 도구를 불러오지 못했습니다. 인터넷을 확인하거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣어 주세요.'); }
-  const wb = X.read(await f.arrayBuffer(), { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames.find(n => n.trim() === '전체') || wb.SheetNames[0]];   // "전체" 시트가 있으면 그것을, 없으면 첫 시트를 읽는다
+  const rowsOf = ws => {
   /* 세로로 합친 칸(예: 한 가족의 신앙세대주 칸을 합쳐 둔 것)은 맨 위 칸에만 값이 있다 → 아래 칸에도 같은 값을 채운다 */
   (ws['!merges'] || []).forEach(m => { if (m.s.c !== m.e.c || m.e.r <= m.s.r) return; const top = ws[X.utils.encode_cell(m.s)]; if (!top) return; for (let r = m.s.r + 1; r <= m.e.r; r++) ws[X.utils.encode_cell({ r, c: m.s.c })] = Object.assign({}, top); });
   return X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+  };
+  const wb = X.read(await f.arrayBuffer(), { type: 'array', cellDates: true }); if (every) return wb.SheetNames.map(n => ({ name: n, rows: rowsOf(wb.Sheets[n]) })); return rowsOf(wb.Sheets[wb.SheetNames.find(n => n.trim() === '전체') || wb.SheetNames[0]]);   // "전체" 시트가 있으면 그것을, 없으면 첫 시트를 읽는다
 }
 function parseCSV(t) {
   const rows = []; let row = [], cur = '', q = false;
@@ -1576,7 +1581,7 @@ Object.assign(ACT, {
   'd-wipe': async () => {
     const word = '모두 지우기';
     const a = await new Promise(res => {
-      openModal(`<h2>교적부를 모두 지울까요?</h2><div class="modal-body"><p>${DB.houses.length}가정 · ${DB.people.length}명 · 심방 기록 ${DB.visits.length}건을 모두 지웁니다. <b>되돌릴 수 없습니다.</b>${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면에서 사라집니다.' : ''}</p><p>정말 지우려면 아래 칸에 <b>${word}</b>라고 적어 주세요.</p><input id="wipe-in" class="search" autocomplete="off" autofocus aria-label="확인 글자"></div><div class="modal-btns"><button class="btn danger" id="wipe-go" disabled>모두 지우기</button><button class="btn ghost" id="wipe-x">취소</button></div>`);
+      openModal(`<h2>교적부를 모두 지울까요?</h2><div class="modal-body"><p>${DB.houses.length}가정 · ${DB.people.length}명 · 심방 기록 ${DB.visits.length}건을 모두 지웁니다(명부는 그대로 둡니다). <b>되돌릴 수 없습니다.</b>${Store.kind === 'fire' ? ' 함께 쓰는 모든 분의 화면에서 사라집니다.' : ''}</p><p>정말 지우려면 아래 칸에 <b>${word}</b>라고 적어 주세요.</p><input id="wipe-in" class="search" autocomplete="off" autofocus aria-label="확인 글자"></div><div class="modal-btns"><button class="btn danger" id="wipe-go" disabled>모두 지우기</button><button class="btn ghost" id="wipe-x">취소</button></div>`);
       modalResolve = res; $('#wipe-in').oninput = e => { $('#wipe-go').disabled = e.target.value.trim() !== word; }; $('#wipe-go').onclick = () => closeModal(true); $('#wipe-x').onclick = () => closeModal(null);
     });
     if (!a) return;

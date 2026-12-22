@@ -56,6 +56,7 @@ const LocalStore = {
     try { localStorage.setItem(this.KEY, JSON.stringify(DB)); localStorage.setItem(this.PKEY, JSON.stringify(ph)); } catch (e) { /* 체험판은 저장이 안 되어도 계속 쓴다 */ }
     return Promise.resolve();
   },
+  regPut() { return this.push(); }, regAll() { return this.push(); },   // 명부(체험판): 자료와 함께 이 브라우저에
   photoQueue(id, data) { this.pq.set(id, data); },
   photoGet(id) { return Promise.resolve(this.photos()[id] || null); },
   photoAll() { return Promise.resolve(Object.assign({}, this.photos())); },
@@ -198,6 +199,7 @@ const FireStore = {
     });
     /* 가정 문서가 아직 오지 않은 사람(알림이 잠깐 어긋난 때)도 화면이 깨지지 않게 빈 가정을 둔다. 이런 가정은 서버에 올리지 않는다 */
     people.forEach(p => { if (!hs.has(p.hid)) { hs.add(p.hid); houses.push({ id: p.hid, address: '', tel: '', housing: '', updated: '', ghost: true }); } });
+    { const g = { b: {}, i: {}, l: {} }; this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && g[d.reg]) Object.assign(g[d.reg], d.rows || {}); }); DB.reg = regSet(g); }
     this.rawV.forEach((d, hid) => (d.items || []).forEach((v, i) => visits.push(Object.assign(V0(hid), v, { id: v.id || hid + '-v' + i, hid }))));
     DB.houses = houses; DB.people = people; DB.visits = visits; DB.shadows = shadows; reindex();
     /* 지금 서버에 있는 모습을 적어 둔다(다음에 저장할 때 달라진 것만 올리려고) */
@@ -205,7 +207,7 @@ const FireStore = {
     people.forEach(p => { if (this.rawP.has(p.id)) this.syncP.set(p.id, JSON.stringify(personDoc(p))); });   // 첫 판의 짜임에서 읽어 들인 사람은 아직 사람 문서가 없다 → 다음 저장 때 올라간다
     houses.forEach(h => { if (!h.ghost && !old.has(h.id)) this.syncH.set(h.id, JSON.stringify(houseDoc(h.id))); });
     this.old = old.size;
-    this.rawV.forEach((d, hid) => { const it = IDX.vis.get(hid) || []; if (it.length) this.syncV.set(hid, JSON.stringify({ items: it.map(normV) })); else this.syncV.set(hid, '{"items":[]}'); });
+    this.rawV.forEach((d, hid) => { if (/^reg~/.test(hid)) return; const it = IDX.vis.get(hid) || []; if (it.length) this.syncV.set(hid, JSON.stringify({ items: it.map(normV) })); else this.syncV.set(hid, '{"items":[]}'); });
     this.meta = m ? JSON.stringify(metaDoc()) : ''; this.photoDept = photoIds();
   },
   /* 지금 화면의 자료와 서버에 올라간 자료를 견주어, 달라진 문서만 올린다 */
@@ -242,6 +244,17 @@ const FireStore = {
       n++; bytes += size;
     }
     flush(); return Promise.all(jobs);
+  },
+  /* 명부: member/main/visits/reg~{b · i · l}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
+     바뀐 칸만 덧써서(merge) 두 분이 함께 적어도 서로의 것을 지우지 않는다 */
+  async regPut(k, ch) {
+    const f = this.f, by = new Map(), stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() }; ch.forEach(([no, o]) => { const c = Math.floor((no - 1) / 50); if (!by.has(c)) by.set(c, {}); by.get(c)[no] = o; });
+    const b = f.writeBatch(this.db); by.forEach((rows, c) => b.set(this.ref('visits', `reg~${k}~${c}`), Object.assign({ reg: k, rows }, stamp), { merge: true })); await b.commit();
+  },
+  /* 백업으로 바꿀 때: 명부를 통째로 */
+  async regAll(reg) {
+    const f = this.f, b = f.writeBatch(this.db), keep = new Set(); ['b', 'i', 'l'].forEach(k => { const by = new Map(); Object.entries(reg[k]).forEach(([no, r]) => { const c = Math.floor((no - 1) / 50); if (!by.has(c)) by.set(c, {}); by.get(c)[no] = r; }); by.forEach((rows, c) => { const id = `reg~${k}~${c}`; keep.add(id); b.set(this.ref('visits', id), { reg: k, rows, upBy: ME.name || '', upAt: nowISO() }); }); });
+    this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && !keep.has(id)) b.delete(this.ref('visits', id)); }); await b.commit();
   },
   photoQueue(id, data) { this.pq.set(id, data); },
   async photoGet(id) { const s = await this.f.getDoc(this.ref('photos', id)); return s.exists() ? s.data().data || null : null; },
@@ -309,7 +322,7 @@ async function waitApproval(note) {
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
-  $('.tab[data-view="set"]').hidden = !ME.all; bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
+  $('.tab[data-view="set"]').hidden = !ME.all; $('.tab[data-view="reg"]').hidden = !ME.all; Object.assign(LGS, { k: 'b', q: '', undo: [] }); lgPhotoClear(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
   PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); socAuto();   // 해가 바뀌었으면 전도회를 다시 정한다
@@ -369,7 +382,7 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { $('#print').innerHTML = ''; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { $('#print').innerHTML = ''; lgPhotoClear(); LGS.undo = []; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 한 시간 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로 · 한 번 눌러 푼다) — js/lock.js */
 
 /* ---------- 시작 ---------- */

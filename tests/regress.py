@@ -950,7 +950,7 @@ def run(pw):
     page.click('[data-act="d-lists"]')
     ok('고르는 목록 고치기(설정)', toast('목록을 저장했습니다') and ev("DB.lists.depts.includes('새가족부')") and ev("S.view") == 'set')
     go_data()
-    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '전도회 정하기', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
+    ok('자료 화면에는 넣고 빼는 일만 남는다', page.locator('.panel h2').all_inner_texts() == ['백업', '엑셀 명단 가져오기', '주일학교 학생 명단 가져오기 (한글 파일)', '가정 합치기 도우미', '전도회 정하기', '목장편성표 가져오기 (엑셀)', '가져온 자료 다듬기', '모두 지우기'], page.locator('.panel h2').all_inner_texts())
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
     ok('백업은 묻는 것 없이 바로 받는다(암호를 넣지 않는다)', not page.is_visible('#modal'))
@@ -3013,7 +3013,7 @@ def run(pw):
     ma, mv = ev(POS), ev(VIS)
     page.set_viewport_size({'width': 1440, 'height': 900})
     ok('탭의 차례(2026-12-19 밤 교역자: "명단, 출석부, 주일 보고서, 현황, 자료, 설정 순서가 실무자에게 직관적" · "자료 탭도 설정 안에"): 교육부 = 교적 카드 · 명단 · 출석부 · 보고서 · 현황 · 설정, 장년부 = 출석부 · 보고서 없이 네 개 — 자료 탭은 따로 없다(PC · 휴대폰)',
-       ta == ['교적 카드', '명단', '현황', '설정'] and te == ['교적 카드', '명단', '출석부', '보고서', '현황', '설정'] and json.loads(pa)[:2] == json.loads(pe)[:2] and len(json.loads(me)) == 6 and len(json.loads(ma)) == 4 and mv == ta, [ta, te, pa, pe])
+       ta == ['교적 카드', '명단', '명부', '현황', '설정'] and te == ['교적 카드', '명단', '명부', '출석부', '보고서', '현황', '설정'] and json.loads(pa)[:3] == json.loads(pe)[:3] and len(json.loads(me)) == 7 and len(json.loads(ma)) == 5 and mv == ta, [ta, te, pa, pe])
     go_side('e')
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
@@ -3032,7 +3032,7 @@ def run(pw):
     go_side('a')
     t3 = ev(VIS)
     ok('예전 판에서 목장 보고서를 써 본 브라우저: 장년부 쪽을 끈 동안에는 카드의 "[목장 …]" 줄만 거두고 손으로 적은 줄 · 보고서 자료는 둔다 — 코드는 남아 있어 주소에 books=all 을 붙이면 장년부 쪽 탭과 그 줄이 돌아온다',
-       t1 == ['손으로 적은 줄', True] and len(t2) == 2 and t2[0].startswith('[목장 ') and t2[0].endswith('] 예전 기도제목') and t2[1] == '손으로 적은 줄' and t3 == ['교적 카드', '명단', '출석부', '목장 보고서', '현황', '설정'], [t1, t2, t3])
+       t1 == ['손으로 적은 줄', True] and len(t2) == 2 and t2[0].startswith('[목장 ') and t2[0].endswith('] 예전 기도제목') and t2[1] == '손으로 적은 줄' and t3 == ['교적 카드', '명단', '명부', '출석부', '목장 보고서', '현황', '설정'], [t1, t2, t3])
     ctx.close()
 
     # 아래 두 절은 장년부 쪽도 켠 체험판(?demo=1&books=all)에서 한다 — 꺼 둔 코드(장년부 출석부 · 목장 보고서 · 기도제목 ↔ 카드)가 썩지 않게
@@ -3046,7 +3046,7 @@ def run(pw):
     side = lambda sd: (page.click('#side [data-side="%s"]' % sd) if ev('S.side') != sd else None, page.wait_for_function("s => S.side === s", arg=sd))
     side('a')
     tabs = ev("$$('.tab').filter(b => !b.hidden && b.offsetParent).map(b => b.textContent.trim())")
-    ok('장년부 쪽도 켜면 그쪽에도 출석부 · 보고서 탭이 있다(장년부 쪽은 목장 보고서)', tabs == ['교적 카드', '명단', '출석부', '목장 보고서', '현황', '설정'], tabs)
+    ok('장년부 쪽도 켜면 그쪽에도 출석부 · 보고서 탭이 있다(장년부 쪽은 목장 보고서)', tabs == ['교적 카드', '명단', '명부', '출석부', '목장 보고서', '현황', '설정'], tabs)
     ok('체험 자료에 최근 여덟 주의 출석과 보고서 견본이 들어 있다', ev("DB.att.length === 8 * (DB.lists.depts.filter(d => bkPeople(d).length).length) && DB.reports.filter(r => r.kind === 'sun').length >= 5 && DB.reports.filter(r => r.kind === 'mok').length >= 3"), ev("[DB.att.length, DB.reports.length]"))
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
@@ -3281,7 +3281,7 @@ def run(pw):
     page.wait_for_selector('#att-table tbody tr')
     m390 = ev("[document.documentElement.scrollWidth <= innerWidth, new Set($$('.tab').filter(b => !b.hidden).map(b => Math.round(b.getBoundingClientRect().top))).size, $$('.tab').filter(b => !b.hidden).length, getComputedStyle($('#tab-rep-w')).display]")
     page.set_viewport_size({'width': 1440, 'height': 900})
-    ok('탭이 일곱 개가 되어도 위쪽 줄이 넘치거나 오른쪽 이름과 겹치지 않는다(861 · 1101 · 1440) · 휴대폰에서는 아래 한 줄(보고서는 짧은 이름)', all(v == [True, True] for v in wd.values()) and m390 == [True, 1, 6, 'none'], [wd, m390])
+    ok('탭이 일곱 개가 되어도 위쪽 줄이 넘치거나 오른쪽 이름과 겹치지 않는다(861 · 1101 · 1440) · 휴대폰에서는 아래 한 줄(보고서는 짧은 이름)', all(v == [True, True] for v in wd.values()) and m390 == [True, 1, 7, 'none'], [wd, m390])
     go_data()
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
@@ -4924,6 +4924,51 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     f_open(g['h'], g['a']); x1 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); page.click('[data-act="edit"]'); x2 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); drop_edit()
     ok('가족 관계 칸의 높이는 볼 때와 고칠 때가 같다', x1 == x2, [x1, x2])
 
+    section('명부 — 세례교인 · 유아세례교인 · 학습 (2026-12-22 교역자)')
+    LC = lambda no, c: f'#lg-t tr[data-no="{no}"] td[data-c="{c}"]'
+    def lw(no, c, v): page.click(LC(no, c)); page.fill('.ce', v); page.keyboard.press('Enter'); page.keyboard.press('Escape')
+    page.click('.tab[data-view="reg"]'); r = []
+    for k in 'bil': page.click(f'[data-act="lg-tab"][data-k="{k}"]'); r.append(ev("[document.querySelectorAll('#lg-t tbody tr').length, document.querySelector('#lg-t tbody tr:last-child td').textContent, [...document.querySelectorAll('#lg-t th')].map(t => t.textContent).join()]"))
+    ok('번호가 미리 들어 있다: 세례 1~158 · 유아세례 1~314 · 학습 1~1207, 종이와 같은 칸', r == [[158, '158', '번호,이름,성별,나이(세례 때),생년월일,직분,학습받은 날,세례받은 날,주례자,비고'], [314, '314', '번호,이름,성별,나이(세례 때),생년월일,아버지 이름,어머니 이름,아버지 교적,어머니 교적,유아세례일,주례자,비고'], [1207, '1207', '번호,이름,성별,나이(학습 때),생일,직분,학습받은 날,주례자,비고']], r)
+    page.click('[data-act="lg-tab"][data-k="b"]'); B0 = ev("JSON.stringify([...document.querySelectorAll('#lg-t th')].map(t => t.getBoundingClientRect().x | 0))"); page.click('[data-act="lg-next"]'); page.keyboard.type('새싹가'); page.keyboard.press('Tab'); page.keyboard.type('ㅇ'); page.keyboard.press('Tab'); page.keyboard.type('19400510'); page.keyboard.press('Tab'); page.keyboard.type('집사'); page.keyboard.press('Tab'); page.keyboard.press('Tab'); page.keyboard.type('1958.4.6'); page.click(LC(1, 'note')); page.keyboard.type('세례'); page.keyboard.press('Tab')
+    r = [ev("JSON.stringify(DB.reg.b['1'])"), page.inner_text(LC(1, 'age')), page.locator(LC(2, 'name') + '.on').count(), B0 == ev("JSON.stringify([...document.querySelectorAll('#lg-t th')].map(t => t.getBoundingClientRect().x | 0))")]; page.keyboard.press('Escape')
+    ok('"이어 적기"로 첫 빈 번호부터 Tab으로 적으면 바로 저장되고, 나이는 세례받은 날 기준으로 셈하며, 같은 줄의 다른 칸을 눌러도 이어진다', json.loads(r[0]) == {'name': '새싹가', 'sex': '여', 'birth': '1940-05-10', 'office': '집사', 'bdate': '1958-04-06', 'note': '세례'} and r[1:] == ['17', 1, True], r)
+    page.click(LC(1, 'age')); r = [toast('나이는 생년월일과 세례받은 날로 셈합니다')]; lw(2, 'name', '새싹나'); lw(2, 'age', '23'); lw(2, 'bdate', '1961년 부활절'); r += [toast('날짜로 읽을 수 없어'), page.inner_text(LC(2, 'age')), page.inner_text(LC(2, 'bdate'))]
+    page.click('[data-act="lg-tab"][data-k="i"]'); lw(3, 'birth', '20200110'); lw(3, 'bdate', '20200820'); r += [page.inner_text(LC(3, 'age'))]
+    ok('날짜가 다 있지 않으면 적은 나이를 두고, 읽을 수 없는 날짜도 적은 그대로 둔다. 돌 전 유아세례는 개월 수로', r == [True, True, '23', '1961년 부활절', '7개월'], r)
+    PASTE = "([s, t]) => { const e = document.querySelector(s), d = new DataTransfer(); d.setData('text/plain', t); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }"
+    page.click('[data-act="lg-tab"][data-k="l"]'); page.click(LC(1, 'name')); ev(PASTE, ['.ce', '번호\t이름\t성별\t나이\t생일\t직분\t학습받은날\n1200\t새싹다\t남\t\t1950-03-01\t\t1970-03-02\n1201\t새싹라\t여\t30\t\t성도\t\n']); r = [toast('2개 번호에 붙여 넣었습니다'), ev("[DB.reg.l['1200'], DB.reg.l['1201'], DB.reg.l['1'] || null]"), page.inner_text(LC(1200, 'age'))]
+    page.click(LC(1200, 'name')); ev(PASTE, ['.ce', '새싹마\t남\n새싹바\t남']); page.wait_for_function("document.querySelector('#modal h2') && document.querySelector('#modal h2').textContent.includes('이미 적힌')"); modal('바꾸며 붙여 넣기'); r += [toast('2개 번호에'), ev("[DB.reg.l['1200'].name, DB.reg.l['1201'].sex]")]; page.click('#lg-undo'); r += [toast('되돌렸습니다'), ev("[DB.reg.l['1200'].name, DB.reg.l['1201'].sex]")]
+    ok('표를 붙여 넣는다: 번호가 있으면 그 번호의 줄에, 이미 적힌 칸은 묻고, 되돌릴 수 있다', r == [True, [{'name': '새싹다', 'sex': '남', 'birth': '1950-03-01', 'ldate': '1970-03-02'}, {'name': '새싹라', 'sex': '여', 'age': '30', 'office': '성도'}, None], '20', True, ['새싹마', '남'], True, ['새싹다', '여']], r)
+    page.fill('#lg-q', '새싹라'); r = [ev("[...document.querySelectorAll('#lg-t tbody tr')].map(t => t.dataset.no)")]; page.fill('#lg-q', '77'); r += [ev("[...document.querySelectorAll('#lg-t tbody tr')].map(t => t.dataset.no)")]; page.fill('#lg-q', ''); page.click('[data-act="lg-add"]'); r += [ev("document.querySelector('td.on').parentElement.dataset.no")]; page.keyboard.press('Escape')
+    r += [ev("(() => { const d = document.createElement('div'); d.innerHTML = lgPrintHTML(); return [d.querySelector('.pt').textContent, d.querySelectorAll('tbody tr').length]; })()"), ev("(() => { const f = fixDB(clone(DB)); return JSON.stringify(f.reg) === JSON.stringify(regSet(DB.reg)) && regCount(f.reg); })()")]
+    ok('이름 · 번호로 찾고, 번호를 더하고, 적은 줄만 인쇄하며, 백업에 들어간다', r == [['1201'], ['77'], '1208', ['학습 명부', 2], 5], r)
+    with page.expect_file_chooser() as fc: page.click('[data-act="lg-photo"]')
+    fc.value.set_files({'name': 'a.png', 'mimeType': 'image/png', 'buffer': __import__('base64').b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')}); page.wait_for_selector('.lg-view img'); page.click('[data-op="in"]'); r = [ev("LGP.z"), page.locator('#lg-ph').is_visible()]; page.click('[data-op="close"]'); r += [page.locator('#lg-ph').is_visible(), ev("LGP.list.length")]
+    ok('사진을 표 위에 띄워 놓고 적을 수 있고, 닫으면 남지 않는다', r == [1.25, True, False, 0], r)
+    ev("DB.reg = regSet(null); LocalStore.push()")
+
+    section('목장편성표(엑셀)로 목장 · 셀 채우기 (2026-12-22 교역자)')
+    g = fam20("""const one = (n, x) => { const h = nh(), p = mk(h, Object.assign({ name: n, rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }, x)); return p.id; };
+      const o = { h: one('파도가', { office: '시무장로' }), s: one('파도나', { office: '서리집사' }), l: one('파도다'), m: one('파도라', { parish: '3목장', group: '3-2' }), x1: one('파도마', { office: '시무권사', sex: '여' }), x2: one('파도마', { office: '서리집사' }), y1: one('파도바', { birth: '1961-01-01' }), y2: one('파도바', { birth: '1975-01-01' }), z1: one('파도사'), z2: one('파도사', { birth: '1980-01-01' }), e: one('파도아', { dept: '초등부', birth: '2015-01-01' }), g: one('파도자', { status: '이명' }), r: one('파도차', { parish: '7목장', group: '7-7' }), t: one('파도카') }; reindex(); return o;""")
+    MKX = """async two => { const X = await loadXLSX(), D = (m, d) => new Date(2026, m - 1, d), mkS = (rows, mg) => { const ws = X.utils.aoa_to_sheet(rows, { cellDates: true }); ws['!merges'] = mg; return ws; };
+      const wb = X.utils.book_new(), A = [['목장', '', '', '', '셀 원'], ['목장장', '총무', '셀', '셀 리더', ''], ['1목장', '파도나 집사', D(1, 1), '파도다', '파도라 파도마 권사, 없는이름'], ['파도가 장로', '', '1-2', '', '파도바(75) 파도사'], ['', '', D(1, 3), '', '파도아 파도자 파도카'], ['2목장', '', '2-1', '', '파도카'], ['', '', '2-2', '', '???']];
+      const M = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }, { s: { r: 0, c: 4 }, e: { r: 1, c: 4 } }, { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } }, { s: { r: 2, c: 1 }, e: { r: 4, c: 1 } }]; X.utils.book_append_sheet(wb, mkS(A, M), '2027'); if (two) X.utils.book_append_sheet(wb, mkS([['목장장', '총무', '셀', '셀 리더', '셀 원'], ['1목장', '', '1-1', '파도가', '']], []), '2026');
+      const b = X.write(wb, { bookType: 'xlsx', type: 'base64' }); return b; }"""
+    def mok(two=False):
+        go_data(); page.set_input_files('#d-mok', {'name': '가상 편성표.xlsx', 'mimeType': 'application/octet-stream', 'buffer': __import__('base64').b64decode(ev(MKX, two))}); page.wait_for_selector('#pv-mok [data-act="mk-go"]')
+    mok(); txt = page.inner_text('#pv-mok'); r = ['2개 목장 · 5개 셀' in txt, ev("MK.res.rows.map(r => r.p.name + ':' + r.to.join('/')).sort()"), ev("MK.res.pick.map(x => x.name + ':' + x.cell + ':' + x.c.length)"), ev("MK.res.none.map(x => x.name).sort()"), all(t in txt for t in ('교적부에 없음', '재적이 아님(이명)', '교육부 소속(초등부)', '???', '3목장 3-2 → 1목장 1-1'))]
+    ok('편성표를 읽어 바뀔 분을 보여 준다: 합친 칸 · 날짜로 바뀐 1-1 · 직분과 태어난 해로 동명 가리기 · 못 찾은 이름', r == [True, ['파도가:1목장/', '파도나:1목장/', '파도다:1목장/1-1', '파도라:1목장/1-1', '파도마:1목장/1-1', '파도바:1목장/1-2'], ['파도사:1-2:2', '파도카:1-3:1', '파도카:2-1:1'], ['없는이름', '파도아', '파도자'], True], r)
+    page.select_option('[data-mk="0"]', g['z2']); page.select_option('[data-mk="1"]', g['t']); page.select_option('[data-mk="2"]', g['t']); page.click('[data-act="mk-go"]'); r = [toast('파도카님을 두 셀에 골랐습니다')]; page.select_option('[data-mk="1"]', ''); page.click('[data-act="mk-go"]')
+    Q = "return ['h','s','l','m','x1','x2','y1','y2','z1','z2','e','r','t'].map(k => [P(o[k]).parish, P(o[k]).group].join('/')).join(' ')"
+    r += [toast('8명의 목장 · 셀을 채웠습니다'), look(Q, g)]
+    ok('채우기를 누르면 고른 분까지 목장 · 셀이 들어가고, 나머지는 그대로다', r == [True, True, '1목장/ 1목장/ 1목장/1-1 1목장/1-1 1목장/1-1 / / 1목장/1-2 / 1목장/1-2 / 7목장/7-7 2목장/2-1'], r)
+    mok(); r = [ev("[MK.res.rows.length, MK.res.same]"), ev("MK.res.rest.some(p => p.name === '파도차')")]; page.check('#mk-rest'); page.select_option('[data-mk="1"]', g['t']); page.click('[data-act="mk-go"]'); modal('채우고 비우기'); r += [toast('명은 비움'), look("return [P(o.r).parish, P(o.r).group, P(o.t).group]", g)]
+    page.click('.tab[data-view="roster"]'); page.click('#r-undo'); r += [toast('되돌렸습니다'), look("return [P(o.r).group, P(o.t).group]", g)]
+    ok('다시 넣으면 바뀔 분이 없고, 원하면 편성표에 없는 분을 비우며, 명단에서 되돌린다', r == [[0, 6], True, True, ['', '', '1-3'], True, ['7-7', '2-1']], r)
+    mok(True); r = [page.locator('#mk-sheet option').all_inner_texts()]; page.select_option('#mk-sheet', '1'); r += [ev("MK.res.rows.map(r => r.p.name + r.to.join('/'))")]; page.click('[data-act="mk-x"]'); r += [page.inner_html('#pv-mok')]
+    ok('같은 셀이 두 시트에 있으면(지난해 · 올해) 어느 시트인지 고른다', r == [['2027', '2026'], ['파도가1목장/1-1'], ''], r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
@@ -4999,7 +5044,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     login('bible')
     page.wait_for_selector('#app:not([hidden])')
     ok('ID와 비밀번호로 들어간다(전체 계정)', ev("__fakeAuthState.user.email") == 'bible@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar') and page.inner_text('#who') == '전체')
-    ok('출석부 · 보고서는 아직 체험판에서만: 서버로 들어온 화면에는 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,stats,set' and ev("(S.view = 'att', render(), S.view)") == 'card' and ev("!document.body.classList.contains('books')"))
+    ok('출석부 · 보고서는 아직 체험판에서만: 서버로 들어온 화면에는 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,reg,stats,set' and ev("(S.view = 'att', render(), S.view)") == 'card' and ev("!document.body.classList.contains('books')"))
     ok('로그인 유지를 고르지 않으면 이 창에서만', ev("!!sessionStorage.getItem('fake-auth') && !localStorage.getItem('fake-auth')"))
     page.wait_for_function("() => !!__fake.get('member/main/people/oldp')")
     oh = get(H + 'oldh')
@@ -5025,6 +5070,17 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     setv(own('hobby'), '바둑')
     page.keyboard.press('Control+s')
     ok('한 사람을 고치면 그 사람 문서와 그 집 문서만 다시 올린다', toast('저장했습니다.') and ev('__fake.writes') == w0 + 2 and get(P + pid1)['hobby'] == '바둑', ev('__fake.writes') - w0)
+
+    # 명부: 심방카드와 같은 자리(전체 계정만)에 쉰 번호씩, 바뀐 칸만 덧쓴다
+    page.click('.tab[data-view="reg"]'); page.click('#lg-t tr[data-no="1"] td[data-c="name"]'); page.keyboard.type('서버명부'); page.keyboard.press('Tab'); page.keyboard.press('Escape')
+    page.wait_for_function("() => (__fake.get('member/main/visits/reg~b~0') || {}).rows")
+    ev("(() => { const p = 'member/main/visits/reg~b~0', d = __fake.get(p); d.rows['2'] = { name: '남이적음' }; __fake.remoteSet(p, d); })()"); page.wait_for_function("() => document.querySelector('#lg-t tr[data-no=\"2\"] td[data-c=\"name\"]').textContent === '남이적음'")
+    page.click('#lg-t tr[data-no="1"] td[data-c="sex"]'); page.keyboard.type('여'); page.keyboard.press('Enter'); page.keyboard.press('Escape'); page.wait_for_function("() => __fake.get('member/main/visits/reg~b~0').rows['1'].sex")
+    rg = get('member/main/visits/reg~b~0'); page.click('.tab[data-view="card"]'); ev("commit()"); page.wait_for_timeout(200)
+    ok('명부를 적으면 서버에 바로 올라가고, 다른 분이 적은 줄은 그대로다(교적 카드를 저장해도 지워지지 않는다)', rg['rows'] == {'1': {'name': '서버명부', 'sex': '여'}, '2': {'name': '남이적음'}} and rg['reg'] == 'b' and bool(get('member/main/visits/reg~b~0')) and ev("DB.visits.length") == 0, rg)
+    ev("Store.regAll(regSet({ l: { 60: { name: '되살림' } } }))"); page.wait_for_timeout(200)
+    ok('백업으로 바꾸면 명부를 통째로 되살린다', get('member/main/visits/reg~b~0') is None and get('member/main/visits/reg~l~1')['rows'] == {'60': {'name': '되살림'}} and ev("DB.reg.l['60'].name") == '되살림')
+    ev("Store.regAll(regSet(null))"); page.wait_for_timeout(100)
 
     remote = """([pid, k, v]) => { const pp = 'member/main/people/' + pid, d = __fake.get(pp); d[k] = v; __fake.remoteSet(pp, d);
         const hp = 'member/main/houses/' + d.hid, h = __fake.get(hp); h.updated = new Date(Date.now() + 1000).toISOString(); h.fam.forEach(f => { if (f.id === pid && k in f) f[k] = v; }); __fake.remoteSet(hp, h); }"""
@@ -5161,7 +5217,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('서버가 내준 가정은 초등부 학생이 있는 3집뿐', len([x for x in served if x.startswith(H)]) == 3 and all('초등부' in get(x)['depts'] for x in served if x.startswith(H)))
     ok('심방카드 · 사진 · 예전 명단은 하나도 내려오지 않는다', not [x for x in served if x.startswith(V) or x.startswith(PH) or x.startswith('depts/')], [x for x in served if not x.startswith(P) and not x.startswith(H)])
     ok('부서 계정에는 장년부 | 교육부 단추가 없고 늘 주황이다(다른 쪽이 있다는 표시가 없다)', page.is_hidden('#side') and ev("[S.side, document.body.classList.contains('side-e'), getComputedStyle(document.body).getPropertyValue('--accent').trim(), !!document.querySelector('#f-sub'), document.querySelectorAll('.fam .tag.side, .xside').length]") == ['e', True, '#a8521a', False, 0] and '장년부' not in page.inner_text('.top'), page.inner_text('.top'))
-    ok('위쪽에 어느 계정인지 보이고, 자료 메뉴는 없다', page.inner_text('#who') == '초등부' and not page.is_visible('.tab[data-view="set"]') and page.inner_text('#top-info') == '재적 3명 · 3가정', page.inner_text('#top-info'))
+    ok('위쪽에 어느 계정인지 보이고, 자료 메뉴는 없다', page.inner_text('#who') == '초등부' and not page.is_visible('.tab[data-view="set"]') and not page.is_visible('.tab[data-view="reg"]') and page.inner_text('#top-info') == '재적 3명 · 3가정', page.inner_text('#top-info'))
     ok('화면의 사람도 초등부뿐', ev("DB.people.map(p => p.name).sort().join()") == '부서초등,서버첫째,초등혼자' and ev('DB.visits.length') == 0)
     page.fill('#q', '부서')
     ok('가정은 세대주(부모) 이름으로 보인다', '부서아빠' in page.inner_text('#list-body'))

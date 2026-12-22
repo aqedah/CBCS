@@ -91,6 +91,7 @@ export function onSnapshot(ref, next, err) {
   }, 15);
   return () => { off = true; F.ls.delete(l); };
 }
+const plain = v => !!v && typeof v === 'object' && !Array.isArray(v), deep = (a, b) => { const o = Object.assign({}, a); for (const k in b) o[k] = plain(b[k]) && plain(o[k]) ? deep(o[k], b[k]) : b[k]; return o; };   // merge는 진짜 서버처럼 안쪽 칸까지 덧쓴다
 export function writeBatch() {
   const ops = [];
   return {
@@ -98,7 +99,7 @@ export function writeBatch() {
     commit() {   // 진짜처럼: 내 화면에는 먼저 반영되고, 서버가 거절하면 조금 뒤 원래대로 되돌아온다
       F.batches++;
       const before = ops.map(([p]) => [p, F.docs.has(p) ? clone(F.docs.get(p)) : null]);
-      const todo = ops.map(([p, d, merge]) => [p, d && merge ? Object.assign({}, F.docs.get(p) || {}, d) : d]);
+      const todo = ops.map(([p, d, merge]) => [p, d && merge ? deep(F.docs.get(p) || {}, d) : d]);
       const ok = todo.every(([p, d]) => { const old = F.docs.get(p); return allow(p, d ? (old ? 'update' : 'create') : 'delete', old, d); });
       apply(todo);
       if (!ok) return new Promise((_, rej) => setTimeout(() => { apply(before); rej(denied()); }, 30));
