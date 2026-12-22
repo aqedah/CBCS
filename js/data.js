@@ -702,7 +702,7 @@ function applyBundle(b, trace) {
   /* 배우자 칸에서 만든 카드: 누구의 배우자인지 그분의 카드 id로 남긴다(links 's~') — 이름만 남기면 분가한 뒤 같은 집의 같은 이름 형제와 부부로 보인다(14차 발견 363) */
   DB.people.forEach(q => { if (!q._spOf) return; const t = ids.get(q._spOf); if (t && IDX.person && t !== q.id) q.links = (q.links || []).filter(v => !v.startsWith('s~')).concat('s~' + t); });
   if (!b.roster) splitMarried();
-  DB.people.forEach(p => { ['_wed', '_ph', '_row', '_spOf', '_spNo', '_apart', '_amb', '_ambTo', '_ambNote', '_ambPick', '_hid0', '_vis', '_mem', '_memPick', '_mem0', '_fam', '_fromRow'].forEach(k => { delete p[k]; }); }); DB.visits.forEach(v => { delete v._from; delete v._src; }); DB.houses.forEach(h => { delete h._addr; delete h._rows; });   // 알아보는 데에만 쓴 전화 · 주소는 남기지 않는다
+  DB.people.forEach(p => { ['_wed', '_single', '_ph', '_row', '_spOf', '_spNo', '_apart', '_amb', '_ambTo', '_ambNote', '_ambPick', '_hid0', '_vis', '_mem', '_memPick', '_mem0', '_fam', '_fromRow'].forEach(k => { delete p[k]; }); }); DB.visits.forEach(v => { delete v._from; delete v._src; }); DB.houses.forEach(h => { delete h._addr; delete h._rows; });   // 알아보는 데에만 쓴 전화 · 주소는 남기지 않는다
   twins.forEach((t, id) => { ids.set(id, ids.get(t.own.id)); if (trace) trace.set(id, ids.get(t.own.id) ? { how: 'twin', house: t.house, tw: t.tw } : { how: 'skip', by: 'fam' }); });
   if (trace) { twAsk.forEach((a, id) => { const t = trace.get(id); if (t) t.twAsk = a; }); twOne.forEach((a, id) => { const t = trace.get(id); if (t) t.tw = a; }); }
   { const P = new Map(DB.people.map(p => [p.id, p])), put = (a, b2) => { const L = a.links || []; if (!L.includes('x' + b2.id)) a.links = capLinks(L.concat('x' + b2.id)); };
@@ -1181,7 +1181,8 @@ function buildSheet(aoa, lite) {
     p.note = join([get(r, 'note'), tt && `명단에는 ${cleanName(get(r, 'name'))}(으)로 적힘`, /윤/.test(lun) && '윤달', mob.length > 1 && '다른 번호 ' + mob.slice(1).join(', '), get(r, 'x_married') && '결혼: ' + get(r, 'x_married'), get(r, 'x_guard') && '보호자 ' + tel0(get(r, 'x_guard')), get(r, 'x_fam') && '가족관계: ' + get(r, 'x_fam'), headOther && '세대주 칸 ' + headOther, bNote, p._bdOdd && `생년월일 ${p._bdOdd}(확인 필요)`, ...faithNote]);
     { const pr = prayOf(p.note); if (pr.pray) { p.pray = pr.pray; p.note = pr.note; } }   // 기타에 "기도제목: …"이 있으면 기도제목 칸으로
     if (mob.length > 1) extraTel.push(name);
-    if (isWed(get(r, 'x_married')) || sp.name) p._wed = true;   // 혼인한(했던) 분 — 카드로는 따로 한 가정(463)
+    if (saidSingle(p) || (get(r, 'x_married') && /미\s*혼|비혼|독신/.test(get(r, 'x_married')))) p._single = true;   // 오래된 명단에서도 분가를 정할 때까지만 쓴다(734)
+    if (isWed(get(r, 'x_married')) || (sp.name && !tooYoung(p) /* 어린 자녀의 배우자 칸은 잘못 적힌 것일 수 있다(735) */)) p._wed = true;   // 혼인한(했던) 분 — 카드로는 따로 한 가정(463)
     if (bNote) p._bNote = bNote;   // 오래된 명단에서도 남긴다(생년월일이 두 칸에서 엇갈림)
     const address = get(r, 'address');
     return { p, ri, headN: self ? name : headN, self, fam: famList(get(r, 'x_fam')), age: +get(r, 'x_age').replace(/\D/g, '') || 0, address, addrK: addrKey(address), tel: tel0(get(r, 'tel')), housing: get(r, 'housing'), dad, mom, sp, wed: isWed(get(r, 'x_married')), need: !p.dept && p.status !== '비교인', visit: date1(get(r, 'x_visit')) };
@@ -1294,7 +1295,7 @@ function buildSheet(aoa, lite) {
     /* 가족으로 이미 따로 줄이 있는 분: 빈 연락처 · 직분을 지금 채우지 않고 "어느 줄에서 온 값인지"와 함께 적어 둔다 — 그 줄(아들 줄 …)을 보류하면 이 값도 들어가지 않는다(13차 발견 314) */
     const fill = (q, o) => { if (o.tel || o.office) (q._fills = q._fills || []).push({ from: p.id, tel: o.tel || '', office: o.office || '' }); };
     /* 며느리 · 사위 줄이 따로 있어도, 어느 아들(딸)의 배우자 칸에 적힌 이름인지는 남긴다(21차 발견 710). 두 아들의 칸에 같은 이름이면 정하지 않는다 */
-    if (sp.name && isKid(p.rel)) { const c = fam().filter(q => q.name === sp.name && /^(며느리|사위)$/.test(q.rel)); if (c.length === 1 && !c[0]._fromRow) { if (c[0]._spOf && c[0]._spOf !== p.id) { c[0]._spOf = ''; c[0]._spNo = 1; } else if (!c[0]._spNo) c[0]._spOf = p.id; } }
+    if (sp.name && isKid(p.rel) && !tooYoung(p)) { const c = fam().filter(q => q.name === sp.name && /^(며느리|사위)$/.test(q.rel)); if (c.length === 1 && !c[0]._fromRow) { if (c[0]._spOf && c[0]._spOf !== p.id) { c[0]._spOf = ''; c[0]._spNo = 1; } else if (!c[0]._spNo) c[0]._spOf = p.id; } }
     if (lite) return;   // 오래된 명단: 배우자 · 부 · 모 칸의 사람은 넣지 않는다(소속을 정할 때 혼인 여부로만 쓴다)
     /* 다른 줄의 배우자 칸으로 이미 만든 같은 이름의 사람은 그 줄의 배우자다 — 전화가 다르거나 다른 사람의 배우자이면 따로 만든다(형제의 배우자 이름이 같을 때 전화 · 직분이 한 장에 섞이지 않게 — 14차 발견 362) */
     if (sp.name) { const q0 = who(sp.name), q = q0 && q0._fromRow && q0._fromRow !== p.id && (q0._spOf || (sp.tel && q0.phone && sp.tel !== q0.phone)) ? null : q0; if (q) fill(q, sp); else if (sheetNames.has(sp.name)) p.note = join([p.note, '배우자 ' + [sp.name, sp.tel].filter(Boolean).join(' ')]); else addFam(sp, '배우자', p.sex === '남' ? '여' : p.sex === '여' ? '남' : '', /교인|등록|재적/.test(sp.kind) && !/비|불신|타|미/.test(sp.kind)); }
@@ -1345,7 +1346,7 @@ function buildSheet(aoa, lite) {
   if (unknown.length) notes.push(`알아보지 못해 가져오지 않는 칸: ${unknown.join(', ')}`);
   if (!col.head) notes.push('세대주 칸이 없어, 주소가 같은 사람끼리만 한 가정으로 묶었습니다.');
   if (lite) {
-    const KEEP = ['id', 'hid', 'ord', 'name', 'sex', 'birth', 'lunar', 'office', 'rel', 'dept', 'status'];
+    const KEEP = ['id', 'hid', 'ord', 'name', 'sex', 'birth', 'lunar', 'office', 'rel', 'dept', 'status', '_spOf'];   // _spOf: 이 파일 안에서 누구의 배우자인지(가져온 뒤에는 지운다 — 22차 발견 734)
     people.forEach(p => { const ph = p.phone, keepNote = [p._warn, p._bNote].filter(Boolean).join(' / ');   // 원본의 기타는 모두 뺀다. 프로그램이 만든 확인 안내만 남긴다
        Object.keys(p).forEach(k => { if (!KEEP.includes(k) && typeof p[k] === 'string') p[k] = ''; }); p.note = keepNote; if (keepNote) p._warn = keepNote; if (ph) p._ph = ph; });   // _warn도 되살린다 — 가정을 고르면 그 안내를 지울 수 있게(12차 발견 279)
     houses.forEach(h => { if (h.address) h._addr = h.address; h.address = ''; h.tel = ''; h.housing = ''; });
