@@ -301,8 +301,8 @@ const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며
   const single = x => /(^|[\s/,;(])(미혼|비혼|독신)/.test(String(x.note || ''));
   if (r === '세대주' || (!r && !others.includes('세대주'))) return others.some(o => REL_SPOUSE.includes(o) || (!single(p) && relChild(o)));   // 기타에 "미혼"이라 적힌 한부모는 자녀가 있어도 혼인한 분으로 치지 않는다(17차 발견 462)
   /* 그 집에 며느리(사위)가 있어도 어느 아들(딸)의 배우자인지 알 수 있을 때만: 기타에 "미혼"이라 적힌 사람은 아니고, 며느리 수가 (미혼이라 적히지 않은) 아들 수보다 적으면 가릴 수 없어 짐작하지 않는다 */
-  if (single(p)) return false;
-  const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !(skip && single(x)) && !(x.links || []).includes('s~?')).length;   // 누구의 배우자인지 모른다고 적어 둔 며느리 · 사위로는 짐작하지 않는다
+  if (single(p)) return false; if (p.id && (fam || []).some(x => x !== p && (x.links || []).includes('s~' + p.id))) return true;   // 며느리(사위)가 배우자로 직접 적은 분(24차 발견 755)
+  const kin = (fam || []).filter(x => x !== p && x.id !== p.id && x.name), n = (rel, skip) => kin.filter(x => (x.rel || '') === rel && !(skip && single(x)) && !(x.links || []).some(v => v === 's~?' || (v.startsWith('s~') && v !== 's~' + p.id))).length;   // 누구의 배우자인지 모른다고 적어 둔 며느리 · 사위로는 짐작하지 않는다
   const kids = (sex, skip) => kin.filter(x => kidSex(x.rel) === sex && !(skip && single(x))).length;
   return (kidSex(r) === '남' && n('며느리') > 0 && n('며느리') >= kids('남', true) + 1) || (kidSex(r) === '여' && n('사위') > 0 && n('사위') >= kids('여', true) + 1);
 };
@@ -722,7 +722,7 @@ function linkParent(p, k, q, alone, src) {
   const G = kinGraph(), down = new Set([p.id]); let fr = [p.id]; while (fr.length) { const nx = []; fr.forEach(x => (G.kids.get(x) || []).forEach(c => { if (!down.has(c)) { down.add(c); nx.push(c); } })); fr = nx; }
   if (down.has(q.id)) return { bad: true };
   if (p[k === 'pa' ? 'ma' : 'pa'] === q.id) return { bad: true, same: true };   // 같은 카드를 아버지 · 어머니 양쪽에 잇지 않는다(12차 발견 291)
-  { const mt = src ? null : G.P.get(G.mate.get(p.id)); if (mt && (mt.pa === q.id || mt.ma === q.id)) return { bad: true, mate: mt.name }; }   // 부부 두 분에게 같은 부모를 잇지 않는다(23차 발견 747)
+  { const mt = src ? null : G.P.get(G.mate.get(p.id)); if (mt && (mt.pa === q.id || mt.ma === q.id || (G.par.get(mt.id) || new Set()).has(q.id))) return { bad: true, mate: mt.name }; }   // 부부 두 분에게 같은 부모를 잇지 않는다(23차 발견 747)
   p[k] = q.id; p[k + 'By'] = src || ''; const o = k === 'pa' ? 'ma' : 'pa', sp = G.mate.get(q.id), also = !alone && !p[o] && sp && G.P.get(sp) && !down.has(sp) ? G.P.get(sp) : null; if (also) { p[o] = also.id; p[o + 'By'] = src || ''; }
   const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); KINC.key = '';
   return { also, o };

@@ -809,7 +809,7 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 }
 
 /* 카드 위의 단추 세 자리: 보기 = 수정 · 인쇄 · 정리, 고치기 = 저장 · (다음 카드) · 취소 — 같은 자리 같은 너비(15차 발견 384 — 수정과 저장이 79px 떨어지던 것) */
-.card-actions .ca1{min-width:62px}.card-actions .ca2{min-width:62px}.card-actions .ca3{min-width:74px}
+.card-actions .ca1{min-width:62px}.card-actions .ca2{min-width:85px}.card-actions .ca3{min-width:74px}
 .card-actions .btn.ph{visibility:hidden}
 
 /* 기도제목(심방카드 위) — 보기 · 고치기 같은 높이 */

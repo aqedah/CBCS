@@ -4755,6 +4755,33 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.uncheck('#soc-auto'); r += [toast('바꾸지 않습니다'), ev('DB.soc.on'), ev("JSON.stringify(metaDoc().soc) === JSON.stringify(DB.soc) && JSON.stringify(fixDB(clone(DB)).soc) === JSON.stringify(DB.soc) && 'socBy' in personDoc(DB.people[0])")]
     ok('전도회 정하기: 한 번 넣으면 자동으로 켜지고 끌 수 있으며, 설정이 서버 · 백업에 함께 남는다', r == [True, True, [False], True, [True, True], True, True, False, True], r)
 
+    section('데려오는 자녀 다시 대조 · 처 · 주소를 나중에 (24차 발견 751~759)')
+    def kid24(t): return fam20("const h = nh(), k = mk(h, { name: '들꽃가" + t + "', rel: '딸', sex: '여', birth: '2014-01-01', dept: '초등부', note: '부: 들꽃나" + t + "' }); h.address = '가상시 어린길 1'; h.tel = '010-0000-1155'; DB.visits.push({ id: uid(), hid: h.id, date: '2026-04-01', note: '가상' }); reindex(); return { h: h.id, k: k.id };")
+    r = []
+    for t in '가나':
+        g = kid24(t); newc('들꽃나' + t, sex='남', birth='1970-01-01'); page.wait_for_selector('#k-hint [data-act="adopt-kids"]'); page.click('#k-hint [data-act="adopt-kids"]')
+        if t == '가': setv(own('name'), '들꽃나가B')
+        page.keyboard.press('Control+s'); m = toast('달라 잇지 않았습니다' if t == '가' else '저장했습니다'); page.wait_for_timeout(300); r.append([m, look("return [P(o.k).hid === o.h, (IDX.vis.get(o.h) || []).length, ks(o.k).map(t => t.split('/')[1])]", g)])
+    ok('데려오기를 누른 뒤 부친 이름에 B를 붙이면 학생의 집 · 심방은 그대로이고, 그대로 저장하면 옮겨 온다(751)', r == [[True, [True, 1, []]], [True, [False, 0, ['아버지']]]], r)
+    r = []
+    for i, w in enumerate(('처', '아내', '부인')):
+        t = '가나다'[i]; newc('들꽃다' + t, sex='여', birth='1983-01-01', rel='며느리'); f_nw('들꽃라' + t, '세대주', sex='남', birth='1950-01-01'); f_nw('들꽃마' + t, w); f_nw('들꽃바' + t, '아들', sex='남'); s = save(); g = ev("({ h: S.hid, k: S.mid })")
+        r.append([s, look("const H = famOf(o.h).find(p => p.rel === '세대주'), b = famOf(o.h).find(p => p.name.startsWith('들꽃바')); return [ks(H.id).map(t => t.replace(/^들꽃(.)./, '$1')), b.pa || '', b.ma || '', ks(o.k).filter(t => /배우자$/.test(t))]", g)])
+    ok('며느리 카드에 "세대주 · 처 · 아들"을 적으면 처는 세대주의 배우자이고 며느리는 짝 미정이다(752)', r == [[True, [['다/며느리?', '마/배우자', '바/아들'], '', '', []]]] * 3, r)
+    newc('들꽃사', sex='여', birth='2009-01-01', rel='며느리'); f_nw('들꽃아', '세대주', sex='여', birth='1950-01-01'); f_nw('들꽃자', '남편', birth='2007-01-01'); page.keyboard.press('Control+s'); r = [toast('만 18세가 되지 않아'), ev('S.editing')]; drop_edit()
+    ok('어린 며느리의 남편을 시어머니의 배우자로 돌리지 않고 멈춘다(752)', r == [True, True], r)
+    g = HM('라'); newc('물결퍼라', sex='남', birth='1995-01-01'); f_nw('물결허라', '배우자', birth='1996-01-01'); ev("o => ACT['dup-open'](null, null, o.k)", g); newh('가상시 새길 2', '010-0000-7777'); drop_sp('물결허라'); page.keyboard.press('Control+s'); r = [toast('그대로 두었습니다'), look("const h = IDX.house.get(o.h); return [h.address, h.tel]", g)]
+    ok('배우자만 먼저 적고 이어 적은 뒤 주소를 쓰다 분가를 그만두어도 본가는 그대로다(753)', r == [True, ['가상시 본가길 1', '010-0000-1111']], r)
+    newc('들꽃차', sex='여', birth='1996-01-01', rel='며느리'); f_nw('들꽃카', '세대주', sex='여', birth='1950-01-01'); f_nw('들꽃타', '남편', birth='1995-01-01'); f_nw('들꽃파', '시동생', birth='1998-01-01'); s = save(); g = ev("({ h: S.hid, k: S.mid })"); r = [s, look("return ['들꽃타', '들꽃파'].map(n => DB.people.find(p => p.name === n).dept)", g)]
+    ok('남편과 시동생을 함께 적으면 남편만 장년부다(755)', r == [True, ['장년부', '청년부']], r)
+    g = fam20("""const h = nh(), a = mk(h, { name: '들꽃하', rel: '세대주', sex: '남', birth: '1945-01-01', dept: '장년부' }), b = mk(h, { name: '들꽃거', rel: '딸', sex: '여', birth: '1975-01-01', dept: '장년부' }, 1), c = mk(h, { name: '들꽃너', rel: '사위', sex: '남', birth: '1974-01-01', dept: '장년부' }, 2), h2 = nh(), x = mk(h2, { name: '들꽃더', rel: '세대주', sex: '남', birth: '1990-01-01', dept: '장년부', note: '부: 들꽃러' }), y = mk(h2, { name: '들꽃머', rel: '배우자', sex: '여', birth: '1991-01-01', dept: '장년부', note: '부: 들꽃러' }, 1); reindex(); const r = linkParent(c, 'pa', a, true); return { r: r.mate || '', x: x.id, y: y.id };""")
+    newc('들꽃러', sex='남', birth='1960-01-01'); page.wait_for_selector('#k-hint [data-act="adopt-kids"]'); page.click('#k-hint [data-act="adopt-kids"]'); page.keyboard.press('Control+s'); r = [g['r'], toast('한꺼번에 잇지 않았습니다'), look("return [P(o.x).pa || '', P(o.y).pa || '']", g)]
+    ok('장인을 사위의 아버지로, 한 분을 부부 두 분의 아버지로 함께 잇지 않는다(758)', r == ['들꽃거', True, ['', '']], r)
+    r = fam20("""const h = nh(), A = mk(h, { name: '들꽃버', rel: '세대주', sex: '남', birth: '1950-01-01', dept: '장년부' }), B = mk(h, { name: '들꽃버', rel: '', sex: '남', birth: '1950-01-01', dept: '장년부' }, 1), k = mk(h, { name: '들꽃서', rel: '', sex: '남', birth: '1980-01-01', dept: '장년부', pa: B.id }, 2); reindex(); await mergePeople(A.id, [B.id]); return [IDX.person.get(k.id).pa === A.id, IDX.person.get(k.id).rel];""")
+    ok('카드를 합친 뒤 부모 카드가 이어진 자녀의 빈 관계를 채운다(704)', r == [True, '아들'], r)
+    openH = ev("DB.people[0].hid"); f_open(openH, ev("DB.people[0].id")); page.click('[data-act="edit"]'); x1 = ev("document.querySelector('.card-actions .btn').getBoundingClientRect().x"); drop_edit(); newc('들꽃어'); x2 = ev("document.querySelector('.card-actions .btn').getBoundingClientRect().x"); drop_edit()
+    ok('저장 단추의 자리가 새 카드에서도 같다(759)', abs(x1 - x2) < 1, [x1, x2])
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
