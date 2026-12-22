@@ -367,7 +367,7 @@ function prayInRead(aoa) {
     const one = c.length === 1 ? c[0] : null, bN = birth ? (normDate(birth, false) || birth) : '', bD = dig(bN), pdOf = p => norm(isSchool(p) ? p.dept : ADULT);
     const off = !!one && ((bD.length >= 4 && !!one.birth && !(one.birth === bN || dig(one.birth) === bD || (bD.length === 4 && (one.birth.startsWith(bD) || dig(one.birth).endsWith(bD))))) || (!!dept && !(pdOf(one) === dept || pdOf(one).startsWith(dept) || dept.startsWith(pdOf(one)))) || (!!mok && !!norm(mokOf(one)) && norm(mokOf(one)) !== mok) || (tel.length >= 4 && !!dig(one.phone) && !dig(one.phone).endsWith(tel.slice(-4))));
     out.push({ line: hi + i + 2, name: txt(r[cn]), pray, yr: mY ? mY[1] : '', cands: all.map(p => p.id), pid: one && !off ? one.id : '', off, st: !pray ? 'empty' : !all.length ? 'none' : one && !off ? 'ok' : 'amb' }); });
-  { const ys = [...new Set(String(H[cp]).match(/(?:19|20)\d{2}/g) || [])]; out.fileYr = ys.length === 1 ? ys[0] : ''; }   // 해를 앞에 적든 뒤에 "(2026)"으로 적든 같다(20차 발견 678)
+  { const ys = [...new Set(String(H[cp]).match(/(?:19|20)\d{2}/g) || [])]; const near = /((?:19|20)\d{2})년?(?:도)?(?:새해)?기도/.exec(String(H[cp])); out.fileYr = ys.length === 1 ? ys[0] : ys.length ? (near ? near[1] : ys.join(' · ')) : ''; }   // 해가 여럿이면 "2026 새해 기도제목"처럼 바로 앞의 해, 그것도 없으면 보류(21차 발견 714). 해를 앞에 적든 뒤에 "(2026)"으로 적든 같다(20차 발견 678)
   //   // 칸 이름에 적힌 해("2026 새해 기도제목")
   return out;
 }
