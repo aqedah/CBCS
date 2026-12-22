@@ -4900,6 +4900,23 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     g = hd('마'); EDIT(g['h'], g['c']); page.click(RL(g['a'])); r = [page.get_attribute(RL(g['a']), 'readonly') is not None, toast('아래 "세대주와의 관계" 칸에서')]; drop_edit()
     ok('고칠 수 없는 관계 칸을 누르면 어디서 고치는지 알린다', r == [True, True], r)
 
+    section('분가한 형제자매 카드 잇기 (2026-12-22 교역자)')
+    def sb(t, extra=''): return fam20("const one = (n, y, s, x) => { const h = nh(), p = mk(h, Object.assign({ name: n + '" + t + "', rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)); return p.id; }; const a = one('안개가', 1970, '남'), b = one('안개나', 1973, '여'), c = one('안개다', 1976, '남'); const k = mk(IDX.house.get(IDX.person.get(b) ? IDX.person.get(b).hid : '') || DB.houses.find(h => h.id === DB.people.find(p => p.id === b).hid), { name: '안개라" + t + "', rel: '아들', sex: '남', birth: '2005-01-01', dept: '청년부' }, 1); let m = ''; " + extra + " reindex(); return { a, b, c, m, k: k.id, h: IDX.person.get(a).hid, hb: IDX.person.get(b).hid };")
+    def tie(n):
+        page.click('.kinblk [data-act="kin-sib"]'); page.fill('#pk-q', n); page.click('#pk-list [data-pk] >> nth=0')
+    g = sb('가'); f_open(g['h'], g['a']); tie('안개나가'); r = [toast('형제자매로 이었습니다')]; tie('안개다가'); r += [toast('형제자매로 이었습니다'), look("const f = id => ks(id).filter(x => x.startsWith('안개')); return [f(o.a), f(o.b), P(o.b).hid === o.hb, P(o.a).hid === o.h]", g), '안개나가' in page.inner_text('#kinsum')]
+    ok('카드의 "형제자매 카드 잇기"로 분가한 형제자매를 잇는다 — 셋이면 서로 모두 형제자매이고 가정은 그대로다', r[:2] == [True, True] and r[2] == [['안개나가/여동생', '안개다가/남동생', '안개라가/조카'], ['안개가가/오빠', '안개다가/남동생', '안개라가/아들'], True, True] and r[3], r)
+    tie('안개나가'); r = [toast('이미 안개가가님의 형제자매로')]; page.locator('.kinblk [data-act="kin-unsib"]').first.click(); r += [toast('연결을 끊었습니다'), page.locator('.kinblk [data-act="kin-unsib"]').count()]
+    ok('이미 이은 분은 또 잇지 않고, 끊을 수 있다', r == [True, True, 1], r)
+    P_ = "const hm = nh(); m = mk(hm, { name: '안개마', rel: '세대주', sex: '여', birth: '1945-01-01', dept: '장년부' }).id; DB.people.find(p => p.id === a).ma = m;"
+    g = sb('나', P_); f_open(g['h'], g['a']); tie('안개나나'); page.wait_for_selector('#modal .modal-btns'); modal('부모 카드도 함께 잇기'); r = [toast('부모 카드 안개마도 함께'), look("return [P(o.b).ma === o.m, ks(o.b).filter(x => /안개(가나|마)/.test(x)), (P(o.a).links || []).length]", g)]
+    tie('안개마'); r += [toast('윗대')]
+    ok('한쪽에만 부모 카드가 있으면 물어보고 함께 이으며, 부모를 형제로 잇지는 않는다', r == [True, [True, ['안개가나/오빠', '안개마/어머니'], 0], True], r)
+    newc('안개바', sex='남', birth='1998-01-01', rel='아들'); f_nw('안개다가', '형'); wait_sm(); page.select_option('[data-sm="0"]', index=1); page.click('#sm-go'); r = [toast('저장했습니다'), ev("(() => { " + KIN + " return ks(S.mid); })()")]
+    ok('부모 카드가 없는 자녀의 카드에서도 가족 줄에 적은 형을 이을 수 있다', r[0] and '안개다가/형' in r[1], r)
+    f_open(g['h'], g['a']); x1 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); page.click('[data-act="edit"]'); x2 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); drop_edit()
+    ok('가족 관계 칸의 높이는 볼 때와 고칠 때가 같다', x1 == x2, [x1, x2])
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════

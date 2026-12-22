@@ -530,7 +530,10 @@ function kinGraph() {
     cps.forEach(c => { const S = c.map(k => par.get(k.id) || new Set()); if (![...S[0]].some(a => S.every(x => x.has(a)))) c.forEach(k => add(k.id, '?p:' + c[0].id)); });
   });
   /* 직접 적은 형제자매가 분가해 서로 다른 집에 있어도 형제자매로 보인다 — 부모를 짐작하지 않고 함께 쓰는 자리만 둔다(22차 발견 726) */
-  DB.people.forEach(p => (p.links || []).forEach(v => { const q = v.startsWith('sb~') ? P.get(v.slice(3)) : null; if (!q || q.id === p.id || q.hid === p.hid) return; const A = par.get(p.id) || new Set(), B = par.get(q.id) || new Set(); if ([...A].some(a => B.has(a))) return; add(p.id, '?p:' + q.id); add(q.id, '?p:' + q.id); }));
+  { const nb = new Map(), far = new Set(), at = id => { if (!nb.has(id)) nb.set(id, new Set()); return nb.get(id); }; DB.people.forEach(p => (p.links || []).forEach(v => { const q = v.startsWith('sb~') ? P.get(v.slice(3)) : null; if (!q || q.id === p.id) return; at(p.id).add(q.id); at(q.id).add(p.id); if (q.hid !== p.hid) { far.add(p.id); far.add(q.id); } }));
+    /* 이어진 형제자매를 모두 한 묶음으로 — 첫째와 둘째, 첫째와 셋째를 이으면 둘째와 셋째도 형제자매다. 이미 있는 "부모 미상" 자리가 있으면 그 자리를 함께 쓴다(같은 집의 형제자매와도 이어지게) */
+    const seen = new Set(); far.forEach(id0 => { if (seen.has(id0)) return; const c = [], st = [id0]; seen.add(id0); while (st.length) { const v = st.pop(); c.push(v); nb.get(v).forEach(o => { if (!seen.has(o)) { seen.add(o); st.push(o); } }); }
+      const A = c.map(id => par.get(id) || new Set()); if ([...A[0]].some(a => A.every(x => x.has(a)))) return; const sl = [...new Set(A.flatMap(x => [...x].filter(a => String(a).startsWith('?p:'))))]; if (!sl.length) sl.push('?p:' + c.slice().sort()[0]); c.forEach(id => sl.forEach(a => add(id, a))); }); }
   DB.people.forEach(p => { if (P.has(p.pa) && P.has(p.ma)) wed(p.pa, p.ma); });   // 부모로 함께 이어 둔 두 분은 부부
   const kids = new Map(); par.forEach((S, c) => S.forEach(a => { if (!kids.has(a)) kids.set(a, new Set()); kids.get(a).add(c); }));
   KINC.key = key; KINC.g = { P, par, kids, mate }; return KINC.g;
@@ -709,6 +712,20 @@ function kinGuess(only) {
     [a, sp].forEach(q => { const k = q && key(q); if (k && !g[k] && !out.some(o => o.p === g && o.k === k)) out.push({ p: g, k, parent: q, guess: true }); }); });
   return out;
 }
+/* 다른 가정에 있는 형제자매를 잇는다(2026-12-22 교역자: "분가한 형제자매 카드 잇는 기능 없나요?"). 부모 카드가 없어도 된다 — 표시(links 'sb~')만 남긴다. 이을 수 없으면 { bad: 까닭 } */
+const sibParents = p => [...(kinGraph().par.get(p.id) || [])].map(id => IDX.person.get(id)).filter(Boolean);
+function sibBad(a, b) {
+  const G = kinGraph(), up = id => { const o = new Set(), st = [id]; while (st.length) (G.par.get(st.pop()) || []).forEach(v => { if (!o.has(v)) { o.add(v); st.push(v); } }); return o; };
+  if (a.id === b.id) return '같은 카드입니다'; if (a.hid === b.hid) return `${b.name}님은 같은 가정에 있습니다 — "수정"을 눌러 가족사항에서 관계를 고쳐 주세요`;
+  if (G.mate.get(a.id) === b.id) return `${b.name}님은 ${a.name}님의 배우자입니다`; if (up(a.id).has(b.id)) return `${b.name}님은 ${a.name}님의 윗대(부모 · 조부모)로 이어져 있습니다`; if (up(b.id).has(a.id)) return `${b.name}님은 ${a.name}님의 자녀 · 손주로 이어져 있습니다`;
+  const A = G.par.get(a.id) || new Set(); if ([...(G.par.get(b.id) || [])].some(v => A.has(v))) return `${b.name}님은 이미 ${a.name}님의 형제자매로 이어져 있습니다`;
+  for (const s of ['남', '여']) { const x = sibParents(a).find(q => normSex(q.sex) === s), y = sibParents(b).find(q => normSex(q.sex) === s); if (x && y) return `두 분의 ${s === '남' ? '아버지' : '어머니'} 카드가 서로 다릅니다(${x.name} · ${y.name}) — 같은 분이면 그 두 카드를 먼저 한 장으로 합쳐 주세요`; }
+  return '';
+}
+const touchHouse = p => { const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); };
+function linkSib(a, b) { a.links = capLinks((a.links || []).filter(v => v !== 'sb~' + b.id).concat('sb~' + b.id)); touchHouse(a); KINC.key = ''; }
+function unlinkSib(a, b) { [[a, b], [b, a]].forEach(([p, q]) => { if ((p.links || []).includes('sb~' + q.id)) { p.links = p.links.filter(v => v !== 'sb~' + q.id); touchHouse(p); } }); KINC.key = ''; }
+const farSibs = p => DB.people.filter(q => q !== p && !q.shadow && q.hid !== p.hid && ((p.links || []).includes('sb~' + q.id) || (q.links || []).includes('sb~' + p.id)));   // 직접 이어 둔 다른 가정의 형제자매
 /* 부모 카드를 잇는다(k: 'pa' 아버지 · 'ma' 어머니). 자녀 · 손주로 이어진 사람은 부모로 잇지 않는다({ bad }).
    alone이 아니면, 그분의 배우자가 같은 집에 있을 때 다른 쪽 부모로 함께 잇는다({ also, o }) */
 /* 외손자 · 외손녀로 적힌 분에게 그 집의 아들(이나 며느리)을 부모로 이으면 가족사항과 어긋난다 — 이으려면 관계를 무엇으로 고쳐야 하는지(어긋나지 않으면 ''). 카드와 다듬기가 같은 검사를 쓴다(11차 발견 250) */
