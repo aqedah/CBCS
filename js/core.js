@@ -294,6 +294,15 @@ const bornFirst = (a, al, b, bl) => { const sp = (v, lun) => { const m = /^((?:1
   const A = sp(a, al), B = sp(b, bl); if (!A || !B) return null; if (al && bl && a.length === 10 && b.length === 10) return a === b ? null : a < b; return A[1] < B[0] ? true : B[1] < A[0] ? false : null; };
 /* 같은 뜻의 관계 말(아버지 = 부, 배우자 = 남편 = 아내 …) — 같은 말로 고쳐 적은 것은 바뀐 것이 아니다(19차 발견 576) */
 const relBase = r => { const w = relWord(r).replace(/\?+$/, ''); return /^(아버지|아빠|부친|부)$/.test(w) ? '부' : /^(어머니|엄마|모친|모)$/.test(w) ? '모' : /^(배우자|남편|아내|처|부인)$/.test(w) ? '배우자' : /^(할아버지|조부|친할아버지)$/.test(w) ? '조부' : /^(할머니|조모|친할머니)$/.test(w) ? '조모' : /^(외할아버지|외조부)$/.test(w) ? '외조부' : /^(외할머니|외조모)$/.test(w) ? '외조모' : /^(시아버지|시부)$/.test(w) ? '시부' : /^(시어머니|시모)$/.test(w) ? '시모' : w; };
+/* 기타에 "타교인"이라 적은 가족(2026-12-22 교역자: "기타에 '타교인'을 쓰면 카드를 만들지 마세요"): 가족사항에만 있고 교적 카드 · 목록 · 숫자에는 넣지 않는다(상태 = 비교인) */
+const outNote = p => /(^|[^가-힣])타\s?교인(?!이었|에서)/.test(String(p.note || '')), isOut = p => !!p && p.status === '비교인' && outNote(p);
+/* 새로 "타교인"이라 적었으면 비교인으로, 그 말을 지웠으면 다시 재적으로. 돌려주는 것: 'out' · 'in' · '' */
+function outMark(p, was) {
+  if (outNote(p) && !(was && outNote(was)) && p.status === '재적') { Object.assign(p, { status: '비교인', dept: '', parish: '', group: '', society: '', socBy: '' }); return 'out'; }
+  if (was && outNote(was) && !outNote(p) && p.status === '비교인' && was.status === '비교인' && !(p.religion && !isChristian(p.religion))) { p.status = '재적'; return 'in'; } return '';
+}
+/* 그 집에서 열 카드: 타교인 가족은 카드가 없으므로 그 집의 교인 카드로 */
+const cardOf = (hid, p) => { const f = famOf(hid).filter(q => !q.shadow && !isOut(q)); return !isOut(p) || !f.length ? p : f.find(q => q.rel === '세대주') || f.find(q => q.status === '재적') || f[0]; };
 const seemsMarried = (p, fam) => {   // 본인이 배우자 · 부 · 모 · 며느리 · 사위로 적혀 있거나, 세대주인데 가족사항에 배우자 · 자녀가 있거나, 기타에 사별 · 이혼이 적혀 있으면 혼인한(했던) 분으로 본다
   if (marriedNote(p)) return true;
   const r = p.rel || '', others = (fam || []).filter(x => x !== p && x.id !== p.id && x.name).map(x => x.rel || '');

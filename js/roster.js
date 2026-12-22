@@ -176,6 +176,7 @@ function setCell(p, k, raw) {
   else if (k === 'office') { p.office = normOffice(t); if (isDeacon(p.office) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); note = '집사 임명을 받은 분이라 장년부로 옮겼습니다.'; } }
   else if (k === 'society') { if (t !== String(p.society || '').trim()) p.socBy = t && socByAge(p, socNow()).name === t ? '' : 'hand'; p.society = t; }
   else p[k] = k === 'phone' ? normPhone(t) : k === 'faith' ? normFaith(t) : k === 'training' ? normTrain(t) : t;
+  if (k === 'note' && ME.all && p.rel !== '세대주' && famOf(p.hid).some(q => q !== p && !isOut(q)) && outMark(p, was) === 'out') note = '타교인이라 교적 카드에서 빼고 가족사항에만 둡니다.';
   if (k === 'birth' || k === 'sex') { const m = socMove(p, was, famOf(p.hid).map(q => (q === p ? was : q)), famOf(p.hid)); if (m) note = [note, `전도회(${socNow()}년 기준): ${m}.`].filter(Boolean).join(' '); }
   return { note };
 }

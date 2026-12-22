@@ -362,7 +362,8 @@ td{padding:1px 2px;border-bottom:1px solid var(--line-soft);height:36px;vertical
 .card.edit .fam .f:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--accent)}
 .card.ro .fam tr[data-mid]{cursor:pointer}
 .card.ro .fam tr[data-mid] .f{cursor:pointer}
-.card.ro .fam tbody tr[data-mid]:hover td{background:var(--accent-soft)}
+.card.ro .fam tr.noc,.card.ro .fam tr.noc .f{cursor:default}
+.card.ro .fam tbody tr[data-mid]:not(.noc):hover td{background:var(--accent-soft)}
 .fam tr.gone .f{color:var(--muted);-webkit-text-fill-color:var(--muted)}
 td.x{text-align:center;white-space:nowrap;vertical-align:middle}
 .xbtn{border:0;background:none;color:var(--muted);width:26px;height:26px;border-radius:6px;font-size:17px;line-height:1;vertical-align:middle}
@@ -844,6 +845,7 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .sm-t th:first-child{width:28%}
 .sm-t td{padding:8px 6px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 .sm-t small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.45}
+.sm-t td:first-child select.f{margin-top:5px;padding:6px 4px;font-size:13px}
 .sm-t select.f{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:14px;background:#fff;height:auto}
 .kpray .kl{flex-direction:column;gap:1px;background:var(--line-soft);color:var(--label2)}   /* 이름표 칸은 "소속 · 교적 상태"와 같은 색 */
 .kpray .kv textarea.f{font-size:14px}
@@ -1086,3 +1088,4 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
 .att-c.oth{box-shadow:inset 0 -3px 0 var(--warn)}
 .tw-hint{min-height:1.6em}
 @media (max-width:420px){.tw-hint{min-height:3.2em}}
+.sm-t select.f{appearance:auto;-webkit-appearance:auto}   /* 고르는 칸임이 보이게 */

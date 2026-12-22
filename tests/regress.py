@@ -4865,6 +4865,28 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.click('[data-act="r-edit"]'); page.click(f'#r-table tr[data-id="{g["a"]}"] .lk'); r += [ev("[S.view, S.mid]") == ['card', g['a']]]
     ok('칸 제목에서 한 값으로 바꾸기로 이어지고, 수정을 끝내면 이름이 다시 카드로 간다', r == [[4, 'mok'], True], r)
 
+    section('타교인 가족은 카드를 만들지 않는다 · 찾던 이름으로 새 카드 · 같은 분 창에서 관계 고르기 (2026-12-22 교역자)')
+    newc('이슬가', sex='여', birth='1940-01-01'); f_nw('이슬나', '아들', sex='남', office='목사', note='타교인'); f_nw('이슬다', '딸', birth='1970-01-01'); page.keyboard.press('Control+s'); r = [toast('이슬나님은 타교인이라 교적 카드를 만들지 않고')]; g = ev("({ h: S.hid, k: S.mid })"); g['n'] = ev("DB.people.find(p => p.name === '이슬나').id")
+    r += [look("return [P(o.n).status, P(o.n).dept, P(o.n).society || '', ks(o.k).includes('이슬나/아들')]", g)]
+    page.click(f'.fam tr[data-mid="{g["n"]}"]'); r += [toast('타교인이라 교적 카드가 없습니다'), ev("S.mid") == g['k'], page.inner_text(f'.fam tr[data-mid="{g["n"]}"] .tag')]
+    page.fill('#q', '이슬나'); page.wait_for_timeout(200); page.click('#list-body .li >> nth=0'); r += [ev("S.mid") == g['k']]; page.click('#seg-mode [data-mode="person"]'); page.wait_for_timeout(100); r += [page.locator('#list-body .li').count()]; page.click('#seg-mode [data-mode="house"]'); page.fill('#q', '')
+    ok('기타에 "타교인"이라 적은 가족은 카드 · 목록에 없고 가족사항에만 보인다', r == [True, ['비교인', '', '', True], True, True, '타교인', True, 0], r)
+    EDIT(g['h'], g['k']); setv(f'#pane-card [data-b="p|{ev("DB.people.find(p => p.name === '이슬다').id")}|note"]', '타교인'); r = [save(), ev("(p => [p.status, p.dept])(DB.people.find(p => p.name === '이슬다'))")]
+    EDIT(g['h'], g['k']); setv(f'#pane-card [data-b="p|{g["n"]}|note"]', ''); r += [save(), look("return [P(o.n).status, P(o.n).dept]", g)]
+    ok('이미 저장한 가족도 "타교인"을 적으면 카드에서 빠지고, 지우면 다시 교인 카드가 된다', r[:2] == [True, ['비교인', '']] and r[2] and r[3][0] == '재적', r)
+    r = []
+    for q in ('이슬라', '이슬마 집사', '이슬가', '010-0000'):
+        page.fill('#q', q); page.wait_for_timeout(150); page.click('.list-foot [data-act="new-card"]'); page.wait_for_function('S.editing && S.draft.isNew'); r.append(page.input_value(own('name'))); drop_edit()
+    page.fill('#q', ''); ok('찾는 사람이 없을 때 "+ 새 카드"를 누르면 찾던 이름이 적혀 있다(있는 이름 · 전화번호는 넣지 않는다)', r == ['이슬라', '이슬마', '', ''], r)
+    g = fam20("const h = nh(), a = mk(h, { name: '이슬바', rel: '세대주', sex: '남', birth: '1980-01-01', dept: '장년부' }), b = mk(h, { name: '이슬사', rel: '배우자', sex: '여', birth: '1984-07-07', dept: '장년부' }, 1), h2 = nh(), c = mk(h2, { name: '이슬아', rel: '세대주', sex: '남', birth: '1993-06-21', dept: '청년부' }); reindex(); return { b: b.id, c: c.id, h: h.id, h2: h2.id };")
+    newc('이슬자', sex='남', birth='1955-01-01'); f_nw('이슬사', ''); f_nw('이슬아', ''); wait_sm(); r = [ev("[...document.querySelectorAll('[data-smrel]')].map(s => [...s.options].slice(1, 4).map(o => o.textContent).join())")]
+    page.select_option('[data-smrel] >> nth=0', '딸'); page.wait_for_function("document.querySelectorAll('[data-smrel]').length === 1 && document.querySelector('[data-sm=\"0\"] option[value^=\"link|\"]')"); page.select_option('[data-sm="0"]', 'link|' + g['b'])
+    page.select_option('[data-smrel]', '아들'); page.wait_for_function("document.querySelector('#sm-go') && !document.querySelector('[data-smrel]')"); r.append(page.input_value('[data-sm="0"]') == 'link|' + g['b']); page.select_option('[data-sm="1"]', 'link|' + g['c']); page.click('#sm-go'); r += [toast('저장했습니다')]; g['k'] = ev("S.mid")
+    r += [look("return [P(o.b).pa === o.k, P(o.b).hid === o.h, P(o.c).pa === o.k, P(o.c).hid === o.h2, famOf(P(o.k).hid).length]", g)]
+    ok('관계를 비운 줄도 같은 분 창에서 관계를 고르면 잇기 · 옮겨 오기가 나오고, 고른 대로 이어진다', r == [['배우자,딸,어머니', '아들,아버지,형'], True, True, [True, True, True, True, 1]] or (r[1:] == [True, True, [True, True, True, True, 1]] and r[0][0].startswith('배우자,딸')), r)
+    newc('이슬차', sex='여', birth='1990-01-01'); f_nw('이슬아', ''); wait_sm(); page.select_option('[data-smrel]', '남동생'); page.wait_for_function("document.querySelector('[data-sm=\"0\"] option[value^=\"link|\"]')"); page.select_option('[data-sm="0"]', 'link|' + g['c']); page.click('#sm-go'); r = [toast('저장했습니다')]; g['s'] = ev("S.mid"); r += [look("return [P(o.c).hid === o.h2, ks(o.s).filter(x => x.startsWith('이슬아')), ks(o.c).filter(x => x.startsWith('이슬차'))]", g)]
+    ok('세대주의 형제자매도 부모 카드 없이 그 가정에 둔 채 잇는다', r == [True, [True, ['이슬아/남동생'], ['이슬차/누나']]], r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
