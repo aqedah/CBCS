@@ -5239,6 +5239,10 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     drop26(); ev("o => { IDX.person.get(o.p0).group = '1반'; clsPut('초등부', [{ n: '1반', t: '' }, { n: '2반', t: '가상별' }]); reindex(); }", g); SETA(LS, [1, 1, 1, 0]); OPEN(LS); SV(); ev("clsPut('초등부', [{ n: '1반', t: '가새봄' }, { n: '2반', t: '가상별' }])"); SETA(LS, [1, 1, 1, 1]); OPEN(LS); REDO(); r += [ev("sunFind('초등부', lastSunday()).tch['1반'] || ''")]
     ok('829 ~ 831: 담임 세 글자가 보이고, 저장한 보고서는 따로라고 안내하며, 숫자만 고칠 때 지난 보고서의 빈 담임 칸을 채우지 않는다', r == [True, True, ''], r); ev("setSide('a')")
 
+    section('명단의 이름 찾기는 맨 왼쪽(2026-12-23 교역자)')
+    ev("() => { setSide('a'); S.r = null; S.view = 'roster'; render(); }"); nm = ev("DB.people.find(p => p.dept === '장년부' && p.status === '재적').name"); page.fill('.r-find', nm); page.wait_for_timeout(100)
+    ok('찾기 칸이 거르는 칸들의 맨 앞에 있고, 이름을 적으면 그분이 나온다', ev("document.querySelector('#r-filters').firstElementChild.matches('.r-find')") and nm in page.inner_text('#r-table') and page.locator('#r-table tbody tr').count() < 10); page.fill('.r-find', '')
+
     section('목장 편성 · 끌어다 놓기 · 이스터에그 편성기(2026-12-23 교역자)')
     g = fam20("const o = {}; for (let i = 0; i < 16; i++) o['p' + i] = mk(nh(), { name: '갈대' + '가나다라마바사아자차카타파하거너'[i], rel: '세대주', sex: i % 2 ? '여' : '남', birth: (i < 12 ? 1996 + i % 9 : 2008) + '-02-01', dept: '청년부', group: i < 3 ? '1목장' : '' }).id; reindex(); return o;")
     ev("() => { setSide('e'); DB.people.filter(p => p.dept === '청년부' && !p.name.startsWith('갈대')).forEach(p => p.status = '이명'); DB.reports = DB.reports.filter(r => r.dept !== '청년부'); clsPut('청년부', ['1목장', '2목장', '3목장'].map(n => ({ n, t: '' }))); reindex(); const b = bk(); b.dept = '청년부'; b.mode = 'cls'; b.pick.clear(); CLH.back = []; CLH.fwd = []; S.view = 'att'; render(); }"); page.set_viewport_size({'width': 1366, 'height': 900})

@@ -101,6 +101,7 @@ function renderRoster() {
     <header class="page-head"><h1>명단</h1>${f.ids ? `<span class="r-ids">현황에서 고른 분: <b>${esc(f.idsT)}</b><button type="button" data-act="r-ids-x" aria-label="전체 명단으로">✕</button></span>` : ''}<span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}${S.r.preset === 'sick' ? '<button class="btn" data-act="sk-in" title="엑셀 · 한글 · 워드의 표">환우 명단 불러오기</button><button class="btn" data-act="sk-add">환우 더하기</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
     <div class="chips-row">${Object.entries(PRESETS).filter(([k]) => (k !== 'same' && k !== 'house') || ME.all).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
+      <input type="search" class="r-find" data-f="q" placeholder="이름 찾기 (번호 · 전화 · 주소도)" value="${esc(f.q)}" aria-label="이름 찾기">
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, ME.all ? '교회 전체' : '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
       <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
@@ -109,7 +110,6 @@ function renderRoster() {
       <select data-f="sex" aria-label="성별">${opt(['남', '여'], f.sex, '남녀')}</select>
       <select data-f="bmonth" aria-label="생일 달">${opt([], f.bmonth, '생일 달', Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월 생일`]))}</select>
       <label>만 나이 <input class="num" data-f="age1" inputmode="numeric" value="${esc(f.age1)}" aria-label="나이부터">~<input class="num" data-f="age2" inputmode="numeric" value="${esc(f.age2)}" aria-label="나이까지"></label>
-      <input type="search" data-f="q" placeholder="이름 · 번호 · 전화 · 주소" value="${esc(f.q)}" aria-label="찾기">
       <select id="r-order" aria-label="정렬" title="명단의 차례. 인쇄 · 엑셀 · 교적 카드 인쇄도 이 차례로 나옵니다">${orderOpts()}</select>
       <button class="btn sm" data-act="r-cols">보일 칸 ▾</button>
     </div>
