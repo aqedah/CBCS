@@ -298,3 +298,4 @@ textarea.in{width:calc(100% - 6px);min-height:132px;resize:vertical;font:15px/22
   #print-area .pmf{font-weight:700;margin-bottom:.6mm;white-space:nowrap}
   #print-area tr{break-inside:avoid}
 }
+.chip{max-width:calc(100% - 12px)}.chip .nm{max-width:12em;overflow:hidden;text-overflow:ellipsis}

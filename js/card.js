@@ -766,7 +766,7 @@ async function saveCard3(d, next) {
     if (!k || !x || x.id === owner.id || (x[k] && IDX.person.get(x[k])) || x[k === 'pa' ? 'ma' : 'pa'] === owner.id || gapOver15(owner.birth, x.birth, owner.lunar, x.lunar) === false) return; x[k] = owner.id; x[k + 'By'] = ''; const h = IDX.house.get(x.hid); if (h) h.updated = nowISO(); }); KINC.key = ''; }   // 집은 그대로 두고 부모 카드만(716)
   if (d.after && d.after.length) { KINC.key = ''; d.after.forEach(f => f()); KINC.key = ''; }   // 잇기로 고른 분들: 저장된 카드끼리 부모 · 자녀로 잇고, 적어 둔 칸은 그 카드의 빈 칸으로
   S.editing = false; S.draft = null; S.dirty = false; S.hid = owner.hid; S.mid = owner.id;
-  const done = commit();
+  clsLeave(real().map(p => p.id)); const done = commit();
   if ($('#list-body')) renderList();
   if (next) await ACT['new-card'](); else keepScroll(renderCard);
   const sexAsk = (() => { const was = IDX0 && IDX0.sex, now = normSex(owner.sex); if (!was || !now || was === now) return ''; const m = real().concat(split || []).find(q => q !== owner && ((owner.rel === '세대주' && REL_SPOUSE.includes(q.rel)) || (REL_SPOUSE.includes(owner.rel) && q.rel === '세대주')) && q.hid === owner.hid); return m && normSex(m.sex) === now ? `${owner.name}님의 성별을 ${now}(으)로 고쳤습니다 — 배우자 ${m.name}님의 성별(${m.sex})도 확인해 주세요.` : ''; })();   // 배우자의 성별은 주인의 반대로 채웠던 것일 수 있다(18차 발견 524)

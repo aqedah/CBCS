@@ -227,13 +227,13 @@ const FireStore = {
     const mark = (id, dept, date, m) => { const was = this.syncB.get(id) || {}, ch = {}, n = {}; Object.keys(m).forEach(pid => { if (was[pid] !== m[pid]) { ch[pid] = m[pid]; const p = IDX.person.get(pid); if (p) n[pid] = [p.name || '', p.sex || '']; } }); Object.keys(was).forEach(pid => { if (m[pid] == null) ch[pid] = null; });
       if (Object.keys(ch).length) ops.push(['photos', id, Object.assign({ bk: 1, k: 'att', dept, date, m: ch, n }, by), JSON.stringify(ch).length * 3, true]); this.syncB.set(id, Object.assign({}, m)); };
     (DB.att || []).forEach(d => { const id = `att~${key(d.dept)}~${d.date}`; seen.add(id); mark(id, d.dept, d.date, d.m); });
-    (DB.reports || []).forEach(r => { if (!r.dept) return; const id = `rep~${key(r.id)}`, js = JSON.stringify(r); seen.add(id); if (this.syncB.get(id) === js) return; ops.push(['photos', id, Object.assign({ bk: 1, k: 'rep', dept: r.dept, json: js }, by), js.length]); this.syncB.set(id, js); });
+    (DB.reports || []).forEach(r => { if (!r.dept) return; const id = `rep~${key(r.id)}`, js = JSON.stringify(r); seen.add(id); if (this.syncB.get(id) === js) return; ops.push(['photos', id, Object.assign({ bk: 1, k: 'rep', dept: r.dept, json: js }, by), js.length, false, this.syncB.get(id)]); this.syncB.set(id, js); });
     for (const id of [...this.syncB.keys()]) if (!seen.has(id)) { if (/^rep~/.test(id)) { ops.push(['photos', id, null, 0]); this.syncB.delete(id); } else { const d = this.rawB.get(id); if (d && Object.keys(this.syncB.get(id)).length) mark(id, d.dept, d.date, {}); else if (!d) { const [, dept, date] = id.split('~'); mark(id, dept, date, {}); } } }   // 비운 주는 칸만 비운다(다른 분이 방금 적은 칸은 남는다)
   },
   /* 지금 화면의 자료와 서버에 올라간 자료를 견주어, 달라진 문서만 올린다 */
   push() {
-    const f = this.f, ops = [];   // [묶음, id, 문서(null = 지움), 크기, 덧쓰기]
-    const put = (col, id, d, map) => { const js = d ? JSON.stringify(d) : ''; if ((map.get(id) || '') === js) return; ops.push([col, id, d, js.length]); if (d) map.set(id, js); else map.delete(id); };
+    const f = this.f, ops = [], back = [];   // [묶음, id, 문서(null = 지움), 크기, 덧쓰기]
+    const put = (col, id, d, map) => { const js = d ? JSON.stringify(d) : ''; if ((map.get(id) || '') === js) return; ops.push([col, id, d, js.length]); back.push([map, id, map.get(id), js]); if (d) map.set(id, js); else map.delete(id); };
     const pids = new Set(), hids = new Set();
     for (const p of DB.people) { pids.add(p.id); put('people', p.id, personDoc(p), this.syncP); }
     for (const id of [...this.syncP.keys()]) if (!pids.has(id)) put('people', id, null, this.syncP);
@@ -257,7 +257,9 @@ const FireStore = {
     const jobs = []; let b = null, n = 0, bytes = 0;
     const flush = () => { if (b) jobs.push(b.commit()); b = null; n = 0; bytes = 0; };
     const stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() };   // 누가 · 언제 마지막으로 저장했는지(사람 · 가정 · 심방카드). 견줄 때는 빼고 본다
-    for (const [col, id, d, size, merge] of ops) {
+    for (const [col, id, d, size, merge, base] of ops) {
+      /* 반 편성 기록: 그 사이 다른 분이 고친 것이 서버에 있으면 내가 바꾼 칸만 넣는다(29차 발견 836). 부서 계정은 없는 문서를 먼저 읽어 볼 수 없으므로 처음 만들 때는 그대로 쓴다 */
+      if (d && col === 'photos' && /^rep~cls\|/.test(id) && (base || ME.all)) { const ref = this.ref(col, id); jobs.push(f.runTransaction(this.db, async t => { const s = await t.get(ref), c = s.exists() ? s.data() : null; let o = d; if (c && c.json && c.json !== base) { try { o = Object.assign({}, d, { json: JSON.stringify(recMerge(base ? JSON.parse(base) : null, JSON.parse(d.json), JSON.parse(c.json))) }); } catch (e) { /* 읽을 수 없는 기록이면 내 것으로 */ } } t.set(ref, o); })); continue; }
       if (b && (n >= 200 || bytes + size > 2500000)) flush();
       if (!b) b = f.writeBatch(this.db);
       const ref = col === '@meta' ? f.doc(this.db, ROOT, 'main') : this.ref(col, id);
@@ -265,7 +267,7 @@ const FireStore = {
       n++; bytes += size;
     }
     flush(); const bks = ops.filter(o => o[0] === 'photos' && /^(att|rep)~/.test(o[1])).map(o => o[1]);
-    return Promise.all(jobs).catch(e => { bks.forEach(id => { const d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); }); throw e; });   // 받지 못한 출석 · 보고서는 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다
+    return Promise.all(jobs).catch(e => { back.forEach(([m, id, was, js]) => { if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); }); bks.forEach(id => { const d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); }); throw e; });   // 받지 못한 출석 · 보고서는 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다
   },
   /* 명부: member/main/visits/reg~{b · i · l}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
      바뀐 칸만 덧써서(merge) 두 분이 함께 적어도 서로의 것을 지우지 않는다 */

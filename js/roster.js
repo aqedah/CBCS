@@ -177,7 +177,7 @@ function setCell(p, k, raw) {
   else if (k === 'sex') { const v = normSex(t), rs = relSex(p.rel); if (v && rs && rs !== v) return bad(`가족사항의 관계가 "${p.rel}"이라 성별을 ${v}(으)로 바꿀 수 없습니다. 교적 카드에서 관계를 먼저 고쳐 주세요.`); p.sex = v;
     const m = v && famOf(p.hid).find(q => q !== p && q.sex === v && ((p.rel === '세대주' && REL_SPOUSE.includes(q.rel)) || (REL_SPOUSE.includes(p.rel) && q.rel === '세대주'))); if (m) note = `배우자 ${m.name}님의 성별(${m.sex})도 확인해 주세요.`; }
   else if (k === 'dept') { if (t === '청년부' && youthNo(p)) return bad(`${p.name}님은 혼인한(했던) 분이거나 집사 임명을 받은 분이라 청년부로 옮기지 않습니다(청년부는 미혼만).`); p.dept = t; fitUnits(p, was.dept); if (cellRaw(was, 'mok') && !cellRaw(p, 'mok')) note = `전에 있던 "${cellRaw(was, 'mok')}"은(는) 비웠습니다.`; }
-  else if (k === 'mok') { if (isSchool(p)) p.group = t; else p.parish = t; }
+  else if (k === 'mok') { if (isSchool(p)) { p.group = t; clsLeave([p.id]); } else p.parish = t; }
   else if (k === 'cell') p.group = t;
   else if (k === 'sick') { const q = p.sickAt ? { t, at: p.sickAt } : skPlace(t); p.sick = q.t || (q.at && t ? '환우' : ''); p.sickAt = t ? q.at : ''; if (!t && was.sick) note = '환우 명단에서 빠졌습니다.'; else if (!was.sickAt && q.at) note = `장소 칸에 "${q.at}"을(를) 옮겨 적었습니다.`; }
   else if (k === 'sickAt') { p.sickAt = t; if (t && !p.sick) p.sick = '환우'; }
@@ -400,7 +400,7 @@ Object.assign(ACT, {
       else p[k] = v;
       if (k === 'office' && isDeacon(v) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); toAdult++; }   // 집사 임명을 받으면 장년부
       const h = IDX.house.get(p.hid); if (h) h.updated = now; });
-    reindex(); undoPush(`${BULK[k]} 바꾸기 ${bs.length}명`, bs);
+    clsLeave(ids); reindex(); undoPush(`${BULK[k]} 바꾸기 ${bs.length}명`, bs);
     S.r.bulkVal = ''; const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast((k === 'dept' && v ? `${ids.length}명을 ${v}(으)로 옮겼습니다.` : `${ids.length}명을 바꿨습니다.`) + (toAdult ? ` 청년부였던 ${toAdult}명은 집사 임명을 받은 분이라 장년부로 옮겼습니다.` : ''), '', toAdult ? 8000 : 0);
   },
 });
