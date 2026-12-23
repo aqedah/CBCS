@@ -264,7 +264,8 @@ const FireStore = {
       if (!d) b.delete(ref); else if (merge) b.set(ref, d, { merge: true }); else b.set(ref, col === 'people' || col === 'houses' || col === 'visits' ? Object.assign({}, d, stamp) : d);
       n++; bytes += size;
     }
-    flush(); return Promise.all(jobs);
+    flush(); const bks = ops.filter(o => o[0] === 'photos' && /^(att|rep)~/.test(o[1])).map(o => o[1]);
+    return Promise.all(jobs).catch(e => { bks.forEach(id => { const d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); }); throw e; });   // 받지 못한 출석 · 보고서는 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다
   },
   /* 명부: member/main/visits/reg~{b · i · l}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
      바뀐 칸만 덧써서(merge) 두 분이 함께 적어도 서로의 것을 지우지 않는다 */

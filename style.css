@@ -1165,7 +1165,7 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
 .gw input,.gw .gwv{width:auto;field-sizing:content;min-width:62px;max-width:150px}.gwb{box-sizing:border-box;width:34px;height:20px;flex:none;padding:0;font:inherit;font-size:11px;line-height:18px;text-align:center}button.gwb{border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--accent);cursor:pointer}button.gwb.on{background:var(--accent);border-color:var(--accent);color:#fff}
 @media screen and (max-width:860px){
   .wk-bar{gap:6px 10px;padding:8px 10px}.wk-pr{display:none}.wk-bar .sp{display:none}.wk-bar .btn{flex:1 1 auto;min-height:44px;padding:0 8px}.wk-bar button.n{min-height:36px}.wk-card header{flex-wrap:wrap}.wk-card header .btn{min-height:40px}
-  .bk-open{display:block;margin:10px 12px 0;min-height:44px;width:calc(100% - 24px)}.bk-wrap.shut .bk-list{display:none}.bk-wrap:not(.shut) .bk-open{display:none}
+  .bk-open{display:block;margin:10px 12px 0;min-height:44px;width:calc(100% - 24px)}.bk-wrap.shut .bk-list{display:none}.bk-wrap.none .bk-open{display:none}
   .bk-bar{top:0;display:flex;height:56px;padding:4px 0;margin:0;gap:6px}.bk-ttl{flex-direction:column;align-items:flex-start;gap:0;height:auto}.bk-ttl h1{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis}.bk-ttl .note{font-size:12px;max-width:100%}
   .bk-btns{overflow:visible;height:auto;gap:4px}.bk-btns .x{display:none}.bk-btns .more{display:inline-flex;align-items:center}.bk-btns .btn{padding:0 11px}
   .bsheet:not(.bmok){width:auto;padding:14px 12px}.bsheet:not(.bmok) h3{white-space:normal;font-size:15px;margin-top:18px}
@@ -1181,6 +1181,7 @@ td.jke{position:relative}.card.edit .fam td.jke .f{padding-top:1px;padding-botto
   #print .bprint .bp2{display:none}#print .bprint .chk{display:none}#print .bprint .gwb{display:none}
   #print .bprint .gw{display:inline;white-space:normal;margin:0 2.5mm 0 0}#print .bprint .gw .gwv{display:inline;max-width:none;white-space:normal;overflow:visible;margin-left:1mm}   /* 긴 사유도 칸 안에서 줄을 바꾼다(788) */
   #print .bprint .bttl.mon{font-size:14pt;white-space:nowrap}
-  #print .bprint table.attp{margin:0 0 1.5mm}#print .bprint .attp th,#print .bprint .attp td{height:5.3mm}#print .bprint .attp tr.sum td{font-weight:700;background:#f6f6f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}#print .bprint .attp thead small{font-weight:400;font-size:8pt}
+  #print .bprint table.attp{margin:0 0 1.5mm;break-inside:avoid}#print .bprint .attp th,#print .bprint .attp td{height:5.3mm}#print .bprint .attp tr.sum td{font-weight:700;background:#f6f6f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}#print .bprint .attp thead small{font-weight:400;font-size:8pt}
   #print .bprint .clsp{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5pt}#print .bprint .clsp th,#print .bprint .clsp td{border:.6pt solid #000;padding:1.6mm 2mm;line-height:1.5}#print .bprint .clsp td{text-align:left}#print .bprint .clsp td.c{text-align:center}#print .bprint .pnote{border:0;padding:0;min-height:0;height:auto}#print .bprint .clsp .b{font-weight:700}#print .bprint .clsp tr{break-inside:avoid}
 }
+#mon-chk{color:var(--bad);font-weight:700;font-size:12.5px;line-height:1.6;margin-top:3px}#mon-chk:empty{display:none}.modal .late{line-height:1.8;max-height:30vh;overflow-y:auto}
