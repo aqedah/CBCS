@@ -1,8 +1,8 @@
 'use strict';
 /* ---------- 실물 카드: 종이 교적 카드를 스캔해 보관하고, 전산 카드와 그 자리에서 바꿔 본다 ----------
-   그림은 사람 기록에 넣지 않는다. 한 쪽 = 문서 하나(member/main/photos/scan~{k} = { data, dept: '', at }), 사람에게는 쪽의 차례만 적는다: p.scan = [{ k: 표시, r: 돌린 횟수(0~3) }].
+   그림은 사람 기록에 넣지 않는다. 한 쪽 = 문서 하나(member/main/photos/scan~{k} = { data, dept: '', at }), 사람에게는 쪽의 차례만 둔다: p.scan = [{ k: 표시, r: 돌린 횟수(0~3) }] — 서버에서는 member/main/visits/scan~{사람}에(store.js).
    dept를 비워 두므로 서버 규칙이 전체를 보는 분에게만 내준다(뒷면이 심방카드라서 심방 기록과 같은 범위). 볼 때만 한 쪽씩 읽는다. */
-const SCAN = { pid: null, own: null, i: 0, z: 1, cache: new Map(), turn: 0,
+const SCAN = { ses: 0, pid: null, own: null, i: 0, z: 1, cache: new Map(), turn: 0,
   put(k, d) { this.cache.delete(k); this.cache.set(k, d); while (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value); } };   // 손에 쥐고 있는 것은 열두 쪽까지
 const scanOf = p => (p && Array.isArray(p.scan) ? p.scan.filter(x => x && /^[\w-]{4,40}$/.test(x.k)) : []);
 /* 종이 카드는 한 가정에 한 장인 일이 많다: 본인 것이 없으면 같은 가정에서 카드가 있는 분의 것을 보여 준다(세대주 먼저) */
@@ -52,10 +52,10 @@ async function scanAdd(pid, datas) {   // 그림을 먼저 올리고, 다 올라
   const p = IDX.person.get(pid); if (!p) { ks.forEach(k => Store.scanDel(k).catch(() => { /* 무시 */ })); toast('그 사이 카드가 지워져 넣지 못했습니다.', 'bad'); return null; }
   const was = scanOf(p); scanSet(pid, was.concat(ks.map(k => ({ k, r: 0 }))));
   if (await commit()) return ks;
-  scanSet(pid, was); ks.forEach(k => Store.scanDel(k).catch(() => { /* 무시 */ })); return null;
+  { const q = IDX.person.get(pid); if (q) scanSet(pid, scanOf(q).filter(x => !ks.includes(x.k))); } ks.forEach(k => Store.scanDel(k).catch(() => { /* 무시 */ })); return null;
 }
 async function scanCut(pid, ks) { const p = IDX.person.get(pid); if (!p) return false; const was = scanOf(p); scanSet(pid, was.filter(x => !ks.includes(x.k))); if (await commit()) { ks.forEach(k => SCAN.cache.delete(k)); return true; } scanSet(pid, was); return false; }
-async function scanData(k) { const h = SCAN.cache.get(k); if (h) return h; const d = await Store.scanGet(k); if (d) SCAN.put(k, d); return d; }
+async function scanData(k) { const h = SCAN.cache.get(k); if (h) return h; const ses = SCAN.ses, d = await Store.scanGet(k); if (ses !== SCAN.ses) return null; if (d) SCAN.put(k, d); return d; }   // 로그아웃한 뒤에 도착한 그림은 버린다
 
 /* ── 카드 자리에서 바꿔 보기(2026-12-23 교역자: "실물카드를 누르면 전산상에 있는 교인기록카드 창이 실물카드로 바뀌게 하세요") ──
    전산 카드는 가려 둘 뿐 그대로 있다 — 고치던 것도 남는다. 같은 단추를 다시 누르거나 Esc면 돌아온다 */
@@ -71,15 +71,16 @@ function drawScan() {
     el = SCAN.el = document.createElement('section'); el.id = 'scanpane'; el.className = 'scanpane'; el.setAttribute('aria-label', '실물 카드');
     el.innerHTML = `<div class="sc-bar"><div class="seg" id="sc-tabs"></div><span id="sc-who"></span><span class="sp"></span><button type="button" class="btn sm" data-sc="out" aria-label="작게">−</button><button type="button" class="btn sm" data-sc="fit" title="한 쪽이 다 보이게 · 다시 누르면 너비에 맞게">맞춤</button><button type="button" class="btn sm" data-sc="in" aria-label="크게">+</button><button type="button" class="btn sm" data-sc="rot">돌리기</button></div>
       <div class="sc-view" id="sc-view" tabindex="0"></div>
-      <div class="sc-foot"><label class="btn sm">쪽 더하기<input type="file" id="sc-file" accept="image/*,.pdf" multiple class="vh"></label><button type="button" class="btn sm" data-sc="swap">앞뒤 바꾸기</button><span class="sp"></span><button type="button" class="btn sm danger" data-sc="del">이 쪽 지우기</button></div>`;
+      <div class="sc-foot"><label class="btn sm"><span id="sc-add">쪽 더하기</span><input type="file" id="sc-file" accept="image/*,.pdf" multiple class="vh"></label><label class="btn sm" id="sc-own" hidden><span></span><input type="file" id="sc-file3" accept="image/*,.pdf" multiple class="vh"></label><button type="button" class="btn sm" data-sc="swap">앞뒤 바꾸기</button><span class="sp"></span><button type="button" class="btn sm danger" data-sc="del">이 쪽 지우기</button></div>`;
     el.addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b && !b.disabled) scanDo(b.dataset.sc, b); }); const v = el.querySelector('#sc-view'); scanHand(v); v.addEventListener('scroll', () => { if (v.isConnected) SCAN.at = [v.scrollLeft, v.scrollTop]; });
     el.querySelector('#sc-file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs); });
+    el.querySelector('#sc-file3').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs, SCAN.pid); });
     el.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); el.classList.add('drop'); } }); el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drop'); });
     el.addEventListener('drop', e => { el.classList.remove('drop'); if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); scanTake([...e.dataTransfer.files]); });
   }
   if (el.parentNode !== card) { const at = SCAN.at; $('#kinsum').after(el); if (at && $('#sc-img')) { const v = $('#sc-view'); v.scrollLeft = at[0]; v.scrollTop = at[1]; } }   // 카드를 다시 그려도 보던 자리 그대로
   const ow = scanOwner(p), L = scanOf(ow), n = L.length; SCAN.own = ow ? ow.id : null; SCAN.i = Math.max(0, Math.min(SCAN.i, n - 1));
-  $('#sc-who').textContent = ow && ow !== p ? `${ow.name}님의 카드(같은 가정)` : '';
+  $('#sc-who').textContent = ow && ow !== p ? `${ow.name}님의 카드(같은 가정)` : ''; const oth = !!(ow && ow !== p); $('#sc-add').textContent = oth ? `${ow.name}님 카드에 더하기` : '쪽 더하기'; $('#sc-own').hidden = !oth; $('#sc-own span').textContent = `${p.name}님 카드로 따로 넣기`;
   $('#sc-tabs').innerHTML = (n ? L : [0, 1]).map((_, i) => `<button type="button" data-sc="tab" data-i="${i}" class="${n && i === SCAN.i ? 'on' : ''}"${n ? '' : ' disabled'}>${scanName(i, n)}</button>`).join('');
   el.querySelectorAll('[data-sc]').forEach(b => { if (b.dataset.sc !== 'tab') b.disabled = !n || (b.dataset.sc === 'swap' && n < 2); }); const sw = el.querySelector('[data-sc="swap"]'); sw.textContent = n > 2 ? '앞으로 옮기기' : '앞뒤 바꾸기'; if (n > 2 && !SCAN.i) sw.disabled = true;
   scanShow();
@@ -111,14 +112,15 @@ async function scanDo(k, b) {
   if (k === 'tab') { SCAN.i = +b.dataset.i; return drawScan(); }
   if (k === 'in') return scanZoom(SCAN.z * 1.3); if (k === 'out') return scanZoom(SCAN.z / 1.3); if (k === 'fit') { const im = $('#sc-img'), v = $('#sc-view'); if (!im) return; const whole = Math.min(1, v.clientHeight / (v.clientWidth * im.naturalHeight / im.naturalWidth)); return scanZoom(Math.abs(SCAN.z - whole) < 0.01 ? 1 : whole); }
   if (k === 'rot' || k === 'swap') { const N = L.map(x => ({ ...x })); if (k === 'rot') N[i].r = ((N[i].r || 0) + 1) % 4; else { const j = N.length > 2 ? i - 1 : 0, o = N.length > 2 ? i : 1; [N[j], N[o]] = [N[o], N[j]]; if (N.length > 2) SCAN.i = j; } scanSet(ow.id, N); drawScan(); if (!(await commit())) { scanSet(ow.id, L); drawScan(); } return; }
-  if (k === 'print') { const im = $('#sc-img'); if (!im) return; const ds = []; try { for (const x of L) { const d = await scanData(x.k); if (d) ds.push(await scanTurn(d, x.r || 0)); } } catch (e) { return toast('실물 카드를 읽지 못했습니다.', 'bad'); } return printDoc(ds.map(d => `<section class="pg sc-pg"><img src="${d}" alt=""></section>`).join(''), true); }
+  if (k === 'print') { const im = $('#sc-img'); if (!im) return; const ds = []; try { for (const x of L) { const d = await scanData(x.k); if (d) ds.push(await scanTurn(d, x.r || 0)); } } catch (e) { return toast('실물 카드를 읽지 못했습니다.', 'bad'); } const wide = []; for (const d of ds) { const q = await scanImg(d); wide.push(q.naturalWidth >= q.naturalHeight); } const land = wide.some(Boolean), out = []; for (let n = 0; n < ds.length; n++) out.push(land && !wide[n] ? await scanTurn(ds[n], 3) : ds[n]);   // 가로가 섞여 있으면 세로 쪽은 눕혀서 종이에 가득 차게
+    return printDoc(out.map(d => `<section class="pg sc-pg ${land ? 'land' : 'port'}"><img src="${d}" alt=""></section>`).join(''), land); }
   if (k === 'del') { if (!(await ask('이 쪽을 지울까요?', `<p>${esc(ow.name)}님의 실물 카드 ${scanName(i, L.length)}을 지웁니다. 되돌릴 수 없습니다.</p>`, [{ label: '지우기', cls: 'danger', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return; if (await scanCut(ow.id, [L[i].k])) toast('지웠습니다.'); render1(); }
 }
 const scanTurn = async (d, r) => { if (!r) return d; const im = await scanImg(d); return scanShrink(im, im.naturalWidth, im.naturalHeight, r); };
 const render1 = () => { if (S.view === 'card' && !S.editing) keepScroll(renderCard); drawScan(); };
 /* 놓은(고른) 파일: 지금 보고 있는 카드의 주인에게 차례로 더한다 */
-async function scanTake(files) {
-  const pid = SCAN.own || SCAN.pid; if (!pid || SCAN.busy) return; SCAN.busy = true;
+async function scanTake(files, to) {
+  const pid = to || SCAN.own || SCAN.pid; if (!pid || SCAN.busy) return; SCAN.busy = true;
   try {
     toast('읽는 중…', '', 60000); const { pages, bad } = await scanPages(files), n0 = scanOf(IDX.person.get(pid)).length;
     if (!pages.length) return toast('읽을 수 있는 파일이 없습니다. JPG · PNG · PDF를 골라 주세요.', 'bad');
@@ -130,51 +132,57 @@ async function scanTake(files) {
 
 /* ── 한꺼번에 넣기: 왼쪽에 스캔, 오른쪽에서 이름을 찾아 Enter ──
    파일 이름에 교인 이름이 있으면 그분을 먼저 골라 둔다. 이름만으로 정할 수 없으면(동명이인 · 없는 이름) 고르지 않는다 */
-const SI = { pages: [], at: 0, n: 2, take: 0, rot: [0, 0], done: [], sel: null, q: '', img: new Map() };
-function scanFileName(f) { const by = new Map(); DB.people.forEach(p => { const k = nameKey(p); if (k) by.set(k, 1); }); return (f.replace(/\.[^.]+$/, '').normalize('NFC').match(/[가-힣]{2,5}[A-Za-z]?/g) || []).find(t => by.has(t)) || ''; }
+const SI = { pages: [], at: 0, n: 2, take: 0, rot: [0, 0], done: [], sel: null, sig: '', q: '', img: new Map(), tick: 0, ready: false, held: false };
+/* 파일 이름의 교인: 서로 다른 이름이 둘 이상 들어 있으면 누구 것인지 알 수 없으므로 고르지 않는다(30차 발견 862) */
+function scanFileName(f) { const by = new Set(DB.people.map(nameKey).filter(Boolean)), hit = new Set((f.replace(/\.[^.]+$/, '').normalize('NFC').match(/[가-힣]{2,5}[A-Za-z]?/g) || []).filter(t => by.has(t))); return hit.size === 1 ? [...hit][0] : ''; }
 const scanCand = nm => DB.people.filter(p => !p.shadow && p.status !== '비교인' && nameKey(p) === nm);
-const siTake = () => { const a = SI.pages[SI.at]; if (!a) return 0; if (SI.take) return Math.min(SI.take, SI.pages.length - SI.at); let n = 1; if (a.nm) { while (SI.pages[SI.at + n] && SI.pages[SI.at + n].nm === a.nm) n++; return n; } while (n < SI.n && SI.pages[SI.at + n] && !SI.pages[SI.at + n].nm) n++; return n; };
+/* 지금 볼 묶음의 쪽 수: 이름이 같은 파일은 모두, 이름이 없으면 "한 분에 n쪽" — 단 PDF가 끝나면 거기서 끊는다(다음 PDF의 첫 쪽과 섞지 않게. 863) */
+const siTake = () => { const P = SI.pages, a = P[SI.at]; if (!a) return 0; if (SI.take) return Math.min(SI.take, P.length - SI.at); let n = 1; const nx = () => { const q = P[SI.at + n]; return q && !q.used ? q : null; }; if (a.nm) { while (nx() && nx().nm === a.nm) n++; return n; } while (n < SI.n && nx() && !nx().nm && nx().doc === a.doc) n++; return n; };
+const siRot = (x, i) => (SI.pages[x].r != null ? SI.pages[x].r : SI.rot[i] || 0);   // 돌린 방향: 그 쪽에 정한 것이 먼저, 없으면 바로 앞 분의 같은 자리와 같게
+const siSig = p => (p ? [p.name, p.birth, p.hid].join('|') : ''), siPick = id => { SI.sel = id || null; SI.sig = id ? siSig(IDX.person.get(id)) : ''; };
 async function scanIn(files) {
   const w = toast('파일을 읽는 중…', '', 120000), { pages, bad } = await scanPages(files); void w; $('#toast').className = '';
   if (!pages.length) return toast('읽을 수 있는 파일이 없습니다. JPG · PNG · PDF를 골라 주세요.', 'bad');
   pages.forEach(p => { p.nm = scanFileName(p.name); }); Object.assign(SI, { pages, at: 0, take: 0, rot: [0, 0], done: [], sel: null, q: '', busy: false }); SI.img.clear();
-  openModal(`<div class="si-head"><h2>실물 카드 넣기</h2><span id="si-n"></span><span class="sp"></span><label>한 분에 <span class="seg" id="si-per"><button type="button" data-n="1">1쪽</button><button type="button" data-n="2">2쪽</button></span></label></div>
+  openModal(`<div class="si-head"><h2>실물 카드 넣기</h2><span id="si-n"></span><span class="sp"></span><label title="파일 이름에 교인 이름이 있으면 그 이름의 파일을 모두 한 분 것으로 봅니다">이름 없는 파일은 한 분에 <span class="seg" id="si-per"><button type="button" data-n="1">1쪽</button><button type="button" data-n="2">2쪽</button></span></label></div>
     <div class="si-body"><div class="si-left"><div class="si-imgs" id="si-imgs"></div><div class="si-tools"><button type="button" class="btn sm" data-si="less">쪽 빼기</button><button type="button" class="btn sm" data-si="more">다음 쪽도 이분 것</button></div></div>
     <div class="si-right"><label class="si-lb" for="si-q">누구의 카드입니까?</label><input id="si-q" class="search" autocomplete="off" placeholder="이름 · 전화 · 주소"><div class="si-list" id="si-list"></div><div class="si-new" id="si-new"></div>
       <button type="button" class="btn primary wide" data-si="save">넣고 다음 <kbd>Enter</kbd></button><div class="row"><button type="button" class="btn" data-si="skip">건너뛰기</button><button type="button" class="btn" data-si="undo">방금 것 되돌리기</button></div>
       <button type="button" class="btn wide" data-si="auto" id="si-auto"></button><button type="button" class="btn ghost wide" data-si="end">마치기</button></div></div>`);
   const m = $('#modal .modal'); m.classList.add('hold', 'si');
-  m.addEventListener('click', e => { const b = e.target.closest('[data-si],[data-n],[data-pick],[data-rot]'); if (!b || b.disabled) return; if (b.dataset.n) { SI.n = +b.dataset.n; SI.take = 0; return siDraw(); } if (b.dataset.pick) { SI.sel = b.dataset.pick; siList(); return $('#si-q').focus(); } if (b.dataset.rot) { const i = +b.dataset.rot; SI.rot[i] = ((SI.rot[i] || 0) + 1) % 4; return siImgs(); } siDo(b.dataset.si); });
+  m.addEventListener('click', e => { const b = e.target.closest('[data-si],[data-n],[data-pick],[data-rot]'); if (!b || b.disabled) return; if (b.dataset.n) { SI.n = +b.dataset.n; SI.take = 0; return siDraw(); } if (b.dataset.pick) { siPick(b.dataset.pick); siList(); return $('#si-q').focus(); } if (b.dataset.rot) { const i = +b.dataset.rot; SI.rot[i] = SI.pages[SI.at + i].r = (siRot(SI.at + i, i) + 1) % 4; siImgs(); return $('#si-q').focus(); } siDo(b.dataset.si); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } });   // 잘못 누른 Esc로 남은 쪽을 잃지 않게
-  const q = $('#si-q'); q.oninput = () => { SI.q = q.value; SI.sel = null; siList(true); };
-  q.onkeydown = e => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); siDo('save'); } else if (/^Arrow(Up|Down)$/.test(e.key)) { const L = [...$$('#si-list [data-pick]')].map(b => b.dataset.pick); if (!L.length) return; e.preventDefault(); const i = L.indexOf(SI.sel); SI.sel = L[e.key === 'ArrowDown' ? Math.min(L.length - 1, i + 1) : Math.max(0, i - 1)]; siList(); } };
+  const q = $('#si-q'); q.oninput = () => { SI.q = q.value; siPick(null); siList(true); }; q.onkeyup = e => { if (e.key === 'Enter') SI.held = false; };
+  q.onkeydown = e => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); if (e.repeat || SI.held || !SI.ready) return; SI.held = true; siDo('save'); } else if (/^Arrow(Up|Down)$/.test(e.key)) { const L = [...$$('#si-list [data-pick]')].map(b => b.dataset.pick); if (!L.length) return; e.preventDefault(); const i = L.indexOf(SI.sel); siPick(L[e.key === 'ArrowDown' ? Math.min(L.length - 1, i + 1) : Math.max(0, i - 1)]); siList(); } };
   siDraw(); if (bad.length) toast(`읽지 못한 파일 ${bad.length}개: ${bad.slice(0, 3).join(', ')}`, 'bad', 7000);
 }
 function siDraw() {   // 다음 묶음을 놓는다
-  if (!$('#si-n')) return; const a = SI.pages[SI.at], n = siTake(); SI.sel = null; SI.q = a && a.nm ? a.nm : ''; $('#si-q').value = SI.q;
+  if (!$('#si-n')) return; const a = SI.pages[SI.at], n = siTake(); siPick(null); SI.q = a && a.nm ? a.nm : ''; $('#si-q').value = SI.q;
   $('#si-n').textContent = `${Math.min(SI.at + n, SI.pages.length)} / ${SI.pages.length}쪽 · 넣은 분 ${SI.done.filter(d => d.pid).length}명`; $$('#si-per button').forEach(b => b.classList.toggle('on', +b.dataset.n === SI.n));
   siImgs(); siList(true); siBtns(); if (matchMedia('(hover:hover)').matches) $('#si-q').focus();
 }
-function siBtns() { if (!$('#si-n')) return; const n = siTake(), no = !SI.pages[SI.at], b = k => $(`[data-si="${k}"]`); b('less').disabled = SI.busy || n < 2; b('more').disabled = SI.busy || no || SI.at + n >= SI.pages.length; b('save').disabled = SI.busy || no || !SI.sel; b('skip').disabled = SI.busy || no; b('undo').disabled = SI.busy || !SI.done.length; b('end').disabled = !!SI.busy; const k = siAuto().length; $('#si-auto').disabled = SI.busy || !k; $('#si-auto').textContent = k ? `파일 이름으로 찾은 ${k}명 한꺼번에 넣기` : '파일 이름으로 찾은 분 없음'; }
+function siBtns() { if (!$('#si-n')) return; const n = siTake(), no = !SI.pages[SI.at], b = k => $(`[data-si="${k}"]`); b('less').disabled = SI.busy || n < 2; b('more').disabled = SI.busy || no || SI.at + n >= SI.pages.length; b('save').disabled = SI.busy || no || !SI.sel; b('skip').disabled = SI.busy || no; b('undo').disabled = SI.busy || !SI.done.length; b('end').disabled = !!SI.busy; const k = siAuto().length; $('#si-auto').disabled = SI.busy || !k; $('#si-auto').textContent = k ? `파일 이름으로 찾은 ${k}명(${siAuto().reduce((a, x) => a + x[1].length, 0)}쪽) 한꺼번에 넣기` : '파일 이름으로 찾은 분 없음'; }
 function siImgs() {
   const box = $('#si-imgs'); if (!box) return; const n = siTake(); if (!n) { box.innerHTML = `<p class="sc-msg">${SI.pages.length}쪽을 모두 보았습니다.</p>`; return; }
   box.innerHTML = SI.pages.slice(SI.at, SI.at + n).map((p, i) => `<figure><figcaption><b>${scanName(i, n)}</b><span>${esc(p.name)}${p.of > 1 ? ` · ${p.no}쪽` : ''}</span><button type="button" class="btn sm" data-rot="${i}">돌리기</button></figcaption><div class="si-im" data-x="${SI.at + i}">여는 중…</div></figure>`).join('');
-  SI.pages.slice(SI.at, SI.at + n).forEach(async (p, i) => { const x = SI.at + i, r = SI.rot[i] || 0; let d = null; try { d = await siData(x, r); } catch (e) { d = null; } const c = box.querySelector(`[data-x="${x}"]`); if (!c || (SI.rot[i] || 0) !== r) return; if (d) { c.innerHTML = '<img alt="">'; c.firstChild.src = d; } else c.textContent = '읽지 못했습니다'; });
+  /* Enter는 새 그림이 다 보이고 0.4초 뒤부터 받는다 — 두 번 잇달아 눌러 다음 분까지 저장되지 않게(865) */
+  const tk = ++SI.tick; let left = n; SI.ready = false; SI.pages.slice(SI.at, SI.at + n).forEach(async (p, i) => { const x = SI.at + i, r = siRot(x, i); let d = null; try { d = await siData(x, r); } catch (e) { d = null; } const c = box.querySelector(`[data-x="${x}"]`); if (!c || tk !== SI.tick) return; if (d) { c.innerHTML = '<img alt="">'; c.firstChild.src = d; } else c.textContent = '읽지 못했습니다'; if (!--left) setTimeout(() => { if (tk === SI.tick) SI.ready = true; }, 400); });
 }
-async function siData(x, r) { const k = x + '/' + r, h = SI.img.get(k); if (h) return h; const d = await scanRead(SI.pages[x], r); SI.img.set(k, d); while (SI.img.size > 8) SI.img.delete(SI.img.keys().next().value); return d; }
+async function siData(x, r) { const k = x + '/' + r, h = SI.img.get(k); if (h) return h; const pg = SI.pages[x], ses = SCAN.ses, d = await scanRead(pg, r); if (ses !== SCAN.ses) throw new Error('로그아웃했습니다'); SI.img.set(k, d); while (SI.img.size > 8) SI.img.delete(SI.img.keys().next().value); return d; }
 function siList(pick) {
   const box = $('#si-list'); if (!box) return; const mt = matcher(SI.q), nk = SI.q.replace(/\s/g, ''), ex = nk ? scanCand(nk) : [];
   const L = mt ? DB.people.filter(p => !p.shadow && p.status !== '비교인' && (mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => (nameKey(b) === nk) - (nameKey(a) === nk) || (b.status === '재적') - (a.status === '재적') || ko(a.name, b.name)).slice(0, 40) : [];
-  if (pick) SI.sel = ex.length === 1 ? ex[0].id : L.length === 1 ? L[0].id : null;   // 같은 이름이 둘이면 고르게 둔다
+  if (pick) siPick(ex.length === 1 ? ex[0].id : L.length === 1 ? L[0].id : null);   // 같은 이름이 둘이면 고르게 둔다
   box.innerHTML = L.map(p => { const o = scanOf(p).length, h = IDX.house.get(p.hid) || {}; return `<button type="button" class="li${p.id === SI.sel ? ' on' : ''}" data-pick="${p.id}"><span><b>${ripMark(p)}${esc(p.name)}</b><i>${esc([p.birth, p.office, p.status !== '재적' && p.status].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), `${houseName(p.hid)} 가정`, h.address].filter(Boolean).join(' · '))}</span>${o ? `<span class="cnt">있음 ${o}쪽</span>` : ''}</button>`; }).join('') || (SI.q ? '<p class="sc-msg">찾는 분이 없습니다.</p>' : '');
   $('#si-new').innerHTML = !ex.length && /^[가-힣]{2,5}[A-Za-z]?$/.test(nk) ? `<button type="button" class="btn wide" data-si="new">${esc(nk)} — 새 카드 만들고 넣기</button>` : '';
   const on = box.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' }); if (!pick || $('[data-si="save"]')) siBtns();
 }
 /* 파일 이름으로 정해진 분: 그 이름이 교적에 한 분뿐이고, 아직 실물 카드가 없는 분만 */
 function siAuto() { const g = new Map(); SI.pages.forEach((p, i) => { if (i < SI.at || p.used || !p.nm) return; if (!g.has(p.nm)) g.set(p.nm, []); g.get(p.nm).push(i); }); const out = []; g.forEach((xs, nm) => { const c = scanCand(nm); if (c.length === 1 && !scanOf(c[0]).length && xs.length <= 8) out.push([c[0].id, xs]); }); return out; }
+const siMade = p => { const o = personDoc(p), h = IDX.house.get(p.hid) || {}; delete o.scan; return JSON.stringify([o, h.address, h.tel, h.housing]); };
 const siSkip = () => { while (SI.pages[SI.at] && SI.pages[SI.at].used) SI.at++; };
-async function siPut(pid, xs, first) {
-  const p = IDX.person.get(pid); if (!p) return null; const ds = []; for (let i = 0; i < xs.length; i++) ds.push(await siData(xs[i], first ? SI.rot[i] || 0 : 0));
+async function siPut(pid, xs) {
+  const p = IDX.person.get(pid); if (!p) return null; const ds = []; for (let i = 0; i < xs.length; i++) ds.push(await siData(xs[i], siRot(xs[i], i)));
   const ks = await scanAdd(pid, ds); if (ks) { xs.forEach(x => { SI.pages[x].used = true; }); } return ks;
 }
 async function siDo(k) {
@@ -183,20 +191,23 @@ async function siDo(k) {
   if (k === 'less' || k === 'more') { SI.take = n + (k === 'more' ? 1 : -1); const q = SI.q, s = SI.sel; siImgs(); SI.q = q; SI.sel = s; return siBtns(); }
   if (k === 'skip') { if (!n) return; SI.done.push({ at, take: n }); SI.at += n; SI.take = 0; siSkip(); return siDraw(); }
   if (k === 'undo') { const d = SI.done[SI.done.length - 1]; if (!d) return; SI.busy = true; siBtns(); let ok = true; if (d.sets) for (const s of d.sets) { if (ok) ok = await scanCut(s.pid, s.ks); if (ok) s.xs.forEach(x => { SI.pages[x].used = false; }); }
-    if (ok && d.made) { const p = IDX.person.get(d.pid); if (p && famOf(p.hid).length === 1 && !p.birth && !p.phone && !p.note && !(IDX.vis.get(p.hid) || []).length) { DB.people = DB.people.filter(x => x !== p); await commit(); } }   // 방금 만든 빈 카드도 함께
-    SI.busy = false; if (ok) { SI.done.pop(); SI.at = d.at; SI.take = d.take || 0; toast('되돌렸습니다.'); } return siDraw(); }
+    let left = false; if (ok && d.made) { const p = IDX.person.get(d.pid); if (p && siMade(p) === d.made && famOf(p.hid).length === 1 && !(IDX.vis.get(p.hid) || []).length) { DB.people = DB.people.filter(x => x !== p); await commit(); } else left = !!p; }   // 방금 만든 카드도 함께 — 그 사이 누가 한 칸이라도 적었으면 카드는 둔다(866)
+    SI.busy = false; if (ok) { SI.done.pop(); SI.at = d.at; SI.take = d.take || 0; toast(left ? '스캔만 뺐습니다. 새 카드에는 그 사이 적은 내용이 있어 그대로 두었습니다.' : '되돌렸습니다.', '', left ? 7000 : undefined); } return siDraw(); }
   if (k === 'save' || k === 'new') {
-    if (!n || (k === 'save' && !SI.sel)) return; let pid = SI.sel; SI.busy = true; siBtns();
+    if (!n || (k === 'save' && !SI.sel)) return; let pid = SI.sel, made = '';
+    if (k === 'save' && siSig(IDX.person.get(pid)) !== SI.sig) { siList(true); siPick(null); siList(); return toast('고른 분의 카드가 그 사이 바뀌었습니다. 다시 골라 주세요.', 'bad'); }   // 이름 · 생년월일 · 가정(867)
+    SI.busy = true; siBtns();
     try {
-      if (k === 'new') { const nm = SI.q.replace(/\s/g, ''); if (scanCand(nm).length) return; const h = { id: uid(), address: '', tel: '', housing: '', updated: nowISO() }, p = Object.assign(P0(), { id: uid(), hid: h.id, rel: '세대주', name: nm, dept: ADULT, status: '재적' }); DB.houses.push(h); DB.people.push(p); reindex(); pid = p.id; if (!(await commit())) { DB.houses = DB.houses.filter(x => x !== h); DB.people = DB.people.filter(x => x !== p); reindex(); return; } }
-      const ks = await siPut(pid, xs, true); if (!ks) return; const nm = IDX.person.get(pid).name; SI.done.push({ at, take: SI.take, pid, made: k === 'new', sets: [{ pid, ks, xs }] }); SI.at += n; SI.take = 0; siSkip(); toast(`${nm}님의 카드를 넣었습니다.${k === 'new' ? ' 새 카드의 내용은 나중에 "실물 카드"를 보며 적으세요.' : ''}`);
+      for (let i = 0; i < xs.length; i++) await siData(xs[i], siRot(xs[i], i));   // 그림부터 읽어 본다 — 깨진 파일로 빈 카드가 생기지 않게(873)
+      if (k === 'new') { const nm = SI.q.replace(/\s/g, ''); if (scanCand(nm).length) return; const h = { id: uid(), address: '', tel: '', housing: '', updated: nowISO() }, p = Object.assign(P0(), { id: uid(), hid: h.id, rel: '세대주', name: nm, dept: ADULT, status: '재적' }); DB.houses.push(h); DB.people.push(p); reindex(); pid = p.id; if (!(await commit())) { DB.houses = DB.houses.filter(x => x !== h); DB.people = DB.people.filter(x => x !== p); reindex(); return; } made = siMade(IDX.person.get(pid)); }
+      const ks = await siPut(pid, xs); if (!ks) { if (made) toast('새 카드는 만들었지만 스캔은 넣지 못했습니다. 이름을 찾아 다시 넣어 주세요.', 'bad', 7000); return; } const nm = IDX.person.get(pid).name; SI.done.push({ at, take: SI.take, pid, made, sets: [{ pid, ks, xs }] }); SI.at += n; SI.take = 0; siSkip(); toast(`${nm}님의 카드를 넣었습니다.${k === 'new' ? ' 새 카드의 내용은 나중에 "실물 카드"를 보며 적으세요.' : ''}`);
     } catch (e) { toast('이 쪽을 읽지 못했습니다. ' + (e.message || ''), 'bad'); } finally { SI.busy = false; siDraw(); }
     return;
   }
   if (k === 'auto') {
     const L = siAuto(); if (!L.length) return; SI.busy = true; siBtns(); const sets = [];
     try { for (const [pid, ix] of L) { if (!$('#si-auto')) break; $('#si-auto').textContent = `넣는 중 ${sets.length + 1} / ${L.length}`; const ks = await siPut(pid, ix); if (!ks) break; sets.push({ pid, ks, xs: ix }); } } catch (e) { toast('읽지 못한 쪽이 있어 멈췄습니다. ' + (e.message || ''), 'bad'); }
-    SI.busy = false; sets.forEach(s => SI.done.push({ at, pid: s.pid, sets: [s] })); SI.take = 0; siSkip(); siDraw(); if (sets.length) toast(`${sets.length}명의 카드를 넣었습니다.`);
+    SI.busy = false; sets.forEach(s => SI.done.push({ at: s.xs[0], pid: s.pid, sets: [s] })); SI.take = 0; siSkip(); siDraw(); if (sets.length) toast(`${sets.length}명의 카드를 넣었습니다.`);
   }
 }
 const scanCount = () => { const o = new Set(); let n = 0; DB.people.forEach(p => { const k = scanOf(p).length; if (k) { o.add(p.hid); n += k; } }); return [o.size, n]; };

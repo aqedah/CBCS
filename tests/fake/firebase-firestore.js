@@ -108,12 +108,12 @@ export function writeBatch() {
   };
 }
 export async function runTransaction(db, fn) {   // 읽은 뒤 바뀌었으면 다시 — 진짜처럼
-  for (let i = 0; i < 5; i++) { const seen = new Map(), w = []; await fn({ get: async ref => { if (F.docs.has(ref.path) ? !allow(ref.path, 'get', F.docs.get(ref.path)) : !allow(ref.path, 'get', null)) throw denied(); seen.set(ref.path, JSON.stringify(F.docs.get(ref.path))); return docSnap(ref.path); }, set: (ref, d) => { w.push([ref.path, d]); } });
+  for (let i = 0; i < 5; i++) { const seen = new Map(), w = []; await fn({ get: async ref => { if (F.docs.has(ref.path) ? !allow(ref.path, 'get', F.docs.get(ref.path)) : !allow(ref.path, 'get', null)) throw denied(); seen.set(ref.path, JSON.stringify(F.docs.get(ref.path))); return docSnap(ref.path); }, set: (ref, d, o) => { w.push([ref.path, o && o.merge ? deep(F.docs.get(ref.path) || {}, d) : d]); }, delete: ref => { w.push([ref.path, null]); } });
     await new Promise(r => setTimeout(r, 8)); if ([...seen].some(([p, j]) => JSON.stringify(F.docs.get(p)) !== j)) continue;
-    if (!w.every(([p, d]) => allow(p, F.docs.has(p) ? 'update' : 'create', F.docs.get(p), d))) throw denied(); apply(w); F.writes += w.length; return; }
+    if (!w.every(([p, d]) => allow(p, d ? (F.docs.has(p) ? 'update' : 'create') : 'delete', F.docs.get(p), d))) throw denied(); apply(w); F.writes += w.length; return; }
   throw new Error('contention');
 }
-export async function setDoc(ref, data) { const old = F.docs.get(ref.path); if (!allow(ref.path, old ? 'update' : 'create', old, data)) throw denied(); apply([[ref.path, data]]); F.writes++; }
+export async function setDoc(ref, data, opt) { const old = F.docs.get(ref.path); if (opt && opt.merge) data = deep(old || {}, data); if (!allow(ref.path, old ? 'update' : 'create', old, data)) throw denied(); apply([[ref.path, data]]); F.writes++; }
 export async function deleteDoc(ref) { if (!allow(ref.path, 'delete', F.docs.get(ref.path))) throw denied(); apply([[ref.path, null]]); F.writes++; }
 export async function getDoc(ref) { if (!allow(ref.path, 'get', F.docs.get(ref.path))) throw denied(); if (F.docs.has(ref.path)) F.served.add(ref.path); return docSnap(ref.path); }
 export async function getDocs(ref) {

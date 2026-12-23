@@ -11,7 +11,7 @@ function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAl
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function fullYear(y){if(!y)return 9999;var n=parseInt(y,10);if(isNaN(n))return 9999;return n>=30?1900+n:2000+n}
-function normYear(v){v=String(v||'').replace(/[^0-9]/g,'');if(!v)return '';if(v.length>=4)v=v.slice(-2);if(v.length===1)v='0'+v;return v.slice(-2)}
+function normYear(v){v=String(v||'').replace(/[^0-9]/g,'');if(/^(19|20)\d\d(\d{4})?$/.test(v))return v.slice(2,4);return v.length===1?'0'+v:v.length===2?v:''}   // 두 자리 · 네 자리 해, 또는 온 날짜(앞의 해). 그 밖은 모르는 것으로
 function byYear(a,b){return fullYear(a.year)-fullYear(b.year)||a.name.localeCompare(b.name,'ko')}
 function byName(a,b){return a.name.localeCompare(b.name,'ko')||fullYear(a.year)-fullYear(b.year)}
 function label(p){return p.name+(p.year?'('+p.year+')':'')}
@@ -317,7 +317,7 @@ var drag=null,eatClick=false,raf=0,touch=null;
 function cancelDrag(){if(touch){clearTimeout(touch.timer);touch=null}if(!drag)return;if(drag.ghost)drag.ghost.remove();$$('.lift').forEach(function(e){e.classList.remove('lift')});$$('.over').forEach(function(e){e.classList.remove('over')});document.body.classList.remove('dragging');cancelAnimationFrame(raf);drag=null;if(late)setTimeout(sync,0)}
 function zoneAt(x,y){var el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('[data-drop]'):null}
 function beginDrag(){
-  drag.on=true;drag.ids=sel.has(drag.id)?Array.from(sel):[drag.id];drag.was={};drag.ids.forEach(function(id){drag.was[id]=placeOf(person(id))});
+  drag.on=true;drag.ids=sel.has(drag.id)?Array.from(sel):[drag.id];drag.was={};drag.hold=holders();drag.ids.forEach(function(id){drag.was[id]=placeOf(person(id))});
   var g=document.createElement('div');g.className='ghost';g.innerHTML=drag.el.outerHTML+(drag.ids.length>1?'<span class="n">'+drag.ids.length+'명</span>':'');
   g.querySelector('.chip').classList.remove('sel','dim','pop','row');document.body.appendChild(g);drag.ghost=g;
   drag.ids.forEach(function(id){var el=$('.chip[data-id="'+id+'"]');if(el)el.classList.add('lift')});
@@ -329,11 +329,13 @@ function trackDrag(x,y){
   var z=zoneAt(x,y);if(z!==drag.zone){if(drag.zone)drag.zone.classList.remove('over');if(z)z.classList.add('over');drag.zone=z}
 }
 /* 끄는 동안 온 다른 분의 변경을 먼저 반영하고, 집을 때와 자리가 같은 사람만 옮긴다 */
+function holders(){var h={};S.groups.forEach(function(g){h['leader:'+g.id]=g.txt||''});S.people.forEach(function(p){if(p.isLeader)h['leader:'+p.groupId]=p.id;if(p.isSub)h['sub:'+p.groupId]=p.id});return h}
 function placeOf(p){return p?[p.groupId||'',p.isLeader?1:0,p.isSub?1:0,p.status==='B'?1:0].join():''}
 function dropDrag(x,y){
-  var z=zoneAt(x,y),to=z&&z.dataset.drop,ids=drag.ids,was=drag.was,wait=late;late=false;cancelDrag();if(wait)sync();if(!to)return;
+  var z=zoneAt(x,y),to=z&&z.dataset.drop,ids=drag.ids,was=drag.was,hold=drag.hold,wait=late;late=false;cancelDrag();if(wait)sync();if(!to)return;
   var ok=ids.filter(function(id){return person(id)&&placeOf(person(id))===was[id]}),g=to.split(':')[1];
   if(g&&!group(g)){toast('그 사이 없어진 목장이에요.');return}
+  if(/^(leader|sub):/.test(to)&&(hold[to]||'')!==(holders()[to]||'')){toast('그 사이 다른 분이 이 칸을 정했어요. 바뀐 화면을 보고 다시 놓아 주세요.');return}
   if(ok.length<ids.length)toast((ids.length-ok.length)+'명은 그 사이 다른 분이 옮겨서 그대로 두었어요.');if(ok.length)moveTo(ok,to)}
 function chipAt(e){var c=e.target.closest&&e.target.closest('.chip[data-id]');return c&&!c.closest('.modal')&&!e.target.closest('.cx')?c:null}
 /* 마우스 */
@@ -472,6 +474,7 @@ function editPerson(id){
   var p=person(id);if(!p)return;
   var held=POSTS.map(function(v){var h=null;S.people.forEach(function(o){if(o.post===v&&o.id!==id)h=o});return h?v+' '+h.name:''}).filter(Boolean);
   var where=p.groupId?group(p.groupId).name+(p.isLeader?' 리더':p.isSub?' 부리더':''):(p.status==='B'?'보관함':'대기 명단');
+  var x00={st:p.status==='B'?'B':'',post:p.post||'',memo:p.memo||''};
   var o=modal('이름표 고치기','<form id="f-ed" autocomplete="off">'
    +'<div class="frow"><span class="lbl">이름</span><b>'+esc(label(p))+'</b><span class="small muted">'+(p.sex?SXL[p.sex]:'성별 모름')+' / '+(p.isNew?'신입생':'재적')+' / '+esc(where)+'</span></div>'
    +'<div class="frow"><span class="lbl">구분</span>'+keepRadios('e-st',p.status==='B')+'</div>'
@@ -481,11 +484,12 @@ function editPerson(id){
    +'<div class="acts"><button type="button" class="btn" data-x>닫기</button><button class="btn y">고친 내용 저장</button></div></form>',{sticky:true});
   o.querySelector('[data-x]').onclick=closeModal;
   $('#f-ed',o).onsubmit=function(e){e.preventDefault();
-    var st=$('input[name="e-st"]:checked',o).value,post=$('input[name="e-post"]:checked',o).value,memo=$('#e-memo',o).value.trim(),from='',name=p.name;
-    closeModal();commit(function(){var q=person(id);if(!q)return;if(st==='B'){q.status='B';q.groupId=null;q.isLeader=q.isSub=false}else if(q.status==='B')q.status=home(q);q.memo=memo;
+    var x0=x00,clash=0,st=$('input[name="e-st"]:checked',o).value,post=$('input[name="e-post"]:checked',o).value,memo=$('#e-memo',o).value.trim(),from='',name=p.name;
+    closeModal();var same=function(k,v,now){if(v===x0[k])return false;if(now!==x0[k]&&now!==v){clash++;return false}return true};   // 고친 칸만. 열어 둔 사이 다른 분이 같은 칸을 바꾸었으면 그대로 둔다
+    commit(function(){var q=person(id);if(!q)return;var cs=same('st',st==='B'?'B':'',q.status==='B'?'B':''),cp=same('post',post,q.post||''),cm=same('memo',memo,q.memo||'');justMoved=[id];if(!cs);else if(st==='B'){q.status='B';q.groupId=null;q.isLeader=q.isSub=false}else if(q.status==='B')q.status=home(q);if(cm)q.memo=memo;if(!cp)return;
       if(post)S.people.forEach(function(x){if(x.id!==id&&x.post===post){x.post='';from=x.name}});   // 직분마다 한 사람: 전에 맡던 사람에게서 옮김
-      q.post=post;justMoved=[id]});
-    if(from)toast(post+iga(post)+' '+esc(from)+' 님에서 '+esc(name)+' 님으로 옮겨졌어요.',true)};
+      q.post=post});
+    if(clash)toast('그 사이 다른 분이 바꾼 '+clash+'칸은 그대로 두었어요.');else if(from)toast(post+iga(post)+' '+esc(from)+' 님에서 '+esc(name)+' 님으로 옮겨졌어요.',true)};
 }
 
 /* 내보내기 */
@@ -530,7 +534,7 @@ function buildText(){
   return t;
 }
 function copyModal(){
-  var o=modal('글로 복사','<p class="note">카카오톡이나 문자에 붙여 넣기 좋은 글입니다. 보관 명단은 넣지 않았어요. 여기서 고친 뒤 복사해도 됩니다.</p>'
+  var o=modal('글로 복사','<p class="note">카카오톡이나 문자에 붙여 넣기 좋은 글입니다. 보관 명단은 넣지 않았어요(임원을 맡은 분은 맨 위 임원 줄에 나와요). 여기서 고친 뒤 복사해도 됩니다.</p>'
    +'<textarea class="in" id="c-text" style="min-height:260px" data-first>'+esc(buildText())+'</textarea>'
    +'<div class="acts"><button class="btn" data-x>닫기</button><button class="btn y" data-cp>복사하기</button></div>',{wide:true,sticky:true});
   o.querySelector('[data-x]').onclick=closeModal;
@@ -540,7 +544,7 @@ function copyModal(){
 }
 function saveFile(){
   var d=new Date(),pad=function(n){return (n<10?'0':'')+n},name='목장편성_'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.json';
-  var blob=new Blob([JSON.stringify({app:'mokjang',v:1,savedAt:d.toISOString(),title:S.title,groups:S.groups,people:S.people},null,1)],{type:'application/json'});
+  var blob=new Blob([JSON.stringify({app:'mokjang',v:1,from:'gyojeok',savedAt:d.toISOString(),title:S.title,groups:S.groups,people:S.people},null,1)],{type:'application/json'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
   toast('‘'+name+'’ 파일로 저장했어요. 이름이 들어 있으니 잘 보관해 주세요.');
 }
@@ -551,17 +555,18 @@ $('#file').addEventListener('change',function(){
     var ids={},bad=d.groups.some(function(g){var k=g&&typeof g==='object'?String(g.id||''):'';if(!k||ids['='+k])return true;ids['='+k]=1;return false})||d.people.some(function(q){return !q||typeof q!=='object'||(q.groupId&&!ids['='+q.groupId])});
     if(bad){toast('이 파일은 목장과 사람이 서로 맞지 않아 넣지 않았어요. 지금 배치는 그대로예요.');return}
     /* 이름과 년생이 모두 같은 카드가 하나일 때만. 여기서 저장한 파일이면 카드 번호까지 같은 사람. 한 사람을 정했다고 남은 동명이인을 짐작하지 않는다 — 줄의 순서와 상관없다 */
-    var hit=[],miss=0,cnt={};d.people.forEach(function(q){if(!q.name)return;var y=normYear(q.year),c=y?S.people.filter(function(p){return p.name===q.name&&p.year===y}):[],me=c.filter(function(p){return p.id===String(q.id)});if(me.length===1)c=me;if(c.length===1){cnt[c[0].id]=(cnt[c[0].id]||0)+1;hit.push([c[0].id,q])}else if(q.groupId||q.post)miss++});
+    var own=d.from==='gyojeok'||d.people.some(function(q){return q.id&&person(String(q.id))});   // 여기서 저장한 파일이면 카드 번호까지 같아야 한다(이름과 년생만 같은 새 분에게 옛 메모가 넘어가지 않게)
+    var hit=[],miss=0,cnt={};d.people.forEach(function(q){if(!q.name)return;var y=normYear(q.year),c=y?S.people.filter(function(p){return p.name===q.name&&p.year===y}):[],me=c.filter(function(p){return p.id===String(q.id)});if(own||me.length===1)c=me;if(c.length===1){cnt[c[0].id]=(cnt[c[0].id]||0)+1;hit.push([c[0].id,q])}else if(q.groupId||q.post)miss++});
     hit=hit.filter(function(h){if(cnt[h[0]]===1)return true;miss++;return false});
     if(!hit.length){toast('파일의 이름, 년생과 같은 청년부 카드가 없어요.');return}
     confirmBox('불러오기','파일의 배치로 바꿀까요? 이름과 년생이 같은 <b>'+hit.length+'명</b>에게 넣습니다. 파일에 없거나 누구인지 알 수 없는 사람은 지금 자리에 그대로 둡니다.'+(miss?'<br>누구인지 정하지 못한 '+miss+'명은 넣지 않아요.':''),'바꾸기',function(){
-      commit(function(){var map={},seen={},old=S.groups,on={};hit.forEach(function(h){on[h[0]]=1});S.title=String(d.title||S.title).slice(0,40);S.groups=[];
+      var kept=0;commit(function(){var map={},seen={},old=S.groups,on={};hit.forEach(function(h){on[h[0]]=1});S.title=String(d.title||S.title).slice(0,40);S.groups=[];
         d.groups.forEach(function(g,i){var n=String(g.name||'').trim().replace(/\|/g,'').slice(0,16)||(i+1)+'목장';while(seen['='+n])n+='-2';seen['='+n]=1;var o=old.filter(function(x){return x.name===n})[0];map[g.id]=o?o.id:newGid(n);S.groups.push({id:map[g.id],name:n,note:String(g.note||'').slice(0,60),txt:String(g.txt||'').slice(0,20)})});
         old.forEach(function(g){if(!S.groups.some(function(x){return x.id===g.id})&&S.people.some(function(p){return p.groupId===g.id&&!on[p.id]}))S.groups.push(g)});
-        var L={},P={};S.people.forEach(function(p){if(!on[p.id])return;p.groupId=null;p.isLeader=p.isSub=false;p.post='';if(p.status==='B')p.status=home(p)});
-        hit.forEach(function(h){var p=person(h[0]),q=h[1],g=map[q.groupId]||null;p.groupId=g;if(g&&q.isLeader&&!L['l'+g]){p.isLeader=true;L['l'+g]=1}else if(g&&q.isSub&&!L['s'+g]){p.isSub=true;L['s'+g]=1}if(!g&&q.status==='B')p.status='B';if(q.memo)p.memo=String(q.memo).slice(0,60);if(POSTS.indexOf(q.post)>=0&&!P[q.post]){p.post=q.post;P[q.post]=1}});
-        S.people.forEach(function(p){if(on[p.id])return;if(p.isLeader&&L['l'+p.groupId])p.isLeader=false;if(p.isSub&&L['s'+p.groupId])p.isSub=false;if(p.post&&P[p.post])p.post=''});S.groups.forEach(function(g){if(L['l'+g.id])g.txt=''})});
-      sel.clear();render();toast(hit.length+'명의 배치를 불러왔어요.',true)})};
+        var L={},P={};S.people.forEach(function(p){if(!on[p.id]){if(p.isLeader)L['l'+p.groupId]=2;if(p.isSub)L['s'+p.groupId]=2;if(p.post)P[p.post]=2;return}p.groupId=null;p.isLeader=p.isSub=false;p.post='';if(p.status==='B')p.status=home(p)});
+        hit.forEach(function(h){var p=person(h[0]),q=h[1],g=map[q.groupId]||null;p.groupId=g;if(g&&q.isLeader&&!L['l'+g]){p.isLeader=true;L['l'+g]=1}else if(g&&q.isSub&&!L['s'+g]){p.isSub=true;L['s'+g]=1}else if(g&&(q.isLeader||q.isSub))kept++;if(!g&&q.status==='B')p.status='B';if(q.memo)p.memo=String(q.memo).slice(0,60);if(POSTS.indexOf(q.post)>=0&&!P[q.post]){p.post=q.post;P[q.post]=1}else if(POSTS.indexOf(q.post)>=0)kept++});
+        S.groups.forEach(function(g){if(L['l'+g.id])g.txt=''})});
+      sel.clear();render();toast(hit.length+'명의 배치를 불러왔어요.'+(kept?' 파일에 없는 분이 맡고 있는 '+kept+'자리는 그대로 두었어요.':''),true)})};
   r.readAsText(f);
 });
 function tidyModal(){

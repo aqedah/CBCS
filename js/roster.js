@@ -103,7 +103,7 @@ function renderRoster() {
     <div class="chips-row">${PRESET_ORD[S.side === 'e' ? 'e' : 'a'].filter(k => (k !== 'same' && k !== 'house') || ME.all).map(k => [k, PRESETS[k]]).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <input type="search" class="r-find" data-f="q" placeholder="이름 찾기 (번호 · 전화 · 주소도)" value="${esc(f.q)}" aria-label="이름 찾기">
-      ${f.up ? `<select data-f="upto" class="r-upto" aria-label="올라갈 부서">${`<option value="">${upYear()}년 진급자 모두</option>` + upDepts().map(d => `<option value="${d}"${f.upto === d ? ' selected' : ''}>${d}로</option>`).join('')}</select><button type="button" class="btn sm primary" data-act="r-up-cls">${upYear()}년 반 · 목장 편성하기</button>${ME.all || upYear() > YEAR() ? '<button type="button" class="btn sm" data-act="r-up-add" title="조기졸업 · 검정고시처럼 태어난 해로는 알 수 없는 진급">+ 진급자 더하기</button>' : ''}` : ''}
+      ${f.up ? `<select data-f="upto" class="r-upto" aria-label="올라갈 부서">${`<option value="">${upYear()}년 진급자 모두</option>` + upDepts().map(d => `<option value="${d}"${f.upto === d ? ' selected' : ''}>${d}로</option>`).join('')}</select><button type="button" class="btn sm primary" data-act="r-up-cls">${f.upto === ADULT ? '장년부 목장별 명단 보기' : `${upYear()}년 반 · 목장 편성하기`}</button>${ME.all || upYear() > YEAR() ? '<button type="button" class="btn sm" data-act="r-up-add" title="조기졸업 · 검정고시처럼 태어난 해로는 알 수 없는 진급">+ 진급자 더하기</button>' : ''}` : ''}
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, ME.all ? '교회 전체' : '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
       <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
@@ -177,7 +177,7 @@ function setCell(p, k, raw) {
   else if (k === 'sex') { const v = normSex(t), rs = relSex(p.rel); if (v && rs && rs !== v) return bad(`가족사항의 관계가 "${p.rel}"이라 성별을 ${v}(으)로 바꿀 수 없습니다. 교적 카드에서 관계를 먼저 고쳐 주세요.`); p.sex = v;
     const m = v && famOf(p.hid).find(q => q !== p && q.sex === v && ((p.rel === '세대주' && REL_SPOUSE.includes(q.rel)) || (REL_SPOUSE.includes(p.rel) && q.rel === '세대주'))); if (m) note = `배우자 ${m.name}님의 성별(${m.sex})도 확인해 주세요.`; }
   else if (k === 'dept') { if (t === '청년부' && youthNo(p)) return bad(`${p.name}님은 혼인한(했던) 분이거나 집사 임명을 받은 분이라 청년부로 옮기지 않습니다(청년부는 미혼만).`); p.dept = t; fitUnits(p, was.dept); if (cellRaw(was, 'mok') && !cellRaw(p, 'mok')) note = `전에 있던 "${cellRaw(was, 'mok')}"은(는) 비웠습니다.`; }
-  else if (k === 'mok') { if (isSchool(p)) { p.group = t; clsLeave([p.id]); } else p.parish = t; }
+  else if (k === 'mok') { if (isSchool(p)) { p.group = t; clsLeave([p.id]); } else { p.parish = t; if (!t) { p.group = ''; const m = mateOf(p); if (m && m.parish && !m.unitBy) note = `배우자 ${m.name}님의 목장(${unitText(m)})을 따라 다시 채워집니다. 따로 두려면 다른 목장을 적으세요.`; } } }
   else if (k === 'cell') p.group = t;
   else if (k === 'sick') { const q = p.sickAt ? { t, at: p.sickAt } : skPlace(t); p.sick = q.t || (q.at && t ? '환우' : ''); p.sickAt = t ? q.at : ''; if (!t && was.sick) note = '환우 명단에서 빠졌습니다.'; else if (!was.sickAt && q.at) note = `장소 칸에 "${q.at}"을(를) 옮겨 적었습니다.`; }
   else if (k === 'sickAt') { p.sickAt = t; if (t && !p.sick) p.sick = '환우'; }

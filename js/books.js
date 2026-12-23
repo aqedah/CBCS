@@ -143,7 +143,8 @@ function drawAtt(focus) {
   const M = attModel(), b = M.b, sh = $('#att-sheet'), top = sh ? sh.scrollTop : 0, cls = M.dept === ADULT ? '목장' : TERMS(M.dept).cls;
   $('#att-ym').textContent = `${M.y}년 ${M.m}월`;
   if (mode === 'week') $('#att-ym').textContent = `${M.y}년 ${md(b.wk)} 주일`;
-  $('#att-hint').textContent = mode === 'week' ? '누르면 바로 저장됩니다. 한 번 더 누르면 지워집니다. 온 분만 누른 뒤 "나머지 결석"을 누르면 빠릅니다.' : `날짜를 누르면 그 주를 모두 출석 · 결석으로 적거나 지웁니다(${cls} 표의 날짜는 그 ${cls}만). 칸은 누를 때마다 ○ → × → 빈칸.`;
+  const early = mode === 'week' && b.wk < lastSunday() && M.ps.length && !attDocs(M.dept).some(x => x.date < b.wk && Object.keys(x.m).length);   // 앞선 기록이 없어 그때 명단을 알 수 없는 주(885)
+  $('#att-hint').textContent = early ? `이 주보다 앞서 적은 출석이 없습니다. "나머지" 단추를 누르면 지금 명단 ${M.ps.length - M.left}명에게 적히니, 이 주 뒤에 온 분은 다시 눌러 비워 주세요.` : mode === 'week' ? '누르면 바로 저장됩니다. 한 번 더 누르면 지워집니다. 온 분만 누른 뒤 "나머지 결석"을 누르면 빠릅니다.' : `날짜를 누르면 그 주를 모두 출석 · 결석으로 적거나 지웁니다(${cls} 표의 날짜는 그 ${cls}만). 칸은 누를 때마다 ○ → × → 빈칸.`;
   $('#att-grps').innerHTML = `<button class="chip ${b.grp ? '' : 'on'}" data-act="b-grp" data-g="">전체 <small>${M.all.length}</small></button>` + M.groups.map(g => `<button class="chip ${(g ? b.grp === g : b.grp === '*') ? 'on' : ''}" data-act="b-grp" data-g="${esc(g || '*')}">${esc(grpName(g, M.dept))} <small>${M.all.filter(p => mokOf(p) === g).length}</small></button>`).join('');
   $('#att-table').innerHTML = mode === 'week' ? attWeekHTML(M) : attCardsHTML(M); sh.scrollTop = top;
   $('#att-foot').innerHTML = M.ps.length ? `<b>${M.ps.length - M.left}명</b> · ${M.rows.length - (M.left ? 1 : 0)}개 ${cls}${M.left ? ` · 지금은 명단에 없는 분 ${M.left}명` : ''} ${mode === 'week' ? '' : ` · ○ 출석 · × 결석 · 빈칸은 아직 적지 않은 주 · ${M.y}년 = 그해에 나온 주 / 적은 주`} · ${cls}은 ${S.side === 'e' ? `"${cls} 편성"에서` : '교적 카드에서'} 바꿉니다` : `재적 교인이 없습니다. 교적 카드에서 ${S.side === 'a' ? '장년부' : esc(b.dept)} 카드를 먼저 적어 주세요.`;
@@ -223,6 +224,7 @@ async function attSave1(dept, date, was) {
   if (S.view === 'att') drawAtt();
   /* 그 출석으로 이미 보고서를 쓰기 시작했으면 숫자를 바로 거둔다. 적던 글 · 커서는 그대로(27차 발견 796) */
   if (n && S.bk) { const c = bk().sun, on = S.view === 'rep' && S.side === 'e' && bk().kind === 'sun'; if (c.ed && c.d && c.d.dept === dept && c.d.date >= date && c.d.auto) { sunRetake(c.d); if (on) { const a = document.activeElement, k = a && a.dataset && a.dataset.bk, p = k && 'selectionStart' in a ? a.selectionStart : null; repKeep(renderSun); const f = k && $$('#bk-main [data-bk]').find(x => x.dataset.bk === k); if (f) { f.focus({ preventScroll: true }); if (p != null) f.setSelectionRange(p, p); } } } else if (on) bookRefresh(); }
+  if (n && S.bk) { const c = bk().mon; if (c.ed && c.d && c.d.dept === dept && date.slice(0, 7) <= c.d.ym && monStale(c.d).length) { if (S.view === 'rep' && S.side === 'e' && bk().kind === 'mon') ACT['b-mrep-pull'](); else c.pull = true; } }   // 쓰고 있던 월별 보고서도(881)
   if (n) toast(`${md(date)} 출석 ${n}명을 저장하지 못해 되돌렸습니다. 인터넷을 확인하고 다시 눌러 주세요.`, 'bad', 9000); return false;
 }
 /* 날짜 단추: 그 주의 빈 칸을 출석으로(rows = 채울 줄들 — 지금 명단의 분만, 옮긴 · 제적된 분은 채우지 않는다 — 16차 발견 425) */
@@ -321,7 +323,7 @@ async function repPut(c, set, name) {
   const done = commit(); renderRep(); const ok = await done; q.wait--; if (ok && my > q.okN) { q.okN = my; q.ok = r; } if (!q.wait) REPQ.delete(r.id);
   if (ok) { if (!q.wait && q.okN < q.n) { DB.reports = [...DB.reports.filter(x => x.id !== r.id), q.ok]; reindex(); if (S.view === 'rep' && !repCur().ed) renderRep(); } toast(`${name}를 저장했습니다.`); return true; }
   if (my < q.n) return false;   // 뒤에 다시 저장한 것이 있다 — 그 결과를 따른다
-  DB.reports = [...DB.reports.filter(x => x.id !== r.id), ...(q.ok ? [q.ok] : [])]; r.upAt = base; reindex();
+  DB.reports = [...DB.reports.filter(x => x.id !== r.id), ...(q.ok ? [q.ok] : [])]; r.upAt = q.ok ? q.ok.upAt || '' : ''; reindex();
   if (!c.ed && c.id === r.id) { Object.assign(c, { ed: true, d: r, dirty: true }); if (S.view === 'rep') renderRep(); } else { bkLost.set(r.id, r); if (S.view === 'rep' && !repCur().ed) renderRep(); toast(`${name}를 저장하지 못했습니다. 적으신 것은 남겨 두었습니다. 그 보고서를 다시 열면 이어 적을 수 있습니다.`, 'bad', 10000); } return false;
 }
 function repSave() { return S.side === 'e' ? (bk().kind === 'mon' ? monSave() : sunSave()) : mokSave(); }
@@ -369,7 +371,8 @@ function sunAuto(dept, date, W) {
 }
 /* 편성에 적은 담임을 보고서의 빈 담임 칸에 */
 /* 지난 보고서의 담임(목장리더)을 이어 쓰되, 그분이 지금은 이 부서의 다른 목장에 있으면 잇지 않는다(29차 발견 851) */
-const tchKeep = (dept, tch) => { const o = clone(tch), ps = bkPeople(dept); Object.keys(o).forEach(g => { const n = String(o[g] || '').trim(), same = n && ps.filter(p => p.name === n.replace(/\([^)]*\)$/, '')); if (same && same.length && !same.some(p => mokOf(p) === g)) delete o[g]; }); return o; };
+const tchKeep = (dept, tch) => { const o = clone(tch), ps = bkPeople(dept), made = new Set(((clsRec(dept) || {}).gs || []).map(g => g.n));   // 편성에 있는 목장인데 리더가 비어 있으면 비운 것이다. 명단에 없는 분(교사 · 외부)의 이름만 이어 쓴다(889)
+  Object.keys(o).forEach(g => { const n = String(o[g] || '').trim(), same = n && ps.filter(p => p.name === n.replace(/\([^)]*\)$/, '')); if (same && same.length && (made.has(g) || !same.some(p => mokOf(p) === g))) delete o[g]; }); return o; };
 const clsTch = (dept, tch) => { clsOf(dept).forEach(g => { if (g.t && !tch[g.n]) tch[g.n] = g.t; }); return tch; };
 /* 보고서를 낸 뒤 반 편성만 바뀌었는가: 같은 학생들이 다른 반에 있다. 지난 2주 · 같은 해의 보고서만(새해 편성이 지난해 보고서를 건드리지 않게), 진급 · 제적으로 명단이 달라진 것은 아니다 */
 const sunRegrp = (r, A) => { if (!r.auto || r.date < addDays(today(), -14) || r.date.slice(0, 4) !== today().slice(0, 4)) return false; const f = X => X.cls.map(c => [c.g, [...c.here, ...c.gone.map(g => g.n)].sort()]).filter(x => x[1].length), a = f(r.auto), b = f(A), all = x => x.flatMap(y => y[1]).sort().join(); return !A.cls.some(c => c.g === `옮긴 ${TERMS(r.dept).stu}`) && all(a) === all(b) && JSON.stringify(a.slice().sort()) !== JSON.stringify(b.slice().sort()); };
@@ -389,7 +392,7 @@ const sunTake = (dept, date, who) => Object.assign(sunAuto(dept, date, who), { p
 const careOf = (r, pid, n, g) => r.care.find(y => y && y.pid === pid) || careHand(r, n, g)[0] || null;
 /* 손으로 적은 줄을 그분의 것으로 볼 수 있는가: 이름이 같고 반도 같을 때. 반을 비워 두었으면 그 이름이 부서에 한 분뿐일 때만(다른 반의 동명이인 기록이 섞이지 않게 — 28차 발견 811) */
 function careHand(r, n, g) { const t = v => String(v || '').trim(), X = r.auto || sunAuto(r.dept, r.date), bare = v => t(v).replace(/\([^)]*\)$/, ''), W = X.who || {};   // 출석을 안 적은 분까지 그때 명단에서 센다. 같은 반에 같은 이름이 둘이면 반을 적었어도 누구의 것인지 모른다(29차 발견 833)
-  const L = Object.keys(W).length ? Object.entries(W).map(([id, q]) => [bare((bkWho(id) || {}).name || ((X.pn || {})[id] || [])[0] || ''), q]) : X.cls.flatMap(c => [...c.here, ...c.gone.map(x => x.n)].map(x => [bare(x), c.g])), all = L.filter(x => x[0] === bare(n)), full = t(n) !== bare(n), one = q => full || (q == null ? all : all.filter(x => t(x[1]) === t(q))).length < 2;
+  const ps = Object.keys(W).map(id => bkWho(id) || { id, name: ((X.pn || {})[id] || [])[0] || '' }), nm = nameOf(ps), L = ps.length ? ps.map(p => [bare(p.name), W[p.id], nm(p)]) : X.cls.flatMap(c => [...c.here, ...c.gone.map(x => x.n)].map(x => [bare(x), c.g, x])), full = t(n) !== bare(n), all = L.filter(x => (full ? t(x[2]) === t(n) : x[0] === bare(n))), one = q => (q == null ? all : all.filter(x => t(x[1]) === t(q))).length < 2;
   return r.care.filter(y => y && !y.pid && t(y.n) && t(y.n) === t(n) && (t(y.c) ? t(y.c) === t(g) && one(g) : one())); }
 /* 숫자를 새로 셀 때: 장기결석자에서 빠진 분에게 적어 둔 상황 · 조치는 "심방 · 연락 필요"로 옮겨 남긴다 */
 function sunRetake(r, regrp) {
@@ -646,6 +649,7 @@ function renderMon() {
 async function monSave() {
   const c = bk().mon, r = c.d; if (!r) return true;
   if (attBusy(r.dept)) { toast('출석을 저장하는 중입니다. 끝나는 대로 보고서를 저장합니다.', '', 9000); if (!(await attCalm(r.dept))) { toast('출석이 아직 저장되지 않아 보고서를 저장하지 못했습니다. 적으신 것은 그대로 있습니다. 잠시 뒤 다시 저장해 주세요.', 'bad', 8000); return false; } if (c.d !== r) return false; if (monStale(r).length) ACT['b-mrep-pull'](); }
+  if (c.pull) { c.pull = false; if (monStale(r).length) ACT['b-mrep-pull'](); }
   r.acc = (r.acc || []).filter(rowHas); while (r.acc.length < 3) r.acc.push({});
   r.made = r.made || today();
   return repPut(c, { year: +r.ym.slice(0, 4), yearOn: today() }, `${r.dept} ${+r.ym.slice(5, 7)}월 월별 보고서`);
@@ -796,7 +800,9 @@ Object.assign(ACT, {
     { const r2 = repOf(r.id); if (!r2 || (r2.upAt || '') !== (r.upAt || '')) return toast(r2 ? '방금 다른 분이 이 보고서를 또 고쳤습니다. 지우지 않았습니다. 다시 확인해 주세요.' : '다른 분이 이미 지운 보고서입니다.', 'bad', 8000); }
     const keep = Object.assign({}, c); DB.reports = DB.reports.filter(x => x.id !== r.id); if (r.kind === 'mok') syncPray(r.rows.map(x => x.pid)); Object.assign(c, { id: null, ed: false, d: null, dirty: false }); const done = commit(); renderRep(); if (await done) return toast('보고서를 지웠습니다.');
     if (!repOf(r.id)) DB.reports = [...DB.reports, r]; if (!c.ed && c.id == null) Object.assign(c, keep); else if (keep.dirty && keep.d) bkLost.set(r.id, keep.d); if (r.kind === 'mok') syncPray(r.rows.map(x => x.pid)); reindex(); if (S.view === 'rep' && (!repCur().ed || repCur().d === keep.d)) renderRep(); toast('지우지 못했습니다. 보고서는 그대로 있습니다.', 'bad', 7000); },   // 799
-  'b-rep-print': async () => { { const d = (repCur().d || repOf(repCur().id) || {}).dept; if (d && (attBusy(d) || REPQ.size)) { toast('저장이 끝나는 대로 인쇄합니다.', '', 9000); await attCalm(d); for (let i = 0; REPQ.size && i < 90; i++) await new Promise(ok => setTimeout(ok, 100)); } } const h = repPrintHTML(), c = repCur(), r = c.ed ? c.d : repOf(c.id); if (h) bkPrint(h, false, r.kind === 'mon' ? `${r.ym.slice(0, 4)} ${r.dept} 월별보고서(${+r.ym.slice(5, 7)}월)` : `${r.date.slice(0, 4)} ${r.kind === 'sun' ? `${r.dept} 주일보고서` : `${r.mok} 모임보고서`}(${r.date.slice(5, 7)}.${r.date.slice(8, 10)})`); },
+  'b-rep-print': async () => { const id0 = (repCur().d || repCur()).id; { const d = (repCur().d || repOf(repCur().id) || {}).dept; if (d && (attBusy(d) || REPQ.size)) { toast('저장이 끝나는 대로 인쇄합니다.', '', 9000); const calm = await attCalm(d); for (let i = 0; REPQ.size && i < 90; i++) await new Promise(ok => setTimeout(ok, 100));
+      if (calm === false || REPQ.size) return toast('아직 저장되지 않아 인쇄하지 않았습니다. 인터넷을 확인하고 잠시 뒤 다시 눌러 주세요.', 'bad', 8000);   // 저장되지 않은 숫자를 종이에 남기지 않는다(882)
+      if (S.view !== 'rep' || (repCur().d || repCur()).id !== id0) return toast('다른 보고서를 여셔서 인쇄를 그만두었습니다.'); { const c = repCur(); if (c.ed && c.d && c.d.kind === 'mon' && monStale(c.d).length) ACT['b-mrep-pull'](); } } } const h = repPrintHTML(), c = repCur(), r = c.ed ? c.d : repOf(c.id); if (h) bkPrint(h, false, r.kind === 'mon' ? `${r.ym.slice(0, 4)} ${r.dept} 월별보고서(${+r.ym.slice(5, 7)}월)` : `${r.date.slice(0, 4)} ${r.kind === 'sun' ? `${r.dept} 주일보고서` : `${r.mok} 모임보고서`}(${r.date.slice(5, 7)}.${r.date.slice(8, 10)})`); },
   'b-go-att': async el => { if (!(await guard())) return; const b = bk(); b.ym = el.dataset.date.slice(0, 7); b.wk = el.dataset.date; if (b.mode === 'cls') b.mode = 'week'; b.grp = ''; S.view = 'att'; render(); },
 });
 /* 보고서의 적는 칸 · 출석부의 부서 고르기 */

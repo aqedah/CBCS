@@ -31,7 +31,7 @@ const isStaffId = id => String(id).includes('@');   // staff/_off 같은 표시�
 /* 승인 명단을 다루는 관리자 화면이 보는 것(관리자만 채워진다) */
 const ADM = { on: false, staff: new Map(), ask: new Map(), off: null, lock: null, logs: null };   // lock: 구글 관리자가 두 분이 되어 공용 계정이 승인하지 못하게 된 표시(staff/_lock) · logs: 불러 본 기록
 
-const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh', 'upW', 'scan'].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
+const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'gAdjP', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh', 'upW', ...(ME.all ? [] : ['scan'])].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
 const houseDoc = hid => {
   const h = IDX.house.get(hid), f = famOf(hid);
@@ -40,6 +40,9 @@ const houseDoc = hid => {
 };
 const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '', cal: DB.cal || '', ...(DB.soc ? { soc: DB.soc } : {}) });   // soc: 전도회를 해마다 다시 정하기 · cal: 월간 계획을 읽어 오는 주소(js/cal.js)
 const scanIds = () => new Set(DB.people.flatMap(p => scanOf(p).map(x => x.k)));   // 실물 카드의 쪽(js/scan.js)
+/* 실물 카드의 쪽 목록: 사람 문서가 아니라 전체를 보는 분만 읽는 자리(member/main/visits/scan~{사람})에 둔다 — 두 분이 함께 넣어도 서로의 쪽이 남고(30차 발견 868), 부서 계정은 목록도 보거나 비울 수 없다(869).
+   처음(12/23 오후)에는 사람 문서의 scan 칸에 적었다. 그렇게 적힌 것은 전체를 보는 분이 들어올 때 옮긴다 */
+const scanMerge = (base, mine, theirs) => { const has = (L, k) => L.some(x => x.k === k), at = (L, k) => L.find(x => x.k === k), same = JSON.stringify(base) === JSON.stringify(theirs), L = same ? mine : theirs.filter(x => has(mine, x.k) || !has(base, x.k)).map(x => { const m = at(mine, x.k), b = at(base, x.k); return m && b && (m.r || 0) !== (b.r || 0) ? m : x; }).concat(mine.filter(x => !has(base, x.k) && !has(theirs, x.k))); return L.map(x => ({ k: x.k, r: x.r || 0 })); };
 const photoIds = () => new Map(DB.people.filter(p => p.photo).map(p => [p.id, p.dept || '']));
 
 /* 체험판의 승인 명단: 가상 사람 · 가상 주소(example.com)뿐이다 */
@@ -57,18 +60,18 @@ const LocalStore = {
     this.pq.forEach((d, id) => { if (d) ph[id] = d; else delete ph[id]; }); this.pq.clear();
     for (const id in ph) if (!keep.has(id)) delete ph[id];   // 사람이 지워지면 사진도 지운다
     try { localStorage.setItem(this.KEY, JSON.stringify(DB)); localStorage.setItem(this.PKEY, JSON.stringify(ph)); } catch (e) { /* 체험판은 저장이 안 되어도 계속 쓴다 */ }
-    if (this.sNew.size || this.sm) { this.scanSave(); this.sNew.clear(); }
+    if (this.sNew.size || this.sm) { try { this.scanSave(); } catch (e) { /* 저장해 둔 것은 그대로 남는다 */ } this.sNew.clear(); }
     return Promise.resolve();
   },
   regPut() { return this.push(); }, regAll() { return this.push(); },   // 명부(체험판): 자료와 함께 이 브라우저에
   photoQueue(id, data) { this.pq.set(id, data); },
   photoGet(id) { return Promise.resolve(this.photos()[id] || null); },
   photoAll() { return Promise.resolve(Object.assign({}, this.photos())); },
-  /* 실물 카드(체험판): 이 브라우저에만. 자리가 모자라면 새로고침할 때까지만 */
+  /* 실물 카드(체험판): 이 브라우저에만. 자리(약 5MB)가 모자라면 넣지 못했다고 알린다 */
   CKEY: 'cbcs-gyojeok-demo-scans', sm: null, scans() { if (!this.sm) { try { this.sm = JSON.parse(localStorage.getItem(this.CKEY) || '{}') || {}; } catch (e) { this.sm = {}; } } return this.sm; },
-  scanSave() { const s = this.scans(), now = scanIds(); let out = {}; for (const k in s) if (now.has(k) || this.sNew.has(k)) out[k] = s[k]; try { localStorage.setItem(this.CKEY, JSON.stringify(out)); } catch (e) { out = null; } if (!out) try { localStorage.removeItem(this.CKEY); } catch (e) { /* 무시 */ } },
-  sNew: new Set(), scanPut(k, d) { this.scans()[k] = d; this.sNew.add(k); return Promise.resolve(); }, scanDel(k) { delete this.scans()[k]; this.sNew.delete(k); this.scanSave(); return Promise.resolve(); }, scanGet(k) { return Promise.resolve(this.scans()[k] || (/^demo-/.test(k) ? scanDemo(k) : null)); },
-  why() { return '저장하지 못했습니다.'; },
+  scanSave() { const s = this.scans(), now = scanIds(); const out = {}; for (const k in s) if (now.has(k) || this.sNew.has(k)) out[k] = s[k]; localStorage.setItem(this.CKEY, JSON.stringify(out)); },
+  sNew: new Set(), async scanPut(k, d) { this.scans()[k] = d; this.sNew.add(k); try { this.scanSave(); } catch (e) { delete this.scans()[k]; this.sNew.delete(k); throw new Error('full'); } }, async scanDel(k) { delete this.scans()[k]; this.sNew.delete(k); try { this.scanSave(); } catch (e) { /* 줄어드는 것이라 실패하지 않는다 */ } }, scanGet(k) { return Promise.resolve(this.scans()[k] || (/^demo-/.test(k) ? scanDemo(k) : null)); },
+  why(e) { return e && e.message === 'full' ? '체험판은 이 브라우저의 작은 자리에만 저장합니다. 쪽을 지우거나 "처음으로 되돌리기"를 눌러 주세요.' : '저장하지 못했습니다.'; },
   /* 승인 명단(체험판): 이 브라우저에만 남는다 */
   SKEY: 'cbcs-gyojeok-demo-staff', am: null, acb: null,
   adm() { if (!this.am) { let d = null; try { d = JSON.parse(localStorage.getItem(this.SKEY) || 'null'); } catch (e) { d = null; } this.am = d && d.staff && d.ask ? d : demoStaff(); } return this.am; },
@@ -93,7 +96,7 @@ const LocalStore = {
 
 const FireStore = {
   kind: 'fire', f: null, auth: null, db: null, unsub: [], unsubMe: [], unsubA: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(), rawB: new Map(), qP: [], qH: [], qB: [],
-  syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), meta: '', pq: new Map(), photoDept: new Map(), scanHad: new Set(),
+  syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), meta: '', pq: new Map(), photoDept: new Map(), syncS: new Map(), junk: new Set(),
   async load() {
     if (this.f) return;
     const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
@@ -194,7 +197,7 @@ const FireStore = {
     merge(this.rawP, this.qP); merge(this.rawH, this.qH); merge(this.rawB, this.qB);
     if (m) { DB.church = m.church || DB.church; DB.lists = Object.assign(clone(LISTS0), m.lists || {}); for (const k in DB.lists) if (!LISTS0[k]) delete DB.lists[k]; DB.backupAt = m.backupAt || ''; DB.cal = typeof m.cal === 'string' ? m.cal : ''; DB.soc = socSet(m.soc); }
     const people = [], houses = [], visits = [], shadows = [], hs = new Set(), old = new Set();
-    this.rawP.forEach((d, id) => people.push(Object.assign(P0(), d, { id })));
+    this.rawP.forEach((d, id) => { const p = Object.assign(P0(), d, { id }); if (ME.all) { const s = this.rawV.get('scan~' + id); if (s) { if ((s.scan || []).length) p.scan = clone(s.scan); else delete p.scan; } } people.push(p); });
     this.rawH.forEach((d, id) => {
       hs.add(id); houses.push({ id, address: d.address || '', tel: d.tel || '', housing: d.housing || '', updated: d.updated || '' });
       /* 부서 계정: 볼 수 없는 가족(부모 등)은 요약(이름 · 관계 · 휴대폰)만 "그림자"로 가족사항에 보인다. 그림자는 고치거나 저장하지 않는다 */
@@ -213,11 +216,13 @@ const FireStore = {
     DB.houses = houses; DB.people = people; DB.visits = visits; DB.shadows = shadows; this.booksIn(); reindex(); lgSnap();
     /* 지금 서버에 있는 모습을 적어 둔다(다음에 저장할 때 달라진 것만 올리려고) */
     this.syncP.clear(); this.syncH.clear(); this.syncV.clear();
-    people.forEach(p => { if (this.rawP.has(p.id)) this.syncP.set(p.id, JSON.stringify(personDoc(p))); });   // 첫 판의 짜임에서 읽어 들인 사람은 아직 사람 문서가 없다 → 다음 저장 때 올라간다
+    people.forEach(p => { if (this.rawP.has(p.id)) this.syncP.set(p.id, JSON.stringify(personDoc(p)) + (ME.all && (this.rawP.get(p.id) || {}).scan ? ' ' : '')); });   // 첫 판의 짜임에서 읽어 들인 사람은 아직 사람 문서가 없다 → 다음 저장 때 올라간다
     houses.forEach(h => { if (!h.ghost && !old.has(h.id)) this.syncH.set(h.id, JSON.stringify(houseDoc(h.id))); });
     this.old = old.size;
-    this.rawV.forEach((d, hid) => { if (/^reg~/.test(hid)) return; const it = IDX.vis.get(hid) || []; if (it.length) this.syncV.set(hid, JSON.stringify({ items: it.map(normV) })); else this.syncV.set(hid, '{"items":[]}'); });
-    this.meta = m ? JSON.stringify(metaDoc()) : ''; this.photoDept = photoIds(); this.scanHad = scanIds();
+    this.rawV.forEach((d, hid) => { if (/^(reg|scan)~/.test(hid)) return; const it = IDX.vis.get(hid) || []; if (it.length) this.syncV.set(hid, JSON.stringify({ items: it.map(normV) })); else this.syncV.set(hid, '{"items":[]}'); });
+    this.meta = m ? JSON.stringify(metaDoc()) : ''; this.photoDept = photoIds();
+    this.syncS.clear(); this.rawV.forEach((d, id) => { if (/^scan~/.test(id)) this.syncS.set(id.slice(5), JSON.stringify(d.scan || [])); });
+    if (ME.all && !this.moved && [...this.rawP.values()].some(d => d.scan)) { this.moved = true; setTimeout(() => { if (ME.all) this.push().catch(() => { this.moved = false; }); }, 300); }   // 사람 문서에 적힌 쪽 목록을 새 자리로 옮긴다(한 번)
   },
   /* 출석부 · 보고서: 서버 → DB.att · DB.reports. names = 그때 적은 이름 · 성별(부서만 보는 분에게는 진급해 간 학생의 카드가 오지 않는다 — 지난 출석의 이름과 합계가 사라지지 않게) */
   booksIn() {
@@ -258,24 +263,37 @@ const FireStore = {
       if (!now.has(id)) { ops.push(['photos', id, null, 0]); this.photoDept.delete(id); }
       else if (now.get(id) !== dept) { ops.push(['photos', id, { dept: now.get(id) }, 0, true]); this.photoDept.set(id, now.get(id)); }
     }
-    /* 실물 카드: 내가 카드에서 뺀 쪽(사람을 지운 것도)은 그림도 지운다 */
-    const cut = []; if (ME.all) { const sc = scanIds(); this.scanHad.forEach(k => { if (!sc.has(k)) { cut.push(k); ops.push(['photos', 'scan~' + k, null, 0]); } }); this.scanHad = sc; }
-    if (!ops.length) return Promise.resolve();
+    /* 실물 카드의 쪽 목록: 바뀐 분만. 그 순간의 목록을 읽어 내가 더하고 뺀 쪽만 반영하고, 아무도 쓰지 않게 된 그림은 함께 지운다 */
+    const lists = []; if (ME.all) {
+      const L = p => scanOf(p).map(x => ({ k: x.k, r: x.r || 0 })); DB.people.forEach(p => { const js = JSON.stringify(L(p)), was = this.syncS.get(p.id); if (js !== (was || '[]')) lists.push([p.id, L(p), was, js]); });
+      for (const [id, was] of [...this.syncS]) if (!pids.has(id)) lists.push([id, null, was, null]);
+      lists.forEach(([id, , , js]) => { if (js == null) this.syncS.delete(id); else this.syncS.set(id, js); }); this.junk.forEach(k => { ops.push(['photos', 'scan~' + k, null, 0]); }); this.junk.clear();
+    }
+    if (!ops.length && !lists.length) return Promise.resolve();
     /* 한 번에 보낼 수 있는 양에 맞춰 나눈다(문서 200개 · 약 2.5MB) */
     const jobs = []; let b = null, n = 0, bytes = 0;
     const flush = () => { if (b) jobs.push(b.commit()); b = null; n = 0; bytes = 0; };
     const stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() };   // 누가 · 언제 마지막으로 저장했는지(사람 · 가정 · 심방카드). 견줄 때는 빼고 본다
-    for (const [col, id, d, size, merge, base] of ops) {
-      /* 반 편성 기록: 그 사이 다른 분이 고친 것이 서버에 있으면 내가 바꾼 칸만 넣는다(29차 발견 836). 부서 계정은 없는 문서를 먼저 읽어 볼 수 없으므로 처음 만들 때는 그대로 쓴다 */
-      if (d && col === 'photos' && /^rep~cls\|/.test(id) && (base || ME.all)) { const ref = this.ref(col, id); jobs.push(f.runTransaction(this.db, async t => { const s = await t.get(ref), c = s.exists() ? s.data() : null; let o = d; if (c && c.json && c.json !== base) { try { o = Object.assign({}, d, { json: JSON.stringify(recMerge(base ? JSON.parse(base) : null, JSON.parse(d.json), JSON.parse(c.json))) }); } catch (e) { /* 읽을 수 없는 기록이면 내 것으로 */ } } t.set(ref, o); })); continue; }
-      if (b && (n >= 200 || bytes + size > 2500000)) flush();
-      if (!b) b = f.writeBatch(this.db);
-      const ref = col === '@meta' ? f.doc(this.db, ROOT, 'main') : this.ref(col, id);
-      if (!d) b.delete(ref); else if (merge) b.set(ref, d, { merge: true }); else b.set(ref, col === 'people' || col === 'houses' || col === 'visits' ? Object.assign({}, d, stamp) : d);
-      n++; bytes += size;
-    }
+    const refOf = (col, id) => (col === '@meta' ? f.doc(this.db, ROOT, 'main') : this.ref(col, id)), put1 = (w, [col, id, d, , merge]) => { const ref = refOf(col, id); if (!d) w.delete(ref); else if (merge) w.set(ref, d, { merge: true }); else w.set(ref, col === 'people' || col === 'houses' || col === 'visits' ? Object.assign({}, d, stamp) : d); };
+    /* 반 편성 기록: 그 사이 다른 분이 고친 것이 서버에 있으면 내가 바꾼 칸만 넣는다(29차 발견 836). 함께 바뀐 사람(목장 · 반)도 같은 묶음으로 올려, 한쪽만 저장되는 일이 없게 한다(30차 발견 888) */
+    const isCls = o => o[2] && o[0] === 'photos' && /^rep~cls\|/.test(o[1]), cls = ops.filter(isCls), rest = ops.filter(o => !isCls(o)), one = cls.length && rest.length <= 200 && rest.reduce((a, o) => a + (o[3] || 0), 0) < 2500000;
+    if (cls.length) jobs.push((async () => {
+      /* 부서 계정은 없는 문서를 읽어 볼 수 없다 → 빈 문서부터 둔다(글 칸은 건드리지 않으므로 동시에 해도 서로 지우지 않는다. 30차 발견 886) */
+      if (!ME.all) for (const o of cls) if (!o[5]) await f.setDoc(this.ref('photos', o[1]), { bk: 1, k: 'rep', dept: o[2].dept }, { merge: true });
+      await f.runTransaction(this.db, async t => {
+        const now = []; for (const o of cls) { const s = await t.get(this.ref('photos', o[1])); now.push(s.exists() ? s.data() : null); }
+        cls.forEach(([, id, d, , , base], i) => { const c = now[i]; let o = d; if (c && c.json && c.json !== base) { try { o = Object.assign({}, d, { json: JSON.stringify(recMerge(base ? JSON.parse(base) : null, JSON.parse(d.json), JSON.parse(c.json))) }); } catch (e) { /* 읽을 수 없는 기록이면 내 것으로 */ } } t.set(this.ref('photos', id), o); });
+        if (one) rest.forEach(o => put1(t, o));
+      });
+    })());
+    if (!one) for (const o of rest) { if (b && (n >= 200 || bytes + o[3] > 2500000)) flush(); if (!b) b = f.writeBatch(this.db); put1(b, o); n++; bytes += o[3]; }
+    lists.forEach(([id, mine, was]) => jobs.push(f.runTransaction(this.db, async t => {
+      const ref = this.ref('visits', 'scan~' + id), s = await t.get(ref), base = was ? JSON.parse(was) : [], theirs = s.exists() ? s.data().scan || [] : [], L = mine ? scanMerge(base, mine, theirs) : [], used = scanIds(), keep = new Set(L.map(x => x.k));
+      if (mine) t.set(ref, Object.assign({ scan: L }, stamp)); else t.delete(ref);
+      new Set([...base, ...theirs].map(x => x.k)).forEach(k => { if (!keep.has(k) && !used.has(k)) t.delete(this.ref('photos', 'scan~' + k)); });
+    })));
     flush(); const bks = ops.filter(o => o[0] === 'photos' && /^(att|rep)~/.test(o[1])).map(o => o[1]);
-    return Promise.all(jobs).catch(e => { cut.forEach(k => this.scanHad.add(k)); back.forEach(([m, id, was, js]) => { if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); }); bks.forEach(id => { const d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); }); throw e; });   // 받지 못한 출석 · 보고서는 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다
+    return Promise.all(jobs).catch(e => { lists.forEach(([id, , was]) => { if (was == null) this.syncS.delete(id); else this.syncS.set(id, was); }); back.forEach(([m, id, was, js]) => { if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); }); bks.forEach(id => { const d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); }); throw e; });   // 받지 못한 출석 · 보고서는 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다
   },
   /* 명부: member/main/visits/reg~{b · i · l}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
      바뀐 칸만 덧써서(merge) 두 분이 함께 적어도 서로의 것을 지우지 않는다 */
@@ -288,6 +306,19 @@ const FireStore = {
     const f = this.f, b = f.writeBatch(this.db), keep = new Set(); ['b', 'i', 'l'].forEach(k => { const by = new Map(); Object.entries(reg[k]).forEach(([no, r]) => { const c = Math.floor((no - 1) / 50); if (!by.has(c)) by.set(c, {}); by.get(c)[no] = r; }); by.forEach((rows, c) => { const id = `reg~${k}~${c}`; keep.add(id); b.set(this.ref('visits', id), { reg: k, rows, upBy: ME.name || '', upAt: nowISO() }); }); });
     this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && !keep.has(id)) b.delete(this.ref('visits', id)); }); await b.commit();
   },
+  /* 새해로 넘기기(js/year.js): 사람마다 지금 서버의 카드에서 셈한다. 이미 그해로 넘긴 카드 · 편성은 건드리지 않는다 */
+  async yearPut(Y, ids, hs, reps) {
+    const f = this.f, stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() };
+    for (let i = 0; i < ids.length; i += 100) { const part = ids.slice(i, i + 100); await f.runTransaction(this.db, async t => {
+      const ss = []; for (const id of part) ss.push([id, await t.get(this.ref('people', id))]); const homes = new Set();
+      ss.forEach(([id, s]) => { if (!s.exists() || +(s.data().uy || 0) >= Y) return; const p = Object.assign(P0(), clone(s.data()), { id }), hid = p.hid; if (!rollP(p, Y).n) return; const d = personDoc(p); if (ME.all && s.data().scan) d.scan = s.data().scan; t.set(this.ref('people', id), Object.assign(d, stamp)); homes.add(hid); });
+      homes.forEach(h => { const d = hs.get(h); if (d) t.set(this.ref('houses', h), { depts: d.depts, fam: d.fam, ...stamp }, { merge: true }); }); }); }
+    if (reps.length) await f.runTransaction(this.db, async t => {
+      const key = id => `rep~${String(id).replace(/\//g, '／')}`, have = reps.filter(r => this.rawB.has(key(r.id))), by = new Map(); for (const r of have) by.set(r.id, await t.get(this.ref('photos', key(r.id))));
+      const done = dept => { const s = by.get(`cls|${dept}`); try { return !!s && s.exists() && +(JSON.parse(s.data().json).y || 0) >= Y; } catch (e) { return false; } };
+      reps.forEach(r => { if (!done(r.dept)) t.set(this.ref('photos', key(r.id)), { bk: 1, k: 'rep', dept: r.dept, json: JSON.stringify(r), ...stamp }); });
+    });
+  },
   photoQueue(id, data) { this.pq.set(id, data); },
   async photoGet(id) { const s = await this.f.getDoc(this.ref('photos', id)); return s.exists() ? s.data().data || null : null; },
   async photoAll() {
@@ -298,7 +329,7 @@ const FireStore = {
   },
   /* 실물 카드 한 쪽(js/scan.js): 소속을 비워 두어 전체를 보는 분만 읽고 쓴다(규칙을 새로 올릴 필요가 없다) */
   scanPut(k, data) { return this.f.setDoc(this.ref('photos', 'scan~' + k), { data, dept: '', k: 'scan', at: nowISO() }); },
-  scanDel(k) { return this.f.deleteDoc(this.ref('photos', 'scan~' + k)); },
+  async scanDel(k) { try { await this.f.deleteDoc(this.ref('photos', 'scan~' + k)); } catch (e) { this.junk.add(k); throw e; } },   // 지우지 못한 그림은 다음에 저장할 때 다시 지운다
   scanGet(k) { return this.photoGet('scan~' + k); },
   why(e) {
     const c = (e && e.code) || '';
@@ -421,7 +452,7 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { eggClose(); CLH.back = []; CLH.fwd = []; $('#print').innerHTML = ''; LGS.undo = []; LGS.old = null; LGS.ix = null; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); closeScan(); SCAN.cache.clear(); if (!$('#modal').hidden && $('#modal .si')) closeModal(null); SI.pages = []; SI.img.clear(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { eggClose(); CLH.back = []; CLH.fwd = []; $('#print').innerHTML = ''; LGS.undo = []; LGS.old = null; LGS.ix = null; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); closeScan(); SCAN.ses++; SCAN.cache.clear(); if (!$('#modal').hidden && $('#modal .si')) closeModal(null); SI.pages = []; SI.img.clear(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 한 시간 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로 · 한 번 눌러 푼다) — js/lock.js */
 
 /* ---------- 시작 ---------- */

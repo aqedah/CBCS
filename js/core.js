@@ -479,7 +479,8 @@ function printDoc(html, landscape, who, head) {
 }
 window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 보는 것이 종이 꼴로 나오게
   if ($('#print').innerHTML || !DB || $('#app').hidden) return;
-  if (S.view === 'card' && S.hid && IDX.house.get(S.hid)) { $('#print').innerHTML = cardPrintHTML(S.hid, S.mid, PHOTO.peek(IDX.person.get(S.mid))); $('#page-style').textContent = pageCSS(true); }
+  if (SCAN.pid && $('#sc-img')) { const im = $('#sc-img'), land = im.naturalWidth >= im.naturalHeight; $('#print').innerHTML = `<section class="pg sc-pg ${land ? 'land' : 'port'}"><img src="${im.src}" alt=""></section>`; $('#page-style').textContent = pageCSS(land); }
+  else if (S.view === 'card' && S.hid && IDX.house.get(S.hid)) { $('#print').innerHTML = cardPrintHTML(S.hid, S.mid, PHOTO.peek(IDX.person.get(S.mid))); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'roster') { const d = rosterPrint(); $('#print').innerHTML = d.html; $('#page-style').textContent = pageCSS(d.land); }
   else if (S.view === 'reg') { $('#print').innerHTML = lgPrintHTML(); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'stats') { $('#print').innerHTML = statsPrintHTML(); $('#page-style').textContent = pageCSS(false); }
