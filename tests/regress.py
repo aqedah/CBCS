@@ -5093,6 +5093,14 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ev("setSide('e')"); page.click('.tab[data-view="stats"]'); LS = ev("lastSunday()"); r += [ev(H2), page.locator('#st-side .st-hint').count()]; page.click(f'.st-n.x[data-v="초등부"][data-d="{LS}"]'); r += ['억새라' in ev(SN)]; page.click('[data-act="s-att"]'); r += [ev("[S.view, bk().dept, bk().wk]")]; ev("setSide('a')")
     ok('교육부 현황: 최근 출석 · 부서 · 반 · 신급. 결석 수를 누르면 이름이 나오고 그 주의 출석부로 간다', r == [['card', '억새가'], '챙길 것,최근 출석,부서별,반(목장)별,신급별', 1, True, ['att', '초등부', LS]], r)
 
+    section('한 주를 비우면 현황에도 남지 않는다 (2026-12-23 교역자)')
+    g = fam20("const o = {}, w = lastSunday(); o.a = mk(nh(), { name: '메밀가', rel: '세대주', sex: '남', birth: '2016-01-01', dept: '초등부', group: '메밀반' }).id; o.b = mk(nh(), { name: '메밀나', rel: '세대주', sex: '여', birth: '2013-01-01', dept: '중고등부' }).id; const d = attDoc('초등부', w, true); d.m = { [o.a]: 1, [o.b]: 1, 'gone-card': 1 }; reindex(); LocalStore.push(); return o;")
+    ev("setSide('e')"); WK = ev("lastSunday()"); STN = "() => { const r = statAtt().rows.find(x => x.d === '초등부').v[7]; return r && r[0]; }"; r = [ev(STN)]
+    page.click('.tab[data-view="att"]'); page.select_option('[data-bksel="dept"]', '초등부'); page.click('[data-act="b-mode"][data-k="week"]'); ev("w => { bk().wk = w; bk().grp = ''; drawAtt(); }", WK)
+    page.click('[data-act="b-wk-all"][data-v=""][data-g="메밀반"]'); r += [ev(STN)]; page.click('[data-act="b-wk-all"][data-v=""]:not([data-g])'); r += [ev(STN), ev("w => !attDoc('초등부', w)", WK)]
+    page.click('.tab[data-view="stats"]'); r += [page.locator(f'.st-att [data-v="초등부"][data-d="{WK}"]').count()]; page.click('.tab[data-view="att"]'); page.keyboard.press('Control+z'); page.wait_for_timeout(200); r += [ev(STN)]; ev("setSide('a')")
+    ok('"모두 지우기"는 옮긴 분 · 카드가 지워진 분에게 적힌 것도 비운다. 한 반만 지우면 그 반만. 현황은 카드가 있는 분만 세고, 되돌리기도 된다', r == [2, 1, None, True, 0, 1], r)
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════

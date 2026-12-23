@@ -196,9 +196,10 @@ function attFill(M, date, rows, label, focus, v = 1) {
   blank.forEach(id => { d.m[id] = v; }); commit(); drawAtt(focus); bkUndo = { dept: M.dept, date, ids: blank };
   toastUndo(`${label}${md(date)} — 빈 칸 ${blank.length}명을 ${v ? '출석' : '결석'}으로 적었습니다.${skip ? ` 그날 다른 부서 출석부에 적힌 ${skip}명은 채우지 않았습니다.` : ''}`, attUndo);
 }
-/* 그 주에 적은 것을 모두 지운다(2026-12-22 교역자: "전체 출석체크 기능은 있는데 전체 삭제 기능은 없네요") — 지금 명단의 분만. 알림의 "되돌리기"로 되살린다 */
+/* 그 주에 적은 것을 모두 지운다(2026-12-22 교역자: "전체 출석체크 기능은 있는데 전체 삭제 기능은 없네요") — 한 반만 지울 때는 그 반의 분만. 알림의 "되돌리기"로 되살린다 */
 function attClear(M, date, rows, label, focus) {
-  const d = attDoc(M.dept, date), was = {}; if (d) rows.forEach(r => { if (d.m[r.p.id] != null) was[r.p.id] = d.m[r.p.id]; }); const n = Object.keys(was).length; if (!n) return toast(`${label}${md(date)}은 적은 것이 없습니다.`);
+  const d = attDoc(M.dept, date), was = {}, whole = !label && !M.b.grp; if (d) (whole ? Object.keys(d.m) : rows.map(r => r.p.id)).forEach(id => { if (d.m[id] != null) was[id] = d.m[id]; });   // 한 주를 통째로 지울 때는 다른 부서로 옮긴 분 · 카드가 지워진 분에게 적힌 것도 함께(2026-12-23 교역자: "비웠는데 현황판에서 출석은 그대로 남아있네요?")
+  const n = Object.keys(was).length; if (!n) return toast(`${label}${md(date)}은 적은 것이 없습니다.`);
   Object.keys(was).forEach(id => { delete d.m[id]; }); attClean(d); commit(); drawAtt(focus); bkUndo = { dept: M.dept, date, was }; toastUndo(`${label}${md(date)} — 적은 것 ${n}명을 지웠습니다.`, attUndo);
 }
 /* 날짜를 누르면: 무엇을 할지 고른다 */

@@ -34,8 +34,8 @@ function statPanels() {
   if (S.side === 'e') return [...(od.length > 1 ? [P('dept', '부서별', by('dept', at(od)))] : []), P('mok', '반(목장)별', by('mok', od.length > 1 ? k => { const [d, g] = k.split(' · '), i = clsOf(d).findIndex(x => x.n === g); return od.indexOf(d) * 100 + (i < 0 ? 99 : i); } : k => clsOf(od[0]).findIndex(x => x.n === k))), faith];
   return [P('mok', '목장별', by('mok')), P('age', '나이대별(만 나이)', by('age')), P('office', '직분별', by('office', at(DB.lists.offices))), P('soc', '전도회별', by('soc', at([...SOC_NAMES]))), faith];
 }
-/* 교육부의 최근 출석: 부서마다 최근 여덟 주 */
-const statAtt = () => { const ls = lastSunday(), ds = [7, 6, 5, 4, 3, 2, 1, 0].map(i => addDays(ls, -7 * i)); return { ds, rows: bkDepts().map(d => ({ d, v: ds.map(s => { const x = attDoc(d, s); if (!x) return null; const vs = Object.values(x.m); return vs.length ? [vs.filter(v => v === 1).length, vs.filter(v => v === 0).length] : null; }) })) }; };
+/* 교육부의 최근 출석: 부서마다 최근 여덟 주. 카드가 지워진 분은 세지 않는다(출석부 · 이름 목록과 같은 수) */
+const statAtt = () => { const ls = lastSunday(), ds = [7, 6, 5, 4, 3, 2, 1, 0].map(i => addDays(ls, -7 * i)); return { ds, rows: bkDepts().map(d => ({ d, v: ds.map(s => { const x = attDoc(d, s); if (!x) return null; const vs = Object.keys(x.m).filter(bkWho).map(id => x.m[id]); return vs.length ? [vs.filter(v => v === 1).length, vs.filter(v => v === 0).length] : null; }) })) }; };
 const stOn = (k, v, s, d) => { const q = S.st; return q && q.k === k && (q.v || '') === (v || '') && (q.s || '') === (s || '') && (q.d || '') === (d || '') ? ' on' : ''; };
 const stBtn = (cls, k, v, s, html, lab, d) => `<button type="button" class="${cls}${stOn(k, v, s, d)}" data-act="s-pick" data-k="${k}"${v ? ` data-v="${esc(v)}"` : ''}${s ? ` data-s="${s}"` : ''}${d ? ` data-d="${d}"` : ''} aria-label="${esc(lab)}">${html}</button>`;
 function renderStats() {
