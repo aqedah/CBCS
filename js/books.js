@@ -162,13 +162,24 @@ function attWeekHTML(M) {
 function clsPut(dept, gs) { const id = `cls|${dept}`; DB.reports = [...DB.reports.filter(r => r.id !== id), { id, kind: 'cls', dept, gs, upBy: bkMe(), upAt: nowISO() }]; }
 const clsAll = dept => { const gs = clsOf(dept).map(x => ({ n: x.n, t: x.t || '' })), has = new Set(gs.map(x => x.n)); bkGroups(bkPeople(dept), dept).forEach(g => { if (g && !has.has(g)) gs.push({ n: g, t: '' }); }); return gs; };
 let clsBusy = false;   // 다시 그리는 동안 사라지는 칸이 보내는 change는 듣지 않는다
+/* 왼쪽 = 아직 반이 없는 학생, 오른쪽 = 반마다 상자 하나 + 점선 상자(2026-12-23 교역자: "점선으로 박스를 만들어 놓고, 클릭해서 반을 구성하게 하는게 편하지 않나요?")
+   점선 상자: 끌어다 놓거나, 이름을 고른 뒤 누르면 그리로. 아무도 고르지 않고 누르면 학생을 고르는 창. 맨 끝의 큰 점선 상자는 새 반 */
 function drawCls() {
-  const b = bk(), dept = b.dept, T = TERMS(dept), ps = bkPeople(dept).sort((x, y) => ko(x.name, y.name)), gs = clsAll(dept), ids = new Set(ps.map(p => p.id)); [...b.pick].forEach(id => { if (!ids.has(id)) b.pick.delete(id); }); const sh = $('#att-sheet'), top = sh.scrollTop;
-  $('#att-hint').textContent = `이름을 눌러 고른 뒤 옮길 ${T.cls}의 "여기로"를 누르세요(끌어다 놓아도 됩니다). 교적 카드와 보고서의 ${T.cls}도 함께 바뀝니다.`;
+  const b = bk(), dept = b.dept, T = TERMS(dept), ps = bkPeople(dept).sort((x, y) => ko(x.name, y.name)), gs = clsAll(dept), ids = new Set(ps.map(p => p.id)); [...b.pick].forEach(id => { if (!ids.has(id)) b.pick.delete(id); });
+  const sh = $('#att-sheet'), top = sh.scrollTop, l0 = $('#cl-none'), lt = l0 ? l0.scrollTop : 0, k = b.pick.size;
+  $('#att-hint').textContent = `${T.stu}을 점선 상자에 끌어다 놓거나, 점선 상자를 눌러 고르세요. 교적 카드와 보고서의 ${T.cls}도 함께 바뀝니다.`;
   const chip = p => `<button type="button" class="cl-p${b.pick.has(p.id) ? ' on' : ''}" draggable="true" data-act="b-cl-p" data-pid="${p.id}" aria-pressed="${b.pick.has(p.id)}">${esc(p.name)}<small>${esc([p.sex, p.birth.slice(2, 4) && `${p.birth.slice(2, 4)}년생`].filter(Boolean).join(' '))}</small></button>`;
-  const card = (g, i) => { const m = ps.filter(p => mokOf(p) === (g ? g.n : NOGRP)); return `<section class="wk-card cl-card" data-g="${esc(g ? g.n : '')}" aria-label="${esc(g ? g.n : T.cls + ' 없음')}"><header>${g ? `<input class="nm" data-cln="${i}" value="${esc(g.n)}" aria-label="${T.cls} 이름"><input class="t" data-clt="${i}" value="${esc(g.t)}" placeholder="${T.lead}" aria-label="${esc(g.n)} ${T.lead}"><button type="button" class="btn sm" data-act="b-cl-up" data-i="${i}" title="앞으로" aria-label="${esc(g.n)} 앞으로"${i ? '' : ' disabled'}>↑</button><button type="button" class="btn sm" data-act="b-cl-del" data-i="${i}" title="${T.cls} 지우기" aria-label="${esc(g.n)} 지우기">×</button>` : `<h2>${T.cls} 없음</h2><span class="sp"></span>`}<small>${m.length}명</small><button type="button" class="btn sm primary cl-to" data-act="b-cl-to" data-g="${esc(g ? g.n : '')}">여기로</button></header><div class="cl-ps">${m.map(chip).join('') || '<span class="hint">아직 없습니다</span>'}</div></section>`; };
-  clsBusy = true; try { $('#att-table').innerHTML = `<div class="${b.pick.size ? 'cl-on' : ''}" id="cl-box"><div class="wk-bar"><span class="n cl-sel">고른 분<b>${b.pick.size}</b></span><button type="button" class="btn" data-act="b-cl-off"${b.pick.size ? '' : ' disabled'}>고르기 취소</button><span class="sp"></span><button type="button" class="btn primary" data-act="b-cl-new">+ 새 ${T.cls}</button></div><div class="wk-cards">${card(null)}${gs.map(card).join('')}</div></div>`; } finally { clsBusy = false; } sh.scrollTop = top;
-  $('#att-foot').innerHTML = `<b>${ps.length}명</b> · ${gs.length}개 ${T.cls} · ${T.cls} 없음 ${ps.filter(p => !mokOf(p)).length}명`;
+  const zone = (g, n) => `<button type="button" class="cl-zone${n ? '' : ' big'}" data-act="b-cl-to" data-g="${esc(g)}" aria-label="${esc(g)}에 ${T.stu} 넣기">${k ? `<b>고른 ${k}명 여기로</b>` : n ? `+ ${T.stu} 넣기` : `<b>${T.stu}을 여기로 끌어다 놓으세요</b><span>또는 눌러서 고르세요</span>`}</button>`;
+  const none = ps.filter(p => !mokOf(p)), card = (g, i) => { const m = ps.filter(p => mokOf(p) === g.n); return `<section class="wk-card cl-card" data-g="${esc(g.n)}" aria-label="${esc(g.n)}"><header><input class="nm" data-cln="${i}" value="${esc(g.n)}" aria-label="${T.cls} 이름"><input class="t" data-clt="${i}" value="${esc(g.t)}" placeholder="${T.lead}" aria-label="${esc(g.n)} ${T.lead}"><small>${m.length}명</small><button type="button" class="btn sm" data-act="b-cl-up" data-i="${i}" title="앞으로" aria-label="${esc(g.n)} 앞으로"${i ? '' : ' disabled'}>↑</button><button type="button" class="btn sm" data-act="b-cl-del" data-i="${i}" title="${T.cls} 지우기" aria-label="${esc(g.n)} 지우기">×</button></header><div class="cl-ps">${m.map(chip).join('')}${zone(g.n, m.length)}</div></section>`; };
+  clsBusy = true; try { $('#att-table').innerHTML = `<div id="cl-box"><section class="wk-card cl-card cl-left" data-g="" aria-label="${T.cls} 없음"><header><h2>${T.cls} 없음<small>${none.length}명</small></h2><span class="sp"></span><button type="button" class="btn sm" data-act="b-cl-off"${k ? '' : ' disabled'}>고르기 취소</button></header><div class="cl-ps" id="cl-none">${none.map(chip).join('') || `<p class="hint">${ps.length ? `모두 ${T.cls}에 들어갔습니다.` : `${T.stu}이 없습니다.`}</p>`}</div>${`<button type="button" class="cl-zone out" data-act="b-cl-to" data-g=""${k ? '' : ' disabled'}>${T.cls}에서 빼려면 여기로</button>`}</section>
+    <div class="cl-grid">${gs.map(card).join('')}<button type="button" class="cl-new" data-act="b-cl-new"><b>+ 새 ${T.cls}</b><span>${k ? `고른 ${k}명으로 새 ${T.cls}을 만듭니다` : `눌러서 만들거나, ${T.stu}을 끌어다 놓으세요`}</span></button></div></div>`; } finally { clsBusy = false; } sh.scrollTop = top; const l1 = $('#cl-none'); if (l1) l1.scrollTop = lt;
+  $('#att-foot').innerHTML = `<b>${ps.length}명</b> · ${gs.length}개 ${T.cls} · ${T.cls} 없음 ${none.length}명`;
+}
+/* 점선 상자를 눌렀을 때: 넣을 학생을 고르는 창. 반 없는 학생이 먼저, 그 아래 다른 반의 학생 */
+async function clsPick(g) {
+  const dept = bk().dept, T = TERMS(dept), ps = bkPeople(dept).filter(p => mokOf(p) !== g).sort((x, y) => ko(x.name, y.name)); if (!ps.length) return toast(`넣을 ${T.stu}이 없습니다.`);
+  const box = (t, L) => (L.length ? `<h3>${esc(t)} <small>${L.length}명</small></h3><div class="cl-ps">${L.map(p => `<label class="cl-l"><input type="checkbox" value="${p.id}"><span>${esc(p.name)}<small>${esc([p.sex, p.birth.slice(2, 4) && `${p.birth.slice(2, 4)}년생`].filter(Boolean).join(' '))}</small></span></label>`).join('')}</div>` : '');
+  const ids = await ask(`${g}에 넣을 ${T.stu}`, `<div class="cl-dlg">${box(`${T.cls} 없음`, ps.filter(p => !mokOf(p)))}${bkGroups(ps.filter(mokOf), dept).filter(Boolean).map(x => box(x, ps.filter(p => mokOf(p) === x))).join('')}</div>`, [{ label: '넣기', cls: 'primary', val: () => $$('#modal .cl-dlg input:checked').map(i => i.value) }, { label: '취소', cls: 'ghost', val: null }]); if (ids && ids.length) clsMove(ids, g);
 }
 function clsMove(ids, g) {
   const ps = ids.map(id => IDX.person.get(id)).filter(p => p && !p.shadow && p.dept === bk().dept && (p.group || '') !== g), was = ps.map(p => [p.id, p.group || '']); bk().pick.clear(); if (!ps.length) return drawCls();
@@ -192,26 +203,28 @@ Object.assign(ACT, {
   'b-wk-all': el => { const M = attModel(), g = el.dataset.g, rows = M.rows.filter(x => x.g !== BK_GONE && (g == null || x.g === g)).flatMap(x => x.ps), lab = g == null ? '' : `${grpName(g, M.dept)} `, v = el.dataset.v; if (v === '') attClear(M, M.b.wk, rows, lab); else attFill(M, M.b.wk, rows, lab, null, +v); },
   'b-cl-p': el => { const k = bk().pick, id = el.dataset.pid; if (k.has(id)) k.delete(id); else k.add(id); drawCls(); const t = $(`#att-table .cl-p[data-pid="${id}"]`); if (t) t.focus({ preventScroll: true }); },
   'b-cl-off': () => { bk().pick.clear(); drawCls(); },
-  'b-cl-to': el => clsMove([...bk().pick], el.dataset.g),
+  'b-cl-to': el => { const k = bk().pick, g = el.dataset.g; return k.size ? clsMove([...k], g) : g ? clsPick(g) : null; },
   'b-cl-up': el => { const gs = clsAll(bk().dept), i = +el.dataset.i; if (!i) return; [gs[i - 1], gs[i]] = [gs[i], gs[i - 1]]; clsPut(bk().dept, gs); commit(); drawCls(); },
-  'b-cl-new': async () => { const dept = bk().dept, T = TERMS(dept), v = await ask(`새 ${T.cls}`, `<div class="form2"><label>이름 <input id="cl-n" class="f" placeholder="${T.cls === '반' ? '예: 사랑반' : '예: 다윗 목장'}" autocomplete="off" autofocus></label><label>${T.lead} <input id="cl-t" class="f" autocomplete="off"></label></div>`, [{ label: '만들기', cls: 'primary', val: () => ({ n: $('#cl-n').value.trim().replace(/\|/g, ''), t: $('#cl-t').value.trim() }) }, { label: '취소', cls: 'ghost', val: null }]); if (!v || !v.n) return;
-    const gs = clsAll(dept); if (gs.some(x => x.n === v.n)) return toast(`${v.n}은(는) 이미 있습니다.`, 'bad'); gs.push(v); clsPut(dept, gs); const pick = [...bk().pick]; if (pick.length) return clsMove(pick, v.n); const ok = commit(); drawCls(); if (await ok) toast(`${v.n}을(를) 만들었습니다.`); },
+  'b-cl-new': async el => { const dept = bk().dept, T = TERMS(dept), v = await ask(`새 ${T.cls}`, `<div class="form2"><label>이름 <input id="cl-n" class="f" placeholder="${T.cls === '반' ? '예: 사랑반' : '예: 다윗 목장'}" autocomplete="off" autofocus></label><label>${T.lead} <input id="cl-t" class="f" autocomplete="off"></label></div>`, [{ label: '만들기', cls: 'primary', val: () => ({ n: $('#cl-n').value.trim().replace(/\|/g, ''), t: $('#cl-t').value.trim() }) }, { label: '취소', cls: 'ghost', val: null }]); if (!v || !v.n) return;
+    const gs = clsAll(dept); if (gs.some(x => x.n === v.n)) return toast(`${v.n}은(는) 이미 있습니다.`, 'bad'); gs.push(v); clsPut(dept, gs); const pick = el && el.ids ? el.ids : [...bk().pick]; if (pick.length) return clsMove(pick, v.n); const ok = commit(); drawCls(); if (await ok) toast(`${v.n}을(를) 만들었습니다.`); },
   'b-cl-del': async el => { const dept = bk().dept, T = TERMS(dept), gs = clsAll(dept), g = gs[+el.dataset.i], ps = bkPeople(dept).filter(p => p.group === g.n), n = ps.length;   // 보관 · 이명하신 분의 카드에 적힌 반은 건드리지 않는다(26차 발견 773)
     if (n && !(await confirmBox(`${g.n}을(를) 지울까요?`, `<p>${T.stu} <b>${n}명</b>은 "${T.cls} 없음"으로 갑니다. 출석 기록은 그대로입니다.</p>`, '지우기', true))) return;
     ps.forEach(p => { p.group = ''; touchH(p); }); gs.splice(+el.dataset.i, 1); clsPut(dept, gs); const ok = commit(); drawCls(); if (await ok) toast(`${g.n}을(를) 지웠습니다.`); },
 });
 document.addEventListener('change', e => { const t = e.target; if (!t.dataset || S.view !== 'att' || clsBusy) return; if (t.dataset.cln != null) clsRename(+t.dataset.cln, t.value); else if (t.dataset.clt != null) { const gs = clsAll(bk().dept), g = gs[+t.dataset.clt]; if (!g) return; g.t = t.value.trim(); clsPut(bk().dept, gs); commit().then(ok => { if (ok) toast(`${g.n} ${TERMS(bk().dept).lead}: ${g.t || '비움'}`); }); } });
-{ let drag = null; const box = e => e.target.closest && e.target.closest('.cl-card'), off = () => $$('.cl-card.drop').forEach(x => x.classList.remove('drop'));
+{ let drag = null; const box = e => e.target.closest && e.target.closest('.cl-card,.cl-new'), off = () => $$('#cl-box .drop').forEach(x => x.classList.remove('drop'));
   document.addEventListener('dragstart', e => { const p = e.target.closest && e.target.closest('.cl-p'); if (!p) return; const k = bk().pick; drag = k.has(p.dataset.pid) ? [...k] : [p.dataset.pid]; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); });
   document.addEventListener('dragover', e => { const c = drag && box(e); if (!c) return; e.preventDefault(); if (!c.classList.contains('drop')) { off(); c.classList.add('drop'); } });
-  document.addEventListener('drop', e => { const c = drag && box(e); if (!c) return; e.preventDefault(); off(); const d = drag; drag = null; clsMove(d, c.dataset.g); });
+  document.addEventListener('drop', e => { const c = drag && box(e); if (!c) return; e.preventDefault(); off(); const d = drag; drag = null; if (c.matches('.cl-new')) ACT['b-cl-new']({ ids: d }); else clsMove(d, c.dataset.g); });   // 큰 점선 상자에 놓으면 그 학생들로 새 반
   document.addEventListener('dragend', () => { drag = null; off(); }); }
 /* 출석을 저장한다. 서버가 받지 못하면 방금 바꾼 칸만 저장되어 있던 값으로 되돌려, 저장되지 않은 숫자가 집계 · 보고서 · 인쇄에 섞이지 않게 한다(26차 발견 776). was = { 사람: 바꾸기 전 값 } */
+const attPend = new Map();   // 저장을 기다리는 칸 → { base: 서버에 저장되어 있는 값, n: 기다리는 저장의 수 } — 같은 칸을 잇달아 눌렀다가 모두 실패해도 맨 처음 저장되어 있던 값으로 돌아간다
 async function attSave(dept, date, was) {
-  const now = {}; { const d = attDoc(dept, date); Object.keys(was).forEach(id => { now[id] = d ? d.m[id] : undefined; }); }
-  if (await commit()) return true;
-  const d = attDoc(dept, date, true); let n = 0; Object.keys(was).forEach(id => { if (d.m[id] !== now[id]) return; if (was[id] == null) delete d.m[id]; else d.m[id] = was[id]; n++; }); attClean(d); attUndoOff(); bkUndo = null; reindex();
-  if (S.view === 'att') drawAtt(); toast(`${md(date)} 출석 ${n}명을 저장하지 못해 되돌렸습니다. 인터넷을 확인하고 다시 눌러 주세요.`, 'bad', 9000); return false;
+  const d0 = attDoc(dept, date), now = {}, ids = Object.keys(was), key = id => `${dept}|${date}|${id}`; ids.forEach(id => { now[id] = d0 ? d0.m[id] : undefined; const e = attPend.get(key(id)) || { base: was[id], n: 0 }; e.n++; attPend.set(key(id), e); });
+  const ok = await commit(), back = []; ids.forEach(id => { const e = attPend.get(key(id)); if (!e) return; if (ok) e.base = now[id]; else back.push([id, e.base]); if (!--e.n) attPend.delete(key(id)); });
+  if (ok) return true;
+  const d = attDoc(dept, date, true); let n = 0; back.forEach(([id, v]) => { if (d.m[id] !== now[id]) return; if (v == null) delete d.m[id]; else d.m[id] = v; n++; }); attClean(d); attUndoOff(); bkUndo = null; reindex();
+  if (S.view === 'att') drawAtt(); if (n) toast(`${md(date)} 출석 ${n}명을 저장하지 못해 되돌렸습니다. 인터넷을 확인하고 다시 눌러 주세요.`, 'bad', 9000); return false;
 }
 /* 날짜 단추: 그 주의 빈 칸을 출석으로(rows = 채울 줄들 — 지금 명단의 분만, 옮긴 · 제적된 분은 채우지 않는다 — 16차 발견 425) */
 function attFill(M, date, rows, label, focus, v = 1) {
@@ -339,10 +352,12 @@ const sunStale = (x, y) => (x.sig != null ? x.sig !== y.sig || lngSig(x) !== lng
 const sunDiff = (x, y) => [(x.rec ? x.a[2] : '없음') !== (y.rec ? y.a[2] : '없음') ? `출석 ${x.rec ? x.a[2] : '없음'} → ${y.rec ? y.a[2] : '없음'}` : '', lngSig(x) !== lngSig(y) ? (x.lng.length !== y.lng.length ? `장기결석자 ${x.lng.length}명 → ${y.lng.length}명` : '장기결석 주 수') : ''].filter(Boolean).join(' · ') || '출석 표시';
 /* 보고서에 굳혀 두는 숫자: 그 주 출석 + 비교용 지난주. 적기 시작할 때 한 번 세어 두고, 화면 · 저장 · 인쇄가 모두 이것을 쓴다(26차 발견 778) */
 const sunTake = (dept, date) => Object.assign(sunAuto(dept, date), { pv: sunPrev(dept, date) });
+/* 심방 · 연락 표에서 그분의 줄: 담아 둔 줄, 없으면 손으로 같은 이름을 적어 둔 줄 */
+const careOf = (r, pid, n) => r.care.find(y => y && y.pid === pid) || r.care.find(y => y && !y.pid && String(y.n || '').trim() && String(y.n).trim() === n) || null;
 /* 숫자를 새로 셀 때: 장기결석자에서 빠진 분에게 적어 둔 상황 · 조치는 "심방 · 연락 필요"로 옮겨 남긴다 */
 function sunRetake(r) {
   const was = r.auto, now = sunTake(r.dept, r.date); let n = 0; r.auto = now; r.lng = r.lng || {};
-  ((was && was.lng) || []).filter(Boolean).forEach(x => { const o = r.lng[x.pid]; if (!o || !rowHas(o) || now.lng.some(y => y && y.pid === x.pid)) return; const c = r.care.find(y => y && y.pid === x.pid); if (c) ['why', 'act', 'who'].forEach(k => { if (!c[k]) c[k] = o[k] || ''; }); else { r.care = r.care.filter(rowHas); r.care.push({ pid: x.pid, n: x.n, c: x.g || '', why: o.why || '', act: o.act || '', who: o.who || '' }); } delete r.lng[x.pid]; n++; });
+  ((was && was.lng) || []).filter(Boolean).forEach(x => { const o = r.lng[x.pid]; if (!o || !rowHas(o) || now.lng.some(y => y && y.pid === x.pid)) return; const c = careOf(r, x.pid, x.n); if (c) ['why', 'act', 'who'].forEach(k => { if (!c[k]) c[k] = o[k] || ''; }); else { r.care = r.care.filter(rowHas); r.care.push({ pid: x.pid, n: x.n, c: x.g || '', why: o.why || '', act: o.act || '', who: o.who || '' }); } delete r.lng[x.pid]; n++; });
   clsTch(r.dept, r.tch = r.tch || {}); return n;
 }
 const sunBlank = X => (X.rec ? Math.max(0, X.r[2] - X.cls.reduce((s, c) => s + c.here.length + c.gone.length, 0)) : 0);   // 출석부에 아직 ○ · × 를 적지 않은 사람 수(16차 발견 437)
@@ -724,6 +739,7 @@ Object.assign(ACT, {
   'b-list': () => { const b = bk(); b.listOn = !b.listOn; $('.bk-wrap').classList.toggle('shut', !b.listOn); },
   'b-care': el => { const c = bk().sun, r = c.d, id = el.dataset.pid; if (!c.ed || !r) return; const i = r.care.findIndex(x => x && x.pid === id), K = (r.auto || sunAuto(r.dept, r.date)).cls.find(k => k.gone.some(g => g.pid === id)), g = K && K.gone.find(x => x.pid === id);
     if (i >= 0) { const x = r.care[i]; if (String(x.act || '').trim() || String(x.who || '').trim()) return toast('조치 · 담당을 적은 줄입니다. "5. 심방 · 연락 필요"에서 지워 주세요.', 'bad'); r.care.splice(i, 1); if (!r.care.length) r.care.push({}); }
+    else if (g && careOf(r, id, g.n)) { const x = careOf(r, id, g.n); x.pid = id; if (!x.c) x.c = K.g; if (!x.why) x.why = r.why[id] || ''; }
     else if (g) { r.care = r.care.filter(rowHas); r.care.push({ pid: id, n: g.n, c: K.g, why: r.why[id] || '' }); }
     c.dirty = true; repKeep(renderSun); const t = $(`#bk-main [data-act="b-care"][data-pid="${id}"]`); if (t) t.focus({ preventScroll: true }); },   // 결석한 분 → 심방 · 연락 필요(이름 · 반 · 이번 주 사유만)
   'b-rep-del': async () => { const c = repCur(), seen = c.d ? c.d.upAt || '' : null, r = repOf(c.id); if (!r) { Object.assign(c, { id: null, ed: false, d: null, dirty: false }); renderRep(); return toast('다른 분이 이미 지운 보고서입니다.'); }

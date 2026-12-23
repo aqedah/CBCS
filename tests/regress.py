@@ -5160,6 +5160,16 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ev("() => { const h = newHouse(); DB.houses.push(h); for (let i = 0; i < 40; i++) DB.people.push(Object.assign(P0(), { id: 'bori' + i, hid: h.id, name: '보리줄' + String(i).padStart(2, '0'), rel: '아들', dept: '초등부', group: '줄반', sex: '남' })); reindex(); }"); wk26(LS); page.click('#att-table .lk[data-mid="bori37"]'); page.wait_for_function("() => S.view === 'card'"); page.click('.tab[data-view="att"]'); page.wait_for_timeout(200); r = ev("(() => { const t = document.querySelector('#att-table .lk[data-mid=\"bori37\"]').getBoundingClientRect(), w = document.querySelector('#att-sheet').getBoundingClientRect(); return [document.activeElement.dataset.mid, t.top >= w.top && t.bottom <= w.bottom]; })()")
     ok('790: 이름을 눌러 교적을 보고 돌아오면 그 학생의 줄로', r == ['bori37', True], r); ev("setSide('a')")
 
+    section('반 편성: 점선 상자를 눌러 · 끌어다 놓아 (2026-12-23 교역자)')
+    g = fam20("const o = {}; ['가','나','다','라'].forEach((c, i) => { o['p' + i] = mk(nh(), { name: '도토리' + c, rel: '세대주', sex: '남', birth: '2016-01-0' + (i + 1), dept: '초등부', group: '' }).id; }); clsPut('초등부', [...clsOf('초등부').filter(x => x.n !== '빈반'), { n: '빈반', t: '' }]); reindex(); LocalStore.push(); return o;")
+    ev("setSide('e')"); page.set_viewport_size({'width': 1440, 'height': 3000}); ev("() => { const b = bk(); b.dept = '초등부'; b.mode = 'cls'; b.pick.clear(); S.view = 'att'; render(); }"); GRPS = "o => [o.p0, o.p1, o.p2, o.p3].map(id => IDX.person.get(id).group)"; Z = '.cl-card[data-g="빈반"] .cl-zone'
+    r = ['눌러서 고르세요' in page.inner_text(Z)]; page.click(Z); page.wait_for_selector('#modal .cl-dlg'); page.click(f'#modal .cl-l:has(input[value="{g["p0"]}"])'); modal('넣기'); page.wait_for_timeout(200); r += [ev(GRPS, g), page.inner_text(Z)]
+    page.click(f'#cl-none .cl-p[data-pid="{g["p1"]}"]'); r += [page.inner_text(Z)]; page.click(Z); page.wait_for_timeout(200); r += [ev(GRPS, g)]
+    page.drag_and_drop(f'#cl-none .cl-p[data-pid="{g["p2"]}"]', '.cl-new'); page.wait_for_selector('#cl-n'); page.fill('#cl-n', '도토리반'); modal('만들기'); page.wait_for_timeout(200); page.click(f'.cl-p[data-pid="{g["p0"]}"]'); page.click('.cl-left .cl-zone'); page.wait_for_timeout(200); r += [ev(GRPS, g)]; page.set_viewport_size({'width': 1440, 'height': 900})
+    ok('점선 상자: 누르면 학생을 고르는 창, 이름을 고른 뒤 누르면 그리로, 큰 점선 상자에 끌어다 놓으면 그 학생으로 새 반, 왼쪽 점선 상자는 반에서 빼기', r == [True, ['빈반', '', '', ''], '+ 학생 넣기', '고른 1명 여기로', ['빈반', '빈반', '', ''], ['', '빈반', '도토리반', '']], r)
+    SETX = ev("([w, a]) => { DB.att = DB.att.filter(d => !(d.dept === '초등부' && d.date === w)); window.__p = LocalStore.push; let k = 0; LocalStore.push = () => new Promise((_, no) => setTimeout(() => no(new Error('x')), 80 + 60 * k++)); Object.assign(bk(), { mode: 'week', wk: w, grp: '', only: '' }); render(); }", [ev("lastSunday()"), g['p0']])
+    B = f'.wk-b[data-pid="{g["p0"]}"][data-v="1"]'; page.click(B); page.click(B); page.click(B); page.wait_for_timeout(700); r = ev("([w, a]) => { LocalStore.push = window.__p; const d = attDoc('초등부', w); return [d ? d.m[a] ?? null : null, attPend.size]; }", [ev("lastSunday()"), g['p0']]); ok('같은 칸을 잇달아 누르다 모두 저장에 실패하면 맨 처음 저장되어 있던 값으로', r == [None, 0], r); ev("setSide('a')")
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
