@@ -112,8 +112,9 @@ async function scanDo(k, b) {
   if (k === 'tab') { SCAN.i = +b.dataset.i; return drawScan(); }
   if (k === 'in') return scanZoom(SCAN.z * 1.3); if (k === 'out') return scanZoom(SCAN.z / 1.3); if (k === 'fit') { const im = $('#sc-img'), v = $('#sc-view'); if (!im) return; const whole = Math.min(1, v.clientHeight / (v.clientWidth * im.naturalHeight / im.naturalWidth)); return scanZoom(Math.abs(SCAN.z - whole) < 0.01 ? 1 : whole); }
   if (k === 'rot' || k === 'swap') { const N = L.map(x => ({ ...x })); if (k === 'rot') N[i].r = ((N[i].r || 0) + 1) % 4; else { const j = N.length > 2 ? i - 1 : 0, o = N.length > 2 ? i : 1; [N[j], N[o]] = [N[o], N[j]]; if (N.length > 2) SCAN.i = j; } scanSet(ow.id, N); drawScan(); if (!(await commit())) { scanSet(ow.id, L); drawScan(); } return; }
-  if (k === 'print') { const im = $('#sc-img'); if (!im) return; const ds = []; try { for (const x of L) { const d = await scanData(x.k); if (d) ds.push(await scanTurn(d, x.r || 0)); } } catch (e) { return toast('실물 카드를 읽지 못했습니다.', 'bad'); } const wide = []; for (const d of ds) { const q = await scanImg(d); wide.push(q.naturalWidth >= q.naturalHeight); } const land = wide.some(Boolean), out = []; for (let n = 0; n < ds.length; n++) out.push(land && !wide[n] ? await scanTurn(ds[n], 3) : ds[n]);   // 가로가 섞여 있으면 세로 쪽은 눕혀서 종이에 가득 차게
-    return printDoc(out.map(d => `<section class="pg sc-pg ${land ? 'land' : 'port'}"><img src="${d}" alt=""></section>`).join(''), land); }
+  if (k === 'print') { const im = $('#sc-img'); if (!im) return; const ds = [], no = []; try { for (const [n, x] of L.entries()) { const d = await scanData(x.k); if (!d) no.push(n + 1); ds.push(d ? await scanTurn(d, x.r || 0) : null); } } catch (e) { return toast('실물 카드를 읽지 못했습니다.', 'bad'); } const wide = []; for (const d of ds) { if (!d) { wide.push(null); continue; } const q = await scanImg(d); wide.push(q.naturalWidth >= q.naturalHeight); } const land = wide.some(Boolean), out = []; for (let n = 0; n < ds.length; n++) out.push(ds[n] && land && !wide[n] ? await scanTurn(ds[n], 3) : ds[n]);   // 가로가 섞여 있으면 세로 쪽은 눕혀서 종이에 가득 차게
+    if (no.length) toast(`${no.join(' · ')}쪽은 그림이 없습니다. 인쇄에는 그 자리에 적혀 나옵니다.`, 'bad', 8000);   // 빠진 쪽을 조용히 건너뛰지 않는다(934)
+    return printDoc(out.map((d, n) => `<section class="pg sc-pg ${land ? 'land' : 'port'}">${d ? `<img src="${d}" alt="">` : `<p>${n + 1}쪽 그림 없음</p>`}</section>`).join(''), land); }
   if (k === 'del') { if (!(await ask('이 쪽을 지울까요?', `<p>${esc(ow.name)}님의 실물 카드 ${scanName(i, L.length)}을 지웁니다. 되돌릴 수 없습니다.</p>`, [{ label: '지우기', cls: 'danger', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return; if (await scanCut(ow.id, [L[i].k])) toast('지웠습니다.'); render1(); }
 }
 const scanTurn = async (d, r) => { if (!r) return d; const im = await scanImg(d); return scanShrink(im, im.naturalWidth, im.naturalHeight, r); };
@@ -134,10 +135,20 @@ async function scanTake(files, to) {
    파일 이름에 교인 이름이 있으면 그분을 먼저 골라 둔다. 이름만으로 정할 수 없으면(동명이인 · 없는 이름) 고르지 않는다 */
 const SI = { pages: [], at: 0, n: 2, take: 0, rot: [0, 0], done: [], sel: null, sig: '', q: '', img: new Map(), tick: 0, ready: false, held: false };
 /* 파일 이름의 교인: 서로 다른 이름이 둘 이상 들어 있으면 누구 것인지 알 수 없으므로 고르지 않는다(30차 발견 862) */
-function scanFileName(f) { const by = new Set(DB.people.map(nameKey).filter(Boolean)), hit = new Set((f.replace(/\.[^.]+$/, '').normalize('NFC').match(/[가-힣]{2,5}[A-Za-z]?/g) || []).filter(t => by.has(t))); return hit.size === 1 ? [...hit][0] : ''; }
+const SCAN_WORD = /^(?:앞|뒤|앞면|뒷면|뒤면|앞쪽|뒤쪽|뒷쪽|앞장|뒷장|님|씨|댁|가정|가족|카드|교적|교적부|교인|기록|심방|실물|스캔|사본|원본|성도|집사|안수집사|서리집사|권사|장로|목사|전도사|강도사|사모|청년|학생)+$/;
+function scanFileName(f) {
+  const by = new Set(DB.people.map(nameKey).filter(Boolean)), hit = new Set(); let odd = false;
+  (f.replace(/\.[^.]+$/, '').normalize('NFC').match(/[가-힣]+[A-Za-z]?/g) || []).forEach(t => {
+    if (by.has(t)) return hit.add(t); if (SCAN_WORD.test(t)) return; let n = Math.min(5, t.length - 1);
+    for (; n >= 2; n--) if (by.has(t.slice(0, n)) && SCAN_WORD.test(t.slice(n))) return hit.add(t.slice(0, n));   // "홍길동앞" · "홍길동님카드"처럼 붙여 쓴 말은 떼고 본다(31차 발견 930)
+    for (let i = 0; i < t.length; i++) for (n = 3; n <= 5 && i + n <= t.length; n++) if (by.has(t.slice(i, i + n))) odd = true; });   // 알 수 없는 말에 교인 이름이 섞여 있으면 저절로 넣지 않는다
+  return hit.size === 1 && !odd ? [...hit][0] : '';
+}
 const scanCand = nm => DB.people.filter(p => !p.shadow && p.status !== '비교인' && nameKey(p) === nm);
+/* 이름이 같은 분이 둘이면 파일마다 따로 고르게 한다 — 앞 · 뒤만 다른 파일은 한 분 것(31차 발견 931) */
+const siBase = f => f.replace(/\.[^.]+$/, '').normalize('NFC').replace(/(앞|뒤|뒷)(면|쪽|장)?/g, '').replace(/[\s_.-]+$/, '');
 /* 지금 볼 묶음의 쪽 수: 이름이 같은 파일은 모두, 이름이 없으면 "한 분에 n쪽" — 단 PDF가 끝나면 거기서 끊는다(다음 PDF의 첫 쪽과 섞지 않게. 863) */
-const siTake = () => { const P = SI.pages, a = P[SI.at]; if (!a) return 0; if (SI.take) return Math.min(SI.take, P.length - SI.at); let n = 1; const nx = () => { const q = P[SI.at + n]; return q && !q.used ? q : null; }; if (a.nm) { while (nx() && nx().nm === a.nm) n++; return n; } while (n < SI.n && nx() && !nx().nm && nx().doc === a.doc) n++; return n; };
+const siTake = () => { const P = SI.pages, a = P[SI.at]; if (!a) return 0; if (SI.take) return Math.min(SI.take, P.length - SI.at); let n = 1; const nx = () => { const q = P[SI.at + n]; return q && !q.used ? q : null; }; if (a.nm) { const two = scanCand(a.nm).length > 1; while (nx() && nx().nm === a.nm && (!two || siBase(nx().name) === siBase(a.name))) n++; return n; } while (n < SI.n && nx() && !nx().nm && nx().doc === a.doc) n++; return n; };
 const siRot = (x, i) => (SI.pages[x].r != null ? SI.pages[x].r : SI.rot[i] || 0);   // 돌린 방향: 그 쪽에 정한 것이 먼저, 없으면 바로 앞 분의 같은 자리와 같게
 const siSig = p => (p ? [p.name, p.birth, p.hid].join('|') : ''), siPick = id => { SI.sel = id || null; SI.sig = id ? siSig(IDX.person.get(id)) : ''; };
 async function scanIn(files) {
@@ -191,8 +202,8 @@ async function siDo(k) {
   if (k === 'less' || k === 'more') { SI.take = n + (k === 'more' ? 1 : -1); const q = SI.q, s = SI.sel; siImgs(); SI.q = q; SI.sel = s; return siBtns(); }
   if (k === 'skip') { if (!n) return; SI.done.push({ at, take: n }); SI.at += n; SI.take = 0; siSkip(); return siDraw(); }
   if (k === 'undo') { const d = SI.done[SI.done.length - 1]; if (!d) return; SI.busy = true; siBtns(); let ok = true; if (d.sets) for (const s of d.sets) { if (ok) ok = await scanCut(s.pid, s.ks); if (ok) s.xs.forEach(x => { SI.pages[x].used = false; }); }
-    let left = false; if (ok && d.made) { const p = IDX.person.get(d.pid); if (p && siMade(p) === d.made && famOf(p.hid).length === 1 && !(IDX.vis.get(p.hid) || []).length) { DB.people = DB.people.filter(x => x !== p); await commit(); } else left = !!p; }   // 방금 만든 카드도 함께 — 그 사이 누가 한 칸이라도 적었으면 카드는 둔다(866)
-    SI.busy = false; if (ok) { SI.done.pop(); SI.at = d.at; SI.take = d.take || 0; toast(left ? '스캔만 뺐습니다. 새 카드에는 그 사이 적은 내용이 있어 그대로 두었습니다.' : '되돌렸습니다.', '', left ? 7000 : undefined); } return siDraw(); }
+    let left = false; if (ok && d.made) { const p = IDX.person.get(d.pid); if (p && !scanOf(p).length && !(await Store.scanLeft(p.id)) && siMade(p) === d.made && famOf(p.hid).length === 1 && !(IDX.vis.get(p.hid) || []).length) { DB.people = DB.people.filter(x => x !== p); await commit(); } else left = !!p; }   // 방금 만든 카드도 함께 — 그 사이 누가 한 칸이라도 적었으면 카드는 둔다(866)
+    SI.busy = false; if (ok) { SI.done.pop(); SI.at = d.at; SI.take = d.take || 0; toast(left ? '스캔만 뺐습니다. 새 카드에는 그 사이 더한 내용이나 스캔이 있어 그대로 두었습니다.' : '되돌렸습니다.', '', left ? 7000 : undefined); } return siDraw(); }
   if (k === 'save' || k === 'new') {
     if (!n || (k === 'save' && !SI.sel)) return; let pid = SI.sel, made = '';
     if (k === 'save' && siSig(IDX.person.get(pid)) !== SI.sig) { siList(true); siPick(null); siList(); return toast('고른 분의 카드가 그 사이 바뀌었습니다. 다시 골라 주세요.', 'bad'); }   // 이름 · 생년월일 · 가정(867)

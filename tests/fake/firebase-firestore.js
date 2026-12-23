@@ -92,14 +92,16 @@ export function onSnapshot(ref, next, err) {
   return () => { off = true; F.ls.delete(l); };
 }
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v), deep = (a, b) => { const o = Object.assign({}, a); for (const k in b) o[k] = plain(b[k]) && plain(o[k]) ? deep(o[k], b[k]) : b[k]; return o; };   // merge는 진짜 서버처럼 안쪽 칸까지 덧쓴다
+const DEL = { __del: 1 }, patch = (a, d) => { const o = Object.assign({}, a); for (const k in d) if (d[k] && d[k].__del) delete o[k]; else o[k] = clone(d[k]); return o; }, gone = () => { const e = new Error('No document to update'); e.code = 'not-found'; return e; };   // update: 적은 칸만 통째로 바꾼다. 없는 문서면 거절
+export const deleteField = () => DEL;
 export function writeBatch() {
   const ops = [];
   return {
-    set(ref, data, opt) { ops.push([ref.path, data, !!(opt && opt.merge)]); }, delete(ref) { ops.push([ref.path, null]); },
+    set(ref, data, opt) { ops.push([ref.path, data, !!(opt && opt.merge)]); }, update(ref, d) { ops.push([ref.path, d, 'up']); }, delete(ref) { ops.push([ref.path, null]); },
     commit() {   // 진짜처럼: 내 화면에는 먼저 반영되고, 서버가 거절하면 조금 뒤 원래대로 되돌아온다
-      F.batches++;
+      F.batches++; if (ops.some(([p, , m]) => m === 'up' && !F.docs.has(p))) return new Promise((_, rej) => setTimeout(() => rej(gone()), 30));
       const before = ops.map(([p]) => [p, F.docs.has(p) ? clone(F.docs.get(p)) : null]);
-      const todo = ops.map(([p, d, merge]) => [p, d && merge ? deep(F.docs.get(p) || {}, d) : d]);
+      const todo = ops.map(([p, d, merge]) => [p, merge === 'up' ? patch(F.docs.get(p), d) : d && merge ? deep(F.docs.get(p) || {}, d) : d]);
       const ok = todo.every(([p, d]) => { const old = F.docs.get(p); return allow(p, d ? (old ? 'update' : 'create') : 'delete', old, d); });
       apply(todo);
       if (!ok) return new Promise((_, rej) => setTimeout(() => { apply(before); rej(denied()); }, 30));
@@ -108,9 +110,9 @@ export function writeBatch() {
   };
 }
 export async function runTransaction(db, fn) {   // 읽은 뒤 바뀌었으면 다시 — 진짜처럼
-  for (let i = 0; i < 5; i++) { const seen = new Map(), w = []; await fn({ get: async ref => { if (F.docs.has(ref.path) ? !allow(ref.path, 'get', F.docs.get(ref.path)) : !allow(ref.path, 'get', null)) throw denied(); seen.set(ref.path, JSON.stringify(F.docs.get(ref.path))); return docSnap(ref.path); }, set: (ref, d, o) => { w.push([ref.path, o && o.merge ? deep(F.docs.get(ref.path) || {}, d) : d]); }, delete: ref => { w.push([ref.path, null]); } });
+  for (let i = 0; i < 5; i++) { const seen = new Map(), w = []; const ret = await fn({ get: async ref => { if (F.docs.has(ref.path) ? !allow(ref.path, 'get', F.docs.get(ref.path)) : !allow(ref.path, 'get', null)) throw denied(); seen.set(ref.path, JSON.stringify(F.docs.get(ref.path))); return docSnap(ref.path); }, set: (ref, d, o) => { w.push([ref.path, o && o.merge ? deep(F.docs.get(ref.path) || {}, d) : d]); }, update: (ref, d) => { if (!F.docs.has(ref.path)) throw gone(); w.push([ref.path, patch(F.docs.get(ref.path), d)]); }, delete: ref => { w.push([ref.path, null]); } });
     await new Promise(r => setTimeout(r, 8)); if ([...seen].some(([p, j]) => JSON.stringify(F.docs.get(p)) !== j)) continue;
-    if (!w.every(([p, d]) => allow(p, d ? (F.docs.has(p) ? 'update' : 'create') : 'delete', F.docs.get(p), d))) throw denied(); apply(w); F.writes += w.length; return; }
+    if (!w.every(([p, d]) => allow(p, d ? (F.docs.has(p) ? 'update' : 'create') : 'delete', F.docs.get(p), d))) throw denied(); if (F.failTx && F.failTx(w.map(x => x[0]))) throw denied(); apply(w); F.writes += w.length; return ret; }
   throw new Error('contention');
 }
 export async function setDoc(ref, data, opt) { const old = F.docs.get(ref.path); if (opt && opt.merge) data = deep(old || {}, data); if (!allow(ref.path, old ? 'update' : 'create', old, data)) throw denied(); apply([[ref.path, data]]); F.writes++; }

@@ -391,12 +391,12 @@ function leftToChurch(p, kind, reason, date) {
 
 /* 고친 것을 저장소(체험: 이 브라우저 / 실제: 서버)에 보낸다. 성공하면 true */
 async function commit() {
-  DB.changed = nowISO(); yearStamp(); reindex();
+  commit.part = false; DB.changed = nowISO(); yearStamp(); reindex();
   if (DB.houses.some(h => !famOf(h.id).length)) { DB.houses = DB.houses.filter(h => famOf(h.id).length); DB.visits = DB.visits.filter(v => IDX.house.has(v.hid) && famOf(v.hid).length); reindex(); }
   const reg = lgFromCards();   // 고친 카드와 이은 명부의 줄
   topInfo();
   const slow = setTimeout(() => toast('아직 서버에 저장하는 중입니다. 인터넷을 확인하고, 이 창을 닫지 마세요.', 'bad'), 7000);
-  try { await Store.push(); for (const [k, ch] of reg) await Store.regPut(k, ch); return true; } catch (e) { toast(Store.why(e), 'bad'); return false; } finally { clearTimeout(slow); }
+  try { await Store.push(); for (const [k, ch] of reg) await Store.regPut(k, ch); return true; } catch (e) { toast(Store.why(e), 'bad'); if (e && e.part) commit.part = true; return false; } finally { clearTimeout(slow); }
 }
 
 /* ---------- 화면 상태 · 틀 ---------- */

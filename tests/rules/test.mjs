@@ -2,7 +2,7 @@
 // 돌리기: cd tests/rules && npm install --legacy-peer-deps && npm test
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
-import { doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs, updateDoc, runTransaction, deleteField } from 'firebase/firestore';
 const env = await initializeTestEnvironment({ projectId: 'demo-cbcs', firestore: { rules: readFileSync(process.argv[2], 'utf8'), host: '127.0.0.1', port: 8089 } });
 const R = 'member/main/';
 let pass = 0, fail = 0;
@@ -19,6 +19,8 @@ await seed(async db => {
   await setDoc(doc(db, R + 'houses/h3'), { depts: ['초등부'] });
   await setDoc(doc(db, R + 'visits/h1'), { items: [] });
   await setDoc(doc(db, R + 'photos/p1'), { dept: '초등부', data: 'x' });
+  await setDoc(doc(db, R + 'photos/scan~pg1'), { dept: '', k: 'scan', data: 'x' });
+  await setDoc(doc(db, R + 'visits/scan~p1'), { scan: [{ k: 'pg1', r: 0 }] });
   await setDoc(doc(db, R + 'staff/two@example.com'), { name: '두부서', all: false, depts: ['초등부', '중고등부'] });
   await setDoc(doc(db, R + 'staff/all@example.com'), { name: '전체', all: true });
   await setDoc(doc(db, R + 'staff/boss@example.com'), { name: '관리', all: true, admin: true });
@@ -75,6 +77,22 @@ await t('두부서 새 사람(중고등부)', setDoc(doc(two, R + 'people/n1'), 
 await t('두부서 새 사람(장년부)', setDoc(doc(two, R + 'people/n2'), { dept: '장년부' }), false);
 await t('두부서 사람 지우기', deleteDoc(doc(two, R + 'people/p1')), false);
 await t('두부서 심방', getDoc(doc(two, R + 'visits/h1')), false);
+// 실물 카드(30차 869): 부서만 보는 분은 그림도 쪽 목록도 읽거나 덮거나 지울 수 없다
+for (const [n, r] of [['그림', 'photos/scan~pg1'], ['쪽 목록', 'visits/scan~p1']]) {
+  await t('두부서 스캔 ' + n + ' 읽기', getDoc(doc(two, R + r)), false);
+  await t('두부서 스캔 ' + n + ' 덮기', setDoc(doc(two, R + r), { dept: '초등부', scan: [] }), false);
+  await t('두부서 스캔 ' + n + ' 고치기', updateDoc(doc(two, R + r), { dept: '초등부' }), false);
+  await t('두부서 스캔 ' + n + ' 지우기', deleteDoc(doc(two, R + r)), false);
+}
+await t('두부서 스캔 새로 넣기', setDoc(doc(two, R + 'photos/scan~pg2'), { dept: '', k: 'scan', data: 'x' }), false);
+await t('두부서 스캔 목록 묻기', getDocs(query(collection(two, R + 'photos'), where('dept', '==', ''))), false);
+// 한 묶음으로 저장하기(31차 906 · 928): 바뀐 칸만, 가정 요약과 편성은 읽고 나서
+await t('두부서 편성 · 사람 · 가정 한 묶음', runTransaction(two, async x => { const h = await x.get(doc(two, R + 'houses/h3')); await x.get(doc(two, R + 'photos/att~x')); x.update(doc(two, R + 'people/p1'), { group: '1반', plan: deleteField() }); x.update(doc(two, R + 'houses/h3'), { depts: h.data().depts, fam: [] }); }), false);   // 없는 문서를 읽으면 막힌다 → 앱은 빈 문서부터 둔다
+await t('두부서 편성 문서 먼저', setDoc(doc(two, R + 'photos/rep~cls|초등부'), { bk: 1, k: 'rep', dept: '초등부' }, { merge: true }), true);
+await t('두부서 편성 한 묶음', runTransaction(two, async x => { const h = await x.get(doc(two, R + 'houses/h3')); await x.get(doc(two, R + 'photos/rep~cls|초등부')); x.update(doc(two, R + 'people/p1'), { group: '1반', plan: deleteField() }); x.update(doc(two, R + 'houses/h3'), { depts: h.data().depts, fam: [] }); x.set(doc(two, R + 'photos/rep~cls|초등부'), { bk: 1, k: 'rep', dept: '초등부', json: '{}' }); }), true);
+await t('두부서 지워진 사람 고치기', updateDoc(doc(two, R + 'people/none'), { group: '1반' }), false);
+const allG = g('all@example.com');
+await t('전체 스캔 목록 · 사람 한 묶음', runTransaction(allG, async x => { await x.get(doc(allG, R + 'visits/scan~p1')); await x.get(doc(allG, R + 'visits/scan~p3')); x.update(doc(allG, R + 'people/p1'), { scan: deleteField() }); x.set(doc(allG, R + 'visits/scan~p3'), { scan: [] }); }), true);
 await t('두부서 사진', getDoc(doc(two, R + 'photos/p1')), true);
 await setDoc(doc(two, R + 'photos/att~초등부~2026-12-20'), { bk: 1, k: 'att', dept: '초등부', date: '2026-12-20', m: { p1: 1 } }, { merge: true });
 await t('두부서 출석부 덧쓰기', setDoc(doc(two, R + 'photos/att~초등부~2026-12-20'), { bk: 1, dept: '초등부', m: { p1: null } }, { merge: true }), true);

@@ -144,7 +144,8 @@ function drawAtt(focus) {
   $('#att-ym').textContent = `${M.y}년 ${M.m}월`;
   if (mode === 'week') $('#att-ym').textContent = `${M.y}년 ${md(b.wk)} 주일`;
   const early = mode === 'week' && b.wk < lastSunday() && M.ps.length && !attDocs(M.dept).some(x => x.date < b.wk && Object.keys(x.m).length);   // 앞선 기록이 없어 그때 명단을 알 수 없는 주(885)
-  $('#att-hint').textContent = early ? `이 주보다 앞서 적은 출석이 없습니다. "나머지" 단추를 누르면 지금 명단 ${M.ps.length - M.left}명에게 적히니, 이 주 뒤에 온 분은 다시 눌러 비워 주세요.` : mode === 'week' ? '누르면 바로 저장됩니다. 한 번 더 누르면 지워집니다. 온 분만 누른 뒤 "나머지 결석"을 누르면 빠릅니다.' : `날짜를 누르면 그 주를 모두 출석 · 결석으로 적거나 지웁니다(${cls} 표의 날짜는 그 ${cls}만). 칸은 누를 때마다 ○ → × → 빈칸.`;
+  const fst = new Map(), lt = mode === 'week' && !early && b.wk < lastSunday() ? attLate(M.dept, b.wk) : null; if (lt) attDocs(M.dept).forEach(x => Object.keys(x.m).forEach(id => { if (!fst.has(id) || x.date < fst.get(id)) fst.set(id, x.date); })); const nw = lt ? bkPeople(M.dept).filter(p => fst.has(p.id) && fst.get(p.id) > b.wk && !lt.has(p.id)).length : 0;   // 앞선 기록이 몇 분 것뿐인 주(910)
+  $('#att-hint').textContent = nw ? `이 주보다 앞서 적은 출석이 없는 분이 ${nw}명 있습니다. "나머지" 단추를 누르면 그분들도 적히니, 이 주 뒤에 온 분은 다시 눌러 비워 주세요.` : early ? `이 주보다 앞서 적은 출석이 없습니다. "나머지" 단추를 누르면 지금 명단 ${M.ps.length - M.left}명에게 적히니, 이 주 뒤에 온 분은 다시 눌러 비워 주세요.` : mode === 'week' ? '누르면 바로 저장됩니다. 한 번 더 누르면 지워집니다. 온 분만 누른 뒤 "나머지 결석"을 누르면 빠릅니다.' : `날짜를 누르면 그 주를 모두 출석 · 결석으로 적거나 지웁니다(${cls} 표의 날짜는 그 ${cls}만). 칸은 누를 때마다 ○ → × → 빈칸.`;
   $('#att-grps').innerHTML = `<button class="chip ${b.grp ? '' : 'on'}" data-act="b-grp" data-g="">전체 <small>${M.all.length}</small></button>` + M.groups.map(g => `<button class="chip ${(g ? b.grp === g : b.grp === '*') ? 'on' : ''}" data-act="b-grp" data-g="${esc(g || '*')}">${esc(grpName(g, M.dept))} <small>${M.all.filter(p => mokOf(p) === g).length}</small></button>`).join('');
   $('#att-table').innerHTML = mode === 'week' ? attWeekHTML(M) : attCardsHTML(M); sh.scrollTop = top;
   $('#att-foot').innerHTML = M.ps.length ? `<b>${M.ps.length - M.left}명</b> · ${M.rows.length - (M.left ? 1 : 0)}개 ${cls}${M.left ? ` · 지금은 명단에 없는 분 ${M.left}명` : ''} ${mode === 'week' ? '' : ` · ○ 출석 · × 결석 · 빈칸은 아직 적지 않은 주 · ${M.y}년 = 그해에 나온 주 / 적은 주`} · ${cls}은 ${S.side === 'e' ? `"${cls} 편성"에서` : '교적 카드에서'} 바꿉니다` : `재적 교인이 없습니다. 교적 카드에서 ${S.side === 'a' ? '장년부' : esc(b.dept)} 카드를 먼저 적어 주세요.`;
@@ -364,15 +365,15 @@ function sunAuto(dept, date, W) {
   const here = now.filter(p => m[p.id] != null || !other.has(p.id));   // 뒤에 온 분인지 모르면 빼지 않고 "안 적음"으로 보인다(28차 발견 815)
   const gname = `옮긴 ${T.stu}`, ps = who ? [...new Set([...Object.keys(who), ...Object.keys(m)])].map(whoOf).filter(Boolean) : recent || !marked.length ? [...here, ...marked.filter(p => !cur.has(p.id))] : marked, grp = p => (who && p.id in who ? (who[p.id] === gname ? BK_GONE : who[p.id]) : cur.has(p.id) ? mokOf(p) : BK_GONE), cnt = f => [ps.filter(p => p.sex === '남' && f(p)).length, ps.filter(p => p.sex === '여' && f(p)).length, ps.filter(f).length];
   const od = clsOf(dept).map(x => x.n), at = g => (g === BK_GONE ? 2e3 : g === NOGRP ? 1e3 : od.includes(g) ? od.indexOf(g) : 999), gs = [...new Set(ps.map(grp))].sort((a, b) => at(a) - at(b) || ko(a, b));
-  const nm = nameOf(ps), cls = gs.map(g => { const gp = ps.filter(p => grp(p) === g).sort((a, b) => ko(a.name, b.name)); return { g: g === BK_GONE ? gname : g, reg: gp.length, att: gp.filter(p => m[p.id] === 1).length, here: gp.filter(p => m[p.id] === 1).map(nm), gone: gp.filter(p => m[p.id] === 0).map(p => ({ pid: p.id, n: nm(p) })) }; });
+  const nm = nmThen(ps, pn), cls = gs.map(g => { const gp = ps.filter(p => grp(p) === g).sort((a, b) => ko(a.name, b.name)); return { g: g === BK_GONE ? gname : g, reg: gp.length, att: gp.filter(p => m[p.id] === 1).length, here: gp.filter(p => m[p.id] === 1).map(nm), gone: gp.filter(p => m[p.id] === 0).map(p => ({ pid: p.id, n: nm(p) })) }; });
   const dbl = ps.filter(p => m[p.id] != null && other.has(p.id)).map(p => `${p.name}(${attOther(dept, date, p.id)})`);   // 같은 주일에 다른 부서 출석부에도 적힌 분 — 보고서 화면에서 알린다(18차 발견 558의 남은 부분)
   const lng = ps.map(p => ({ p, s: attStreak(docs, p.id, date) })).filter(x => x.s.n >= 4).map(x => ({ pid: x.p.id, n: nm(x.p), g: grp(x.p) === BK_GONE ? '' : grp(x.p), weeks: x.s.n, last: x.s.last }));   // 마지막 출석 뒤 3주를 넘겨 결석
-  return { r: cnt(() => true), a: cnt(p => m[p.id] === 1), cls, lng, rec: !!doc && Object.keys(m).length > 0, sig: attSig(m), dbl, who: Object.fromEntries(ps.map(p => [p.id, grp(p) === BK_GONE ? gname : grp(p)])), pn: Object.fromEntries(ps.map(p => [p.id, [p.name, p.sex || '']])) };
+  return { r: cnt(() => true), a: cnt(p => m[p.id] === 1), cls, lng, rec: !!doc && Object.keys(m).length > 0, sig: attSig(m), dbl, who: Object.fromEntries(ps.map(p => [p.id, grp(p) === BK_GONE ? gname : grp(p)])), pn: Object.fromEntries(ps.map(p => [p.id, [p.name, p.sex || '', nm(p)]])) };
 }
 /* 편성에 적은 담임을 보고서의 빈 담임 칸에 */
 /* 지난 보고서의 담임(목장리더)을 이어 쓰되, 그분이 지금은 이 부서의 다른 목장에 있으면 잇지 않는다(29차 발견 851) */
-const tchKeep = (dept, tch) => { const o = clone(tch), ps = bkPeople(dept), made = new Set(((clsRec(dept) || {}).gs || []).map(g => g.n));   // 편성에 있는 목장인데 리더가 비어 있으면 비운 것이다. 명단에 없는 분(교사 · 외부)의 이름만 이어 쓴다(889)
-  Object.keys(o).forEach(g => { const n = String(o[g] || '').trim(), same = n && ps.filter(p => p.name === n.replace(/\([^)]*\)$/, '')); if (same && same.length && (made.has(g) || !same.some(p => mokOf(p) === g))) delete o[g]; }); return o; };
+const tchKeep = (dept, tch, X) => { const o = clone(tch), ps = bkPeople(dept), then = new Set(Object.values((X && X.pn) || {}).map(v => v[0])), made = new Set(((clsRec(dept) || {}).gs || []).map(g => g.n));   // 편성에 있는 목장인데 리더가 비어 있으면 비운 것이다. 명단에 없는 분(교사 · 외부)의 이름만 이어 쓴다(889)
+  Object.keys(o).forEach(g => { const n = String(o[g] || '').trim(), same = n && ps.filter(p => p.name === n.replace(/\([^)]*\)$/, '')); if (same && !same.length && then.has(n.replace(/\([^)]*\)$/, ''))) delete o[g];   /* 그때는 우리 명단에 있던 분이 떠났다(이명 · 진급 — 911) */ else if (same && same.length && (made.has(g) || !same.some(p => mokOf(p) === g))) delete o[g]; }); return o; };
 const clsTch = (dept, tch) => { clsOf(dept).forEach(g => { if (g.t && !tch[g.n]) tch[g.n] = g.t; }); return tch; };
 /* 보고서를 낸 뒤 반 편성만 바뀌었는가: 같은 학생들이 다른 반에 있다. 지난 2주 · 같은 해의 보고서만(새해 편성이 지난해 보고서를 건드리지 않게), 진급 · 제적으로 명단이 달라진 것은 아니다 */
 const sunRegrp = (r, A) => { if (!r.auto || r.date < addDays(today(), -14) || r.date.slice(0, 4) !== today().slice(0, 4)) return false; const f = X => X.cls.map(c => [c.g, [...c.here, ...c.gone.map(g => g.n)].sort()]).filter(x => x[1].length), a = f(r.auto), b = f(A), all = x => x.flatMap(y => y[1]).sort().join(); return !A.cls.some(c => c.g === `옮긴 ${TERMS(r.dept).stu}`) && all(a) === all(b) && JSON.stringify(a.slice().sort()) !== JSON.stringify(b.slice().sort()); };
@@ -389,10 +390,12 @@ const sunDiff = (x, y) => [(x.rec ? x.a[2] : '없음') !== (y.rec ? y.a[2] : '�
 /* 보고서에 굳혀 두는 숫자: 그 주 출석 + 비교용 지난주. 적기 시작할 때 한 번 세어 두고, 화면 · 저장 · 인쇄가 모두 이것을 쓴다(26차 발견 778) */
 const sunTake = (dept, date, who) => Object.assign(sunAuto(dept, date, who), { pv: sunPrev(dept, date) });
 /* 심방 · 연락 표에서 그분의 줄: 담아 둔 줄, 없으면 손으로 같은 이름을 적어 둔 줄 */
+/* 지난 보고서의 이름표: 그때 붙인 구별 표시(16년생)를 그대로 쓴다 — 뒤에 생년월일을 고치거나 카드가 없어져도 그때의 두 분이 한 분으로 보이지 않게(31차 발견 909) */
+const nmThen = (ps, pn) => { const f = nameOf(ps); return p => { const x = pn && pn[p.id]; return x && x[2] && x[0] === p.name ? x[2] : f(p); }; };
 const careOf = (r, pid, n, g) => r.care.find(y => y && y.pid === pid) || careHand(r, n, g)[0] || null;
 /* 손으로 적은 줄을 그분의 것으로 볼 수 있는가: 이름이 같고 반도 같을 때. 반을 비워 두었으면 그 이름이 부서에 한 분뿐일 때만(다른 반의 동명이인 기록이 섞이지 않게 — 28차 발견 811) */
 function careHand(r, n, g) { const t = v => String(v || '').trim(), X = r.auto || sunAuto(r.dept, r.date), bare = v => t(v).replace(/\([^)]*\)$/, ''), W = X.who || {};   // 출석을 안 적은 분까지 그때 명단에서 센다. 같은 반에 같은 이름이 둘이면 반을 적었어도 누구의 것인지 모른다(29차 발견 833)
-  const ps = Object.keys(W).map(id => bkWho(id) || { id, name: ((X.pn || {})[id] || [])[0] || '' }), nm = nameOf(ps), L = ps.length ? ps.map(p => [bare(p.name), W[p.id], nm(p)]) : X.cls.flatMap(c => [...c.here, ...c.gone.map(x => x.n)].map(x => [bare(x), c.g, x])), full = t(n) !== bare(n), all = L.filter(x => (full ? t(x[2]) === t(n) : x[0] === bare(n))), one = q => (q == null ? all : all.filter(x => t(x[1]) === t(q))).length < 2;
+  const ps = Object.keys(W).map(id => bkWho(id) || { id, name: ((X.pn || {})[id] || [])[0] || '' }), nm = nmThen(ps, X.pn), L = ps.length ? ps.map(p => [bare(p.name), W[p.id], nm(p)]) : X.cls.flatMap(c => [...c.here, ...c.gone.map(x => x.n)].map(x => [bare(x), c.g, x])), full = t(n) !== bare(n), all = L.filter(x => (full ? t(x[2]) === t(n) : x[0] === bare(n))), one = q => (q == null ? all : all.filter(x => t(x[1]) === t(q))).length < 2;
   return r.care.filter(y => y && !y.pid && t(y.n) && t(y.n) === t(n) && (t(y.c) ? t(y.c) === t(g) && one(g) : one())); }
 /* 숫자를 새로 셀 때: 장기결석자에서 빠진 분에게 적어 둔 상황 · 조치는 "심방 · 연락 필요"로 옮겨 남긴다 */
 function sunRetake(r, regrp) {
@@ -764,14 +767,14 @@ Object.assign(ACT, {
     Object.assign(b.sun, { year: +date.slice(0, 4), yearOn: today() });   // 연 보고서의 해를 왼쪽 목록에
     if (lostOpen(b.sun, sunId(b.dept, date))) { b.sun.date = date; renderSun(); return toast('저장하지 못했던 글을 다시 열었습니다. 저장을 눌러 주세요.', '', 6000); }
     if (r) Object.assign(b.sun, { id: r.id, date, ed: false, d: null, dirty: false });
-    else { const last = DB.reports.filter(x => x.kind === 'sun' && x.dept === b.dept && x.date < date).sort(byNew)[0]; Object.assign(b.sun, { id: null, date, ed: true, dirty: false, d: Object.assign(SUN0(), { id: sunId(b.dept, date), dept: b.dept, date, made: today(), writer: last ? last.writer : bkMe(), tch: Object.assign({}, last ? tchKeep(b.dept, last.tch || {}) : {}, clsTch(b.dept, {})), auto: sunTake(b.dept, date) }) }); }   // 담임은 지금 편성의 것이 먼저, 편성에 없으면 지난 보고서의 것(26차 발견 775)
+    else { const last = DB.reports.filter(x => x.kind === 'sun' && x.dept === b.dept && x.date < date).sort(byNew)[0]; Object.assign(b.sun, { id: null, date, ed: true, dirty: false, d: Object.assign(SUN0(), { id: sunId(b.dept, date), dept: b.dept, date, made: today(), writer: last ? last.writer : bkMe(), tch: Object.assign({}, last ? tchKeep(b.dept, last.tch || {}, last.auto) : {}, clsTch(b.dept, {})), auto: sunTake(b.dept, date) }) }); }   // 담임은 지금 편성의 것이 먼저, 편성에 없으면 지난 보고서의 것(26차 발견 775)
     renderSun(); if (!r) { const m = $('#bk-main'); if (m) m.scrollTop = 0; } },
   'b-sun-copy': () => { const c = bk().sun, r = c.d, p = DB.reports.filter(x => x.kind === 'sun' && x.dept === r.dept && x.date < r.date).sort(byNew)[0]; if (!p) return toast('가져올 지난 보고서가 없습니다.', 'bad');
     /* 지난 보고서의 "10. 다음 주 준비"(설교자 · 사회자 · 기도자)가 먼저 — 그것이 이번 주 계획이다. 그래도 빈 칸만 지난주 것으로(16차 발견 427) */
     const nx = p.nx || []; [['preacher', 0], ['mc', 1], ['pray', 2]].forEach(([k, i]) => { if (!r[k] && nx[i]) r[k] = nx[i]; });
     ['writer', 'mc', 'preacher', 'pray', 'notice', 'tr'].forEach(k => { if (!r[k]) r[k] = p[k]; });
     if (!r.tin) r.tin = [p.tin, String(p.tout || '').replace(/\s*\([^)]*\)/g, '')].map(s => String(s || '').trim()).filter(Boolean).join(', ');   // 지난주에 빠진 교사도 이번 주 명단에(괄호 속 사유는 빼고) — 빠진 분만 아래 칸으로 옮기면 된다(16차)
-    { const pt = tchKeep(r.dept, p.tch || {}); Object.keys(pt).forEach(k => { if (!r.tch[k]) r.tch[k] = pt[k]; }); }
+    { const pt = tchKeep(r.dept, p.tch || {}, p.auto); Object.keys(pt).forEach(k => { if (!r.tch[k]) r.tch[k] = pt[k]; }); }
     if (p.date.slice(0, 7) === r.date.slice(0, 7)) r.sch = r.sch.map((x, i) => (x.some(Boolean) ? x : (p.sch[i] || x).slice()));
     c.dirty = true; repKeep(renderSun); toast(`${md(p.date)} 보고서에서 빈 칸을 채웠습니다.`); },
   'b-mok-pick': async el => { if (!(await bookGuard())) return; const c = bk().mok, ws = lastSunday(); c.mok = el.dataset.mok; const r = mokReps(c.mok).find(x => x.date >= ws) || mokReps(c.mok)[0]; Object.assign(c, { id: r ? r.id : null, ed: false, d: null, dirty: false }); renderMok(); },

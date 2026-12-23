@@ -555,13 +555,14 @@ $('#file').addEventListener('change',function(){
     var ids={},bad=d.groups.some(function(g){var k=g&&typeof g==='object'?String(g.id||''):'';if(!k||ids['='+k])return true;ids['='+k]=1;return false})||d.people.some(function(q){return !q||typeof q!=='object'||(q.groupId&&!ids['='+q.groupId])});
     if(bad){toast('이 파일은 목장과 사람이 서로 맞지 않아 넣지 않았어요. 지금 배치는 그대로예요.');return}
     /* 이름과 년생이 모두 같은 카드가 하나일 때만. 여기서 저장한 파일이면 카드 번호까지 같은 사람. 한 사람을 정했다고 남은 동명이인을 짐작하지 않는다 — 줄의 순서와 상관없다 */
-    var own=d.from==='gyojeok'||d.people.some(function(q){return q.id&&person(String(q.id))});   // 여기서 저장한 파일이면 카드 번호까지 같아야 한다(이름과 년생만 같은 새 분에게 옛 메모가 넘어가지 않게)
+    /* 처음의 편성기는 사람 번호가 1 · 2 · 3 …이다. 숫자가 아니면 교적부에서 저장한 옛 파일(912) */
+    var own=d.from==='gyojeok'||d.people.some(function(q){return q.id&&(person(String(q.id))||!/^\d+$/.test(String(q.id)))});   // 여기서 저장한 파일이면 카드 번호까지 같아야 한다(이름과 년생만 같은 새 분에게 옛 메모가 넘어가지 않게)
     var hit=[],miss=0,cnt={};d.people.forEach(function(q){if(!q.name)return;var y=normYear(q.year),c=y?S.people.filter(function(p){return p.name===q.name&&p.year===y}):[],me=c.filter(function(p){return p.id===String(q.id)});if(own||me.length===1)c=me;if(c.length===1){cnt[c[0].id]=(cnt[c[0].id]||0)+1;hit.push([c[0].id,q])}else if(q.groupId||q.post)miss++});
     hit=hit.filter(function(h){if(cnt[h[0]]===1)return true;miss++;return false});
     if(!hit.length){toast('파일의 이름, 년생과 같은 청년부 카드가 없어요.');return}
     confirmBox('불러오기','파일의 배치로 바꿀까요? 이름과 년생이 같은 <b>'+hit.length+'명</b>에게 넣습니다. 파일에 없거나 누구인지 알 수 없는 사람은 지금 자리에 그대로 둡니다.'+(miss?'<br>누구인지 정하지 못한 '+miss+'명은 넣지 않아요.':''),'바꾸기',function(){
       var kept=0;commit(function(){var map={},seen={},old=S.groups,on={};hit.forEach(function(h){on[h[0]]=1});S.title=String(d.title||S.title).slice(0,40);S.groups=[];
-        d.groups.forEach(function(g,i){var n=String(g.name||'').trim().replace(/\|/g,'').slice(0,16)||(i+1)+'목장';while(seen['='+n])n+='-2';seen['='+n]=1;var o=old.filter(function(x){return x.name===n})[0];map[g.id]=o?o.id:newGid(n);S.groups.push({id:map[g.id],name:n,note:String(g.note||'').slice(0,60),txt:String(g.txt||'').slice(0,20)})});
+        d.groups.forEach(function(g,i){var n=String(g.name||'').trim().replace(/\|/g,'').slice(0,16)||(i+1)+'목장';while(seen['='+n])n+='-2';seen['='+n]=1;var o=old.filter(function(x){return x.name===n})[0];map[g.id]=o?o.id:newGid(n);S.groups.push({id:map[g.id],name:n,note:String(g.note==null&&o?o.note||'':g.note||'').slice(0,60),txt:String(g.txt==null&&o?o.txt||'':g.txt||'').slice(0,20)})});
         old.forEach(function(g){if(!S.groups.some(function(x){return x.id===g.id})&&S.people.some(function(p){return p.groupId===g.id&&!on[p.id]}))S.groups.push(g)});
         var L={},P={};S.people.forEach(function(p){if(!on[p.id]){if(p.isLeader)L['l'+p.groupId]=2;if(p.isSub)L['s'+p.groupId]=2;if(p.post)P[p.post]=2;return}p.groupId=null;p.isLeader=p.isSub=false;p.post='';if(p.status==='B')p.status=home(p)});
         hit.forEach(function(h){var p=person(h[0]),q=h[1],g=map[q.groupId]||null;p.groupId=g;if(g&&q.isLeader&&!L['l'+g]){p.isLeader=true;L['l'+g]=1}else if(g&&q.isSub&&!L['s'+g]){p.isSub=true;L['s'+g]=1}else if(g&&(q.isLeader||q.isSub))kept++;if(!g&&q.status==='B')p.status='B';if(q.memo)p.memo=String(q.memo).slice(0,60);if(POSTS.indexOf(q.post)>=0&&!P[q.post]){p.post=q.post;P[q.post]=1}else if(POSTS.indexOf(q.post)>=0)kept++});
