@@ -87,9 +87,9 @@ const ripName = p => (isRip(p) ? '✝ ' : '') + ((p && p.name) || '');
    보관(keep) = 제적한 지 오래되어 따로 치워 둔 사람. 제적한 날 · 까닭은 그대로 둔다. 교적 카드 목록에는 나오지 않고 명단 → 보관에서 본다.
    제적 명단으로(back) = 보관에서 다시 제적으로.   복적(in) = 다시 재적으로. 떠났던 날 · 까닭은 기타 칸에 남긴다. */
 function setStanding(ps, op, date, why) {
-  const now = nowISO(), day = today();
+  const now = nowISO();   // 떠난 날은 저절로 오늘로 적지 않는다: 종이 카드를 옮기는 중이라 모두 올해가 된다(2026-12-23 교역자: "보관일자는 비워두고, 사람이 임의로 추가할 수 있도록")
   ps.forEach(p => {
-    if (op === 'out') { p.status = '제적'; p.statusDate = date || day; if (why) p.statusNote = why; }
+    if (op === 'out') { p.status = '제적'; p.statusDate = date || ''; if (why) p.statusNote = why; }
     else if (op === 'keep') p.status = '보관';   // 제적한 날 · 까닭은 그대로(날짜를 모르면 모르는 채로 — 보관한 날을 제적일로 적지 않는다)
     else if (op === 'back') p.status = '제적';
     else if (op === 'in') { const bad = p.statusDate ? (!dateOK(p.statusDate, true) ? '없는 날짜' : goneDateBad(p.statusDate, p.birth)) : '', nt = backNote(p.status, bad ? '' : p.statusDate, [p.statusNote, bad && `변동일 ${p.statusDate}(확인 필요)`].filter(Boolean).join(', '), p.note);   /* 맞지 않는 옛 날짜를 복적 기록의 날짜로 굳히지 않는다(663) */ p.status = '재적'; p.statusDate = ''; p.statusNote = ''; p.note = tidyNote([p.note, nt].filter(Boolean).join(' / ')); }
@@ -107,16 +107,16 @@ const isChristian = r => { let s = String(r || ''); { const m = /(에서|→|->)
   if (/(기독|개신)\S*?\s*(아님|아닌|아니)/.test(s)) return false; { const m = /(에서|→|->)\s*(.+?)\s*(으로|로)?\s*(개종|옮|바꿈|$)/.exec(s); if (m) s = m[2]; }   // "기독교에서 불교로 개종"은 뒤의 종교
   return /기독|개신|예수교|장로교|감리교|침례교|성결교|순복음|루터교|성공회/.test(s); };   // '비기독교' · '기독교 아님'은 기독교가 아니다(18차 발견 566)
 /* 소천하신 날을 묻는다 → { date } (취소하면 null). 날짜를 모르면 비워 둘 수 있다(오늘 날짜로 적지 않는다 — 향년은 날짜를 알 때만 보인다) */
-const askRip = (name, birth) => ask(`${name}님 — 소천`, `<p><b>${esc(name)}</b>님을 <b>소천</b>으로 바꿉니다. 카드는 그대로 남고 이름 앞에 ✝가 붙습니다. 가족의 카드에도 그대로 보입니다.</p><div class="form2"><label>소천하신 날 <input id="so-date" class="f" value="${today()}" inputmode="numeric" autocomplete="off" autofocus></label></div><div class="hint so-hint" id="so-hint">날짜는 2026-03-01처럼 적습니다. 모르면 비워 두세요.</div>`,
+const askRip = (name, birth) => ask(`${name}님 — 소천`, `<p><b>${esc(name)}</b>님을 <b>소천</b>으로 바꿉니다. 카드는 그대로 남고 이름 앞에 ✝가 붙습니다. 가족의 카드에도 그대로 보입니다.</p><div class="form2"><label>소천하신 날 <input id="so-date" class="f" value="" inputmode="numeric" autocomplete="off" autofocus></label></div><div class="hint so-hint" id="so-hint">날짜는 2026-03-01처럼 적습니다. 모르면 비워 두세요.</div>`,
   [{ label: '소천으로 바꾸기', cls: 'primary', val: () => { const el = $('#so-date'), raw = el.value.trim(), d = raw ? normDate(raw, true) : '';
     if (raw && !dateOK(d, true)) { const h = $('#so-hint'); h.textContent = `"${raw}" — 없는 날짜입니다. 2026-03-01처럼 다시 적어 주세요.`; h.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); el.focus(); el.select(); return STAY; }
     { const why = goneDateBad(d, birth); if (why) { const h = $('#so-hint'); h.textContent = `${d} — ${why}. 다시 적어 주세요(모르면 비워 두세요).`; h.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); el.focus(); el.select(); return STAY; } }
     return { date: d }; } }, { label: '취소', cls: 'ghost', val: null }]);
 /* 제적할 날과 까닭을 묻는다 → { date, why } (취소하면 null) */
-const askOut = (title, who, birth) => ask(title, `<p>${who} <b>제적</b>으로 바꿉니다. 카드는 지워지지 않고, 명단 → 제적에서 볼 수 있으며 언제든 복적할 수 있습니다.</p><div class="form2"><label>제적한 날 <input id="so-date" class="f" value="${today()}" inputmode="numeric" autocomplete="off"></label><label>까닭 <input id="so-why" class="f" placeholder="예: 3년 넘게 연락이 닿지 않음" autocomplete="off" autofocus></label></div><div class="hint so-hint" id="so-hint">날짜는 2026-03-01처럼 적습니다. 비워 두면 오늘 날짜로 적습니다.</div>`,
+const askOut = (title, who, birth) => ask(title, `<p>${who} <b>제적</b>으로 바꿉니다. 카드는 지워지지 않고, 명단 → 제적에서 볼 수 있으며 언제든 복적할 수 있습니다.</p><div class="form2"><label>제적한 날 <input id="so-date" class="f" value="" inputmode="numeric" autocomplete="off"></label><label>까닭 <input id="so-why" class="f" placeholder="예: 3년 넘게 연락이 닿지 않음" autocomplete="off" autofocus></label></div><div class="hint so-hint" id="so-hint">날짜는 2026-03-01처럼 적습니다. 모르면 비워 두고, 나중에 적어도 됩니다.</div>`,
   /* 없는 날짜(2026-02-30)나 날짜가 아닌 글은 받지 않는다 — 오늘 날짜로 바꿔 적지 않고 창을 그대로 두어 다시 적게 한다(9차 발견 144) */
-  [{ label: '제적', cls: 'primary', val: () => { const el = $('#so-date'), raw = el.value.trim(), d = raw ? normDate(raw, true) : today();
-    if (!dateOK(d, true)) { const h = $('#so-hint'); h.textContent = `"${raw}" — 없는 날짜입니다. 2026-03-01처럼 다시 적어 주세요.`; h.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); el.focus(); el.select(); return STAY; }
+  [{ label: '제적', cls: 'primary', val: () => { const el = $('#so-date'), raw = el.value.trim(), d = raw ? normDate(raw, true) : '';
+    if (raw && !dateOK(d, true)) { const h = $('#so-hint'); h.textContent = `"${raw}" — 없는 날짜입니다. 2026-03-01처럼 다시 적어 주세요.`; h.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); el.focus(); el.select(); return STAY; }
     { const why = goneDateBad(d, birth); if (why) { const h = $('#so-hint'); h.textContent = `"${raw || d}" — ${why}. 다시 적어 주세요.`; h.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); el.focus(); el.select(); return STAY; } }   // 카드에서 고칠 때와 같은 잣대: 오늘보다 뒤 · 태어나기 전은 받지 않는다(18차 발견 554)
     return { date: d, why: $('#so-why').value.trim() }; } }, { label: '취소', cls: 'ghost', val: null }]);
 const BAPTIZED = ['세례', '입교'];

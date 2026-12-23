@@ -153,10 +153,10 @@ const sortBy = k => { S.r.hold = null; S.r.sort = S.r.sort[0] === k ? [k, -S.r.s
 /* ---------- 명단에서 바로 고치기(2026-12-22 교역자: "교적카드 탭 말고 명단에서도 수정 가능하게 하세요") ----------
    "수정"을 누르면 칸을 눌러 그 자리에서 고친다. 칸을 벗어나면 바로 저장한다(Enter = 아래 줄, Tab = 옆 칸, Esc = 그만두기).
    칸 제목을 누르면 그 칸을 통째로 비우거나 한 값으로 바꾼다. 값을 다듬고 막는 규칙은 교적 카드와 같다 */
-const CELLS = { no: 't', made: 't', name: 't', hanja: 't', sex: 's', birth: 't', phone: 't', dept: 's', mok: 'l', cell: 'l', faith: 'l', office: 'l', society: 'l', training: 't', job: 't', school: 't', hobby: 't', guide: 't', religion: 't', pray: 't', sick: 't', sickAt: 'l', note: 't' };
-const CLEARS = ['office', 'faith', 'society', 'mok', 'cell', 'training', 'job', 'school', 'hobby', 'guide', 'sick'];
+const CELLS = { no: 't', made: 't', name: 't', hanja: 't', sex: 's', birth: 't', phone: 't', dept: 's', mok: 'l', cell: 'l', faith: 'l', office: 'l', society: 'l', training: 't', job: 't', school: 't', hobby: 't', guide: 't', religion: 't', pray: 't', sick: 't', sickAt: 'l', note: 't', statusDate: 't', statusNote: 't' };
+const CLEARS = ['office', 'faith', 'society', 'mok', 'cell', 'training', 'job', 'school', 'hobby', 'guide', 'sick', 'statusDate', 'statusNote'];
 const cellRaw = (p, k) => String((k === 'mok' ? mokOf(p) : k === 'cell' ? cellOf(p) : p[k]) || '');
-const cellOK = (p, k) => !!CELLS[k] && !(k === 'cell' && isSchool(p)) && !cellRaw(p, k).includes('\n');   // 여러 줄로 적은 글은 카드에서
+const cellOK = (p, k) => !!CELLS[k] && !(k === 'cell' && isSchool(p)) && !(k === 'statusDate' && !GONE.includes(p.status)) && !(k === 'statusNote' && !GONE.includes(p.status) && p.status !== '타교인') && !cellRaw(p, k).includes('\n');   // 여러 줄로 적은 글은 카드에서
 const youthNo = p => p.dept !== '청년부' && (isDeacon(p.office) || seemsMarried(p, famOf(p.hid)));
 /* 되돌리기: 바꾸기 전의 모습과 견주어 달라진 칸만 적어 둔다. 되돌릴 때 그 사이 다른 분이 또 고친 칸은 건드리지 않는다 */
 const UNDO = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -174,6 +174,7 @@ function setCell(p, k, raw) {
     if (v && (!/^(18|19|20)\d{2}(-\d{2}(-\d{2})?)?$/.test(v) || badDate(v) || dateOdd(v))) return bad(`"${t}"은(는) 날짜로 읽을 수 없습니다. 1965-03-12처럼 적어 주세요.`);
     if (k === 'made') p.made = v;
     else { if (v && v > today().slice(0, v.length)) return bad(`생년월일(${v})이 오늘보다 뒤입니다.`); const L = lun == null ? !!p.lunar : lun; if (L && /-31$/.test(v)) return bad('음력에는 31일이 없습니다.'); p.birth = v; p.lunar = v ? L : false; } }
+  else if (k === 'statusDate') { const v = t ? normDate(t, true) : ''; if (v && !dateOK(v, true)) return bad(`"${t}"은(는) 날짜로 읽을 수 없습니다. 2019 또는 2019-03-12처럼 적어 주세요.`); const y = goneDateBad(v, p.birth); if (y) return bad(`변동일(${v})이 ${y}.`); p.statusDate = v; }
   else if (k === 'sex') { const v = normSex(t), rs = relSex(p.rel); if (v && rs && rs !== v) return bad(`가족사항의 관계가 "${p.rel}"이라 성별을 ${v}(으)로 바꿀 수 없습니다. 교적 카드에서 관계를 먼저 고쳐 주세요.`); p.sex = v;
     const m = v && famOf(p.hid).find(q => q !== p && q.sex === v && ((p.rel === '세대주' && REL_SPOUSE.includes(q.rel)) || (REL_SPOUSE.includes(p.rel) && q.rel === '세대주'))); if (m) note = `배우자 ${m.name}님의 성별(${m.sex})도 확인해 주세요.`; }
   else if (k === 'dept') { if (t === '청년부' && youthNo(p)) return bad(`${p.name}님은 혼인한(했던) 분이거나 집사 임명을 받은 분이라 청년부로 옮기지 않습니다(청년부는 미혼만).`); p.dept = t; fitUnits(p, was.dept); if (cellRaw(was, 'mok') && !cellRaw(p, 'mok')) note = `전에 있던 "${cellRaw(was, 'mok')}"은(는) 비웠습니다.`; }
@@ -192,7 +193,7 @@ function setCell(p, k, raw) {
 function patchRoster() { $$('#r-table tbody tr').forEach(tr => { if (tr.querySelector('td.on')) return; const p = IDX.person.get(tr.dataset.id); if (!p) return tr.remove(); const h = rowCells(p); if (tr._h === h) return; tr._h = h; morphRow(tr, h, 1); tr.classList.toggle('rip', isRip(p)); }); undoBtn(); }
 function openCell(td) {
   const p = IDX.person.get(td.parentElement.dataset.id), k = td.dataset.c; if (!p || td.classList.contains('on')) return;
-  if (!cellOK(p, k)) return toast(CELLS[k] && k !== 'cell' ? '여러 줄로 적힌 글은 교적 카드에서 고칩니다.' : k === 'cell' ? '교회학교에는 셀 칸이 없습니다.' : ['status', 'statusDate', 'statusNote'].includes(k) ? '상태는 왼쪽 칸에서 고른 뒤 아래 줄에서 바꿉니다.' : `${COLS[k][0]} 칸은 교적 카드에서 고칩니다.`);
+  if (!cellOK(p, k)) return toast(['statusDate', 'statusNote'].includes(k) ? '변동일 · 사유는 이명 · 소천 · 제적 · 보관인 분에게 적습니다.' : CELLS[k] && k !== 'cell' ? '여러 줄로 적힌 글은 교적 카드에서 고칩니다.' : k === 'cell' ? '교회학교에는 셀 칸이 없습니다.' : k === 'status' ? '상태는 왼쪽 칸에서 고른 뒤 아래 줄에서 바꿉니다.' : `${COLS[k][0]} 칸은 교적 카드에서 고칩니다.`);
   const v0 = cellRaw(p, k), lists = { sex: ['남', '여'], dept: DB.lists.depts, faith: DB.lists.faiths, office: DB.lists.offices, society: [...SOC_NAMES] }, L = lists[k] || [...new Set(DB.people.filter(q => isSchool(q) === isSchool(p) && (!isSchool(p) || q.dept === p.dept)).map(q => cellRaw(q, k)))].filter(Boolean).sort(ko);
   td.classList.add('on'); td._busy = false; td.removeAttribute('title');
   td.innerHTML = CELLS[k] === 's' ? `<select class="ce" aria-label="${esc(p.name)} ${COLS[k][0]}">${k === 'dept' && !ME.all && v0 ? '' : '<option value=""></option>'}${[...new Set([...L, v0].filter(Boolean))].map(v => `<option${v === v0 ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`
@@ -394,7 +395,7 @@ Object.assign(ACT, {
     const now = nowISO(), bs = ids.map(id => IDX.person.get(id)).filter(Boolean).map(p => clone(p)); let toAdult = 0;
     ids.forEach(id => { const p = IDX.person.get(id); if (!p) return; if (k === 'mok') { if (isSchool(p)) p.group = v; else p.parish = v; } else if (k === 'cell') { if (!isSchool(p)) p.group = v; } else if (k === 'dept') { const from = p.dept; p.dept = v; fitUnits(p, from); }
       else if (k === 'faith') { const nv = normFaith(v); if (faithKind(p.faith) !== faithKind(nv) || faithYear(nv)) { if (p.faith && faithKind(p.faith) !== faithKind(nv)) p.note = tidyNote([p.note, `이전 신급 ${p.faith}`].filter(Boolean).join(' / ')); p.faith = nv; } }   // 이미 그 신급인 사람의 연도는 지우지 않는다
-      else if (k === 'status') { const was = p.status; if (v === '재적' && GONE.includes(was)) setStanding([p], was === '소천' ? 'unrip' : 'in'); else if (v !== was) { p.status = v; if (GONE.includes(v)) { if (!GONE.includes(was)) { p.statusDate = today(); p.statusNote = ''; } } else p.statusDate = ''; } }   // 재적으로 돌리면 복적과 같은 기록을 남긴다. 새로 떠난 사람만 오늘 날짜
+      else if (k === 'status') { const was = p.status; if (v === '재적' && GONE.includes(was)) setStanding([p], was === '소천' ? 'unrip' : 'in'); else if (v !== was) { p.status = v; if (GONE.includes(v)) { if (!GONE.includes(was)) { p.statusDate = ''; p.statusNote = ''; } } else p.statusDate = ''; } }   // 재적으로 돌리면 복적과 같은 기록을 남긴다. 떠난 날은 비워 둔다
       else if (k === 'office') { if (officeKind(p.office) !== officeKind(v) || officeYear(v)) p.office = normOffice(v); }   // 이미 그 직분인 사람의 받은 해는 지우지 않는다
       else p[k] = v;
       if (k === 'office' && isDeacon(v) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); toAdult++; }   // 집사 임명을 받으면 장년부
@@ -417,7 +418,7 @@ function statsData() {
     n: act.length, m: act.filter(p => p.sex === '남').length, f: act.filter(p => p.sex === '여').length, houses: new Set(act.map(p => p.hid)).size,
     bap: act.filter(isBap).length,
     reg: DB.people.filter(p => mine(p) && regYear(p) === y && !isNon(p)).length, out: DB.people.filter(p => mine(p) && isNon(p)).length,
-    gone: ['이명', '소천', '제적'].map(s => [s, DB.people.filter(p => mine(p) && (p.status === s || (s === '제적' && p.status === '보관')) && p.statusDate.startsWith(y)).length]),   // 올해 떠난 분(보관으로 옮긴 분도 제적으로 센다)
+    gone: ['이명', '소천', '제적'].map(s => [s, DB.people.filter(p => mine(p) && (p.status === s || (s === '제적' && p.status === '보관')) && p.statusDate.startsWith(y)).length]), goneNo: DB.people.filter(p => mine(p) && GONE.includes(p.status) && !p.statusDate).length,   // 올해 떠난 분(보관으로 옮긴 분도 제적으로 센다)
     whole: { n: all.length, a: all.filter(p => sideOf(p) === 'a').length, e: all.filter(p => sideOf(p) === 'e').length, houses: new Set(all.map(p => p.hid)).size },   // 교회 전체
     dept: by(p => p.dept, DB.lists.depts), office: by(p => officeKind(p.office), DB.lists.offices), faith: by(p => faithKind(p.faith), DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
     age: by(p => { const a = ageOf(p.birth); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),

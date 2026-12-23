@@ -47,7 +47,7 @@ Object.assign(COLS, { grade: ['학년', p => gradeOf(p)], upTo: ['올라갈 부�
 Object.assign(COLW, { grade: 56, upTo: 124, upWhy: 104, upFr: 90, upGr: 76, upG: 110, next: 150 });
 PRESETS.up = { label: '진급자', cols: ['upTo', 'upGr', 'name', 'upWhy', 'sex', 'birth', 'school', 'upFr', 'mok', 'upG', 'phone', 'head'], f: { up: '1' }, sort: ['upTo', 1] };
 /* 단추의 차례(2026-12-23 교역자: "단추는 가장 실용적인 것부터 차례로 두세요"): 늘 보는 명단 → 돌봄 → 직분 · 신급 → 교회를 떠난 분 → 카드 정리 */
-const PRESET_ORD = { a: ['all', 'mok', 'addr', 'bday', 'sick', 'pray', 'office', 'soc', 'bap', 'newc', 'house', 'kin', 'out', 'gone', 'left', 'kept', 'todo', 'same'], e: ['all', 'mok', 'up', 'bday', 'addr', 'newc', 'pray', 'sick', 'bap', 'house', 'kin', 'office', 'soc', 'out', 'gone', 'left', 'kept', 'todo', 'same'] };
+const PRESET_ORD = { a: ['all', 'mok', 'addr', 'bday', 'sick', 'pray', 'office', 'soc', 'bap', 'newc', 'house', 'kin', 'out', 'gone', 'left', 'kept', 'todo', 'same'], e: ['all', 'mok', 'up', 'bday', 'addr', 'newc', 'pray', 'bap', 'house', 'kin', 'out', 'left', 'kept', 'todo', 'same'] };   // 교육부에는 환우 · 직분자 · 전도회별 · 이명·소천 단추를 두지 않는다(2026-12-23 교역자)
 const upDepts = () => [...EDU_ORD.slice(1), ADULT].filter(d => DB.lists.depts.includes(d));
 Object.assign(ACT, {
   /* 고른 분의 진급을 바꾼다: hold = 진급하지 않음(학년도 한 해 늦춘다), go = 올라가게 */
