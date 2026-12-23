@@ -864,7 +864,7 @@ def run(pw):
     ok('명단 인쇄', '전체 명단 (청년부)' in page.inner_text('#print') or '전체 명단 (청년부)' in page.inner_html('#print'))
     ev("window.dispatchEvent(new Event('afterprint'))")
     with page.expect_download() as d:
-        page.click('[data-act="r-xlsx"]')
+        page.click('[data-act="r-xlsx-m"]'); page.locator('#pop-menu button', has_text='보이는 칸').click()
     fn = d.value.suggested_filename
     ok('엑셀로 받기', fn.startswith('교적부 전체 명단 (청년부)') and fn.endswith(('.xlsx', '.csv')), fn)
     print(f'    (받은 파일: {fn})')
@@ -5328,6 +5328,19 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('899: "진급하지 않음"을 했다가 되돌려도 미리 짠 반이 남는다', r == [[None, 'hold', '-1'], [{'g': '중1반'}, 'go', '']], r)
     r = ev("""() => { const h = { id: uid(), address: '', tel: '', housing: '', updated: '' }, a = Object.assign(P0(), { id: uid(), hid: h.id, rel: '세대주', status: '재적', dept: '장년부', sex: '남', name: '새해다' }), b = Object.assign(P0(), { id: uid(), hid: h.id, rel: '배우자', status: '재적', dept: '장년부', sex: '여', name: '새해라', parish: '4목장', group: '1셀' }); DB.houses.push(h); DB.people.push(a, b); reindex(); const n = setCell(a, 'mok', '').note || ''; const mk = mkMates([[b, ['3목장', '1셀']]]).map(p => p.name); setCell(b, 'mok', ''); reindex(); const e = [a.parish, a.group, b.parish, b.group]; DB.people = DB.people.filter(p => p !== a && p !== b); reindex(); return [n.includes('새해라님의 목장'), mk, e]; }""")
     ok('903 · 904: 편성표에서 함께 바뀌는 배우자를 세고, 목장을 지우면 셀도 비우며, 배우자를 따라 다시 채워지면 알린다', r == [True, ['새해다'], ['', '', '', '']], r)
+
+    section('명단을 출석부 틀의 엑셀로(2026-12-23 교역자)')
+    g = fam20("const o = {}; [['달래가',2002,'남','청년부','1목장'],['달래나',2001,'여','청년부',''],['달래다',2008,'여','중고등부','고3']].forEach(([n, y, x, d, c]) => { o[n] = mk(nh(), { name: n, rel: '세대주', sex: x, birth: y + '-03-02', dept: d, group: c, phone: '010-0000-0001', note: n === '달래가' ? '5월 입대\\n<확인>' : '' }).id; }); reindex(); return o;")
+    ev("o => { setSide('e'); S.r = null; S.view = 'roster'; render(); S.r.f.dept = '청년부'; DB.people.forEach(p => { if (p.dept === '청년부' && !p.name.startsWith('달래')) p.status = '이명'; if (p.dept === '중고등부' && yrMove(p, 2027) && !p.name.startsWith('달래')) p.status = '이명'; }); DB.att.push({ id: '청년부|2027-01-03', dept: '청년부', date: '2027-01-03', m: { [o['달래가']]: 1, [o['달래나']]: 0 } }); reindex(); renderRoster(); }", g)
+    page.click('[data-act="r-xlsx"]'); mt = page.inner_text('#modal'); 
+    with page.expect_download() as d: page.click('#modal .primary')
+    import openpyxl as oxl; ws = oxl.load_workbook(__import__('io').BytesIO(open(d.value.path(), 'rb').read())).active; HD = [c.value for c in ws[1]]; sun = [c.value for c in ws[2]][7:-1]; mg = {str(m) for m in ws.merged_cells.ranges}
+    r = [d.value.suggested_filename, '1명이 올라옵니다' in mt.replace('\n', ''), HD[:8], HD[-1], len(sun), sun[:6], {'A1:A2', 'H1:L1', 'M1:P1', 'BH1:BH2'} <= mg, [[c.value for c in ws[i]][1:8] for i in (3, 4, 5, 6)], ws['A54'].value, [ws['B%d' % i].value for i in (55, 56, 57)], [ws['A%d' % i].value for i in (58, 59, 60)], ws['H55'].value, ws['BH3'].value, ws['A1'].fill.fgColor.rgb, ws['B3'].border.left.style, ws['A1'].font.name]
+    ok('청년부 명단을 받으면 보내 주신 틀 그대로: 머리글 · 달 · 2027년의 주일 · 52줄 · 남/여/합계 · 교역자/부장/부감. 새해에 올라올 분을 더할 수 있고, 적어 둔 출석이 들어간다',
+       r == ['2027청년부출석부.xlsx', True, ['연번', '이름', '생년월일', '성별', '연락처', '특이사항', '목장', '1월'], '합계', 52, [3, 10, 17, 24, 31, 7], True, [['달래가', '2002-03-02', '남', '010-0000-0001', '5월 입대 / <확인>', '1목장', 1], ['달래나', '2001-03-02', '여', '010-0000-0001', None, None, None], ['달래다', '2008-03-02', '여', '010-0000-0001', None, None, None], [None] * 7], 52, ['남', '여', '합계'], ['교역자', '부장', '부감'], '=SUMIF($D$3:$D$54,"남",H$3:H$54)', '=SUM(H3:BG3)', 'FFFBE4D5', 'medium', '맑은 고딕'], r)
+    page.click('[data-act="r-preset"][data-k="addr"]')
+    with page.expect_download() as d: page.click('[data-act="r-xlsx"]')
+    r = [d.value.suggested_filename.startswith('교적부 '), ev("[yearSundays(2028).length, yearSundays(2028)[0], yearSundays(2027).length]")]; ok('주소록 같은 명단은 보이는 칸 그대로 받는다', r == [True, [53, '2028-01-02', 52]], r); ev("() => { DB.att = DB.att.filter(x => x.date !== '2027-01-03'); }")
 
     section('실물 카드 스캔 — 그 자리에서 바꿔 보기 · 한꺼번에 넣기(2026-12-23 교역자)')
     import base64 as b64m

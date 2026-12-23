@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: cat config.js js/core.js js/store.js js/lock.js js/card.js js/photo.js js/scan.js js/cal.js js/hwp.js js/roster.js js/data.js js/staff.js js/books.js js/cls.js js/year.js js/ledger.js js/mok.js js/sick.js js/stats.js js/demo.js js/main.js > all.js
+      - run: cat config.js js/core.js js/store.js js/lock.js js/card.js js/photo.js js/scan.js js/cal.js js/hwp.js js/roster.js js/data.js js/staff.js js/books.js js/cls.js js/year.js js/attxl.js js/ledger.js js/mok.js js/sick.js js/stats.js js/demo.js js/main.js > all.js
       - run: npx --yes eslint@8.57.0 --no-eslintrc -c .eslintrc.json all.js
   regress:
     # 브라우저를 띄워 실제로 눌러 본다: 체험 모드(가상 자료) + 로그인 · 서버 저장(tests/fake 의 가짜 Firebase)
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: pip install playwright openpyxl && python -m playwright install --with-deps chromium
       - run: (python -m http.server 8765 >/dev/null 2>&1 &) && sleep 2 && python tests/regress.py http://localhost:8765
   rules:
     # 서버 규칙(firestore.rules)을 구글의 진짜 규칙 엔진으로 시험한다(이 컴퓨터 안의 에뮬레이터 · 가상 자료만 — 실제 서버에 닿지 않는다)
