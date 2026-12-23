@@ -128,7 +128,7 @@ function previewRestore(j, fname, fresh, locked) {
     if (!a) return; if (fresh && !fresh()) { $('#pv-restore').innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 백업 파일을 다시 고르세요.', 'bad'); } if (a === 'b' && !(await doBackup())) return;
     DB.houses = nd.houses; DB.people = nd.people; DB.visits = nd.visits; DB.lists = nd.lists; const hasReg = regCount(nd.reg) > 0; if (hasReg) DB.reg = nd.reg;   /* 명부가 없는 예전 백업이면 지금 명부를 그대로 둔다 */ if (nd.att.length || nd.reports.length || DEMO) { DB.att = nd.att; DB.reports = nd.reports; }   /* 출석부 · 보고서도 마찬가지 */ if (nd.soc) DB.soc = nd.soc; DB.shadows = []; Object.assign(S, { hid: null, mid: null, r: null, q: '' });
     PHOTO.clear(); DB.people.forEach(p => { if (!p.photo) return; if (ph[p.id]) { Store.photoQueue(p.id, ph[p.id]); PHOTO.put(p.id, p.photo, ph[p.id]); } else p.photo = ''; });   // 사진: 백업에 든 것만 되살린다
-    let ok = await commit(); if (ok && hasReg) { try { await Store.regAll(DB.reg); } catch (e) { ok = false; toast('명부를 되살리지 못했습니다. ' + Store.why(e), 'bad'); } } render(); if (ok) toast('백업 내용으로 바꿨습니다.');
+    ROLL.y = 0; let ok = await commit(); if (ok && hasReg) { try { await Store.regAll(DB.reg); } catch (e) { ok = false; toast('명부를 되살리지 못했습니다. ' + Store.why(e), 'bad'); } } render(); if (ok) { toast('백업 내용으로 바꿨습니다.'); yearRoll(); }
   };
 }
 

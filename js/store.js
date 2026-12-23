@@ -31,7 +31,7 @@ const isStaffId = id => String(id).includes('@');   // staff/_off 같은 표시�
 /* 승인 명단을 다루는 관리자 화면이 보는 것(관리자만 채워진다) */
 const ADM = { on: false, staff: new Map(), ask: new Map(), off: null, lock: null, logs: null };   // lock: 구글 관리자가 두 분이 되어 공용 계정이 승인하지 못하게 된 표시(staff/_lock) · logs: 불러 본 기록
 
-const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
+const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh'].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
 const houseDoc = hid => {
   const h = IDX.house.get(hid), f = famOf(hid);
@@ -344,10 +344,10 @@ async function waitApproval(note) {
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
-  $('.tab[data-view="set"]').hidden = !ME.all; $('.tab[data-view="reg"]').hidden = !ME.all; Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
+  $('.tab[data-view="set"]').hidden = !ME.all; $('.tab[data-view="reg"]').hidden = !ME.all; $('#more').hidden = !ME.all; closeMore(); Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
-  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); socAuto();   // 해가 바뀌었으면 전도회를 다시 정한다
+  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); ROLL.y = 0; yearRoll().then(socAuto);   // 해가 바뀌었으면 전도회를 다시 정한다
 }
 /* 관리자: 승인 명단 · 요청을 듣는다. 기다리는 분이 있으면 설정 탭에 점을 찍는다 */
 function adminWatch() {
@@ -367,7 +367,9 @@ function drawMe() {
   devRow();
 }
 function closeMe() { if ($('#me-pop').hidden) return; $('#me-pop').hidden = true; $('#me').setAttribute('aria-expanded', 'false'); }
-function markSetTab() { const t = $('.tab[data-view="set"]'); if (!t) return; const n = ME.admin && ADM.on ? ADM.ask.size : 0; t.classList.toggle('dot', n > 0); if (n) t.setAttribute('aria-label', `설정, 승인 대기 ${n}명`); else t.removeAttribute('aria-label'); }   // 읽는 이름에도(15차 발견 418)
+/* 오른쪽 위 메뉴(☰): 명부 · 설정(2026-12-23 교역자: "명부는 상단탭에서 빼내서 … 로그아웃 옆에 메뉴 하나 만들어서 … 설정도 그곳으로") */
+function closeMore() { const p = $('#more-pop'); if (!p || p.hidden) return; p.hidden = true; $('#more').setAttribute('aria-expanded', 'false'); }
+function markSetTab() { const t = $('.tab[data-view="set"]'); if (!t) return; const n = ME.admin && ADM.on ? ADM.ask.size : 0; t.classList.toggle('dot', n > 0); $('#more').classList.toggle('dot', n > 0); $('#more').setAttribute('aria-label', n ? `메뉴, 승인 대기 ${n}명` : '메뉴'); if (n) t.setAttribute('aria-label', `설정, 승인 대기 ${n}명`); else t.removeAttribute('aria-label'); }   // 읽는 이름에도(15차 발견 418)
 /* 구글로 들어온 분: 내 승인 줄을 지켜본다. 지워지면 로그아웃, 범위가 바뀌면 다시 불러온다 */
 function watchRole() {
   const key = r => JSON.stringify([r.all, [...r.depts].sort(), r.admin]);
@@ -409,7 +411,9 @@ async function logout(msg) { eggClose(); CLH.back = []; CLH.fwd = []; $('#print'
 
 /* ---------- 시작 ---------- */
 async function boot() {
-  $$('.tab').forEach(b => { b.onclick = () => go(b.dataset.view); });
+  $$('.tab').forEach(b => { b.onclick = () => { closeMore(); go(b.dataset.view); }; });
+  $('#more').onclick = () => { const p = $('#more-pop'); closeMe(); p.hidden = !p.hidden; $('#more').setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) { const t = p.querySelector('.tab:not([hidden])'); if (t) t.focus({ preventScroll: true }); } };
+  document.addEventListener('click', e => { if (!e.target.closest('#more, #more-pop')) closeMore(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#more-pop').hidden) { closeMore(); $('#more').focus(); } });
   $('#home').onclick = goHome;
   /* 장년부 | 교육부 단추: 누르면 교적 카드 · 명단 · 현황이 그쪽으로 바뀐다. 열어 둔 카드는 닫는다(그 카드는 이전 쪽의 것) */
   $('#side').onclick = async e => { const b = e.target.closest('[data-side]'); if (!b || b.dataset.side === S.side) return; if (!(await guard())) return; setSide(b.dataset.side); Object.assign(S, { fDept: '', hid: null, mid: null }); render(); };   // 왼쪽 위의 이름 = 처음 화면으로

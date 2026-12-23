@@ -215,7 +215,15 @@ function reindex() {
   fam.forEach(a => a.sort((x, y) => rank(x) - rank(y) || (rank(x) < 2 ? 0 : (x.birth ? 0 : 1) - (y.birth ? 0 : 1) || (x.birth && y.birth ? (x.birth < y.birth ? -1 : x.birth > y.birth ? 1 : 0) : 0)) || (x.ord || 0) - (y.ord || 0)));
   DB.visits.forEach(v => { if (!vis.has(v.hid)) vis.set(v.hid, []); vis.get(v.hid).push(v); });
   vis.forEach(a => a.sort((x, y) => ((x.date || '9') < (y.date || '9') ? -1 : (x.date || '9') > (y.date || '9') ? 1 : 0)));   // 종이 심방카드처럼 오래된 것부터
-  IDX = { fam, house, person, vis };
+  IDX = { fam, house, person, vis }; fam.forEach(coupleMok);
+}
+/* 부부는 같은 목장 · 셀(2026-12-23 교역자: "목장편성표는 주로 아내의 명의를 앞세우고 있어서 … 세대주이든 배우자이든 한 가정이 목장에 소속되어있는 경우 다른 쪽도 자동으로 목장에 편성하게 하세요").
+   세대주와 배우자(둘 다 장년부 재적) 가운데 한 분만 목장이 적혀 있으면 다른 분도 그 목장으로 본다. unitBy = 배우자를 따라 채운 값 — 그 값 그대로이면 배우자의 목장이 바뀔 때 함께 바뀌고,
+   손으로 다르게 적으면 그분의 것으로 남는다. 읽을 때 채우는 것이라 서버의 카드를 한꺼번에 고쳐 쓰지 않는다 */
+function coupleMok(f) {
+  if (f.length < 2) return; const ok = p => !p.shadow && p.status === '재적' && p.dept === ADULT, h = f.find(p => p.rel === '세대주'), w = f.filter(p => REL_SPOUSE.includes(p.rel)), u = p => `${p.parish || ''}|${p.group || ''}`;
+  f.forEach(p => { if (p.unitBy && p.unitBy !== u(p)) delete p.unitBy; }); const pair = h && w.length === 1 && ok(h) && ok(w[0]) ? [h, w[0]] : null; f.forEach(p => { if (p.unitBy && (!pair || !pair.includes(p))) delete p.unitBy; }); if (!pair) return;
+  pair.forEach((p, i) => { const o = pair[1 - i]; if ((p.unitBy || !p.parish) && !o.unitBy && (o.parish || p.unitBy)) { p.parish = o.parish || ''; p.group = o.group || ''; if (p.parish) p.unitBy = u(p); else delete p.unitBy; } });
 }
 const famOf = hid => IDX.fam.get(hid) || [];
 const headOf = hid => { const f = famOf(hid); return f.find(p => p.rel === '세대주') || f[0] || null; };   // 가정의 이름이 되는 사람(부서 계정에서는 요약으로만 보이는 부모일 수 있다)
@@ -383,7 +391,7 @@ function leftToChurch(p, kind, reason, date) {
 
 /* 고친 것을 저장소(체험: 이 브라우저 / 실제: 서버)에 보낸다. 성공하면 true */
 async function commit() {
-  DB.changed = nowISO(); reindex();
+  DB.changed = nowISO(); yearStamp(); reindex();
   if (DB.houses.some(h => !famOf(h.id).length)) { DB.houses = DB.houses.filter(h => famOf(h.id).length); DB.visits = DB.visits.filter(v => IDX.house.has(v.hid) && famOf(v.hid).length); reindex(); }
   const reg = lgFromCards();   // 고친 카드와 이은 명부의 줄
   topInfo();
@@ -397,6 +405,7 @@ const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), reg:
 function render() {
   if ((S.view === 'att' || S.view === 'rep') && !bookOn()) S.view = 'card';   // 출석부 · 보고서가 없는 쪽(서버 화면 · 체험판의 장년부)
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || (b.dataset.view === 'set' && S.view === 'data')));   // 자료는 설정 안에 있다
+  $('#more').classList.toggle('on', ['reg', 'set', 'data'].includes(S.view));
   VIEWS[S.view]();
   if (typeof KP !== 'undefined' && KP.focus) { if (S.view !== 'card') KP.focus = KP.origin = null; drawKinPane(); }   // 가족 관계 창: 교적 카드가 아닌 화면(명단 · 현황 · 자료 · 설정)으로 가면 닫고, 열려 있으면 바뀐 자료로 다시 그린다
 }

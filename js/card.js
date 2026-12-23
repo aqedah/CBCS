@@ -237,7 +237,7 @@ function cardHTML(vm) {
     <div class="kgrid kform">
       ${L('이름')}${V(1, inp(b('name'), p.name, { cls: 'nm', label: '이름' }))}
       ${L('성별')}${V(1, inp(b('sex'), p.sex, { n: 'sex', ph: 'ㄴ 남 · ㅇ 여', label: '성별' }))}
-      ${L('생년월일')}${V(3, `${inp(b('birth'), p.birth, { n: 'date', label: '생년월일', ph: '650312' })}${lunBtn(p)}<em class="age" id="own-age">${agePText(p)}</em>`, 'bd')}
+      ${L('생년월일')}${V(3, `${inp(b('birth'), p.birth, { n: 'date', label: '생년월일', ph: '650312' })}${lunBtn(p)}<em class="age" id="own-age">${ageGr(p)}</em>`, 'bd')}
       ${photoCell(p)}
       ${L('휴대폰')}${V(3, inp(b('phone'), p.phone, { n: 'phone', label: '휴대폰' }))}
       ${L('신급')}${V(1, inp(b('faith'), p.faith, { list: 'dl-faiths', label: '신급(연도)', n: 'faith', ph: '세례(연도)', cls: fyCls(p.faith), tip: true }))}
@@ -801,7 +801,7 @@ function afterField(el, typing) {   // 고친 칸에 따라 옆에 보이는 것
   if (k === 'name') { $('#card-title').innerHTML = ripMark(p) + esc(p.name || '새 카드'); drawHint(); }
   if ((k === 'sex' || k === 'birth') && !typing) drawHint();   // 성별 · 생년월일을 적으면 위의 '같은 이름' 띠도 그에 맞는 카드만
   if (k === 'birth') {
-    $('#own-age').textContent = agePText(p);
+    $('#own-age').textContent = ageGr(p);
     /* 프로그램이 짐작해 넣은 소속은 생년월일을 고치면 다시 짐작한다(오타 2016 → 1980인데 초등부로 남지 않게 — 18차 발견 569). 사람이 고른 소속은 그대로. 만 19~39세는 가족사항까지 적은 뒤(저장할 때) 정한다 */
     { const au = S.draft.deptAuto || (S.draft.deptAuto = {}); if (p.status !== '비교인' && ME.all && (!p.dept || au[id] === p.dept)) { const g = youthAge(p) ? '' : guessDept(p, S.draft.fam); if (g !== (p.dept || '')) { p.dept = g; deptChanged(p); } au[id] = g; } }
   }
@@ -826,7 +826,7 @@ function afterField(el, typing) {   // 고친 칸에 따라 옆에 보이는 것
     if (!GONE.includes(p.status)) { if (k === 'status' && (!sv0 || !GONE.includes(sv0.status) || st0 === sv0.status) /* 거쳐 간 제적의 오늘 날짜를 이명일로 기억하지 않는다(21차 발견 700) */ && (p.statusDate || !(S.draft.gone && id in S.draft.gone))) (S.draft.gone = S.draft.gone || {})[id] = p.statusDate || '';   /* 이 함수는 한 번 고를 때 두 번 불릴 수 있다 — 두 번째에 빈 값으로 덮어쓰지 않는다 */   /* 재적으로 돌리기 직전에 적혀 있던 날(고쳐 적었거나 지운 것일 수 있다) — 복적 기록에 쓴다(17차 발견 485 · 18차 553) */
       if (k === 'status' || (rv && rv.fill && p.statusDate === rv.fill)) { p.statusDate = ''; if (sd) sd.value = ''; } } }
   if (['birth', 'dept', 'office', 'status', 'statusDate'].includes(k) || k2) $('#card-chips').innerHTML = chipsOf(p);
-  if (k === 'status' || k === 'statusDate' || k2) { $('#own-age').textContent = agePText(p); $('#card-title').innerHTML = ripMark(p) + esc(p.name || '새 카드'); const c = $('#pane-card .card'); if (c) c.classList.toggle('rip', isRip(p)); }   // 소천로 바꾸면 곧바로 ✝ · 향년 · 회색(자리는 그대로)
+  if (k === 'status' || k === 'statusDate' || k2) { $('#own-age').textContent = ageGr(p); $('#card-title').innerHTML = ripMark(p) + esc(p.name || '새 카드'); const c = $('#pane-card .card'); if (c) c.classList.toggle('rip', isRip(p)); }   // 소천로 바꾸면 곧바로 ✝ · 향년 · 회색(자리는 그대로)
 }
 
 /* ---------- 가정 정리: 합치기 · 분가 · 옮기기 · 지우기 ---------- */

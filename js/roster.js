@@ -16,7 +16,7 @@ const COLS = {
 const COLW = { no: 60, made: 106, name: 92, hanja: 72, sex: 50, birth: 128, age: 84, bday: 90, phone: 128, dept: 76, mok: 90, cell: 62, faith: 116, office: 96, society: 86, training: 170, job: 100, school: 104, hobby: 70, guide: 88, head: 78, rel: 64,
   address: 280, tel: 114, famn: 68, fam: 320, religion: 60, prayY: 250, prayH: 250, pray: 250, prayT: 250, sick: 200, sickAt: 140, status: 62, statusDate: 104, statusNote: 180, note: 220, kin: 320, gens: 104, twin: 104 }, CKW = 36;
 const colVal = (p, k) => { const c = COLS[k]; const v = c[1] ? c[1](p) : p[k]; return v == null ? '' : v; };
-const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', kin: '', pray: '', sick: '', house: '', age1: '', age2: '', q: '', ids: null, idsT: '' });   // ids: 현황에서 고른 분들만(js/stats.js)
+const F0 = () => ({ status: '재적', dept: '', mok: '', office: '', faith: '', sex: '', bmonth: '', madeYear: '', noNo: '', dup: '', kin: '', pray: '', sick: '', up: '', upto: '', house: '', age1: '', age2: '', q: '', ids: null, idsT: '' });   // ids: 현황에서 고른 분들만(js/stats.js)
 const nameKey = p => { const n = String(p.name || '').replace(/\s/g, ''), t = titleSplit(n); return t ? t[0] : n; };   // "홍길동자매"도 "홍길동"과 같은 이름으로 모아 보인다(같은 이름 · 한 장으로 합치기)
 /* 정렬 고르기(교적 정리): 고른 차례대로 화면 · 인쇄 · 엑셀 · 교적 카드 인쇄가 나온다. 직분순(남) · (여)는 그 성별만 추려서 세운다.
    칸 제목을 눌러 정한 차례는 여기에 없는 것이면 "칸 제목으로 정함"으로 보인다 */
@@ -54,7 +54,7 @@ const PRESETS = {
 };
 /* 전체 계정의 명단은 지금 보는 쪽(장년부 / 교육부 전체)에서 시작한다. 두 쪽을 함께 봐야 하는 명단(같은 이름 · 비교인 가족)은 "교회 전체"로. 소속 칸에서 "교회 전체"를 고르면 언제든 함께 볼 수 있다 */
 const deptSide = d => (d === ADULT ? 'a' : d && d !== '@none' ? 'e' : '');   // 소속 추리기가 어느 쪽 것인지('' = 어느 쪽도 아님: 교회 전체 · 빈 칸)
-function setPreset(k) { const ed = !!(S.r && S.r.edit) && k !== 'house', p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false, edit: ed, hold: null }; if (ME.all && !('dept' in f)) S.r.f.dept = S.side === 'e' ? EDU : ADULT; }
+function setPreset(k) { const ed = !!(S.r && S.r.edit) && k !== 'house', p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: k === 'all' && S.side === 'e' ? p.cols.flatMap(c => (c === 'age' ? ['age', 'grade'] : c === 'cell' ? [] : [c])) : k === 'up' && upYear() <= YEAR() ? p.cols.filter(c => c !== 'mok') : [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false, edit: ed, hold: null }; if (ME.all && !('dept' in f)) S.r.f.dept = S.side === 'e' ? EDU : ADULT; }
 
 function rosterRows() {
   if (S.r.edit && S.r.hold) return S.r.hold.map(id => IDX.person.get(id)).filter(p => p && !p.shadow);   // 고치는 동안에는 이름 · 소속을 바꿔도 줄이 움직이거나 사라지지 않는다
@@ -67,7 +67,7 @@ function rosterRows() {
     if (f.sick && !String(p.sick || '').trim()) return false;
     if (f.pray && !hasPray(p)) return false;   // 기도제목이 적힌 분만   // 다른 가정에 친척이 있는 분만
     if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status === '@away') { if (p.status !== '이명' && p.status !== '소천') return false; } else if (f.status && p.status !== f.status) return false;
-    if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept === ADULT ? ADU : f.dept))) return false;   // "장년부" = 장년부 쪽 모두(소속이 빈 사람 포함 — 위쪽 숫자 · 카드 · 현황과 같은 기준)
+    if (f.up) { const u = upOf(p); if (!u || (f.upto && u.to !== f.upto) || (f.dept && f.dept !== EDU && f.dept !== u.from)) return false; } else if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept === ADULT ? ADU : f.dept))) return false;   // "장년부" = 장년부 쪽 모두(소속이 빈 사람 포함 — 위쪽 숫자 · 카드 · 현황과 같은 기준)
     if (f.mok && mokOf(p) !== f.mok) return false;
     if (f.office === '@any') { if (!p.office || officeKind(p.office) === '성도') return false; } else if (f.office && officeKind(p.office) !== f.office) return false;   // 직분 칸의 "(받은 해)"는 떼고 견준다
     if (f.faith === '@bap') { if (!isBap(p)) return false; } else if (f.faith === '@none') { if (p.faith) return false; } else if (f.faith && faithKind(p.faith) !== f.faith) return false;   // 신급 칸에는 "세례(2019)"처럼 연도가 붙어 있다 — 추릴 때는 신급만 본다
@@ -83,6 +83,7 @@ function rosterRows() {
   const rank = (list, v) => { const i = list.indexOf(v); return i < 0 ? 999 : i; };
   const key = p => {
     if (sk === 'age') { const a = ageOf(p.birth); return a === '' ? null : a; }
+    if (sk === 'upTo') return upKey(p); if (sk === 'grade' || sk === 'upGr') { const b = bornY(p), g = gradeOf(p, sk === 'grade' ? YEAR() : upYear()); return g ? '초중고'.indexOf(g[0]) * 10 + +g[1] : b ? (YEAR() - b < 10 ? -1 : 99) : null; }
     if (sk === 'no') { if (!p.no) return null; const a = noParts(p.no); return a ? a.y * 1e6 + a.n : /^\d+$/.test(p.no) ? +p.no : p.no; }   // 등록연도 → 등록번호 순
     if (sk === 'office') return officeOrder(p);   // 직분의 차례 → 받은 해 → 연장자(core.js)
     if (sk === 'house') return houseName(p.hid) + '|' + p.hid + '|' + pad(p.ord || 0, 3);   // 가정별: 세대주 이름 순, 한 가정 안에서는 카드에 적힌 순서
@@ -99,9 +100,10 @@ function renderRoster() {
   const f = S.r.f, opt = (arr, cur, first, extra = []) => `<option value="">${first}</option>${extra.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('')}${arr.map(v => `<option${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   $('#main').innerHTML = `<div class="page fixed">
     <header class="page-head"><h1>명단</h1>${f.ids ? `<span class="r-ids">현황에서 고른 분: <b>${esc(f.idsT)}</b><button type="button" data-act="r-ids-x" aria-label="전체 명단으로">✕</button></span>` : ''}<span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}${S.r.preset === 'sick' ? '<button class="btn" data-act="sk-in" title="엑셀 · 한글 · 워드의 표">환우 명단 불러오기</button><button class="btn" data-act="sk-add">환우 더하기</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><button class="btn primary" data-act="r-xlsx">엑셀로 받기</button></header>
-    <div class="chips-row">${Object.entries(PRESETS).filter(([k]) => (k !== 'same' && k !== 'house') || ME.all).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
+    <div class="chips-row">${PRESET_ORD[S.side === 'e' ? 'e' : 'a'].filter(k => (k !== 'same' && k !== 'house') || ME.all).map(k => [k, PRESETS[k]]).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
     <div class="filters" id="r-filters">
       <input type="search" class="r-find" data-f="q" placeholder="이름 찾기 (번호 · 전화 · 주소도)" value="${esc(f.q)}" aria-label="이름 찾기">
+      ${f.up ? `<select data-f="upto" class="r-upto" aria-label="올라갈 부서">${`<option value="">${upYear()}년 진급자 모두</option>` + upDepts().map(d => `<option value="${d}"${f.upto === d ? ' selected' : ''}>${d}로</option>`).join('')}</select><button type="button" class="btn sm primary" data-act="r-up-cls">${upYear()}년 반 · 목장 편성하기</button>` : ''}
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, ME.all ? '교회 전체' : '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
       <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
@@ -257,7 +259,7 @@ function drawBulk() {
   const k = keys.includes(S.r.bulkKey) ? S.r.bulkKey : S.r.f.dept && S.r.f.dept !== ADULT && S.r.f.dept !== '@none' ? 'dept' : 'mok', lists = { dept: DB.lists.depts, office: DB.lists.offices, faith: DB.lists.faiths, status: STATUSES };   // 교육부에서는 첫 칸이 소속(진급)
   el.innerHTML = `<b>${n}명 고름</b><span class="only">인쇄 · 엑셀은 고른 ${n}명만</span><span>한꺼번에 바꾸기:</span><select id="bk-key" aria-label="바꿀 칸">${keys.map(v => `<option value="${v}"${v === k ? ' selected' : ''}>${BULK[v]}</option>`).join('')}</select>
     ${lists[k] ? `<select id="bk-val" aria-label="바꿀 값">${k === 'status' ? '' : '<option value="">(비움)</option>'}${lists[k].map(v => `<option>${esc(v)}</option>`).join('')}</select>` : `<input id="bk-val" list="bk-dl" placeholder="새 값" aria-label="바꿀 값" autocomplete="off"><datalist id="bk-dl">${[...new Set(DB.people.map(p => (k === 'mok' ? mokOf(p) : cellOf(p))).filter(Boolean))].sort(ko).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`}
-    <button class="btn sm primary" data-act="r-bulk">바꾸기</button>${stand}${canMerge() ? '<button class="btn sm" data-act="r-merge">한 장으로 합치기</button>' : ''}<button class="btn sm ghost" data-act="r-unpick">고르기 풀기</button>`;
+    <button class="btn sm primary" data-act="r-bulk">바꾸기</button>${stand}${canMerge() ? '<button class="btn sm" data-act="r-merge">한 장으로 합치기</button>' : ''}${S.r.f.up ? `${ps.some(p => (upOf(p) || {}).k === 'go') ? '<button class="btn sm" data-act="r-up" data-op="hold">진급하지 않음</button>' : ''}${ps.some(p => ['hold', 'chk'].includes((upOf(p) || {}).k)) ? '<button class="btn sm primary" data-act="r-up" data-op="go">진급하게</button>' : ''}` : ''}<button class="btn sm ghost" data-act="r-unpick">고르기 풀기</button>`;
   $('#bk-key').onchange = e => { S.r.bulkKey = e.target.value; S.r.bulkVal = ''; drawBulk(); };
   /* 사람을 더 고르거나 빼도 고른 값은 그대로(15차 발견 408 — 전에는 "(비움)"으로 돌아갔다) */
   const bv = $('#bk-val'); if (bv) { if (S.r.bulkVal && S.r.bulkFor === k) { bv.value = S.r.bulkVal; if (bv.value !== S.r.bulkVal && bv.tagName === 'SELECT') bv.value = ''; } bv.oninput = bv.onchange = () => { S.r.bulkVal = bv.value; S.r.bulkFor = k; }; }
@@ -277,6 +279,7 @@ function rosterTable() {
 }
 /* 인쇄 제목 · 엑셀 파일 이름: 처음 고른 묶음 그대로이면 그 이름, 추리기를 바꿨으면 지금 추린 것으로(15차 발견 407 — "세례교인"에서 학습을 골라도 "세례교인"이던 것) */
 function rosterTitle() {
+  if (S.r.f.up) return `${upYear()}년 진급자${S.r.f.upto ? ` — ${S.r.f.upto}로` : ''}${S.r.f.dept && S.r.f.dept !== EDU ? ` (지금 ${S.r.f.dept})` : ''}${S.r.picked.size ? ` — 고른 ${S.r.picked.size}명` : ''}`;
   const f = S.r.f, P = PRESETS[S.r.preset], f0 = Object.assign(F0(), typeof P.f === 'function' ? P.f() : P.f), same = Object.keys(F0()).every(k => k === 'dept' || k === 'mok' || k === 'q' || String(f[k] || '') === String(f0[k] || ''));
   const dep = f.dept === EDU ? '교육부' : f.dept === '@none' ? '소속 빈 칸' : f.dept || (ME.all ? '교회 전체' : ''), tail = S.r.picked.size ? ` — 고른 ${S.r.picked.size}${f.house ? '가정' : '명'}` : '';
   if (same) { const bits = [dep, f.mok, f.q && `"${f.q}"`].filter(Boolean); return P.label + (bits.length ? ` (${bits.join(' · ')})` : '') + tail; }
@@ -286,9 +289,11 @@ function rosterTitle() {
     f.madeYear && f.madeYear + '년 등록', f.bmonth && f.bmonth + '월 생일', f.noNo && '번호 없는 카드', f.kin && '친척이 함께', f.pray && '기도제목', f.sick && '환우', f.dup && '같은 이름', f.q && `"${f.q}"`].filter(Boolean);
   return (w.length > 1 || (w.length === 1 && w[0] !== dep) ? w.join(' ') : `${dep} 명단`.trim()) + tail;
 }
-function rosterPrint() {
+function rosterPrint(only) {
   const t = rosterTable();
-  return { land: t.keys.length > 7, html: `<section class="pg${S.side === 'e' ? ' pedu' : ''}"><div class="pt n">${esc(rosterTitle())}</div><div class="pmeta"><span>${esc(DB.church)}</span><span>${t.rows.length}${S.r.f.house ? '가정' : '명'} · 출력 ${today()}</span></div>
+  if (S.r.f.up && !only) { const ks = [...new Set(t.people.map(upText))]; if (ks.length > 1) return { land: true, html: ks.map(k => rosterPrint(k).html).join('') }; if (ks.length) only = ks[0]; }
+  if (only) { const i = t.people.map((p, j) => (upText(p) === only ? j : -1)).filter(j => j >= 0); t.people = i.map(j => t.people[j]); t.rows = i.map(j => t.rows[j]); }
+  return { land: t.keys.length > 7, html: `<section class="pg${S.side === 'e' ? ' pedu' : ''}"><div class="pt n">${esc(only ? `${upYear()}년 진급자 — ${upDepts().includes(only) ? only + '로' : only}` : rosterTitle())}</div><div class="pmeta"><span>${esc(DB.church)}</span><span>${t.rows.length}${S.r.f.house ? '가정' : '명'} · 출력 ${today()}</span></div>
     <table class="plist"><thead><tr><th>순번</th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr${isRip(t.people[i]) ? ' class="rip"' : ''}><td>${i + 1}</td>${r.map((c, j) => `<td${['address', 'note', 'pray', 'prayY', 'prayH', 'prayT', 'fam', 'sick', 'sickAt', 'statusNote', 'service', 'career'].includes(t.keys[j]) ? ' class="l"' : ''}>${esc(t.keys[j] === 'name' && isRip(t.people[i]) ? '✝ ' + c : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` };
 }
 Object.assign(ACT, {
