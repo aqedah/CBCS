@@ -268,7 +268,7 @@ function cardHTML(vm) {
       ${L('사유')}${V(1, inp(b('statusNote'), p.statusNote, { label: '사유 · 옮겨 간 교회', hint: '까닭 · 옮긴 교회' }))}
       ${L('종교')}${V(1, inp(b('religion'), p.religion, { list: 'dl-religion', label: '종교(교인이 아닌 가족)', hint: '비교인만' }))}
       ${L('기타')}${V(5, inp(b('note'), p.note, { label: '기타', hint: '그 밖에 적어 둘 것', tip: true }))}
-    </div></section>
+    </div>${pastHTML(p)}</section>
   ${kinBlock(p)}
   <section class="blk prayblk"><div class="blk-head"><h2>기도제목</h2><span class="hint">${ed ? '줄을 바꾸려면 Shift+Enter · "+ 오늘"은 때마다 칸 맨 위에 오늘 날짜를 넣습니다' : '새해 · 상시 · 때마다로 나눠 적습니다 — 명단 → 기도제목에서 모아 봅니다'}</span></div>
     <div class="kgrid kpray">
@@ -1004,6 +1004,7 @@ function bookMove(from, to) {
         if (!T.length) { d.m[to] = v; return; } if (v === 1 && !T.some(t => t.m[to] === 1)) { T.forEach(t => { delete t.m[to]; }); T.length = 0; T.push(d); d.m[to] = 1; } }); });
     DB.att = (DB.att || []).filter(d => !d.m || Object.keys(d.m).length); }
   (DB.reports || []).forEach(r => {
+    if (r.kind === 'snap') { if (Array.isArray(r.ps) && r.ps.some(a => a[0] === from)) r.ps = r.ps.some(a => a[0] === to) ? r.ps.filter(a => a[0] !== from) : r.ps.map(a => (a[0] === from ? [to, ...a.slice(1)] : a)); SNC.delete(r); return; }   // 그해 연말의 모습
     ['why', 'lng'].forEach(k => { const o = r[k]; if (!o || Array.isArray(o) || typeof o !== 'object' || !(from in o)) return; if (!o[to]) o[to] = o[from]; else if (typeof o[to] === 'string' && typeof o[from] === 'string') o[to] = whyJoin(o[to], o[from]); else if (o[to] && o[from] && typeof o[to] === 'object') Object.keys(o[from]).forEach(f => { o[to][f] = whyJoin(o[to][f], o[from][f]); });   /* 장기결석의 사유 · 조치 · 담당도 둘 다(20차 발견 681) */ /* 서로 다른 결석 사유는 둘 다 남긴다(545) */ delete o[from]; });
     if (r.auto && r.auto.who && from in r.auto.who) { if (!(to in r.auto.who)) r.auto.who[to] = r.auto.who[from]; delete r.auto.who[from]; if (r.auto.pn) { if (!(to in r.auto.pn)) r.auto.pn[to] = r.auto.pn[from]; delete r.auto.pn[from]; } }
     if (r.auto) { (r.auto.cls || []).forEach(c => (c.gone || []).forEach(g => { if (g.pid === from) { g.pid = to; g._mv = 1; } })); (r.auto.lng || []).forEach(g => { if (g.pid === from) { g.pid = to; g._mv = 1; } });

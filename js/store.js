@@ -323,6 +323,10 @@ const FireStore = {
     this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && !keep.has(id)) b.delete(this.ref('visits', id)); }); await b.commit();
   },
   /* 새해로 넘기기(js/year.js): 사람마다 지금 서버의 카드에서 셈한다. 이미 그해로 넘긴 카드 · 편성은 건드리지 않는다 */
+  async snapPut(L) {   // 지난해의 모습: 벌써 남긴 것이 있으면 그대로 둔다(두 분이 함께 들어와도 먼저 것)
+    const f = this.f; for (const r of L) { const ref = this.ref('photos', `rep~${r.id}`), base = { bk: 1, k: 'rep', dept: r.dept }; if (!ME.all) await f.setDoc(ref, base, { merge: true });
+      await f.runTransaction(this.db, async t => { const s = await t.get(ref); if (s.exists() && s.data().json) return; t.set(ref, Object.assign(base, { json: JSON.stringify(r), upBy: ME.name || ME.label || '', upAt: nowISO() })); }); }
+  },
   async yearPut(Y, ids, hs, reps) {   // 돌려주는 것: 이번에 정말 윗부서로 옮긴 사람 수(921)
     const f = this.f, stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() }, by = new Map(), parts = []; let up = 0;
     ids.forEach(id => { const h = (this.rawP.get(id) || {}).hid || id; if (!by.has(h)) by.set(h, []); by.get(h).push(id); });   // 한 집 식구는 한 묶음에(916)

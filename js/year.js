@@ -100,6 +100,29 @@ function upBack(p, y) {
 }
 const upMove = (p, to, y) => { p.upY = String(y); p.upF = p.dept; p.dept = to; p.group = ''; p.parish = ''; };
 
+/* ───────── 그해 연말의 모습(2026-12-24 교역자: "2028년에는 7목장 1셀이 되었다면 이전 기록을 열람할 수 있습니까? … 현황탭 역시 과거 기록을 볼 수 있습니까?") ─────────
+   해가 바뀌어 처음 들어온 분의 화면이, 새해로 넘기기 **전에** 부서마다 한 장씩 남긴다: DB.reports의 { id: 'snap|부서|해', kind: 'snap', dept, y, at 남긴 날, ps: [[번호, 가정, 이름, 성별, 생년월일, 음력, 소속, 목장, 반 · 셀, 관계, 직분, 신급, 전도회], …] }.
+   한 번 남긴 것은 고치지 않는다(카드를 나중에 고쳐도 그해의 모습은 그대로). 장년부 것은 부서 계정이 읽을 수 없다(보고서와 같은 규칙) */
+const SNAP = ['id', 'hid', 'name', 'sex', 'birth', 'lunar', 'dept', 'parish', 'group', 'rel', 'office', 'faith', 'society'];
+function snapRows(ps, dept, y) {
+  const out = []; ps.forEach(p => { if (p.shadow || p.status !== '재적') return; const u = (p.uh || {})[y], d = u ? u[0] : p.dept || '', q = u ? Object.assign({}, p, { dept: d, parish: u[1], group: u[2] }) : p; if ((d && d !== ADULT ? d : ADULT) === dept) out.push(SNAP.map(k => (k === 'lunar' ? (p.lunar ? 1 : 0) : String(q[k] || '')))); }); return out;
+}
+const snapRec = (dept, y, ps, at) => ({ id: `snap|${dept}|${y}`, kind: 'snap', dept, y, at: at || today(), ps });
+const snaps = y => (DB.reports || []).filter(r => r.kind === 'snap' && (!y || +r.y === +y) && Array.isArray(r.ps)), snapYears = () => [...new Set(snaps().map(r => +r.y))].sort((a, b) => b - a);
+const SNC = new WeakMap(), snapOf = r => { if (!SNC.has(r)) SNC.set(r, r.ps.map(a => { const o = Object.assign(P0(), { snap: +r.y, status: '재적' }); SNAP.forEach((k, i) => { o[k] = k === 'lunar' ? !!a[i] : String(a[i] || ''); }); return o; })); return SNC.get(r); };   // 그해의 사람들(보기만 한다)
+const snapPs = y => { const seen = new Set(); return snaps(y).flatMap(snapOf).filter(p => !seen.has(p.id) && seen.add(p.id)); };
+async function snapYear(y) {   // 돌려주는 것: 남겼거나 남길 것이 없으면 true
+  if (y < UNIT0 || (snaps(y).length && +today().slice(5, 7) > 1)) return true; const have = new Set(snaps(y).map(r => r.dept)), L = (ME.all ? [ADULT, ...DB.lists.depts.filter(d => d !== ADULT)] : ME.depts).filter(d => d && !have.has(d)).map(d => snapRec(d, y, snapRows(DB.people, d, y))); if (!L.length) return true;
+  if (DEMO) { DB.reports = [...DB.reports, ...L]; return commit(); }
+  try { await Store.snapPut(L); return true; } catch (e) { toast('지난해의 모습을 남기지 못했습니다. 잠시 뒤 저절로 다시 합니다. ' + Store.why(e), 'bad'); return false; }
+}
+/* 카드의 "지난 소속": 해마다 연말의 소속 · 목장 · 셀(반). 새해에 바뀐 분은 카드에도 적혀 있다(p.uh) */
+function pastUnits(p) {
+  const m = new Map(Object.entries(p.uh || {}).map(([y, u]) => [+y, u])); snaps().forEach(r => { if (!m.has(+r.y)) { const q = snapOf(r).find(x => x.id === p.id); if (q) m.set(+r.y, [q.dept, q.parish, q.group]); } });
+  return [...m].filter(([y]) => y < YEAR()).sort((a, b) => b[0] - a[0]).map(([y, u]) => [y, u.filter(Boolean).join(' ')]).filter(x => x[1]);
+}
+const pastHTML = p => { const L = pastUnits(p); return L.length ? `<div class="pastu"><b>지난 소속</b>${L.map(([y, t]) => `<span>${y}년 ${esc(t)}</span>`).join('')}</div>` : ''; };
+
 /* ───────── 새해: 소속 · 반을 그해의 것으로 ─────────
    그해에 처음 들어온 분의 화면이 한 번 한다(부서만 보는 분은 자기 부서 분만). 카드마다 어느 해까지 했는지(p.uy) 적으므로 두 번 하거나 두 분이 함께 들어와도 같다.
    이 컴퓨터의 날짜가 틀렸을 수 있어 서버의 시각도 그해인지 먼저 본다 */
@@ -135,7 +158,7 @@ async function yearSure() { if (DEMO) return true;   // 서버의 시각(우리�
   try { const r = await fetch('index.html', { method: 'HEAD', cache: 'no-store' }), d = Date.parse(r.headers.get('date') || ''); return new Date(d + 9 * 36e5).getUTCFullYear() === YEAR(); } catch (e) { return false; } }
 async function yearRoll() {
   const Y = YEAR(); if (Y < UNIT0 || ROLL.y === Y || ROLL.busy || !DB || S.editing || $('#app').hidden || (S.view === 'rep' && S.bk && repCur().ed)) return; ROLL.busy = true;
-  try { if (!(await yearSure()) || S.editing || $('#app').hidden || !DB.people.length) return; let r; if (DEMO) { r = rollAll(); if (r.n) { reindex(); if (!(await commit())) return; } }
+  try { if (!(await yearSure()) || S.editing || $('#app').hidden || !DB.people.length) return; if (!(await snapYear(Y - 1)) || S.editing) return; let r; if (DEMO) { r = rollAll(); if (r.n) { reindex(); if (!(await commit())) return; } }
     else {   /* 서버: 화면의 자료로 셈만 해 보고(되돌려 둔다), 올릴 때는 한 분 한 분 그 순간의 카드를 읽어 아직 올해로 넘기지 않은 분만 넘긴다 — 두 분이 함께 들어와도, 늦게 도착해도 그 사이 고친 반을 되돌리지 않는다(896). 실패하면 아무것도 바뀌지 않아 다음에 다시 한다(897) */
       const P0s = DB.people, R0s = DB.reports, H0s = DB.houses, ids = [], old = new Map(R0s.map(x => [x.id, JSON.stringify(x)])); DB.people = clone(P0s); DB.reports = clone(R0s); DB.houses = clone(H0s); let reps, hs;
       try { reindex(); r = rollAll(ids); reindex(); reps = DB.reports.filter(x => old.get(x.id) !== JSON.stringify(x)); hs = new Map(ids.map(id => IDX.person.get(id).hid).map(h => [h, houseDoc(h)])); } finally { DB.people = P0s; DB.reports = R0s; DB.houses = H0s; reindex(); }

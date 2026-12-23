@@ -1234,3 +1234,5 @@ body.egg-on #toast{display:none}   /* 편성기 안의 알림이 따로 있다 *
 .kchip .oc{color:var(--ink);font-weight:600}
 .stb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;font:inherit;font-size:10.5px;letter-spacing:-.02em;padding:2px 3px;cursor:pointer;white-space:nowrap}.stb:hover{border-color:var(--accent)}
 .kchip.noc{cursor:default}
+.pastu{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 2px 0;font-size:13px;color:var(--muted)}.pastu b{color:var(--ink)}
+#st-y{font:inherit;font-size:13.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}#st-y.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700}

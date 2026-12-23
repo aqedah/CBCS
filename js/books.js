@@ -853,6 +853,8 @@ function seedBooks(db) {
       const rows = ps.map((p, i) => { const a = (i + k * 2 + mi) % 5 === 4 ? 0 : 1; return { pid: p.id, n: p.name, a, note: a ? NT[(i + mi) % NT.length] : '', pray: a ? PR[(i + k + mi) % PR.length] : ['야근', '가족 모임', '병원 진료'][i % 3] }; }); while (rows.length < 10) rows.push({ pid: '', n: '', a: '', note: '', pray: '' });
       db.reports.push({ id: uid(), kind: 'mok', mok: mk, date, time: '19:30', place: `${ps[0] ? ps[0].name : '가상'} 댁`, leader: ps[0] ? ps[0].name : '', rows, op: '한 해 동안 감사했던 일을 한 가지씩 나누었습니다.', upBy: '가상 부목사', upAt: new Date(`${date}T21:00:00`).toISOString() }); }));
     syncPray(db.reports.filter(r => r.kind === 'mok').flatMap(r => r.rows.map(x => x.pid)));
+    { const y = YEAR() - 1, ps = db.people.filter(p => p.status === '재적' && !(p.made && +p.made.slice(0, 4) > y)), mk = [...new Set(ps.filter(p => !isSchool(p)).map(p => p.parish))].filter(Boolean).sort(ko);   // 지난해 말의 모습 견본: 몇 가정은 다른 목장에 있었다
+      const L = ps.map(p => { const i = db.houses.findIndex(h => h.id === p.hid); return !isSchool(p) && p.parish && i % 4 === 1 ? Object.assign({}, p, { parish: mk[(mk.indexOf(p.parish) + 1) % mk.length], group: '1셀' }) : p; }); db.lists.depts.forEach(d => { const r = snapRows(L, d, y); if (r.length) db.reports.push(snapRec(d, y, r, `${y}-12-31`)); }); }
   } finally { DB = DB0; IDX = IDX0; }
   try { localStorage.setItem(BOOKS_KEY, '1'); } catch (e) { /* 기억하지 못해도 쓰는 데는 지장 없다 */ }
   return db;

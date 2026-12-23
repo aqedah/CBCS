@@ -407,7 +407,7 @@ Object.assign(ACT, {
 
 /* ---------- 현황 ---------- */
 function statsData() {
-  const mine = p => !ME.all || sideOf(p) === S.side, all = DB.people.filter(p => p.status === '재적'), act = all.filter(mine), y = String(YEAR());   // 전체 계정은 지금 보는 쪽만 센다
+  const mine = p => !ME.all || sideOf(p) === S.side, all = stAll().filter(p => p.status === '재적'), act = all.filter(mine), y = String(stY());   // 전체 계정은 지금 보는 쪽만 센다
   const by = (f, order) => {
     const m = new Map(); act.forEach(p => { const k = f(p) || '(빈 칸)'; if (!m.has(k)) m.set(k, { k, m: 0, f: 0, n: 0 }); const o = m.get(k); o.n++; if (p.sex === '남') o.m++; else if (p.sex === '여') o.f++; });
     const arr = [...m.values()]; const rk = k => { if (k === '(빈 칸)') return 9999; const i = order ? order.indexOf(k) : -1; return i < 0 ? 999 : i; };
@@ -418,10 +418,10 @@ function statsData() {
     n: act.length, m: act.filter(p => p.sex === '남').length, f: act.filter(p => p.sex === '여').length, houses: new Set(act.map(p => p.hid)).size,
     bap: act.filter(isBap).length,
     reg: DB.people.filter(p => mine(p) && regYear(p) === y && !isNon(p)).length, out: DB.people.filter(p => mine(p) && isNon(p)).length,
-    gone: ['이명', '소천', '제적'].map(s => [s, DB.people.filter(p => mine(p) && (p.status === s || (s === '제적' && p.status === '보관')) && p.statusDate.startsWith(y)).length]), goneNo: DB.people.filter(p => mine(p) && GONE.includes(p.status) && !p.statusDate).length,   // 올해 떠난 분(보관으로 옮긴 분도 제적으로 센다)
+    gone: ['이명', '소천', '제적'].map(s => [s, DB.people.filter(p => mine(p) && (p.status === s || (s === '제적' && p.status === '보관')) && p.statusDate.startsWith(y)).length]), goneNo: S.sy ? 0 : DB.people.filter(p => mine(p) && GONE.includes(p.status) && !p.statusDate).length,   // 올해 떠난 분(보관으로 옮긴 분도 제적으로 센다)
     whole: { n: all.length, a: all.filter(p => sideOf(p) === 'a').length, e: all.filter(p => sideOf(p) === 'e').length, houses: new Set(all.map(p => p.hid)).size },   // 교회 전체
     dept: by(p => p.dept, DB.lists.depts), office: by(p => officeKind(p.office), DB.lists.offices), faith: by(p => faithKind(p.faith), DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),
-    age: by(p => { const a = ageOf(p.birth); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),
+    age: by(p => { const a = stAge(p); return a === '' ? '' : BANDS[Math.min(8, Math.floor(a / 10))]; }, BANDS),
   };
 }
 /* 현황의 화면 · 인쇄: js/stats.js */
