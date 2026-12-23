@@ -406,7 +406,7 @@ function topInfo() {
   el.textContent = `${ME.all ? sideName(S.side) + ' ' : ''}재적 ${act.length}명 · ${new Set(act.map(p => p.hid)).size}가정`;
   if ($('#who')) $('#who').textContent = DEMO ? '' : ME.label;
 }
-async function go(view) { if (!(await guard())) return; if (S.r) { S.r.edit = false; S.r.hold = null; } S.view = view; render(); }
+async function go(view) { if (!(await guard())) return; if (view === 'rep') bookFromAtt(); if (S.r) { S.r.edit = false; S.r.hold = null; } S.view = view; render(); }
 /* 왼쪽 위의 이름을 누르면 처음 화면으로: 교적 카드 탭, 고른 카드 · 찾는 말 · 소속 추리기를 모두 비운다(고치던 것이 있으면 먼저 묻는다) */
 async function goHome() { if (!(await guard())) return; Object.assign(S, { view: 'card', q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null }); render(); }
 /* 서버에서 다른 사람이 고친 것이 들어왔을 때: 고치는 중이 아니면 지금 화면만 조용히 다시 그린다 */
@@ -462,9 +462,9 @@ function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'application/octet-stream' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-const pageCSS = (land, who) => `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:11mm 12mm 13mm;@bottom-center{content:"${DB.church.replace(/["\\]/g, '')} ${who || '교적부'} · " counter(page) " / " counter(pages);font-size:8.5pt;color:#444}}`;
-function printDoc(html, landscape, who) {
-  $('#print').innerHTML = html; $('#page-style').textContent = pageCSS(landscape, who);
+const pageCSS = (land, who, head) => `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:11mm 12mm 13mm;@bottom-center{content:"${DB.church.replace(/["\\]/g, '')} ${who || '교적부'} · " counter(page) " / " counter(pages);font-size:8.5pt;color:#444}}${head ? `@page{@top-right{content:"${head.replace(/["\\]/g, '')}";font-size:8.5pt;color:#444}}@page:first{@top-right{content:none}}` : ''}`;   // head = 둘째 쪽부터 오른쪽 위에(무슨 보고서의 이어지는 쪽인지)
+function printDoc(html, landscape, who, head) {
+  $('#print').innerHTML = html; $('#page-style').textContent = pageCSS(landscape, who, head);
   setTimeout(() => window.print(), 60);
 }
 window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 보는 것이 종이 꼴로 나오게
@@ -473,8 +473,8 @@ window.addEventListener('beforeprint', () => {   // Ctrl+P를 눌러도 지금 �
   else if (S.view === 'roster') { const d = rosterPrint(); $('#print').innerHTML = d.html; $('#page-style').textContent = pageCSS(d.land); }
   else if (S.view === 'reg') { $('#print').innerHTML = lgPrintHTML(); $('#page-style').textContent = pageCSS(true); }
   else if (S.view === 'stats') { $('#print').innerHTML = statsPrintHTML(); $('#page-style').textContent = pageCSS(false); }
-  else if (S.view === 'att') { $('#print').innerHTML = attPrintHTML(); $('#page-style').textContent = pageCSS(true); }
-  else if (S.view === 'rep' && repPrintHTML()) { $('#print').innerHTML = repPrintHTML(); $('#page-style').textContent = pageCSS(false, bkFoot()); }
+  else if (S.view === 'att') { $('#print').innerHTML = attPrintHTML(); $('#page-style').textContent = pageCSS(attModeOf() !== 'cls', '', bkHead()); }
+  else if (S.view === 'rep' && repPrintHTML()) { $('#print').innerHTML = repPrintHTML(); $('#page-style').textContent = pageCSS(false, bkFoot(), bkHead()); }
   else $('#print').innerHTML = '<p style="font-size:12pt">이 화면은 인쇄용이 아닙니다. 교적 카드 · 명단 · 현황 화면에서 인쇄해 주세요.</p>';
 });
 window.addEventListener('afterprint', () => { $('#print').innerHTML = ''; });

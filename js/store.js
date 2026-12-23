@@ -175,7 +175,7 @@ const FireStore = {
       this.unsub.push(f.onSnapshot(f.doc(this.db, ROOT, 'main'), s => { this.rawM = s.exists() ? s.data() : null; got('meta'); }, fail));
       ds.forEach((d, i) => {
         listen('p' + i, d ? f.query(this.col('people'), f.where('dept', '==', d)) : this.col('people'), this.qP[i]);
-        listen('b' + i, f.query(this.col('photos'), ...(d ? [f.where('dept', '==', d)] : []), f.where('bk', '==', 1)), this.qB[i], () => { this.bookOff = true; if (!done) got('b' + i); else bookTabs(); });   // 출석부 · 보고서(사진은 함께 오지 않는다)
+        listen('b' + i, f.query(this.col('photos'), ...(d ? [f.where('dept', '==', d)] : []), f.where('bk', '==', 1)), this.qB[i], () => { this.bookOff = true; if (!done) got('b' + i); else bookTabs(); setTimeout(() => { if (S.side === 'e' && !$('#app').hidden) toast('출석부 · 보고서를 불러오지 못했습니다. 새로고침해 보시고, 그래도 안 보이면 관리자에게 알려 주세요.', 'bad', 9000); }, 1500); });   // 출석부 · 보고서(사진은 함께 오지 않는다)
         listen('h' + i, d ? f.query(this.col('houses'), f.where('depts', 'array-contains', d)) : this.col('houses'), this.qH[i]);
       });
       if (ME.all) listen('visits', this.col('visits'), this.rawV);

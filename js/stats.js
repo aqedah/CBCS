@@ -11,7 +11,7 @@ const ST_EMPTY = { mok: '없음', age: '나이 모름', office: '적지 않음',
 /* 챙길 것: [열쇠, 이름, 누구인가, 명단에서 고칠 칸] */
 function stTodo() {
   const e = S.side === 'e', mm = pad(new Date().getMonth() + 1), docs = new Map(), ls = lastSunday(), str = p => { if (!docs.has(p.dept)) docs.set(p.dept, attDocs(p.dept)); return attStreak(docs.get(p.dept), p.id, ls).n; };
-  return [['bday', '이달 생일', p => (p.birth || '').slice(5, 7) === mm, 'bday'], ['sick', '환우', p => !!String(p.sick || '').trim(), 'sick'], ...(e && bookOn() ? [['abs', '3주 넘게 결석', p => str(p) >= 3, 'phone']] : []),
+  return [['bday', '이달 생일', p => (p.birth || '').slice(5, 7) === mm, 'bday'], ['sick', '환우', p => !!String(p.sick || '').trim(), 'sick'], ...(e && bookOn() ? [['abs', '3주 이상 결석', p => str(p) >= 3, 'phone']] : []),
     ['nomok', e ? '반(목장) 없음' : '목장 없음', p => !mokOf(p), 'mok'], ['nobirth', '생년월일 없음', p => (p.birth || '').length < 10, 'birth'], ['nosex', '성별 없음', p => !p.sex, 'sex'],
     ['nophone', e ? '연락처 없음(가족도)' : '휴대폰 없음', p => !p.phone && (!e || !famOf(p.hid).some(q => q.phone)), 'phone'], ['nofaith', '신급 없음', p => !p.faith, 'faith'], ...(e ? [] : [['nodept', '소속 없음', p => !p.dept, 'dept']])];
 }

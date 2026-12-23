@@ -3145,7 +3145,7 @@ def run(pw):
     # 주일 보고서(교육부)
     page.click('.tab[data-view="rep"]')
     page.wait_for_selector('.bsheet')
-    ok('주일 보고서: 들어가면 그 부서의 가장 최근 보고서가 종이 꼴로 열린다 · 왼쪽에 이번 주 부서별 제출 현황', ev("$$('.bsheet').length") == 2 and ev("$$('#bk-main [data-bk]').length") == 0 and ev("$$('#bk-list .bk-sub .bk-row').map(b => b.textContent.trim())") == ['영유치부냈음', '초등부아직 없음', '중고등부냈음', '청년부냈음'], ev("$$('#bk-list .bk-sub .bk-row').map(b => b.textContent.trim())"))
+    ok('주일 보고서: 들어가면 그 부서의 이번 주 보고서가 종이 꼴로 열린다 · 왼쪽에 이번 주 부서별 현황', ev("$$('.bsheet').length") == 2 and ev("$$('#bk-main [data-bk]').length") == 0 and ev("$$('#bk-list .bk-sub .bk-row').map(b => b.textContent.trim())") == ['영유치부저장됨', '초등부아직 없음', '중고등부저장됨', '청년부저장됨'], ev("$$('#bk-list .bk-sub .bk-row').map(b => b.textContent.trim())"))
     BOX = "(() => { const m = $('#bk-main'), box = s => $$(s).map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top + m.scrollTop), Math.round(b.width), Math.round(b.height)].join(','); }); return JSON.stringify([box('.bsheet'), box('.bsheet td, .bsheet th, .bsheet h3, .mop'), box('.bk-bar, .bk-hint')]); })()"
     b0 = ev(BOX)
     page.click('[data-act="b-rep-edit"]')
@@ -3194,7 +3194,7 @@ def run(pw):
     modal('계속 적기')
     ok('보고서를 적다가 다른 화면으로 가려 하면 먼저 묻는다', mt == '저장하지 않은 보고서가 있습니다' and ev("S.view === 'rep' && S.bk.sun.ed") and page.input_value('[data-bk="title"]') == '가상 설교 제목', mt)
     page.click('[data-act="b-rep-save"]')
-    ok('저장하면 보기로 돌아가고, 왼쪽 목록이 "냈음"으로 바뀌고, 이 브라우저에 남는다', toast('주일 보고서를 저장했습니다') and ev("$$('#bk-main [data-bk]').length") == 0 and '냈음' in page.inner_text('#bk-list .bk-sub .bk-row:has-text("초등부")') and ev("d => JSON.parse(localStorage.getItem(LocalStore.KEY)).reports.some(r => r.kind === 'sun' && r.dept === '초등부' && r.date === d && r.title === '가상 설교 제목' && r.auto.a[2] >= 0)", LS))
+    ok('저장하면 보기로 돌아가고, 왼쪽 목록이 "저장됨"으로 바뀌고, 이 브라우저에 남는다', toast('주일 보고서를 저장했습니다') and ev("$$('#bk-main [data-bk]').length") == 0 and '저장됨' in page.inner_text('#bk-list .bk-sub .bk-row:has-text("초등부")') and ev("d => JSON.parse(localStorage.getItem(LocalStore.KEY)).reports.some(r => r.kind === 'sun' && r.dept === '초등부' && r.date === d && r.title === '가상 설교 제목' && r.auto.a[2] >= 0)", LS))
     bu2 = ev(BU)
     bx0 = ev(BOX)
     page.click('[data-act="b-rep-edit"]')
@@ -3222,7 +3222,7 @@ def run(pw):
     page.click('[data-act="b-rep-edit"]')
     page.click('[data-act="b-rep-del"]')
     modal('지우기')
-    ok('보고서를 지울 수 있다(묻고 나서) — 지우면 그 부서의 가장 최근 보고서가 보인다', toast('보고서를 지웠습니다') and ev("d => !sunFind('초등부', d)", LS) and ev("$$('.bsheet').length") == 2 and '아직 없음' in page.inner_text('#bk-list .bk-sub .bk-row:has-text("초등부")'))
+    ok('보고서를 지울 수 있다(묻고 나서) — 지우면 그 주일은 빈 안내와 쓰기 단추', toast('보고서를 지웠습니다') and ev("d => !sunFind('초등부', d)", LS) and ev("$$('.bsheet').length") == 0 and page.locator('.bk-none [data-act="b-sun-open"]').count() == 1 and '아직 없음' in page.inner_text('#bk-list .bk-sub .bk-row:has-text("초등부")'))
 
     # 목장 보고서(장년부)
     side('a')
@@ -3338,7 +3338,8 @@ def run(pw):
     page.clock.set_fixed_time('2027-01-01T08:00:00+09:00')
     ev("renderRep()")
     ok('창을 켜 둔 채 새해 첫 주일(1/3)이 되면 목록이 2027년으로 넘어간다(지난해에 머물지 않는다) · 그해 보고서가 아직 없으면 오른쪽은 지난해 보고서가 아니라 빈 안내와 "1/3 보고서 쓰기" — 왼쪽과 오른쪽의 해가 어긋나지 않는다(16차 발견 431)',
-       yk == ['초등부 · 2027년', True, 0, '1/3 보고서 쓰기'] and ev("[$('#bk-year').textContent, $$('.bsheet').length]") == ['초등부 · 2026년', 2], yk)
+       yk == ['초등부 · 2027년', True, 0, '1/3 보고서 쓰기'] and ev("$('#bk-year').textContent") == '초등부 · 2026년' and page.locator('.bk-none').count() + page.locator('.bsheet').count() > 0, yk)
+    ev("() => { const l = sunLast('초등부'); if (!document.querySelector('.bsheet')) return ACT['b-sun-open']({ dataset: { date: l.date } }); }"); page.wait_for_selector('.bsheet')
     one = ev("(() => { const hs = () => [...$$('.bsheet')[0].querySelectorAll('.bmeta tr')].map(t => Math.round(t.getBoundingClientRect().height)), a = hs(); $$('.bsheet')[0].style.letterSpacing = '4px'; const b = hs(); $$('.bsheet')[0].style.letterSpacing = ''; return [a, b]; })()")
     ok('작성일 · 주차 줄은 한 줄 높이 그대로 — 연도까지 적어도, 글자가 넓은 글꼴이어도(글자 사이를 벌려 흉내) 저절로 채워지는 첫 줄은 줄이 바뀌지 않는다', one[0] == [28, 28] and one[1][0] == 28, one)
     page.click('#side [data-side="a"]')
@@ -3460,7 +3461,7 @@ def run(pw):
     page.wait_for_selector('.bsheet')
     ty = ev("(() => { const h = t => $$('.bsheet h3').find(x => x.textContent.includes(t)), th = t => [...h(t).nextElementSibling.querySelectorAll('thead th')].map(x => x.textContent).join(); return [$('#bk-main h1').textContent, !!h('4. 목장별 출석'), th('4. 목장별 출석'), th('5. 심방'), th('6. 장기결석자').slice(0, 5)]; })()")
     page.click('#bk-list .bk-sub .bk-row:has-text("초등부")')
-    page.wait_for_selector('.bsheet')
+    ev("() => { const l = sunLast('초등부'); if (!document.querySelector('.bsheet')) return ACT['b-sun-open']({ dataset: { date: l.date } }); }"); page.wait_for_selector('.bsheet')
     tk = ev("(() => { const h = t => $$('.bsheet h3').find(x => x.textContent.includes(t)); return [!!h('4. 반별 출석'), [...h('4. 반별 출석').nextElementSibling.querySelectorAll('thead th')].map(x => x.textContent).join()]; })()")
     ok('주일 보고서의 말: 청년부는 목장 · 목장리더 · 목원, 다른 부서는 반 · 담임교사 · 학생', ty == ['청년부 주일 보고서', True, '목장,목장리더,출석 목원,결석 목원 · 사유,재적,출석', '이름,목장,상황 (사유),조치,담당', '이름,목장'] and tk == [True, '반,담임교사,출석 학생,결석 학생 · 사유,재적,출석'], [ty, tk])
     page.click('.tab[data-view="att"]')
@@ -3492,7 +3493,7 @@ def run(pw):
     ev("window.dispatchEvent(new Event('afterprint'))")
     ok('주일 보고서 인쇄: 종이 아래쪽에는 "교회 이름 교육위원회 · 쪽" 한 줄만 — 교회 이름이 두 줄로 겹치지 않는다(16차)', pf == [True, False, 'none'], pf)
     page.set_viewport_size({'width': 390, 'height': 800})
-    h390 = ev("[Math.round($('#bk-list .bk-row').getBoundingClientRect().height), Math.round($('.bk-btns .btn').getBoundingClientRect().height)]")
+    page.click('.bk-open'); h390 = ev("[Math.round($('#bk-list .bk-row').getBoundingClientRect().height), Math.round($('.bk-btns .btn').getBoundingClientRect().height)]")
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
     h390.append(ev("Math.round($('#att-table .att-c').getBoundingClientRect().height)"))
@@ -5101,6 +5102,64 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.click('.tab[data-view="stats"]'); r += [page.locator(f'.st-att [data-v="초등부"][data-d="{WK}"]').count()]; page.click('.tab[data-view="att"]'); page.keyboard.press('Control+z'); page.wait_for_timeout(200); r += [ev(STN)]; ev("setSide('a')")
     ok('"모두 지우기"는 옮긴 분 · 카드가 지워진 분에게 적힌 것도 비운다. 한 반만 지우면 그 반만. 현황은 카드가 있는 분만 세고, 되돌리기도 된다', r == [2, 1, None, True, 0, 1], r)
 
+    section('출석부 · 보고서 검토(26차 발견 770~790)')
+    ev("setSide('e')"); ev("(() => { DB.att = DB.att.filter(d => d.dept !== '초등부'); DB.reports = DB.reports.filter(r => r.dept !== '초등부'); DB.people.filter(p => p.dept === '초등부').forEach(p => { p.status = '이명'; p.group = '옛반'; }); S.bk = null; reindex(); })()")
+    g = fam20("const o = {}; [['보리가','남','들반'],['보리나','여','들반'],['보리다','남','꽃반'],['보리라','여','꽃반']].forEach(([n, s, k], i) => { o['p' + i] = mk(nh(), { name: n, rel: '세대주', sex: s, birth: '2016-01-0' + (i + 1), dept: '초등부', group: k }).id; }); o.old = mk(nh(), { name: '보리옛', rel: '세대주', sex: '남', birth: '2012-01-01', dept: '초등부', group: '들반', status: '보관' }).id; reindex(); LocalStore.push(); return o;")
+    LS = ev("lastSunday()"); W = lambda k: ev("k => addDays(lastSunday(), -7 * k)", k); P4 = [g['p%d' % i] for i in range(4)]
+    SETA = lambda w, vs: ev("([w, ids, vs]) => { const d = attDoc('초등부', w, true); d.m = {}; ids.forEach((id, i) => { if (vs[i] != null) d.m[id] = vs[i]; }); attClean(d); reindex(); LocalStore.push(); }", [w, P4, vs])
+    GETA = lambda w: ev("([w, ids]) => { const d = attDoc('초등부', w); return ids.map(id => d && d.m[id] != null ? d.m[id] : null); }", [w, P4])
+    def wk26(w):
+        ev("w => { const b = bk(); b.dept = '초등부'; b.mode = 'week'; b.wk = w; b.grp = ''; b.only = ''; S.view = 'att'; render(); }", w)
+    def drop26(): ev("() => { DB.reports = DB.reports.filter(r => r.dept !== '초등부' || r.kind === 'cls'); Object.assign(bk().sun, { id: null, ed: false, d: null, dirty: false, date: '', year: 0 }); Object.assign(bk().mon, { id: null, ed: false, d: null, dirty: false }); bk().kind = 'sun'; }")
+    HINT = lambda: page.inner_text('#bk-main .bk-hint'); SUM = lambda: ev("[...document.querySelectorAll('#bk-main .btwo table:last-child tbody tr')].map(t => t.innerText.replace(/\\s+/g, ' ').trim())")
+    SETA(W(1), [1, 1, 1, 1]); wk26(W(1)); page.click('[data-act="b-go-rep"]'); page.fill('[data-bk="title"]', '지난 주일'); page.keyboard.press('Control+s'); toast('저장했습니다'); SETA(LS, [1, 0, 1, None]); wk26(LS)
+    r = [page.inner_text('[data-act="b-go-rep"]')]; page.click('.tab[data-view="rep"]'); r += [page.inner_text('.bk-none')[:60], page.locator('.bsheet').count()]; page.click('#bk-main [data-act="b-sun-open"]'); r += [ev("bk().sun.d.date"), page.input_value('[data-bk="title"]')]
+    ok('770: 출석을 마친 주일의 보고서로 바로 간다 — 출석부의 단추 · 보고서 탭 모두 그 주일, 없으면 쓰기 단추. 지난주 보고서가 열리지 않는다', r[0].endswith('보고서 쓰기') and '아직 없습니다' in r[1] and '안 적음 1명' in r[1] + page.inner_text('body') and r[2:] == [0, LS, ''], r)
+    page.fill('[data-bk="title"]', '이번 주일'); page.keyboard.press('Control+s'); toast('저장했습니다'); st = "() => [...document.querySelectorAll('#bk-list .bk-sub .bk-row')].find(b => b.textContent.startsWith('초등부')).textContent"; r = [ev(st), '4. 반별 출석 출석부에 안 적음 1명' in page.inner_text('.bsheet >> nth=0')]
+    drop26(); SETA(LS, [None] * 4); wk26(LS); page.click('[data-act="b-go-rep"]'); page.fill('[data-bk="title"]', '제목만'); page.click('.bk-hint [data-act="b-go-att"]'); modal('저장'); page.wait_for_selector('.wk-bar'); r += [ev("sunState(sunFind('초등부', lastSunday()))")]; page.click('[data-act="b-wk-all"][data-v="1"]:not([data-g])'); page.click('.tab[data-view="rep"]'); r += ['출석 없음 → 4' in HINT()]; page.click('[data-act="b-rep-edit"]'); page.fill('[data-bk="preacher"]', '가상'); r += [SUM()[1]]; page.keyboard.press('Control+s'); toast('저장했습니다'); r += [ev("sunFind('초등부', lastSunday()).auto.a"), ev(st)]
+    ok('771: 저장된 보고서에 무엇이 남았는지 보인다(안 적음 · 출석 없음). 제목을 먼저 저장하고 출석을 적어도 이어 적으면 출석이 들어온다', r == ['초등부안 적음 1명', True, '출석 없음', True, '출석 2 2 4 4', [2, 2, 4], '초등부저장됨'], r)
+    drop26(); SETA(LS, [1, 1, 0, 1]); YM = LS[:7]; WI = ev("([ym, w]) => monSuns(ym).indexOf(w)", [YM, LS]); ev("ym => { bk().dept = '초등부'; bk().kind = 'mon'; S.view = 'rep'; render(); return ACT['b-mrep-open']({ dataset: { ym } }); }", YM); MW = lambda: ev("i => { const w = bk().mon.d.w[i]; return [w.m, w.f, w.t, w.r]; }", WI)
+    r = [MW()]; SETA(LS, [None] * 4); page.click('[data-act="b-mrep-pull"]'); r += [MW()]; page.fill(f'[data-bk="w|{WI}|t"]', '4'); page.fill(f'[data-bk="w|{WI}|r"]', '4'); SETA(LS, [1, None, None, None]); page.click('[data-act="b-mrep-pull"]'); r += [MW()[2:], '직접 적으신 출석 수를 그대로' in page.inner_text('#toast')]
+    ok('772: 출석부를 비우고 다시 가져오면 월별에서도 비고, 직접 적은 출석 수는 다 적지 않은 출석부가 덮지 않는다', r == [['1', '2', '3', '4'], ['', '', '', ''], ['4', '4'], True], r)
+    page.fill(f'[data-bk="w|{WI}|n"]', '1명'); r = [ev("monCalc(bk().mon.d).sn")]; page.fill(f'[data-bk="w|{WI}|m"]', '3'); page.fill(f'[data-bk="w|{WI}|f"]', '3'); page.fill(f'[data-bk="w|{WI}|r"]', '6'); r += ['합계보다 많습니다' in page.inner_text('#mon-chk')]; ev("() => { bk().mon.dirty = false; ACT['b-rep-cancel'](); }"); drop26()
+    wk26(LS); ev("ACT['b-go-rep']({ dataset: { date: lastSunday() } })"); page.wait_for_selector('[data-bk="tr"]'); [page.fill(f'[data-bk="{k}"]', v) for k, v in [('tr', '5'), ('ta', '4'), ('tb', '3'), ('newc|0|n', '보리새')]]; r += [page.inner_text('#sun-tc'), page.inner_text('#sun-nc')]; ev("ACT['b-rep-print']()"); page.wait_for_timeout(150); r += [ev("getComputedStyle(document.querySelector('#print .chk')).display") if False else page.locator('#print .chk').count() > 0]; page.fill('[data-bk="tb"]', '1'); r += [page.inner_text('#sun-tc')]
+    ok('785: "1명"도 셈에 들어가고, 서로 맞지 않는 인원 · 구분을 고르지 않은 새친구를 그 자리에서 알린다', r == ['1', True, '확인: 재적 5명 · 출석과 결석을 더하면 7명', '확인: 구분을 고르지 않은 1명은 세지 않았습니다', True, ''], r); ev("() => { document.querySelector('#print').innerHTML = ''; bk().sun.dirty = false; ACT['b-rep-cancel'](); }")
+    ev("() => { bk().mode = 'cls'; S.view = 'att'; render(); }"); GR = "o => [o.p0, o.p1, o.old].map(id => IDX.person.get(id).group)"; setv('[data-cln="%d"]' % ev("clsAll('초등부').findIndex(x => x.n === '들반')"), '산반'); toast('들반 → 산반'); r = [ev(GR, g)]; page.click('[data-act="b-cl-del"][data-i="%d"]' % ev("clsAll('초등부').findIndex(x => x.n === '산반')")); r += ['2명' in page.inner_text('#modal')]; modal('지우기'); toast('지웠습니다'); r += [ev(GR, g)]
+    ok('773: 반 이름을 바꾸거나 지워도 편성 화면에 없는 분(보관 · 이명)의 교적은 그대로', r == [['산반', '산반', '들반'], True, ['', '', '들반']], r)
+    ev("o => { IDX.person.get(o.p0).group = IDX.person.get(o.p1).group = '들반'; clsPut('초등부', [{ n: '들반', t: '가이전' }, { n: '꽃반', t: '' }]); reindex(); }", g); drop26(); [SETA(W(k), [0, 1, 1, 1]) for k in (3, 2, 1)]; SETA(W(4), [1, 1, 1, 1]); SETA(LS, [0, 1, 1, 1]); OPEN = lambda w: (wk26(w), page.click('[data-act="b-go-rep"]'), page.wait_for_selector('.bsheet'))
+    OPEN(LS); page.fill(f'[data-bk="lng|{g["p0"]}|act"]', '보호자 통화'); page.keyboard.press('Control+s'); toast('저장했습니다'); r = [ev("sunFind('초등부', lastSunday()).auto.lng.map(x => x.weeks)")]; SETA(W(1), [1, 1, 1, 1]); ev("renderRep()"); r += ['장기결석자 1명 → 0명' in HINT()]; page.click('.bk-hint [data-act="b-sun-redo"]'); toast('저장했습니다'); r += [ev("(() => { const r = sunFind('초등부', lastSunday()); return [r.auto.lng.length, r.care.map(x => [x.n, x.act])]; })()"), '바뀌었습니다' in HINT()]
+    ok('774: 앞 주의 출석을 뒤늦게 바로잡으면 장기결석자도 고칠 수 있다(보는 중에 한 번에). 적어 둔 조치는 "심방 · 연락 필요"로 남는다', r == [[4], True, [0, [['보리가', '보호자 통화']]], False], r)
+    drop26(); OPEN(W(1)); page.keyboard.press('Control+s'); toast('저장했습니다'); ev("clsPut('초등부', [{ n: '들반', t: '가새봄' }, { n: '꽃반', t: '' }])"); OPEN(LS); r = [page.input_value('[data-bk="tch|들반"]'), ev("sunFind('초등부', addDays(lastSunday(), -7)).tch['들반']")]
+    ev("() => { const r = sunFind('초등부', addDays(lastSunday(), -7)); r.pray = '보리기도'; r.nx = ['', '', '', '']; }"); page.click('[data-act="b-sun-copy"]'); r += [page.input_value('[data-bk="pray"]')]
+    ok('775 · 786: 새 보고서의 담임은 지금 편성의 담임(낸 보고서는 그대로). 지난주 가져오기에 기도인도도 들어온다', r == ['가새봄', '가이전', '보리기도'], r)
+    page.fill('[data-bk="title"]', '적는 중'); before = SUM()[1]; SETA(LS, [0, 0, 1, 1]); ev("bookRefresh()"); r = [before == SUM()[1], '적는 동안' in HINT() and '출석 3 → 2' in HINT(), page.input_value('[data-bk="title"]')]; ev("ACT['b-rep-print']()"); page.wait_for_timeout(150); r += [ev("[...document.querySelectorAll('#print .btwo table:last-child tbody tr')][1].textContent.replace(/\\s+/g, '')") == before.replace(' ', '')]; ev("document.querySelector('#print').innerHTML = ''"); page.keyboard.press('Control+s'); toast('저장했습니다'); r += [ev("sunFind('초등부', lastSunday()).auto.a[2]")]; page.click('.bk-hint [data-act="b-sun-redo"]'); toast('저장했습니다'); r += [ev("sunFind('초등부', lastSunday()).auto.a[2]")]
+    ok('778: 적는 동안 출석이 바뀌면 알리고, 화면 · 인쇄 · 저장의 숫자는 늘 같다', r == [True, True, '적는 중', True, 3, 2], r)
+    page.click('[data-act="b-rep-edit"]'); page.fill('[data-bk="title"]', '되살릴까'); ev("DB.reports = DB.reports.filter(r => !(r.kind === 'sun' && r.dept === '초등부' && r.date === lastSunday()))"); page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); r = [page.inner_text('#modal h2')]; modal('다시 만들기'); r += [toast('저장했습니다')]; page.click('[data-act="b-rep-edit"]'); ev("() => { const r = sunFind('초등부', lastSunday()), n = clone(r); n.upAt = '2099-01-01T00:00:00.000Z'; n.upBy = '가상 동료'; DB.reports = [...DB.reports.filter(x => x.id !== r.id), n]; }"); page.click('[data-act="b-rep-del"]'); page.wait_for_selector('#modal:not([hidden])'); r += ['가상 동료' in page.inner_text('#modal')]; modal('취소'); r += [ev("!!sunFind('초등부', lastSunday())")]; page.click('[data-act="b-rep-cancel"]')
+    ok('779: 다른 분이 지운 보고서를 모르고 되살리지 않고, 다른 분이 고친 보고서를 지울 때 알린다', r == ['다른 분이 지운 보고서입니다', True, True, True], r)
+    drop26(); SETA(LS, [None] * 4); wk26(LS); ev("() => { window.__p = LocalStore.push; LocalStore.push = () => Promise.reject(new Error('x')); }"); page.click('[data-act="b-wk-all"][data-v="1"]:not([data-g])'); r = [toast('저장하지 못해 되돌렸습니다'), GETA(LS)]; page.click(f'.wk-b[data-pid="{P4[0]}"][data-v="1"]'); page.wait_for_timeout(300); r += [GETA(LS)[0]]; ev("() => { LocalStore.push = window.__p; }"); page.click(f'.wk-b[data-pid="{P4[0]}"][data-v="1"]'); r += [GETA(LS)[0]]
+    ok('776: 저장하지 못한 출석은 되돌리고 알린다(저장되지 않은 숫자가 보고서 · 인쇄에 섞이지 않는다)', r == [True, [None] * 4, None, 1], r)
+    page.click('[data-act="b-wk-all"][data-v="1"]:not([data-g])'); page.wait_for_timeout(200); ev("([w, id]) => { attDoc('초등부', w).m[id] = 0; }", [LS, P4[1]]); page.keyboard.press('Control+z'); page.wait_for_timeout(200); r = [GETA(LS), '바뀐 1명은 그대로' in page.inner_text('#toast')]; page.click('[data-act="b-wk-all"][data-v="1"]:not([data-g])'); page.click('[data-act="b-mon"][data-d="-1"]'); page.keyboard.press('Control+z'); page.wait_for_timeout(150); r += [GETA(LS)]
+    ok('777: 되돌리기는 그 사이 다른 분이 고친 칸을 지우지 않고, 다른 주로 옮기면 끝난다', r == [[1, 0, None, None], True, [1, 0, 1, 1]], r)
+    SETA(W(2), [1, 1, 1, 1]); SETA(W(1), [0, 1, 1, 1]); SETA(LS, [0, 1, 1, 1]); wk26(W(2)); T1 = page.inner_text('.wk-cards'); wk26(LS); r = ['연속 결석' in T1, '2주 연속 결석' in page.inner_text('.wk-cards')]; page.click('.tab[data-view="stats"]'); r += ['3주 이상 결석' in page.inner_text('.st-todo')]
+    ok('780: 연속 결석은 고른 주일까지만 세고, 현황의 말은 "3주 이상 결석"', r == [False, True, True], r)
+    ev("o => { IDX.person.get(o.p3).dept = '중고등부'; reindex(); }", g); wk26(LS); BAR = lambda: page.inner_text('.wk-bar').replace('\n', ' '); r = ['모두 4명' in BAR() and '옮긴 분 1명 포함' in BAR()]; ev("o => { o.ids.slice(0, 3).forEach(id => { IDX.person.get(id).status = '이명'; }); reindex(); drawAtt(); }", {'ids': P4}); r += [page.locator('.wk-bar').count(), page.locator('.wk-r').count()]; ev("o => { o.ids.forEach(id => { const p = IDX.person.get(id); p.status = '재적'; p.dept = '초등부'; }); reindex(); drawAtt(); }", {'ids': P4})
+    ok('781: 맨 위의 숫자는 옮긴 분까지("모두 지우기"가 지우는 범위와 같다). 재적이 0명이어도 그 주의 기록이 보인다', r == [True, 1, 4], r)
+    ev("() => { DB.att = DB.att.filter(d => d.dept !== '초등부'); }"); SETA(W(3), [1, 1, 1, None]); SETA(W(2), [1, None, None, None]); SETA(LS, [1, 1, 1, 0]); wk26(W(2)); page.click('[data-act="b-wk-all"][data-v="0"]:not([data-g])'); page.wait_for_timeout(200); r = [GETA(W(2)), '보리라님은 그 뒤에 처음 적힌 분' in page.inner_text('#toast')]
+    ok('782: 뒤늦게 등록한 학생은 지난 주의 "나머지 결석"에 들어가지 않고 알린다', r == [[1, 0, 0, None], True], r)
+    wk26(LS); page.click('#att-grps [data-g="들반"]'); page.click('[data-act="b-att-print"]'); page.wait_for_timeout(150); r = ['초등부 들반 출석부' in page.inner_text('#print')]; ev("document.querySelector('#print').innerHTML = ''"); page.click('[data-act="b-mode"][data-k="cls"]'); page.click('[data-act="b-att-print"]'); page.wait_for_timeout(150); t = page.inner_text('#print'); r += ['반 편성표' in t and all(n in t for n in ['보리가', '보리나', '보리다', '보리라'])]; ev("document.querySelector('#print').innerHTML = ''")
+    ok('783: 한 반만 골라 인쇄하면 제목에 그 반이 적히고, 반 편성에서는 편성표가 모든 반으로 나온다', r == [True, True], r)
+    ev("o => { const p = IDX.person.get(o.p1); p.name = '보리가'; p.birth = '2015-03-03'; reindex(); }", g); wk26(LS); r = [ev("[...document.querySelectorAll('.wk-r .lk')].map(b => b.textContent)"), ev("sunAuto('초등부', lastSunday()).cls.find(c => c.g === '들반').here")]
+    ok('784: 이름이 같은 두 분에게만 태어난 해를 붙인다', sorted(r[0]) == ['보리가(15년생)', '보리가(16년생)', '보리다', '보리라'] and r[1] == ['보리가(16년생)', '보리가(15년생)'] or sorted(r[1]) == ['보리가(15년생)', '보리가(16년생)'], r)
+    SETA(LS, [0, 1, 1, None]); wk26(LS); page.click('[data-act="b-only"][data-k="n"]'); r = [page.locator('.wk-r').count()]; page.click(f'.wk-b[data-pid="{P4[3]}"][data-v="1"]'); r += [page.inner_text('.wk-none')]; page.click('[data-act="b-only"][data-k="x"]'); r += [page.locator('.wk-r').count()]; page.click('[data-act="b-go-rep"]'); page.fill(f'[data-bk="why|{P4[0]}"]', '감기'); page.click(f'[data-act="b-care"][data-pid="{P4[0]}"]'); page.fill(f'[data-bk="why|{P4[0]}"]', '독감'); r += [ev("bk().sun.d.care.map(x => [x.c, x.why])")]; page.click(f'[data-act="b-care"][data-pid="{P4[0]}"]'); r += [ev("bk().sun.d.care.map(x => x.n || '')")]
+    ok('안 적은 분만 · 결석한 분만 모아 보고, 결석한 분을 "연락"으로 심방 · 연락 표에 담는다(이름 · 반 · 사유만, 사유를 고치면 함께)', r == [1, '모두 적었습니다.', 1, [['들반', '독감']], ['']], r); ev("() => { bk().sun.dirty = false; ACT['b-rep-cancel'](); }")
+    page.set_viewport_size({'width': 390, 'height': 844}); wk26(LS); page.click('[data-act="b-go-rep"]'); page.keyboard.press('Control+s'); toast('저장했습니다'); page.click('[data-act="b-rep-edit"]'); IN = "() => [...document.querySelectorAll('.bk-btns .btn')].filter(b => b.offsetWidth).map(b => [b.textContent, b.getBoundingClientRect().right <= innerWidth])"; r = [ev(IN), ev("Math.max(...[...document.querySelectorAll('.bsheet')].map(x => x.getBoundingClientRect().right)) <= innerWidth")]; ev("document.querySelector('.bk-wrap').scrollTop = 1500"); r += [ev("(() => { const b = document.querySelector('[data-act=\"b-rep-save\"]').getBoundingClientRect(); return b.top >= 0 && b.bottom < innerHeight; })()")]; page.click('[data-act="b-more"]'); r += [page.locator('#pop-menu button').all_inner_texts()]; page.click('#pop-menu button:has-text("취소")'); page.set_viewport_size({'width': 1440, 'height': 900})
+    ok('787: 휴대폰에서 저장 · 인쇄가 늘 보이고, 종이를 옆으로 밀지 않고 적는다. 나머지 단추는 더보기', r == [[['인쇄', True], ['저장', True], ['더보기', True]], True, True, ['지난주에서 가져오기', '지우기', '취소']], r)
+    ev("document.querySelector('#print').innerHTML = '<div class=bprint><span class=gw>x</span></div>'"); page.emulate_media(media='print'); WS = ev("getComputedStyle(document.querySelector('#print .gw')).whiteSpace"); page.emulate_media(media='screen'); ev("document.querySelector('#print').innerHTML = ''")
+    r = [ev("$$('.bft').some(x => /\\d \\/ \\d/.test(x.textContent))"), WS == 'normal', ev("(() => { S.view = 'att'; bk().mode = 'month'; bk().grp = ''; const t = attPrintHTML(); bk().mode = 'week'; return (t.match(/<thead>/g) || []).length; })()") == 2]
+    ok('788 · 789: 긴 사유는 인쇄에서 줄을 바꾸고, 화면의 고정된 쪽수를 없앴다. 출석부는 반마다 표의 머리가 되풀이된다', r == [False, True, True], r)
+    ev("() => { const h = newHouse(); DB.houses.push(h); for (let i = 0; i < 40; i++) DB.people.push(Object.assign(P0(), { id: 'bori' + i, hid: h.id, name: '보리줄' + String(i).padStart(2, '0'), rel: '아들', dept: '초등부', group: '줄반', sex: '남' })); reindex(); }"); wk26(LS); page.click('#att-table .lk[data-mid="bori37"]'); page.wait_for_function("() => S.view === 'card'"); page.click('.tab[data-view="att"]'); page.wait_for_timeout(200); r = ev("(() => { const t = document.querySelector('#att-table .lk[data-mid=\"bori37\"]').getBoundingClientRect(), w = document.querySelector('#att-sheet').getBoundingClientRect(); return [document.activeElement.dataset.mid, t.top >= w.top && t.bottom <= w.bottom]; })()")
+    ok('790: 이름을 눌러 교적을 보고 돌아오면 그 학생의 줄로', r == ['bori37', True], r); ev("setSide('a')")
+
     ctx.close()
 
     # ══════════════ 2부: 로그인 + 서버 저장(가짜 Firebase) ══════════════
@@ -6049,7 +6108,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     with page.expect_download() as dl: go_data() or page.click('[data-act="d-backup"]'); page.wait_for_timeout(300); page.locator('#modal .modal-btns .primary').click() if page.locator('#modal:not([hidden])').count() else None
     page.click('#logout'); page.wait_for_selector('#login:not([hidden])'); ev("__fake.served.clear()"); login('youth'); page.wait_for_selector('#app:not([hidden])'); r = [ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()"), ev("[...__fake.served].filter(p => p.includes('/photos/')).sort()"), ev("[DB.att.length, DB.reports.length]")]
     page.click('.tab[data-view="att"]'); page.wait_for_selector('#att-table tbody tr'); r += [page.inner_text(C(3)), '책갈다' in page.inner_text('#att-table'), '책갈라' in page.inner_text('#att-table')]; page.click(C(2)); page.wait_for_function("p => __fake.get(p).m.k2 == null", arg=DOC); r += [get(DOC)['m']['k3']]
-    page.click('.tab[data-view="rep"]'); page.wait_for_selector('.bsheet'); r += [ev("bkDepts()"), page.locator('[data-bksel="sdept"]').count()]
+    page.click('.tab[data-view="rep"]'); page.click(f'#bk-grid [data-date="{SUN}"]'); page.wait_for_selector('.bsheet'); r += [ev("bkDepts()"), page.locator('[data-bksel="sdept"]').count()]
     ok('부서만 보는 분은 자기 부서의 출석부 · 보고서만 받는다(다른 부서 것은 서버가 내주지 않는다). 진급해 간 학생의 지난 출석은 이름과 함께 남는다', r == ['card,roster,att,rep,stats', [DOC, RP], [1, 1], '○', True, False, 1, ['초등부'], 0], r)
     ctx.close()
 

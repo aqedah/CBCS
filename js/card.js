@@ -1004,6 +1004,7 @@ function bookMove(from, to) {
     if (r.auto) { (r.auto.cls || []).forEach(c => (c.gone || []).forEach(g => { if (g.pid === from) { g.pid = to; g._mv = 1; } })); (r.auto.lng || []).forEach(g => { if (g.pid === from) { g.pid = to; g._mv = 1; } });
       /* 낸 보고서의 이름표에 두 장이 다 있었으면 한 줄로 — 사유는 서로 다른 것만 모은다(18차 발견 545의 남은 부분) */
       const one = L => (L || []).filter((g, i) => { if (g.pid !== to) return true; const f = L.find(x => x.pid === to && !x._mv) || L.find(x => x.pid === to); if (f === g) return true; ['why', 'memo', 'txt'].forEach(k => { if (typeof g[k] === 'string' && g[k]) f[k] = typeof f[k] === 'string' && f[k] ? whyJoin(f[k], g[k]) : g[k]; }); return false; }); { const cs = (r.auto.cls || []).filter(c => c.gone); cs.forEach(c => { c.gone = one(c.gone); }); const all = cs.flatMap(c => c.gone.filter(g => g.pid === to)), keepG = all.find(g => !g._mv) || all[0]; cs.forEach(c => { c.gone = c.gone.filter(g => g.pid !== to || g === keepG); }); all.forEach(g => { delete g._mv; }); }   /* 남긴 카드의 이름 · 반으로(21차 발견 715) */   /* 다른 반에 있던 두 줄도 한 줄만(545) */ if (r.auto.lng) { r.auto.lng = one(r.auto.lng); r.auto.lng.forEach(g => { delete g._mv; }); } }
+    (r.care || []).forEach(x => { if (x && x.pid === from) x.pid = to; });
     if (Array.isArray(r.rows)) r.rows.forEach(x => { if (x.pid === from) x.pid = r.rows.some(y => y !== x && y.pid === to) ? '' : to; });
   });
 }
