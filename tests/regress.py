@@ -3614,14 +3614,14 @@ def run(pw):
     ok('분가: 그분은 새 가정의 세대주(장년부)이고 아버지 · 어머니 카드가 이어진다 · 본가에는 나머지 식구가 그대로', r[0] and r[1]['me'] == ['세대주', '장년부', '가상부이', '가상모이'] and r[1]['fam'] == ['가상딸이/세대주/여/장년부', '가상사위/배우자/남/장년부'] and len(r[3]) == 5, r)
 
     section('카드에는 다른 가정의 직계 가족(부모 · 자녀)도 보인다 — 본가 · 분가, 돌아가신 분은 ✝ (2026-12-20 교역자 원칙 1)')
-    ok('분가한 딸의 카드: 배우자 줄 아래에 본가의 아버지 · 어머니 줄(읽기만, "본가")', r[2] == ['가상사위/배우자/남', 'far:가상부이/아버지/남[본가]', 'far:가상모이/어머니/여[본가]'] and page.locator('.fam tbody tr').count() == 6, r[2])
+    ok('분가한 딸의 카드: 배우자 줄 아래에 본가의 아버지 · 어머니 줄(읽기만, "본가")', r[2] == ['가상사위/배우자/남', 'far:가상부이/아버지/남[본가]', 'far:가상모이/어머니/여[본가]', 'far:가상동생/자매/여[본가]', 'far:가상오빠/오빠/남[본가]'] and page.locator('.fam tbody tr').count() == 6, r[2])
     v = f_rows(False); page.click('[data-act="edit"]'); e = f_rows(False)
     en = [page.locator('.fam tbody tr').count(), ev("[...document.querySelectorAll('.fam tr.far input')].every(i => i.readOnly && i.tabIndex === -1)")]
     page.focus('.fam tbody tr[data-mid]:nth-child(1) [data-b$="|name"]')
     for _ in range(5): page.keyboard.press('Enter')
     f_at = lambda: ev("(() => { const tr = document.activeElement.closest('tr'), all = [...document.querySelectorAll('.fam tbody tr')]; return [!!tr.dataset.mid, all.indexOf(tr), all.length, all.slice(-2).every(x => x.dataset.far)]; })()")
     en.append(f_at()); page.keyboard.type('가상새줄'); page.keyboard.press('Enter'); en.append(f_at())
-    ok('고칠 때도 본가 줄이 같은 자리에 보이고(줄 수 같음) 고칠 수 없다 · Enter로 내려가면 본가 줄로 넘어가지 않고 마지막 가족 줄에 머문다 · 그 줄에 적고 Enter를 치면 새 줄이 본가 줄 위에 생긴다', v == e and en[0] == 6 and en[1] and en[2] == [True, 3, 6, True] and en[3] == [True, 4, 7, True], (v, e, en))
+    ok('고칠 때도 본가 줄이 같은 자리에 보이고(줄 수 같음) 고칠 수 없다 · Enter로 내려가면 본가 줄로 넘어가지 않고 마지막 가족 줄에 머문다 · 그 줄에 적고 Enter를 치면 새 줄이 본가 줄 위에 생긴다', v == e and en[0] == 6 and en[1] and en[2] == [True, 1, 6, True] and en[3] == [True, 2, 7, True], (v, e, en))
     page.click('[data-act="cancel"]'); modal('버리기')
     page.click('.fam tr[data-far="%s"]' % b['m'])
     page.wait_for_function("id => S.mid === id", arg=b['m'])
@@ -3634,7 +3634,7 @@ def run(pw):
     ev("(async o => { const p = IDX.person.get(o.k); await openHouse(p.hid, p.id); })(%s)" % json.dumps(b))
     page.wait_for_function("id => S.mid === id", arg=b['k'])
     r2 = f_rows()
-    ok('어머니가 소천하셔도 그 카드에 자녀가 그대로 보이고, 분가한 딸의 카드에는 어머니가 "✝ 소천"으로 보인다', r1[-1] == 'far:가상딸이/딸/여[분가]' and r2[-1] == 'far:가상모이/어머니/여[✝ 소천]', (r1, r2))
+    ok('어머니가 소천하셔도 그 카드에 자녀가 그대로 보이고, 분가한 딸의 카드에는 어머니가 "✝ 소천"으로 보인다', r1[-1] == 'far:가상딸이/딸/여[분가]' and r2[2] == 'far:가상모이/어머니/여[✝ 소천]', (r1, r2))
 
     section('가족 줄에 적은 분이 이미 다른 가정에 카드가 있으면 새로 만들지 않는다 — 잇기 · 옮겨 오기 · 다른 분 (2026-12-20 교역자: "아들 딸 이름들을 넣었는데 왼쪽에 있는 카드와 자동 연결이 안 되네요")')
     a = ev("(async () => { " + F_MK + """ const h1 = nh(), fa = mk(h1, { name: '가상갑', rel: '세대주', sex: '남', birth: '1932-04-11', dept: '장년부', office: '은퇴장로' });
@@ -3666,7 +3666,7 @@ def run(pw):
     ok('청년(자녀만 있는 가정)의 카드에 배우자 + 이미 카드가 있는 아버지 · 어머니 · 오빠: 세 분 모두 묻는다(이름만 적었으므로 골라 두지 않는다 · 배우자는 새 사람이라 묻지 않는다)', t == [['가상을', '', ',link,new'], ['가상병', '', ',link,new'], ['가상정', '', ',link,move,new']], t)
     f_pick('가상을', 'link'); f_pick('가상병', 'link'); f_pick('가상정', 'link'); page.click('#sm-go')
     r = [toast('혼인한(했던) 분이라 장년부로 옮겼습니다'), f_info(a['k']), ev('DB.people.length') - n0, len(f_info(a['s1'])['fam']), f_rows(), page.inner_text('#kinsum')]
-    ok('저장: 새 사람은 배우자뿐 · 그분은 제 가정의 세대주(장년부)가 되고 아버지 · 어머니 카드와 이어진다 · 부모 가정은 그대로 · 오빠는 형제자매로 보인다', r[0] and r[1]['me'] == ['세대주', '장년부', '가상을', '가상병'] and r[1]['fam'] == ['가상신/세대주/여/장년부', '가상임/배우자/남/장년부'] and r[2] == 1 and r[3] == 3 and r[4] == ['가상임/배우자/남', 'far:가상을/아버지/남[본가]', 'far:가상병/어머니/여[본가]'] and '가상정' in r[5], r)
+    ok('저장: 새 사람은 배우자뿐 · 그분은 제 가정의 세대주(장년부)가 되고 아버지 · 어머니 카드와 이어진다 · 부모 가정은 그대로 · 오빠는 형제자매로 보인다', r[0] and r[1]['me'] == ['세대주', '장년부', '가상을', '가상병'] and r[1]['fam'] == ['가상신/세대주/여/장년부', '가상임/배우자/남/장년부'] and r[2] == 1 and r[3] == 3 and r[4] == ['가상임/배우자/남', 'far:가상을/아버지/남[본가]', 'far:가상병/어머니/여[본가]', 'far:가상정/오빠/남[본가]'] and '가상정' in r[5], r)
 
     section('장년부에서 새 카드로 또 등록할 때: 가족 줄까지 적었으면 "그 카드에 이어 적기"가 적던 것을 버리지 않고 그분을 데려온다 (2026-12-20 교역자: "장년부에서 카드를 등록했는데 청년부 카드에는 그대로 남아있네요")')
     c = ev("(async () => { " + F_MK + """ const h = nh(), fa = mk(h, { name: '가상인', rel: '세대주', sex: '남', birth: '1957-03-09', dept: '장년부' }), mo = mk(h, { name: '가상묘', rel: '배우자', sex: '여', birth: '1959-08-21', dept: '장년부' }, 1), k = mk(h, { name: '가상계', rel: '아들', sex: '남', birth: '1989-04-17', dept: '청년부', phone: '010-0000-2468' }, 2);
@@ -5332,11 +5332,16 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     section('교적 상태 "타교인"(2026-12-23 교역자: "자녀가 타교회 출석하는 상황을 알아보기 힘듭니다")')
     g = fam20("const h = nh(), o = {}; o.a = mk(h, { name: '쑥국가', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }).id; o.b = mk(h, { name: '쑥국나', rel: '딸', sex: '여', birth: '1990-01-01', dept: '장년부', parish: '1목장' }, 1).id; setSide('a'); reindex(); return o;")
     n0 = ev("statsData().n"); ev("i => openHouse(IDX.person.get(i).hid, i)", g['b']); page.wait_for_timeout(120); page.click('[data-act="edit"]'); page.select_option(f'[data-b="p|{g["b"]}|status"]', '타교인'); page.fill(f'[data-b="p|{g["b"]}|statusNote"]', '가상교회 출석'); page.keyboard.press('Control+s'); page.wait_for_timeout(300)
-    r = [ev("i => { const p = IDX.person.get(i); return [p.status, p.statusNote, p.statusDate]; }", g['b']), ev("statsData().n") - n0, page.is_visible('.kform') and page.input_value(f'[data-b="p|{g["b"]}|status"]')]
-    ev("i => openHouse(IDX.person.get(i).hid, i)", g['a']); page.wait_for_timeout(120); r += [page.inner_text(f'.kchip[data-mid="{g["b"]}"] .oc'), page.inner_text(f'tr[data-mid="{g["b"]}"] .tag'), '타교인 가상교회 출석' in ev("i => cardPrintHTML(IDX.person.get(i).hid, i, false, false)", g['a'])]
-    ev("() => { S.r = null; S.view = 'roster'; render(); setPreset('out'); render(); }"); page.wait_for_timeout(100); r += ['쑥국나' in page.inner_text('#r-table'), page.input_value('[data-f="status"]')]
-    ok('교적 상태에서 타교인을 고르면 재적에서 빠지고, 가족 줄 · 가족 관계 · 인쇄 · 명단에 "타교인"으로 보이며, 사유 칸에 다니는 교회를 적는다. 카드는 그대로 열린다', r == [['타교인', '가상교회 출석', ''], -1, '타교인', '타교인', '타교인', True, True, '@non'], r)
-    ev("i => openHouse(IDX.person.get(i).hid, i)", g['b']); page.wait_for_timeout(120); page.click('[data-act="edit"]'); page.select_option(f'[data-b="p|{g["b"]}|status"]', '재적'); page.keyboard.press('Control+s'); page.wait_for_timeout(300); r = ev("i => { const p = IDX.person.get(i); return [p.status, p.statusNote, p.dept, fixDB(clone(DB)).people.find(q => q.id === i).status]; }", g['b']); ok('다시 재적으로 돌릴 수 있다', r == ['재적', '', '장년부', '재적'], r)
+    TX = f'tr[data-mid="{g["b"]}"]'; r = [toast('이제 쑥국가님 카드의 가족사항에'), ev("i => { const p = IDX.person.get(i); return [p.status, p.note, p.statusNote, p.statusDate]; }", g['b']), ev("statsData().n") - n0, ev("S.mid") == g['a'], page.inner_text(f'.kchip[data-mid="{g["b"]}"] .oc'), page.inner_text(TX + ' .tag'), '가상교회 출석' in ev("i => cardPrintHTML(IDX.person.get(i).hid, i, false, false)", g['a'])]
+    page.click(TX + ' .nm'); r += [toast('타교인이라 교적 카드가 없습니다'), ev("S.mid") == g['a']]; ev("() => { S.r = null; S.view = 'roster'; render(); setPreset('out'); render(); }"); page.wait_for_timeout(100); r += ['쑥국나' in page.inner_text('#r-table'), page.input_value('[data-f="status"]')]
+    ok('교적 상태에서 타교인을 고르면 재적에서 빠지고 카드가 없어지며, 다니는 교회는 기타로 옮겨 가족 줄 · 가족 관계 · 인쇄 · 명단에 보인다. 눌러도 열리지 않고 알린다', r == [True, ['타교인', '가상교회 출석', '', ''], -1, True, '타교인', '타교인', True, True, True, True, '@non'], r)
+    ev("i => openHouse(IDX.person.get(i).hid, i)", g['a']); page.wait_for_timeout(120); H = ev(f"$('.fam {TX}').offsetHeight"); page.click('[data-act="edit"]'); q = [ev(f"$('.fam {TX}').offsetHeight") == H, ev(f"(e => e.scrollWidth <= e.clientWidth)($('.fam {TX} td.x'))")]; page.click(TX + ' .stb'); page.click('#pop-menu button:has-text("재적")'); q += [page.inner_text(TX + ' .stb')]; page.keyboard.press('Control+s'); page.wait_for_timeout(300); q += [ev("i => [IDX.person.get(i).status, IDX.person.get(i).dept]", g['b'])]; page.click(TX + ' .nm'); page.wait_for_timeout(100); q += [ev("S.mid") == g['b']]
+    ok('부모의 카드에서 "수정"을 누르고 가족 줄의 "타교인"을 누르면 상태를 바꾼다. 재적이 되면 카드가 다시 열린다', q == [True, True, '재적', ['재적', '장년부'], True], q)
+    ev("async i => { DB.people = DB.people.filter(p => p.id !== i); const o = DB.people.find(p => p.name === '쑥국나'); o.status = '비교인'; o.rel = '세대주'; await commit(); openHouse(o.hid, o.id); }", g['a']); page.wait_for_timeout(120); r = [ev("IDX.person.get(S.mid).name")]
+    g = fam20("const h = nh(), h2 = nh(), o = {}; o.f = mk(h, { name: '쑥집부', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }).id; o.y = mk(h, { name: '쑥집둘', rel: '딸', sex: '여', birth: '1995-01-01', dept: '장년부' }, 1).id; o.x = mk(h2, { name: '쑥집큰', rel: '세대주', sex: '여', birth: '1990-01-01', dept: '장년부', pa: o.f }).id; reindex(); return o;")
+    FR = lambda k: (ev("i => openHouse(IDX.person.get(i).hid, i)", g[k]), page.wait_for_timeout(120), ev("[...$$('.fam tr[data-far]')].map(t => [...t.querySelectorAll('input')].slice(0, 2).map(i => i.value).concat(t.querySelector('.tag').textContent).join('/'))"))[2]
+    r += [FR('f'), FR('y'), FR('x'), '쑥집큰' in ev("i => cardPrintHTML(IDX.person.get(i).hid, i, false, false)", g['y'])]
+    ok('가정에 비교인 한 분뿐이면 카드가 열린다. 분가한 형제자매도 서로의 가족사항 아래에 나온다(본가 · 분가)', r == ['쑥국나', ['쑥집큰/딸/분가'], ['쑥집큰/언니/분가'], ['쑥집부/아버지/본가', '쑥집둘/여동생/본가'], True], r)
 
     section('명단을 출석부 틀의 엑셀로(2026-12-23 교역자)')
     g = fam20("const o = {}; [['달래가',2002,'남','청년부','1목장'],['달래나',2001,'여','청년부',''],['달래다',2008,'여','중고등부','고3']].forEach(([n, y, x, d, c]) => { o[n] = mk(nh(), { name: n, rel: '세대주', sex: x, birth: y + '-03-02', dept: d, group: c, phone: '010-0000-0001', note: n === '달래가' ? '5월 입대\\n<확인>' : '' }).id; }); reindex(); return o;")

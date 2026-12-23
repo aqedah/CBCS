@@ -319,8 +319,9 @@ const bornFirst = (a, al, b, bl) => { const sp = (v, lun) => { const m = /^((?:1
   const A = sp(a, al), B = sp(b, bl); if (!A || !B) return null; if (al && bl && a.length === 10 && b.length === 10) return a === b ? null : a < b; return A[1] < B[0] ? true : B[1] < A[0] ? false : null; };
 /* 같은 뜻의 관계 말(아버지 = 부, 배우자 = 남편 = 아내 …) — 같은 말로 고쳐 적은 것은 바뀐 것이 아니다(19차 발견 576) */
 const relBase = r => { const w = relWord(r).replace(/\?+$/, ''); return /^(아버지|아빠|부친|부)$/.test(w) ? '부' : /^(어머니|엄마|모친|모)$/.test(w) ? '모' : /^(배우자|남편|아내|처|부인)$/.test(w) ? '배우자' : /^(할아버지|조부|친할아버지)$/.test(w) ? '조부' : /^(할머니|조모|친할머니)$/.test(w) ? '조모' : /^(외할아버지|외조부)$/.test(w) ? '외조부' : /^(외할머니|외조모)$/.test(w) ? '외조모' : /^(시아버지|시부)$/.test(w) ? '시부' : /^(시어머니|시모)$/.test(w) ? '시모' : w; };
-/* 기타에 "타교인"이라 적은 가족(2026-12-22 교역자: "기타에 '타교인'을 쓰면 카드를 만들지 마세요"): 가족사항에만 있고 교적 카드 · 목록 · 숫자에는 넣지 않는다(상태 = 타교인. 12/23 전에 적은 것은 비교인). 상태 칸에서 타교인을 고른 분은 카드가 그대로 있다 */
-const outNote = p => /(^|[^가-힣])타\s?교인(?!이었|에서)/.test(String(p.note || '')), isOut = p => isNon(p) && outNote(p);
+/* 기타에 "타교인"이라 적은 가족(2026-12-22 교역자: "기타에 '타교인'을 쓰면 카드를 만들지 마세요"): 가족사항에만 있고 교적 카드 · 목록 · 숫자에는 넣지 않는다(상태 = 타교인. 12/23 전에 적은 것은 비교인). 상태 칸에서 고른 분도 같다 */
+const outNote = p => /(^|[^가-힣])타\s?교인(?!이었|에서)/.test(String(p.note || '')), isOut = p => isNon(p);   // 비교인 · 타교인은 교인기록카드가 없다(2026-12-23 교역자: "클릭도 안 되게 막는게 맞는거 같아요"). 가정에 그분뿐이면 열린다(cardOf)
+const noCard = p => isOut(p) && cardOf(p.hid, p) !== p;
 /* 새로 "타교인"이라 적었으면 타교인으로, 그 말을 지웠으면 다시 재적으로. 돌려주는 것: 'out' · 'in' · '' */
 function outMark(p, was) {
   if (outNote(p) && !(was && outNote(was)) && (p.status === '재적' || p.status === '비교인')) { Object.assign(p, { status: '타교인', dept: '', parish: '', group: '', society: '', socBy: '' }); return 'out'; }
@@ -803,9 +804,9 @@ function kinDupes() {
 }
 /* 카드를 가르는 짧은 꼬리: 휴대폰 끝자리 · 번호 · 함께 사는 배우자(세대주) — 이름 · 생일 · 가정 이름이 같은 두 카드를 다듬기 목록에서 가리려고(13차 발견 326) */
 const cardTag = q => { const t = String(q.phone || '').replace(/\D/g, '').slice(-4), mate = famOf(q.hid).find(o => o !== q && (q.rel === '세대주' ? REL_SPOUSE.includes(o.rel) : o.rel === '세대주')); return [t && `휴대폰 끝 ${t}`, q.no && `번호 ${q.no}`, mate && `${REL_SPOUSE.includes(mate.rel) ? '배우자' : '세대주'} ${mate.name}`].filter(Boolean).join(' · '); };
-/* 다른 가정에 사는 직계 가족(부모 · 자녀): 카드의 가족사항 아래에 함께 보인다(2026-12-20 교역자 원칙 1 — "그 카드에는 직계 모든 가족을 보이세요").
+/* 다른 가정에 사는 가까운 가족(부모 · 자녀 · 형제자매 — 형제자매는 2026-12-23 교역자: 분가한 언니도): 카드의 가족사항 아래에 함께 보인다(2026-12-20 교역자 원칙 1 — "그 카드에는 직계 모든 가족을 보이세요").
    카드에 이어 둔 부모(pa · ma)와 그 반대쪽(나를 부모로 이어 둔 자녀)만 — "확인 필요"(부모의 배우자 등)는 넣지 않는다 */
-function farKin(p) { return p && IDX.person.get(p.id) ? kinOf(p.id).filter(x => x.far && x.kind === 'blood' && x.chon === 1 && Math.abs(x.gen) === 1 && x.sure !== 'ask') : []; }
+function farKin(p) { return p && IDX.person.get(p.id) ? kinOf(p.id).filter(x => x.far && x.kind === 'blood' && ((x.chon === 1 && Math.abs(x.gen) === 1) || (x.chon === 2 && x.gen === 0)) && x.sure !== 'ask') : []; }
 /* 한 가정에 같은 분이 두 줄로 적힌 것으로 보이는 짝(2026-12-20 교역자 원칙 3): 이름이 같다 — 띄어쓰기 · 호칭 · 이름 끝의 구분 글자(A · B · 1 · 2)는 빼고 견준다
    (동명이인을 가르려고 붙인 글자가 한쪽 줄에만 있는 경우). 생년월일 · 성별이 어긋나면 내지 않고, 사람이 "다른 사람"이라고 정한 짝(links 'x' + id)도 내지 않는다.
    a = 생년월일이 적힌 줄(같으면 적힌 것이 더 많은 줄 — 남길 줄로 권한다) · sure = 관계가 같거나 한쪽이 비어 있음(그렇지 않으면 근거가 약하다). 저절로 합치지 않는다 */
