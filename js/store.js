@@ -31,7 +31,7 @@ const isStaffId = id => String(id).includes('@');   // staff/_off 같은 표시�
 /* 승인 명단을 다루는 관리자 화면이 보는 것(관리자만 채워진다) */
 const ADM = { on: false, staff: new Map(), ask: new Map(), off: null, lock: null, logs: null };   // lock: 구글 관리자가 두 분이 되어 공용 계정이 승인하지 못하게 된 표시(staff/_lock) · logs: 불러 본 기록
 
-const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh', 'scan'].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
+const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh', 'upW', 'scan'].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
 const houseDoc = hid => {
   const h = IDX.house.get(hid), f = famOf(hid);
