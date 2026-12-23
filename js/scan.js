@@ -1,14 +1,14 @@
 'use strict';
-/* ---------- 실물 카드: 종이 교적 카드를 스캔해 보관하고, 전산 카드와 나란히 본다 ----------
+/* ---------- 실물 카드: 종이 교적 카드를 스캔해 보관하고, 전산 카드와 그 자리에서 바꿔 본다 ----------
    그림은 사람 기록에 넣지 않는다. 한 쪽 = 문서 하나(member/main/photos/scan~{k} = { data, dept: '', at }), 사람에게는 쪽의 차례만 적는다: p.scan = [{ k: 표시, r: 돌린 횟수(0~3) }].
-   dept를 비워 두므로 서버 규칙이 전체를 보는 분에게만 내준다(뒷면이 심방카드라서 심방 기록과 같은 범위). 창을 열 때만 한 쪽씩 읽는다. */
+   dept를 비워 두므로 서버 규칙이 전체를 보는 분에게만 내준다(뒷면이 심방카드라서 심방 기록과 같은 범위). 볼 때만 한 쪽씩 읽는다. */
 const SCAN = { pid: null, own: null, i: 0, z: 1, cache: new Map(), turn: 0,
   put(k, d) { this.cache.delete(k); this.cache.set(k, d); while (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value); } };   // 손에 쥐고 있는 것은 열두 쪽까지
 const scanOf = p => (p && Array.isArray(p.scan) ? p.scan.filter(x => x && /^[\w-]{4,40}$/.test(x.k)) : []);
 /* 종이 카드는 한 가정에 한 장인 일이 많다: 본인 것이 없으면 같은 가정에서 카드가 있는 분의 것을 보여 준다(세대주 먼저) */
 function scanOwner(p) { if (!p) return null; if (scanOf(p).length) return p; const L = famOf(p.hid).filter(q => scanOf(q).length); return L.find(q => q.rel === '세대주') || L[0] || null; }
 const scanName = (i, n) => (n > 2 ? `${i + 1}쪽` : i ? '뒷면' : '앞면');
-function scanBtn(p) { if (!ME.all || !p || !IDX.person.has(p.id)) return ''; const has = !!scanOwner(IDX.person.get(p.id)); return `<button type="button" class="btn sm scan-b${has ? ' has' : ''}" data-act="scan-pane" title="${has ? '스캔해 둔 종이 카드를 옆에 엽니다' : '아직 스캔이 없습니다. 눌러서 넣습니다'}">실물 카드</button>`; }
+function scanBtn(p) { if (!ME.all || !p || !IDX.person.has(p.id)) return ''; const has = !!scanOwner(IDX.person.get(p.id)); return `<button type="button" class="btn sm scan-b${has ? ' has' : ''}" data-act="scan-pane" title="${has ? '스캔해 둔 종이 카드로 바꿔 봅니다' : '아직 스캔이 없습니다. 눌러서 넣습니다'}">실물 카드</button>`; }
 
 /* ── 그림 줄이기: 긴 쪽 2000점, 한 쪽에 80만 자 아래로(서버 문서 하나의 한도가 1MB) ── */
 const SCAN_L = 2000, SCAN_MAX = 800000;
@@ -57,36 +57,32 @@ async function scanAdd(pid, datas) {   // 그림을 먼저 올리고, 다 올라
 async function scanCut(pid, ks) { const p = IDX.person.get(pid); if (!p) return false; const was = scanOf(p); scanSet(pid, was.filter(x => !ks.includes(x.k))); if (await commit()) { ks.forEach(k => SCAN.cache.delete(k)); return true; } scanSet(pid, was); return false; }
 async function scanData(k) { const h = SCAN.cache.get(k); if (h) return h; const d = await Store.scanGet(k); if (d) SCAN.put(k, d); return d; }
 
-/* ── 카드 옆의 창 ── */
-function closeScan() { SCAN.pid = SCAN.own = null; drawScan(); }
-function openScan(pid) { if (KP.origin) { KP.focus = KP.origin = null; drawKinPane(); } SCAN.pid = pid; SCAN.own = null; SCAN.i = 0; SCAN.z = 1; drawScan(); }
-function syncScan() {   // 카드를 다시 그릴 때: 열어 둔 분을 따라간다. 새 카드를 적기 시작하면 닫는다
-  if (!SCAN.pid) return; if (KP.origin) return closeScan(); const id = S.hid && S.mid && IDX.person.has(S.mid) ? S.mid : null;
-  if (!id) return closeScan(); const ow = scanOwner(IDX.person.get(id));
-  if (id !== SCAN.pid) { SCAN.pid = id; if (!ow || ow.id !== SCAN.own) { SCAN.i = 0; SCAN.z = 1; } }
-  drawScan();
-}
+/* ── 카드 자리에서 바꿔 보기(2026-12-23 교역자: "실물카드를 누르면 전산상에 있는 교인기록카드 창이 실물카드로 바뀌게 하세요") ──
+   전산 카드는 가려 둘 뿐 그대로 있다 — 고치던 것도 남는다. 같은 단추를 다시 누르거나 Esc면 돌아온다 */
+function closeScan() { if (!SCAN.pid && !SCAN.el) return; const back = SCAN.pid; SCAN.pid = SCAN.own = null; drawScan(); if (back && back === S.mid) { const pn = $('#pane-card'); if (pn) { growAll(pn); pn.scrollTop = SCAN.top || 0; } } }
+function openScan(pid) { const pn = $('#pane-card'); SCAN.top = pn ? pn.scrollTop : 0; SCAN.pid = pid; SCAN.own = null; SCAN.i = 0; SCAN.z = 1; if (pn) pn.scrollTop = 0; drawScan(); }
+function syncScan() { if (!SCAN.pid) return; if (!S.hid || S.mid !== SCAN.pid) return closeScan(); drawScan(); }   // 카드를 다시 그릴 때: 같은 분이면 그대로, 다른 분을 열면 전산 카드부터
 function drawScan() {
-  let el = $('#scanpane'); const p = SCAN.pid ? IDX.person.get(SCAN.pid) : null;
-  if (!p || !ME.all) { SCAN.pid = null; if (el) { el.remove(); kpTrap(false); const b = $('[data-act="scan-pane"]'); if (b) b.focus({ preventScroll: true }); } document.body.classList.remove('sc-open'); return; }
-  const fresh = !el;
+  let el = SCAN.el; const p = SCAN.pid ? IDX.person.get(SCAN.pid) : null, card = $('#pane-card .card'), btn = $('#pane-card .scan-b'), on = !!(p && ME.all && card);
+  document.body.classList.toggle('sc-open', on); if (card) card.classList.toggle('sc-on', on);
+  if (btn) { btn.textContent = on ? '전산 카드' : '실물 카드'; btn.setAttribute('aria-pressed', on); btn.title = on ? '교인기록카드로 돌아갑니다(Esc)' : btn.classList.contains('has') ? '스캔해 둔 종이 카드로 바꿔 봅니다' : '아직 스캔이 없습니다. 눌러서 넣습니다'; }
+  if (!on) { SCAN.pid = null; if (el) { el.remove(); SCAN.el = null; } return; }
   if (!el) {
-    el = document.createElement('aside'); el.id = 'scanpane'; el.className = 'kinpane scanpane'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '실물 카드');
-    el.innerHTML = `<div class="kp-head"><h2>실물 카드 <small id="sc-who"></small></h2><button type="button" class="btn sm" data-sc="close">닫기 <kbd>Esc</kbd></button></div>
-      <div class="sc-bar"><div class="seg" id="sc-tabs"></div><span class="sp"></span><button type="button" class="btn sm" data-sc="out" aria-label="작게">−</button><button type="button" class="btn sm" data-sc="fit">맞춤</button><button type="button" class="btn sm" data-sc="in" aria-label="크게">+</button><button type="button" class="btn sm" data-sc="rot">돌리기</button></div>
+    el = SCAN.el = document.createElement('section'); el.id = 'scanpane'; el.className = 'scanpane'; el.setAttribute('aria-label', '실물 카드');
+    el.innerHTML = `<div class="sc-bar"><div class="seg" id="sc-tabs"></div><span id="sc-who"></span><span class="sp"></span><button type="button" class="btn sm" data-sc="out" aria-label="작게">−</button><button type="button" class="btn sm" data-sc="fit" title="한 쪽이 다 보이게 · 다시 누르면 너비에 맞게">맞춤</button><button type="button" class="btn sm" data-sc="in" aria-label="크게">+</button><button type="button" class="btn sm" data-sc="rot">돌리기</button></div>
       <div class="sc-view" id="sc-view" tabindex="0"></div>
-      <div class="sc-foot"><label class="btn sm">쪽 더하기<input type="file" id="sc-file" accept="image/*,.pdf" multiple class="vh"></label><button type="button" class="btn sm" data-sc="swap">앞뒤 바꾸기</button><button type="button" class="btn sm" data-sc="print">인쇄</button><span class="sp"></span><button type="button" class="btn sm danger" data-sc="del">이 쪽 지우기</button></div>`;
-    document.body.appendChild(el); el.addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b && !b.disabled) scanDo(b.dataset.sc, b); }); scanHand($('#sc-view'));
-    $('#sc-file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs); });
+      <div class="sc-foot"><label class="btn sm">쪽 더하기<input type="file" id="sc-file" accept="image/*,.pdf" multiple class="vh"></label><button type="button" class="btn sm" data-sc="swap">앞뒤 바꾸기</button><span class="sp"></span><button type="button" class="btn sm danger" data-sc="del">이 쪽 지우기</button></div>`;
+    el.addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b && !b.disabled) scanDo(b.dataset.sc, b); }); const v = el.querySelector('#sc-view'); scanHand(v); v.addEventListener('scroll', () => { if (v.isConnected) SCAN.at = [v.scrollLeft, v.scrollTop]; });
+    el.querySelector('#sc-file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs); });
     el.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); el.classList.add('drop'); } }); el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drop'); });
     el.addEventListener('drop', e => { el.classList.remove('drop'); if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); scanTake([...e.dataTransfer.files]); });
   }
-  document.body.classList.add('sc-open'); kpTrap(true);
+  if (el.parentNode !== card) { const at = SCAN.at; $('#kinsum').after(el); if (at && $('#sc-img')) { const v = $('#sc-view'); v.scrollLeft = at[0]; v.scrollTop = at[1]; } }   // 카드를 다시 그려도 보던 자리 그대로
   const ow = scanOwner(p), L = scanOf(ow), n = L.length; SCAN.own = ow ? ow.id : null; SCAN.i = Math.max(0, Math.min(SCAN.i, n - 1));
-  $('#sc-who').textContent = ow && ow !== p ? `${ow.name}님의 카드(같은 가정)` : p.name;
+  $('#sc-who').textContent = ow && ow !== p ? `${ow.name}님의 카드(같은 가정)` : '';
   $('#sc-tabs').innerHTML = (n ? L : [0, 1]).map((_, i) => `<button type="button" data-sc="tab" data-i="${i}" class="${n && i === SCAN.i ? 'on' : ''}"${n ? '' : ' disabled'}>${scanName(i, n)}</button>`).join('');
-  el.querySelectorAll('[data-sc]').forEach(b => { if (!/^(close|tab)$/.test(b.dataset.sc)) b.disabled = !n || (b.dataset.sc === 'swap' && n < 2); }); const sw = el.querySelector('[data-sc="swap"]'); sw.textContent = n > 2 ? '앞으로 옮기기' : '앞뒤 바꾸기'; if (n > 2 && !SCAN.i) sw.disabled = true;
-  scanShow(); if (fresh && !S.editing) el.querySelector('[data-sc="close"]').focus({ preventScroll: true });
+  el.querySelectorAll('[data-sc]').forEach(b => { if (b.dataset.sc !== 'tab') b.disabled = !n || (b.dataset.sc === 'swap' && n < 2); }); const sw = el.querySelector('[data-sc="swap"]'); sw.textContent = n > 2 ? '앞으로 옮기기' : '앞뒤 바꾸기'; if (n > 2 && !SCAN.i) sw.disabled = true;
+  scanShow();
 }
 async function scanShow() {
   const v = $('#sc-view'); if (!v) return; const ow = SCAN.own && IDX.person.get(SCAN.own), pg = scanOf(ow)[SCAN.i], turn = ++SCAN.turn;
@@ -99,7 +95,7 @@ async function scanShow() {
   v.innerHTML = '<img id="sc-img" alt="스캔한 종이 카드" draggable="false">'; $('#sc-img').src = d; v.dataset.k = key; v.scrollTop = v.scrollLeft = 0; scanZoom(SCAN.z);
 }
 /* 크기 바꾸기: 보고 있던 자리(cx · cy = 창 안의 자리)를 붙잡는다. 1 = 창 너비에 맞춤 */
-function scanZoom(z, cx, cy) { const v = $('#sc-view'), im = $('#sc-img'); if (!v || !im) return; z = Math.min(6, Math.max(1, z)); const x = cx == null ? v.clientWidth / 2 : cx, y = cy == null ? v.clientHeight / 2 : cy, f = z / (+im.dataset.z || 1), sx = (v.scrollLeft + x) * f - x, sy = (v.scrollTop + y) * f - y; SCAN.z = z; im.dataset.z = z; im.style.width = z * 100 + '%'; v.classList.toggle('big', z > 1); if (f !== 1) { v.scrollLeft = sx; v.scrollTop = sy; } }
+function scanZoom(z, cx, cy) { const v = $('#sc-view'), im = $('#sc-img'); if (!v || !im) return; z = Math.min(6, Math.max(0.3, z)); const x = cx == null ? v.clientWidth / 2 : cx, y = cy == null ? v.clientHeight / 2 : cy, f = z / (+im.dataset.z || 1), sx = (v.scrollLeft + x) * f - x, sy = (v.scrollTop + y) * f - y; SCAN.z = z; im.dataset.z = z; im.style.width = z * 100 + '%'; v.classList.toggle('big', z > 1); if (f !== 1) { v.scrollLeft = sx; v.scrollTop = sy; } }
 function scanHand(v) {   // 끌어서 옮기기(마우스) · Ctrl+휠 · 두 손가락 · 두 번 누르기
   let d = null, pin = null; const at = (x, y) => { const b = v.getBoundingClientRect(); return [x - b.left, y - b.top]; };
   v.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button || !$('#sc-img')) return; d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); v.classList.add('grab'); });
@@ -111,16 +107,16 @@ function scanHand(v) {   // 끌어서 옮기기(마우스) · Ctrl+휠 · 두 �
   v.addEventListener('touchmove', e => { if (!pin || e.touches.length !== 2) return; e.preventDefault(); const t = e.touches; scanZoom(pin.z * gap(t) / pin.g, ...at((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2)); }, { passive: false });
 }
 async function scanDo(k, b) {
-  if (k === 'close') return closeScan(); const ow = SCAN.own && IDX.person.get(SCAN.own), L = scanOf(ow), i = SCAN.i; if (!L.length) return;
+  const ow = SCAN.own && IDX.person.get(SCAN.own), L = scanOf(ow), i = SCAN.i; if (!L.length) return;
   if (k === 'tab') { SCAN.i = +b.dataset.i; return drawScan(); }
-  if (k === 'in') return scanZoom(SCAN.z * 1.3); if (k === 'out') return scanZoom(SCAN.z / 1.3); if (k === 'fit') return scanZoom(1);
+  if (k === 'in') return scanZoom(SCAN.z * 1.3); if (k === 'out') return scanZoom(SCAN.z / 1.3); if (k === 'fit') { const im = $('#sc-img'), v = $('#sc-view'); if (!im) return; const whole = Math.min(1, v.clientHeight / (v.clientWidth * im.naturalHeight / im.naturalWidth)); return scanZoom(Math.abs(SCAN.z - whole) < 0.01 ? 1 : whole); }
   if (k === 'rot' || k === 'swap') { const N = L.map(x => ({ ...x })); if (k === 'rot') N[i].r = ((N[i].r || 0) + 1) % 4; else { const j = N.length > 2 ? i - 1 : 0, o = N.length > 2 ? i : 1; [N[j], N[o]] = [N[o], N[j]]; if (N.length > 2) SCAN.i = j; } scanSet(ow.id, N); drawScan(); if (!(await commit())) { scanSet(ow.id, L); drawScan(); } return; }
   if (k === 'print') { const im = $('#sc-img'); if (!im) return; const ds = []; try { for (const x of L) { const d = await scanData(x.k); if (d) ds.push(await scanTurn(d, x.r || 0)); } } catch (e) { return toast('실물 카드를 읽지 못했습니다.', 'bad'); } return printDoc(ds.map(d => `<section class="pg sc-pg"><img src="${d}" alt=""></section>`).join(''), true); }
   if (k === 'del') { if (!(await ask('이 쪽을 지울까요?', `<p>${esc(ow.name)}님의 실물 카드 ${scanName(i, L.length)}을 지웁니다. 되돌릴 수 없습니다.</p>`, [{ label: '지우기', cls: 'danger', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return; if (await scanCut(ow.id, [L[i].k])) toast('지웠습니다.'); render1(); }
 }
 const scanTurn = async (d, r) => { if (!r) return d; const im = await scanImg(d); return scanShrink(im, im.naturalWidth, im.naturalHeight, r); };
 const render1 = () => { if (S.view === 'card' && !S.editing) keepScroll(renderCard); drawScan(); };
-/* 창에 놓은(고른) 파일: 지금 보고 있는 카드의 주인에게 차례로 더한다 */
+/* 놓은(고른) 파일: 지금 보고 있는 카드의 주인에게 차례로 더한다 */
 async function scanTake(files) {
   const pid = SCAN.own || SCAN.pid; if (!pid || SCAN.busy) return; SCAN.busy = true;
   try {
@@ -193,7 +189,7 @@ async function siDo(k) {
     if (!n || (k === 'save' && !SI.sel)) return; let pid = SI.sel; SI.busy = true; siBtns();
     try {
       if (k === 'new') { const nm = SI.q.replace(/\s/g, ''); if (scanCand(nm).length) return; const h = { id: uid(), address: '', tel: '', housing: '', updated: nowISO() }, p = Object.assign(P0(), { id: uid(), hid: h.id, rel: '세대주', name: nm, dept: ADULT, status: '재적' }); DB.houses.push(h); DB.people.push(p); reindex(); pid = p.id; if (!(await commit())) { DB.houses = DB.houses.filter(x => x !== h); DB.people = DB.people.filter(x => x !== p); reindex(); return; } }
-      const ks = await siPut(pid, xs, true); if (!ks) return; const nm = IDX.person.get(pid).name; SI.done.push({ at, take: SI.take, pid, made: k === 'new', sets: [{ pid, ks, xs }] }); SI.at += n; SI.take = 0; siSkip(); toast(`${nm}님의 카드를 넣었습니다.${k === 'new' ? ' 새 카드의 내용은 나중에 옆에 띄우고 적으세요.' : ''}`);
+      const ks = await siPut(pid, xs, true); if (!ks) return; const nm = IDX.person.get(pid).name; SI.done.push({ at, take: SI.take, pid, made: k === 'new', sets: [{ pid, ks, xs }] }); SI.at += n; SI.take = 0; siSkip(); toast(`${nm}님의 카드를 넣었습니다.${k === 'new' ? ' 새 카드의 내용은 나중에 "실물 카드"를 보며 적으세요.' : ''}`);
     } catch (e) { toast('이 쪽을 읽지 못했습니다. ' + (e.message || ''), 'bad'); } finally { SI.busy = false; siDraw(); }
     return;
   }
@@ -204,8 +200,9 @@ async function siDo(k) {
   }
 }
 const scanCount = () => { const o = new Set(); let n = 0; DB.people.forEach(p => { const k = scanOf(p).length; if (k) { o.add(p.hid); n += k; } }); return [o.size, n]; };
+const scanPrint = () => { if (!SCAN.pid || !$('#sc-img')) return false; scanDo('print'); return true; };   // 카드 위의 "인쇄"는 보이는 것을 인쇄한다
 Object.assign(ACT, { 'scan-pane': () => { if (S.mid && IDX.person.has(S.mid)) { if (SCAN.pid) closeScan(); else openScan(S.mid); } } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && SCAN.pid && $('#modal').hidden) closeScan(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && SCAN.pid && !KP.origin && $('#modal').hidden && !$('#pop-menu') && $('#more-pop').hidden) closeScan(); }, true);   // 다른 창 · 차림표가 열려 있으면 그것부터 닫힌다
 
 /* 체험판의 견본: 저장된 그림이 없는 표시(demo-…)는 그 가정의 내용으로 그려 보여 준다(가상 자료) */
 function scanDemo(k) {

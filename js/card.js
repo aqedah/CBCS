@@ -351,7 +351,7 @@ function drawKinPane(keep) {
 }
 /* 창이 화면을 덮는 너비(1199px 아래)에서는 뒤의 카드에 초점이 가지 않게 한다(inert) — 창 안에서만 Tab */
 function kpTrap(on) { const app = $('#app'); if (!app) return; const cover = on && matchMedia('(max-width:1199px)').matches; if (app.inert !== cover) app.inert = cover; }
-function openKinPane(pid) { if (SCAN.pid) closeScan(); KP.origin = pid; KP.focus = pid; KP.only = null; drawKinPane(); }
+function openKinPane(pid) { KP.origin = pid; KP.focus = pid; KP.only = null; drawKinPane(); }
 /* 가족 관계 창은 "열어 둔 카드의 사람"을 따라간다: 다른 카드를 열면(목록 · 가족 줄 · 친척 이름) 그분 기준으로 바뀌고, 카드를 닫거나 새 카드를 적기 시작하면 창도 닫힌다.
    창 안에서 이름을 눌러 둘러보는 것은 카드를 바꾸지 않으므로 여기에 걸리지 않는다(같은 카드를 고치거나 저장해 다시 그려도 그대로) */
 function syncKinPane() {
@@ -502,6 +502,7 @@ function adopt(d, x, typed) {   // 다른 가정에 이미 있는 사람을 이 
 
 /* ---------- 고치기 · 저장 ---------- */
 function startEdit() {
+  closeScan();   // 실물 카드를 보다가 수정을 누르면 적는 칸으로
   if (S.editing || !S.hid) return;
   S.draft = clone(vmOf(S.hid)); S.draft.isNew = false; S.draft.base = S.draft.h.updated; spareRows(S.draft); S.editing = true; S.dirty = false; keepScroll(renderCard);
 }
@@ -537,6 +538,7 @@ const keepVisit = v => [v.by, v.bible, v.hymn, v.text, v.pray].some(x => String(
 const blankPerson = p => !['name', 'rel', 'sex', 'birth', 'phone', 'note', 'job', 'school', 'faith', 'office', 'religion'].some(k => String(p[k] || '').trim());
 let saving = false;
 async function saveCard(next) {
+  closeScan();   // 고쳐야 할 칸을 가리킬 수 있게 전산 카드로
   const d = S.draft; if (!d || saving) return !d;
   saving = true; try { return await saveCard2(d, next); } finally { saving = false; }
 }
@@ -1585,7 +1587,7 @@ const ACT = {
     const v = V0(S.draft.h.id); v.date = v.auto = today(); S.draft.visits.push(v); S.dirty = true; keepScroll(renderCard); focusSel(`[data-b="v|${v.id}|date"]`);
   },
   'del-visit': el => { const id = el.closest('tr').dataset.vid; S.draft.visits = S.draft.visits.filter(v => v.id !== id); S.dirty = true; keepScroll(renderCard); },
-  'print-card': async () => { const p = IDX.person.get(S.mid), ph = p && p.photo ? await photoData(p).catch(() => null) : null; printDoc(cardPrintHTML(S.hid, S.mid, ph), true); },
+  'print-card': async () => { if (scanPrint()) return; const p = IDX.person.get(S.mid), ph = p && p.photo ? await photoData(p).catch(() => null) : null; printDoc(cardPrintHTML(S.hid, S.mid, ph), true); },
   'dup-open': (el, ev, pid) => {   // 새 카드에 적던 것을 버리지 않고, 이미 있는 그 사람의 카드에 이어 적는다
     const x = IDX.person.get(pid || el.dataset.id), d = S.draft; if (!x) return;
     { const t = d && d.isNew ? d.fam.find(q => q.id === S.mid) : null, tb = t ? normDate(t.birth) : '', ts = t ? normSex(t.sex) : '';
