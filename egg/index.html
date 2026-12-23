@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>목장 편성기</title>
+<link rel="stylesheet" href="egg.css?v=202701211000">
+</head>
+<body>
+
+<header class="sky">
+  <img class="cloud c1" alt="" data-art="cloud"><img class="cloud c2" alt="" data-art="cloud"><img class="cloud c3" alt="" data-art="cloud">
+  <div class="brand">
+    <img class="logo" alt="" data-art="logo">
+    <div>
+      <h1>목장 편성기</h1>
+      <p class="sub">이름표를 끌어다 놓아 리더를 세우고 반을 만듭니다</p>
+    </div>
+    <div class="tools">
+      <span class="saved" id="saved"></span>
+      <button class="btn s" data-act="undo" id="b-undo" title="Ctrl+Z">되돌리기</button>
+      <button class="btn s" data-act="redo" id="b-redo" title="Ctrl+Y">다시 하기</button>
+      <button class="btn s" data-act="save">파일로 저장</button>
+      <button class="btn s" data-act="load">불러오기</button>
+      <button class="btn s" data-act="tidy">정리</button>
+      <button class="btn s" data-act="help">쓰는 법</button>
+      <button class="btn s y" data-act="home">교적부로</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="step" id="st1"><span class="no">1</span><div><div class="lb">명단 (교적부의 청년부)</div><div class="val" id="v1"></div></div></div>
+  <div class="step" id="st2"><span class="no">2</span><div><div class="lb">리더 뽑기</div><div class="val" id="v2"></div></div></div>
+  <div class="step" id="st3"><span class="no">3</span><div><div class="lb">반 만들기</div><div class="val" id="v3"></div></div></div>
+  <div class="step" id="st4"><span class="no">4</span><div><label class="lb" for="sheet-title">내보내기 (편성표 제목)</label><div class="val out"><input class="in" id="sheet-title" maxlength="40" autocomplete="off"><button class="btn g s" data-act="print">표로 인쇄</button><button class="btn s" data-act="copy">글로 복사</button></div></div></div>
+</div>
+
+<main class="board">
+  <aside class="side">
+    <section class="panel pool" data-drop="pool" aria-label="대기 명단">
+      <div class="sign"><h2>대기 명단</h2><span class="cnt" id="pool-cnt"></span></div>
+      <div class="ptools">
+        <input class="in" id="q" type="search" placeholder="이름 찾기" autocomplete="off" aria-label="이름 찾기">
+        <div class="seg" id="flt" role="group" aria-label="구분 고르기"><button data-f="all" class="on">모두</button><button data-f="J">재적</button><button data-f="N">신입생</button></div>
+        <div class="seg" id="srt" role="group" aria-label="줄 세우기"><button data-s="year" class="on">나이순</button><button data-s="name">가나다순</button></div>
+      </div>
+      <div class="plist" id="pool"></div>
+    </section>
+    <section class="panel keep" data-drop="keep" aria-label="보관함">
+      <div class="sign"><img class="ic" alt="" data-art="barn"><h2>보관함</h2><span class="cnt" id="keep-cnt"></span></div>
+      <div class="plist" id="keep"></div>
+    </section>
+  </aside>
+  <section class="groups" id="groups" aria-label="목장"></section>
+</main>
+
+<div id="selbar" role="status"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="print-area"></div>
+
+<script src="egg.js?v=202701211000"></script>
+</body>
+</html>

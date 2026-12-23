@@ -404,7 +404,7 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { $('#print').innerHTML = ''; LGS.undo = []; LGS.old = null; LGS.ix = null; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { eggClose(); CLH.back = []; CLH.fwd = []; $('#print').innerHTML = ''; LGS.undo = []; LGS.old = null; LGS.ix = null; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 한 시간 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로 · 한 번 눌러 푼다) — js/lock.js */
 
 /* ---------- 시작 ---------- */

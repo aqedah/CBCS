@@ -38,7 +38,10 @@ const RECENT = 28;   // 이 날수 안의 주일은 "요즘"으로 본다(명단
 /* 부서의 차례(2026-12-22 교역자): 영유치부 · 초등부 · 중고등부 · 청년부. 그 밖의 부서는 그 뒤 */
 const EDU_ORD = ['영유치부', '초등부', '중고등부', '청년부'], bkDepts = () => { const at = d => { const i = EDU_ORD.indexOf(d); return i < 0 ? 99 : i; }; return (ME.all ? DB.lists.depts.filter(d => d !== ADULT) : ME.depts).slice().sort((a, b) => at(a) - at(b)); };
 /* 반(목장) 편성: DB.reports에 { id: 'cls|부서', kind: 'cls', dept, gs: [{ n: 반 이름, t: 담임 }] } 한 건 — 반의 차례 · 담임 · 아직 학생이 없는 반. 누가 어느 반인지는 교적 카드의 목장/반 칸(p.group) 그대로 */
-const clsOf = dept => { const r = (DB.reports || []).find(x => x.kind === 'cls' && x.dept === dept); return r && Array.isArray(r.gs) ? r.gs : []; };
+/* gs의 l · s = 목장리더 · 부리더의 사람 id(청년부 — js/cls.js), m = 비고. 리더가 그 목장을 떠났거나 카드의 이름이 바뀌었으면 읽을 때 바로잡는다 */
+const clsRec = dept => (DB.reports || []).find(x => x.kind === 'cls' && x.dept === dept) || null;
+const clsFix = (x, dept) => { if (!x.l && !x.s) return x; const at = id => { const p = id && IDX.person.get(id); return p && !p.shadow && p.status === '재적' && p.dept === dept && (p.group || '') === x.n ? p : null; }, L = at(x.l), s = at(x.s); return Object.assign({}, x, { t: x.l ? (L ? L.name : '') : x.t, l: L ? L.id : '', s: s ? s.id : '' }); };
+const clsOf = dept => { const r = clsRec(dept); return r && Array.isArray(r.gs) ? r.gs.map(x => clsFix(x, dept)) : []; };
 const bkDept = () => (S.side === 'a' ? ADULT : bk().dept);
 const bkPeople = dept => DB.people.filter(p => !p.shadow && p.status === '재적' && (dept === ADULT ? !isSchool(p) : p.dept === dept));
 const bkGroups = (ps, dept) => { const od = dept ? clsOf(dept).map(x => x.n) : [], at = g => { const i = od.indexOf(g); return i < 0 ? 999 : i; }, g = [...new Set(ps.map(mokOf))].sort((a, b) => at(a) - at(b) || ko(a, b)); return g.includes(NOGRP) ? [...g.filter(Boolean), NOGRP] : g; };   // 목장(반) 이름 차례, 비어 있는 묶음은 맨 끝
@@ -161,42 +164,16 @@ function attWeekHTML(M) {
 }
 /* ── 반(목장) 편성(2026-12-22 교역자: "교육부의 출석부에서는 목장(반) 편성을 가능하게 하고, 그것이 보고서의 목장(반)과 연동되게 하세요") ──
    이름을 눌러 고르고 "여기로"를 누르거나 끌어다 놓는다. 교적 카드의 목장/반 칸이 바로 바뀌므로 카드 · 명단 · 출석부 · 보고서가 모두 같은 편성을 쓴다 */
-function clsPut(dept, gs) { const id = `cls|${dept}`; DB.reports = [...DB.reports.filter(r => r.id !== id), { id, kind: 'cls', dept, gs, upBy: bkMe(), upAt: nowISO() }]; }
-const clsAll = dept => { const gs = clsOf(dept).map(x => ({ n: x.n, t: x.t || '' })), has = new Set(gs.map(x => x.n)); bkGroups(bkPeople(dept), dept).forEach(g => { if (g && !has.has(g)) gs.push({ n: g, t: '' }); }); return gs; };
+function clsPut(dept, gs, more) { const id = `cls|${dept}`, r0 = clsRec(dept) || {}, x = {}; ['title', 'keep', 'posts', 'memo'].forEach(k => { const v = more && k in more ? more[k] : r0[k]; if (v && (typeof v === 'string' || Object.keys(v).length)) x[k] = v; });
+  DB.reports = [...DB.reports.filter(r => r.id !== id), Object.assign({ id, kind: 'cls', dept, gs: gs.map(g => { const o = { n: g.n, t: g.t || '' }; ['l', 's', 'm'].forEach(k => { if (g[k]) o[k] = g[k]; }); return o; }) }, x, { upBy: bkMe(), upAt: nowISO() })]; }
+const clsAll = dept => { const gs = clsOf(dept).map(x => ({ n: x.n, t: x.t || '', l: x.l || '', s: x.s || '', m: x.m || '' })), has = new Set(gs.map(x => x.n)); bkGroups(bkPeople(dept), dept).forEach(g => { if (g && !has.has(g)) gs.push({ n: g, t: '' }); }); return gs; };
 let clsBusy = false;   // 다시 그리는 동안 사라지는 칸이 보내는 change는 듣지 않는다
-/* 왼쪽 = 아직 반이 없는 학생, 오른쪽 = 반마다 상자 하나 + 점선 상자(2026-12-23 교역자: "점선으로 박스를 만들어 놓고, 클릭해서 반을 구성하게 하는게 편하지 않나요?")
-   점선 상자: 끌어다 놓거나, 이름을 고른 뒤 누르면 그리로. 아무도 고르지 않고 누르면 학생을 고르는 창. 맨 끝의 큰 점선 상자는 새 반 */
-function drawCls() {
-  const b = bk(), dept = b.dept, T = TERMS(dept), ps = bkPeople(dept).sort((x, y) => ko(x.name, y.name)), gs = clsAll(dept), nm = nameOf(ps), ids = new Set(ps.map(p => p.id)); [...b.pick].forEach(id => { if (!ids.has(id)) b.pick.delete(id); });
-  const sh = $('#att-sheet'), top = sh.scrollTop, l0 = $('#cl-none'), lt = l0 ? l0.scrollTop : 0, k = b.pick.size;
-  $('#att-hint').textContent = `점선 상자를 눌러 ${T.stu}을 고르거나, 끌어다 놓으세요. 교적 카드와 새 보고서에 반영됩니다(이미 저장한 보고서는 그대로).`;
-  const chip = p => `<button type="button" class="cl-p${b.pick.has(p.id) ? ' on' : ''}" draggable="true" data-act="b-cl-p" data-pid="${p.id}" aria-pressed="${b.pick.has(p.id)}">${clsNm(nm, p)}</button>`;
-  const zone = (g, n) => `<button type="button" class="cl-zone${n ? '' : ' big'}" data-act="b-cl-to" data-g="${esc(g)}" aria-label="${esc(g)}에 ${T.stu} 넣기">${k ? `<b>고른 ${k}명 여기로</b>` : n ? `+ ${T.stu} 넣기` : `<b>${T.stu}을 여기로 끌어다 놓으세요</b><span>또는 눌러서 고르세요</span>`}</button>`;
-  const none = ps.filter(p => !mokOf(p)), card = (g, i) => { const m = ps.filter(p => mokOf(p) === g.n); return `<section class="wk-card cl-card" data-g="${esc(g.n)}" aria-label="${esc(g.n)}"><header><input class="nm" data-cln="${i}" data-g="${esc(g.n)}" value="${esc(g.n)}" aria-label="${T.cls} 이름"><input class="t" data-clt="${i}" data-g="${esc(g.n)}" data-was="${esc(g.t || '')}" value="${esc(g.t)}" placeholder="${T.lead}" aria-label="${esc(g.n)} ${T.lead}"><small>${m.length}명</small><button type="button" class="btn sm" data-act="b-cl-up" data-i="${i}" data-g="${esc(g.n)}" title="앞으로" aria-label="${esc(g.n)} 앞으로"${i ? '' : ' disabled'}>↑</button><button type="button" class="btn sm" data-act="b-cl-del" data-i="${i}" data-g="${esc(g.n)}" title="${T.cls} 지우기" aria-label="${esc(g.n)} 지우기">×</button></header><div class="cl-ps">${m.map(chip).join('')}${zone(g.n, m.length)}</div></section>`; };
-  clsBusy = true; try { $('#att-table').innerHTML = `<div id="cl-box"><section class="wk-card cl-card cl-left" data-g="" aria-label="${T.cls} 없음"><header><h2>${T.cls} 없음<small>${none.length}명</small></h2><span class="sp"></span><button type="button" class="btn sm" data-act="b-cl-off"${k ? '' : ' disabled'}>고르기 취소</button></header><div class="cl-ps" id="cl-none">${none.map(chip).join('') || `<p class="hint">${ps.length ? `모두 ${T.cls}에 들어갔습니다.` : `${T.stu}이 없습니다.`}</p>`}</div>${`<button type="button" class="cl-zone out" data-act="b-cl-to" data-g=""${k ? '' : ' disabled'}>${T.cls}에서 빼려면 여기로</button><button type="button" class="cl-zone mk" data-act="b-cl-new"${k ? '' : ' disabled'}>${k ? `<b>고른 ${k}명으로 새 ${T.cls}</b>` : `이름을 고르면 새 ${T.cls}을 만들 수 있습니다`}</button>`}</section>
-    <div class="cl-grid">${gs.map(card).join('')}<button type="button" class="cl-new" data-act="b-cl-new"><b>+ 새 ${T.cls}</b><span>${k ? `고른 ${k}명으로 새 ${T.cls}을 만듭니다` : `눌러서 만들거나, ${T.stu}을 끌어다 놓으세요`}</span></button></div></div>`; } finally { clsBusy = false; } sh.scrollTop = top; const l1 = $('#cl-none'); if (l1) l1.scrollTop = lt;
-  $('#att-foot').innerHTML = `<b>${ps.length}명</b> · ${gs.length}개 ${T.cls} · ${T.cls} 없음 ${none.length}명`;
-}
-const clsNm = (nm, p) => `${esc(nm(p))}<small>${esc([p.sex, nm(p) === p.name && p.birth.slice(2, 4) ? `${p.birth.slice(2, 4)}년생` : ''].filter(Boolean).join(' '))}</small>`;   // 이름이 같은 두 분은 출석부와 같은 표시로(808)
 /* 점선 상자를 눌렀을 때: 넣을 학생을 고르는 창. 반 없는 학생이 먼저, 그 아래 다른 반의 학생 */
 const clsSnap = ids => new Map(ids.map(id => { const p = IDX.person.get(id); return [id, p ? p.group || '' : null]; }));
 async function clsPick(g) {
   const dept = bk().dept, T = TERMS(dept), ps = bkPeople(dept).filter(p => mokOf(p) !== g).sort((x, y) => ko(x.name, y.name)); if (!ps.length) return toast(`넣을 ${T.stu}이 없습니다.`);
-  const snap = clsSnap(ps.map(p => p.id)), nm = nameOf(bkPeople(dept)), box = (t, L) => (L.length ? `<h3>${esc(t)} <small>${L.length}명</small></h3><div class="cl-ps">${L.map(p => `<label class="cl-l"><input type="checkbox" value="${p.id}"><span>${clsNm(nm, p)}</span></label>`).join('')}</div>` : '');
+  const snap = clsSnap(ps.map(p => p.id)), nm = nameOf(bkPeople(dept)), box = (t, L) => (L.length ? `<h3>${esc(t)} <small>${L.length}명</small></h3><div class="cl-ps">${L.map(p => `<label class="cl-l"><input type="checkbox" value="${p.id}"><span>${clsNm(nm, p, true)}</span></label>`).join('')}</div>` : '');
   const ids = await ask(`${g}에 넣을 ${T.stu}`, `<div class="cl-dlg">${box(`${T.cls} 없음`, ps.filter(p => !mokOf(p)))}${bkGroups(ps.filter(mokOf), dept).filter(Boolean).map(x => box(x, ps.filter(p => mokOf(p) === x))).join('')}</div>`, [{ label: '넣기', cls: 'primary', val: () => $$('#modal .cl-dlg input:checked').map(i => i.value) }, { label: '취소', cls: 'ghost', val: null }]); if (!ids || !ids.length) return; if (!clsAll(dept).some(x => x.n === g)) return clsGone(); clsMove(ids, g, snap);
-}
-/* 반 편성을 바꾸고 저장한다. 저장하지 못하면 방금 바꾼 것만 되돌린다 — 다음에 다른 학생을 옮길 때 함께 저장되지 않게(28차 발견 828) */
-async function clsDo(fn) {
-  const dept = bk().dept, id = `cls|${dept}`, rep = () => DB.reports.find(r => r.id === id), P = bkPeople(dept), b4 = P.map(p => p.group || ''), r0 = rep(), undo = fn(), af = P.map(p => p.group || ''), r1 = rep(), done = commit(); drawCls(); if (await done) return true;
-  P.forEach((q, i) => { const p = IDX.person.get(q.id); if (p && af[i] !== b4[i] && (p.group || '') === af[i]) p.group = b4[i]; }); if (r1 !== r0 && rep() === r1) DB.reports = [...DB.reports.filter(r => r.id !== id), ...(r0 ? [r0] : [])]; if (typeof undo === 'function') undo();
-  bkUndo = null; reindex(); if (S.view === 'att') drawAtt(); toast('반 편성을 저장하지 못해 되돌렸습니다. 인터넷을 확인하고 다시 해 주세요.', 'bad', 8000); return false;
-}
-/* snap = 창을 열 때의 반: 그 사이 다른 분이 옮겼거나 제적된 학생은 건너뛴다(827) */
-function clsMove(ids, g, snap) {
-  const T = TERMS(bk().dept), all = ids.map(id => IDX.person.get(id)).filter(p => p && !p.shadow), ps = all.filter(p => p.status === '재적' && p.dept === bk().dept && (p.group || '') !== g && (!snap || (p.group || '') === snap.get(p.id))), was = ps.map(p => [p.id, p.group || '']), miss = snap ? ids.length - ps.length : 0, mt = miss ? ` ${miss}명은 그 사이 다른 분이 바꾸어 옮기지 않았습니다.` : ''; bk().pick.clear(); if (!ps.length) { drawCls(); return miss ? toast(mt.trim(), 'bad', 7000) : null; }
-  clsDo(() => { ps.forEach(p => { p.group = g; touchH(p); }); });
-  const back = () => { bkUndo = null; let n = 0; was.forEach(([id]) => { const p = IDX.person.get(id); if (p && p.group === g) n++; }); if (!n) return toast('이미 다른 반으로 옮겨져 되돌릴 학생이 없습니다.'); clsDo(() => { was.forEach(([id, o]) => { const p = IDX.person.get(id); if (p && p.group === g) { p.group = o; touchH(p); } }); }); if (S.view === 'att') drawAtt(); toast(`${n}명을 되돌렸습니다.${n < was.length ? ` ${was.length - n}명은 그 사이 다른 반으로 옮겨져 그대로 두었습니다.` : ''}`); };
-  bkUndo = { fn: back }; toastUndo(`${ps.length === 1 ? ps[0].name + '님을' : ps.length + '명을'} ${g || T.cls + ' 없음'}(으)로 옮겼습니다.${mt}`, back);
 }
 /* 반 이름을 바꾸면: 편성에 보이는 그 반의 학생들(재적 — 보관 · 이명하신 분의 카드는 그대로), 요즘(4주) 보고서의 담임 칸도 새 이름으로 */
 const clsGone = () => { toast('그 사이 다른 분이 반 편성을 바꾸었습니다. 바뀐 화면을 보고 다시 적어 주세요.', 'bad', 7000); drawCls(); };   // 칸의 차례가 아니라 적기 시작한 반의 이름으로 찾는다(826)
@@ -204,10 +181,10 @@ async function clsRename(old, to) {
   const dept = bk().dept, T = TERMS(dept), find = () => clsAll(dept); to = to.trim().replace(/\|/g, ''); if (!to || to === old) return drawCls(); if (!find().some(x => x.n === old)) return clsGone();
   if (find().some(x => x.n === to) && !(await confirmBox(`${to}과(와) 합칠까요?`, `<p><b>${esc(to)}</b>이(가) 이미 있습니다. <b>${esc(old)}</b>의 ${T.stu}을 모두 ${esc(to)}(으)로 옮깁니다.</p>`, '합치기'))) return drawCls();
   const gs = find(), i = gs.findIndex(x => x.n === old), g = gs[i], dup = gs.find(x => x.n === to); if (!g) return clsGone();
-  if (await clsDo(() => { const ch = []; bkPeople(dept).forEach(p => { if (p.group === old) { p.group = to; touchH(p); } }); if (dup) { dup.t = dup.t || g.t; gs.splice(i, 1); } else g.n = to; clsPut(dept, gs);
-    DB.reports.forEach(r => { if (r.kind === 'sun' && r.dept === dept && r.tch && r.date >= addDays(today(), -RECENT) && r.tch[old] && !r.tch[to]) { r.tch[to] = r.tch[old]; ch.push(r); } }); return () => ch.forEach(r => { delete r.tch[to]; }); })) toast(`${old} → ${to}`);
+  if (await clsDo(() => { const ch = []; bkPeople(dept).forEach(p => { if (p.group === old) { p.group = to; touchH(p); } }); if (dup) { if (!dup.t && !dup.l) { dup.t = g.t; dup.l = g.l; } if (!dup.s && g.s !== dup.l) dup.s = g.s; dup.m = [dup.m, g.m].filter(Boolean).join(' / '); gs.splice(i, 1); } else g.n = to; clsPut(dept, gs);
+    DB.reports.forEach(r => { if (r.kind === 'sun' && r.dept === dept && r.tch && r.date >= addDays(today(), -RECENT) && r.tch[old] && !r.tch[to]) { r.tch[to] = r.tch[old]; ch.push(r.id); } }); const set = v => ch.forEach(id => { const r = DB.reports.find(x => x.id === id); if (!r || !r.tch) return; if (v) r.tch[to] = r.tch[old]; else delete r.tch[to]; }); return { undo: () => set(false), redo: () => set(true) }; })) toast(`${old} → ${to}`);
 }
-async function clsLead(n, was, t) { const dept = bk().dept, gs = clsAll(dept), g = gs.find(x => x.n === n); t = t.trim(); if (!g || (g.t || '') !== was) return clsGone(); if (t === was) return; if (await clsDo(() => { g.t = t; clsPut(dept, gs); })) toast(`${n} ${TERMS(dept).lead}: ${t || '비움'}`); }
+async function clsLead(n, was, t, k = 't') { const dept = bk().dept, gs = clsAll(dept), g = gs.find(x => x.n === n); t = t.trim(); if (!g || (g[k] || '') !== was) return clsGone(); if (t === was) return; if (await clsDo(() => { g[k] = t; if (k === 't') g.l = ''; clsPut(dept, gs); })) toast(`${n} ${k === 'm' ? '비고' : TERMS(dept).lead}: ${t || '비움'}`); }
 Object.assign(ACT, {
   'b-mode': el => { attUndoOff(); const b = bk(), k = el.dataset.k; b.only = ''; if (k === 'week' && b.mode === 'month' && b.wk.slice(0, 7) !== b.ym) b.wk = sundaysIn(+b.ym.slice(0, 4), +b.ym.slice(5, 7)).filter(s => s <= lastSunday()).pop() || lastSunday(); b.mode = k; b.pick.clear(); try { localStorage.setItem('cbcs-att-mode', k); } catch (e) { /* 기억하지 못해도 된다 */ } renderAtt(); const t = $(`#att-page [data-act="b-mode"][data-k="${k}"]`); if (t) t.focus({ preventScroll: true }); },
   'b-wk': el => { const p = bkWho(el.dataset.pid), b = bk(); if (!p) return; attUndoOff(); stayAdd(p, b.wk);
@@ -220,18 +197,13 @@ Object.assign(ACT, {
   'b-cl-off': () => { bk().pick.clear(); drawCls(); },
   'b-cl-to': el => { const k = bk().pick, g = el.dataset.g; return k.size ? clsMove([...k], g) : g ? clsPick(g) : null; },
   'b-cl-up': el => { const gs = clsAll(bk().dept), i = gs.findIndex(x => x.n === el.dataset.g); if (i < 0) return clsGone(); if (!i) return; clsDo(() => { [gs[i - 1], gs[i]] = [gs[i], gs[i - 1]]; clsPut(bk().dept, gs); }); },
-  'b-cl-new': async el => { const dept = bk().dept, T = TERMS(dept), pick = el && el.ids ? el.ids : [...bk().pick], snap = clsSnap(pick), v = await ask(`새 ${T.cls}`, `<div class="form2"><label>이름 <input id="cl-n" class="f" placeholder="${T.cls === '반' ? '예: 사랑반' : '예: 다윗 목장'}" autocomplete="off" autofocus></label><label>${T.lead} <input id="cl-t" class="f" autocomplete="off"></label></div>`, [{ label: '만들기', cls: 'primary', val: () => ({ n: $('#cl-n').value.trim().replace(/\|/g, ''), t: $('#cl-t').value.trim() }) }, { label: '취소', cls: 'ghost', val: null }]); if (!v || !v.n) return;
+  'b-cl-new': async el => { const dept = bk().dept, T = TERMS(dept), pick = el && el.ids ? el.ids : [...bk().pick], snap = clsSnap(pick), v = await ask(`새 ${T.cls}`, `<div class="form2"><label>이름 <input id="cl-n" class="f" placeholder="${T.cls === '반' ? '예: 사랑반' : '예: 다윗 목장'}" autocomplete="off" autofocus></label>${clsYoung(dept) ? '' : `<label>${T.lead} <input id="cl-t" class="f" autocomplete="off"></label>`}</div>`, [{ label: '만들기', cls: 'primary', val: () => ({ n: $('#cl-n').value.trim().replace(/\|/g, ''), t: $('#cl-t') ? $('#cl-t').value.trim() : '' }) }, { label: '취소', cls: 'ghost', val: null }]); if (!v || !v.n) return;
     const gs = clsAll(dept); if (gs.some(x => x.n === v.n)) return toast(`${v.n}은(는) 이미 있습니다.`, 'bad'); const ok = clsDo(() => { gs.push(v); clsPut(dept, gs); }); if (pick.length) { if (await ok) clsMove(pick, v.n, snap); } else if (await ok) toast(`${v.n}을(를) 만들었습니다.`); },
   'b-cl-del': async el => { const dept = bk().dept, T = TERMS(dept), g = clsAll(dept).find(x => x.n === el.dataset.g); if (!g) return clsGone(); const n = bkPeople(dept).filter(p => p.group === g.n).length;   // 보관 · 이명하신 분의 카드에 적힌 반은 건드리지 않는다(26차 발견 773)
     if (n && !(await confirmBox(`${g.n}을(를) 지울까요?`, `<p>${T.stu} <b>${n}명</b>은 "${T.cls} 없음"으로 갑니다. 출석 기록은 그대로입니다.</p>`, '지우기', true))) return;
     if (await clsDo(() => { bkPeople(dept).forEach(p => { if (p.group === g.n) { p.group = ''; touchH(p); } }); clsPut(dept, clsAll(dept).filter(x => x.n !== g.n)); })) toast(`${g.n}을(를) 지웠습니다.`); },
 });
-document.addEventListener('change', e => { const t = e.target; if (!t.dataset || S.view !== 'att' || clsBusy) return; if (t.dataset.cln != null) clsRename(t.dataset.g, t.value); else if (t.dataset.clt != null) clsLead(t.dataset.g, t.dataset.was, t.value); });
-{ let drag = null; const box = e => e.target.closest && e.target.closest('.cl-card,.cl-new'), off = () => $$('#cl-box .drop').forEach(x => x.classList.remove('drop'));
-  document.addEventListener('dragstart', e => { const p = e.target.closest && e.target.closest('.cl-p'); if (!p) return; const k = bk().pick; drag = k.has(p.dataset.pid) ? [...k] : [p.dataset.pid]; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); });
-  document.addEventListener('dragover', e => { const c = drag && box(e); if (!c) return; e.preventDefault(); if (!c.classList.contains('drop')) { off(); c.classList.add('drop'); } });
-  document.addEventListener('drop', e => { const c = drag && box(e); if (!c) return; e.preventDefault(); off(); const d = drag; drag = null; if (c.matches('.cl-new')) ACT['b-cl-new']({ ids: d }); else clsMove(d, c.dataset.g); });   // 큰 점선 상자에 놓으면 그 학생들로 새 반
-  document.addEventListener('dragend', () => { drag = null; off(); }); }
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || S.view !== 'att' || clsBusy) return; if (t.dataset.cln != null) clsRename(t.dataset.g, t.value); else if (t.dataset.clt != null) clsLead(t.dataset.g, t.dataset.was, t.value); else if (t.dataset.clm != null) clsLead(t.dataset.g, t.dataset.was, t.value, 'm'); });
 /* 출석을 저장한다. 서버가 받지 못하면 방금 바꾼 칸만 저장되어 있던 값으로 되돌려, 저장되지 않은 숫자가 집계 · 보고서 · 인쇄에 섞이지 않게 한다(26차 발견 776). was = { 사람: 바꾸기 전 값 } */
 /* 저장을 기다리는 칸 → { base: 서버에 저장되어 있는 값, ok: 그 값을 저장한 순번, last: 내가 마지막에 적은 값, n: 기다리는 저장의 수 }.
    같은 칸을 잇달아 누른 저장이 섞여 성공 · 실패해도, 모두 끝난 뒤 가장 나중에 성공한 값이 남는다(27차 797 · 28차 819) */
@@ -278,8 +250,6 @@ function attUndoOff() { if (!bkUndo) return; bkUndo = null; const t = $('#toast'
 function attUndo() { const u = bkUndo; bkUndo = null; if (!u) return; if (u.fn) return u.fn(); if (u.was) { const d = attDoc(u.dept, u.date, true); const b4 = {}; Object.entries(u.was).forEach(([id, v]) => { if (d.m[id] == null) { b4[id] = null; d.m[id] = v; } }); attSave(u.dept, u.date, b4); if (S.view === 'att') drawAtt(); return toast(`${md(u.date)} — 지운 ${Object.keys(b4).length}명을 되살렸습니다.`); }
   const d = attDoc(u.dept, u.date); if (!d) return; const ids = u.ids.filter(id => d.m[id] === u.v), b4 = Object.fromEntries(ids.map(id => [id, u.v])), chg = u.ids.length - ids.length; ids.forEach(id => { delete d.m[id]; }); attClean(d); attSave(u.dept, u.date, b4); if (S.view === 'att') drawAtt({ act: 'b-fill', date: u.date }); toast(`${md(u.date)} — 방금 적은 ${ids.length}명을 다시 비웠습니다.${chg ? ` 그 뒤에 바뀐 ${chg}명은 그대로 두었습니다.` : ''}`); }   // 그 사이 다른 분이 고친 칸은 지우지 않는다(26차 발견 777)
 /* 편성 화면에서는 편성표를 인쇄 · 엑셀로(고른 반이 숨어 있어 일부만 나오던 것 — 26차 발견 783) */
-const clsRows = () => { const dept = bk().dept, ps = bkPeople(dept).sort((x, y) => ko(x.name, y.name)), of = g => ps.filter(p => mokOf(p) === g), no = of(NOGRP); return { dept, T: TERMS(dept), n: ps.length, nm: nameOf(ps), gs: [...clsAll(dept).map(g => ({ n: g.n, t: g.t, ps: of(g.n) })), ...(no.length ? [{ n: `${TERMS(dept).cls} 없음`, t: '', ps: no }] : [])] }; };
-function clsPrintHTML() { const C = clsRows(); return `<div class="bprint pedu"><h1 class="rt">${esc(DB.church)} ${esc(C.dept)} ${C.T.cls} 편성표</h1><table class="clsp"><colgroup><col style="width:16%"><col style="width:14%"><col><col style="width:9%"></colgroup><thead><tr><th>${C.T.cls}</th><th>${C.T.lead}</th><th>${C.T.stu}</th><th>인원</th></tr></thead><tbody>${C.gs.map(g => `<tr><td class="c b">${esc(g.n)}</td><td class="c">${esc(g.t)}</td><td>${g.ps.map(p => esc(C.nm(p))).join(' · ')}</td><td class="c">${g.ps.length}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="3">합계</th><th>${C.n}</th></tr></tfoot></table><p class="pnote">출력 ${today()}</p></div>`; }
 const attScope = M => (M.b.grp ? `${M.b.grp === '*' ? grpName('', M.dept) : M.b.grp} ` : '');   // 한 반만 골랐으면 제목 · 파일 이름에 그 반을 적는다
 function attPrintHTML() {
   if (attModeOf() === 'cls') return clsPrintHTML(); const M = attModel(true);
@@ -296,7 +266,7 @@ Object.assign(ACT, {
   'b-fill': el => { const M = attModel(); attMenu(el, M, el.dataset.date, M.rows.filter(g => g.g !== BK_GONE).flatMap(g => g.ps), '', { act: 'b-fill', date: el.dataset.date }); },
   'b-fillg': el => { const M = attModel(), g = M.rows.find(x => x.g === el.dataset.g && x.g !== BK_GONE); if (g) attMenu(el, M, el.dataset.date, g.ps, `${grpName(g.g, M.dept)} `, { act: 'b-fillg', date: el.dataset.date, g: g.g }); },   // 그 묶음(목장 · 반)만
   'b-att-print': () => { if (attModeOf() === 'cls') return bkPrint(clsPrintHTML(), false, `${today().slice(0, 4)} ${bk().dept} ${TERMS(bk().dept).cls} 편성표`); const M = attModel(); bkPrint(attPrintHTML(), true, `${M.y}-${pad(M.m)} ${M.dept} ${attScope(M)}출석부`); },
-  'b-att-xlsx': () => { if (attModeOf() === 'cls') { const C = clsRows(); if (!C.n) return toast('받을 편성표가 없습니다.', 'bad'); return saveSheet(`${C.dept} ${C.T.cls} 편성표`, [[C.T.cls, C.T.lead, '번호', '이름', '성별', '생년월일'], ...C.gs.flatMap(g => g.ps.map((p, i) => [g.n, g.t, i + 1, p.name, p.sex, p.birth || '']))]); } const M = attModel(true); if (!M.ps.length) return toast('받을 출석부가 없습니다.', 'bad');
+  'b-att-xlsx': () => { if (attModeOf() === 'cls') { const C = clsRows(); if (!C.n) return toast('받을 편성표가 없습니다.', 'bad'); return saveSheet(`${C.dept} ${C.T.cls} 편성표`, clsSheet(C)); } const M = attModel(true); if (!M.ps.length) return toast('받을 출석부가 없습니다.', 'bad');
     saveSheet(`${M.dept} ${attScope(M)}출석부 ${M.y}-${pad(M.m)}`, [[M.dept === ADULT ? '목장' : TERMS(M.dept).cls, '번호', '이름', M.dept === ADULT ? '직분' : '성별', ...M.suns.map(md), '이달', `${M.y}년`, '메모'], ...M.rows.flatMap(g => g.ps.map((r, i) => [grpName(g.g, M.dept), i + 1, M.nm(r.p), M.dept === ADULT ? officeKind(r.p.office) : r.p.sex, ...r.marks.map(attMark), r.month, r.year, attMemo(g, r)]))]); },
 });
 
@@ -879,6 +849,7 @@ document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'E
 document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's' || !BOOKS || S.view !== 'rep' || !$('#modal').hidden) return; const c = repCur(); if (!c.ed) return; e.preventDefault(); repSave(); });   // 적는 중에 Ctrl+S = 저장(교적 카드와 같게)
 /* 서버에서 다른 분이 고친 출석 · 보고서가 들어왔을 때: 누르던 칸과 보던 자리를 지키며 다시 그린다. 보고서를 적는 중이면 그대로 둔다(저장할 때 묻는다) */
 function bookRefresh() {
+  if (EGG.on) eggSync();
   if (S.view === 'att' && $('#att-table')) { const a = document.activeElement; if (a && a.matches && a.matches('.cl-card input')) return; const d = a && a.closest && a.closest('#att-table') ? a.dataset : null; drawAtt(d && d.act ? { act: d.act, date: d.date, pid: d.pid, g: d.g, v: d.act === 'b-wk' ? d.v : null } : null); }
   else if (S.view === 'rep' && !repCur().ed) repKeep(renderRep);
   else if (S.view === 'rep' && S.side === 'e' && bk().kind === 'sun') { const h = $('#bk-main .bk-hint'); if (h) h.innerHTML = sunHint(); }   // 적는 중: 글과 커서는 그대로 두고 알리기만 한다(숫자는 '새 숫자로 바꾸기'를 눌러야 — 778)
