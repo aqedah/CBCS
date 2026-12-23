@@ -31,7 +31,7 @@ const isStaffId = id => String(id).includes('@');   // staff/_off 같은 표시�
 /* 승인 명단을 다루는 관리자 화면이 보는 것(관리자만 채워진다) */
 const ADM = { on: false, staff: new Map(), ask: new Map(), off: null, lock: null, logs: null };   // lock: 구글 관리자가 두 분이 되어 공용 계정이 승인하지 못하게 된 표시(staff/_lock) · logs: 불러 본 기록
 
-const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh'].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
+const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh', 'scan'].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
 const houseDoc = hid => {
   const h = IDX.house.get(hid), f = famOf(hid);
@@ -39,6 +39,7 @@ const houseDoc = hid => {
     fam: f.map(p => ({ id: p.id, ord: p.ord || 0, name: p.name || '', rel: p.rel || '', phone: p.phone || '', dept: p.dept || '', status: stOut(p.status || '재적') })) };
 };
 const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '', cal: DB.cal || '', ...(DB.soc ? { soc: DB.soc } : {}) });   // soc: 전도회를 해마다 다시 정하기 · cal: 월간 계획을 읽어 오는 주소(js/cal.js)
+const scanIds = () => new Set(DB.people.flatMap(p => scanOf(p).map(x => x.k)));   // 실물 카드의 쪽(js/scan.js)
 const photoIds = () => new Map(DB.people.filter(p => p.photo).map(p => [p.id, p.dept || '']));
 
 /* 체험판의 승인 명단: 가상 사람 · 가상 주소(example.com)뿐이다 */
@@ -56,12 +57,17 @@ const LocalStore = {
     this.pq.forEach((d, id) => { if (d) ph[id] = d; else delete ph[id]; }); this.pq.clear();
     for (const id in ph) if (!keep.has(id)) delete ph[id];   // 사람이 지워지면 사진도 지운다
     try { localStorage.setItem(this.KEY, JSON.stringify(DB)); localStorage.setItem(this.PKEY, JSON.stringify(ph)); } catch (e) { /* 체험판은 저장이 안 되어도 계속 쓴다 */ }
+    if (this.sNew.size || this.sm) { this.scanSave(); this.sNew.clear(); }
     return Promise.resolve();
   },
   regPut() { return this.push(); }, regAll() { return this.push(); },   // 명부(체험판): 자료와 함께 이 브라우저에
   photoQueue(id, data) { this.pq.set(id, data); },
   photoGet(id) { return Promise.resolve(this.photos()[id] || null); },
   photoAll() { return Promise.resolve(Object.assign({}, this.photos())); },
+  /* 실물 카드(체험판): 이 브라우저에만. 자리가 모자라면 새로고침할 때까지만 */
+  CKEY: 'cbcs-gyojeok-demo-scans', sm: null, scans() { if (!this.sm) { try { this.sm = JSON.parse(localStorage.getItem(this.CKEY) || '{}') || {}; } catch (e) { this.sm = {}; } } return this.sm; },
+  scanSave() { const s = this.scans(), now = scanIds(); let out = {}; for (const k in s) if (now.has(k) || this.sNew.has(k)) out[k] = s[k]; try { localStorage.setItem(this.CKEY, JSON.stringify(out)); } catch (e) { out = null; } if (!out) try { localStorage.removeItem(this.CKEY); } catch (e) { /* 무시 */ } },
+  sNew: new Set(), scanPut(k, d) { this.scans()[k] = d; this.sNew.add(k); return Promise.resolve(); }, scanDel(k) { delete this.scans()[k]; this.sNew.delete(k); this.scanSave(); return Promise.resolve(); }, scanGet(k) { return Promise.resolve(this.scans()[k] || (/^demo-/.test(k) ? scanDemo(k) : null)); },
   why() { return '저장하지 못했습니다.'; },
   /* 승인 명단(체험판): 이 브라우저에만 남는다 */
   SKEY: 'cbcs-gyojeok-demo-staff', am: null, acb: null,
@@ -87,7 +93,7 @@ const LocalStore = {
 
 const FireStore = {
   kind: 'fire', f: null, auth: null, db: null, unsub: [], unsubMe: [], unsubA: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(), rawB: new Map(), qP: [], qH: [], qB: [],
-  syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), meta: '', pq: new Map(), photoDept: new Map(),
+  syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), meta: '', pq: new Map(), photoDept: new Map(), scanHad: new Set(),
   async load() {
     if (this.f) return;
     const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
@@ -211,7 +217,7 @@ const FireStore = {
     houses.forEach(h => { if (!h.ghost && !old.has(h.id)) this.syncH.set(h.id, JSON.stringify(houseDoc(h.id))); });
     this.old = old.size;
     this.rawV.forEach((d, hid) => { if (/^reg~/.test(hid)) return; const it = IDX.vis.get(hid) || []; if (it.length) this.syncV.set(hid, JSON.stringify({ items: it.map(normV) })); else this.syncV.set(hid, '{"items":[]}'); });
-    this.meta = m ? JSON.stringify(metaDoc()) : ''; this.photoDept = photoIds();
+    this.meta = m ? JSON.stringify(metaDoc()) : ''; this.photoDept = photoIds(); this.scanHad = scanIds();
   },
   /* 출석부 · 보고서: 서버 → DB.att · DB.reports. names = 그때 적은 이름 · 성별(부서만 보는 분에게는 진급해 간 학생의 카드가 오지 않는다 — 지난 출석의 이름과 합계가 사라지지 않게) */
   booksIn() {
@@ -252,6 +258,8 @@ const FireStore = {
       if (!now.has(id)) { ops.push(['photos', id, null, 0]); this.photoDept.delete(id); }
       else if (now.get(id) !== dept) { ops.push(['photos', id, { dept: now.get(id) }, 0, true]); this.photoDept.set(id, now.get(id)); }
     }
+    /* 실물 카드: 내가 카드에서 뺀 쪽(사람을 지운 것도)은 그림도 지운다 */
+    const cut = []; if (ME.all) { const sc = scanIds(); this.scanHad.forEach(k => { if (!sc.has(k)) { cut.push(k); ops.push(['photos', 'scan~' + k, null, 0]); } }); this.scanHad = sc; }
     if (!ops.length) return Promise.resolve();
     /* 한 번에 보낼 수 있는 양에 맞춰 나눈다(문서 200개 · 약 2.5MB) */
     const jobs = []; let b = null, n = 0, bytes = 0;
@@ -267,7 +275,7 @@ const FireStore = {
       n++; bytes += size;
     }
     flush(); const bks = ops.filter(o => o[0] === 'photos' && /^(att|rep)~/.test(o[1])).map(o => o[1]);
-    return Promise.all(jobs).catch(e => { back.forEach(([m, id, was, js]) => { if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); }); bks.forEach(id => { const d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); }); throw e; });   // 받지 못한 출석 · 보고서는 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다
+    return Promise.all(jobs).catch(e => { cut.forEach(k => this.scanHad.add(k)); back.forEach(([m, id, was, js]) => { if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); }); bks.forEach(id => { const d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); }); throw e; });   // 받지 못한 출석 · 보고서는 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다
   },
   /* 명부: member/main/visits/reg~{b · i · l}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
      바뀐 칸만 덧써서(merge) 두 분이 함께 적어도 서로의 것을 지우지 않는다 */
@@ -284,9 +292,14 @@ const FireStore = {
   async photoGet(id) { const s = await this.f.getDoc(this.ref('photos', id)); return s.exists() ? s.data().data || null : null; },
   async photoAll() {
     const f = this.f, out = {};
-    for (const d of ME.all ? [''] : ME.depts) { const s = await f.getDocs(d ? f.query(this.col('photos'), f.where('dept', '==', d)) : this.col('photos')); s.forEach(x => { out[x.id] = x.data().data; }); }
+    if (ME.all) { const ids = [...photoIds().keys()]; await Promise.all(Array.from({ length: 20 }, async () => { for (let id = ids.pop(); id; id = ids.pop()) out[id] = await this.photoGet(id); })); return out; }   // 사진만 하나씩 — 같은 자리에 있는 실물 카드(큰 그림)까지 받지 않는다
+    for (const d of ME.depts) { const s = await f.getDocs(f.query(this.col('photos'), f.where('dept', '==', d))); s.forEach(x => { out[x.id] = x.data().data; }); }
     return out;
   },
+  /* 실물 카드 한 쪽(js/scan.js): 소속을 비워 두어 전체를 보는 분만 읽고 쓴다(규칙을 새로 올릴 필요가 없다) */
+  scanPut(k, data) { return this.f.setDoc(this.ref('photos', 'scan~' + k), { data, dept: '', k: 'scan', at: nowISO() }); },
+  scanDel(k) { return this.f.deleteDoc(this.ref('photos', 'scan~' + k)); },
+  scanGet(k) { return this.photoGet('scan~' + k); },
   why(e) {
     const c = (e && e.code) || '';
     if (c === 'permission-denied') return '서버가 저장을 받아 주지 않았습니다(권한 없음). 고친 내용은 반영되지 않았습니다.';
@@ -408,7 +421,7 @@ async function enter() {
         : '승인은 되었지만 자료를 읽을 권한이 없습니다. 관리자가 새 규칙(firestore.rules)을 Firebase에 올렸는지 확인해 주세요.');
   }
 }
-async function logout(msg) { eggClose(); CLH.back = []; CLH.fwd = []; $('#print').innerHTML = ''; LGS.undo = []; LGS.old = null; LGS.ix = null; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); $('#main').innerHTML = ''; showLogin(msg || ''); }
+async function logout(msg) { eggClose(); CLH.back = []; CLH.fwd = []; $('#print').innerHTML = ''; LGS.undo = []; LGS.old = null; LGS.ix = null; if (LOCK.on) unlockDone(true, true); ssSet(LOCK_KEY, null); await FireStore.logout(); ME = { id: '', all: false, dept: '', depts: [], admin: false, label: '', name: '', email: '', old: false }; markSetTab(); drawMe(); DB = blankDB(); reindex(); PHOTO.clear(); Cal.reset(); Cal.ym = null; KP.focus = KP.origin = null; drawKinPane(); closeScan(); SCAN.cache.clear(); if (!$('#modal').hidden && $('#modal .si')) closeModal(null); SI.pages = []; SI.img.clear(); $('#main').innerHTML = ''; showLogin(msg || ''); }
 /* 쓰지 않을 때: 예전에는 한 시간 뒤 로그아웃(적던 것이 있으면 기다림)이었다 → 한 시간 뒤 화면 잠금(고치는 중에도, 적던 것은 그대로 · 한 번 눌러 푼다) — js/lock.js */
 
 /* ---------- 시작 ---------- */

@@ -135,11 +135,11 @@ function renderCard() {
   const pane = $('#pane-card'); if (!pane) return;
   if (!S.editing && (!S.hid || !IDX.house.get(S.hid))) S.hid = null;
   $('.split').classList.toggle('has-card', !!(S.hid || S.editing));
-  if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); Cal.draw($('#home-cal')); syncKinPane(); return; }
+  if (!S.hid && !S.editing) { pane.innerHTML = emptyCardHTML(); Cal.draw($('#home-cal')); syncKinPane(); syncScan(); return; }
   if (followSide()) { render(); return; }   // 반대쪽 사람의 카드를 열었으면 단추와 색이 따라간다
   const vm = curVM();
   if (!vm.fam.some(p => p.id === S.mid && !p.shadow)) S.mid = (ownerIn(vm.fam) || {}).id || null;
-  pane.innerHTML = cardHTML(vm); watchPane(pane); growAll(pane); drawHint(); fillPhoto(); syncKinPane();
+  pane.innerHTML = cardHTML(vm); watchPane(pane); growAll(pane); drawHint(); fillPhoto(); syncKinPane(); syncScan();
 }
 /* 카드 자리의 너비가 바뀌면(가족 관계 창을 열고 닫음 · 화면을 돌림 · 창 크기) 글 칸의 높이를 다시 잰다 — 심방소견의 끝 줄이 가려지던 것(15차 발견 394).
    좁으면(760px 아래) 심방표를 휴대폰처럼 한 건씩 세로로 */
@@ -304,7 +304,7 @@ function kinSumHTML(p) {
   const none = L.length ? '같은 가정의 가족만 있습니다.' : ME.all ? '이어진 가족이 없습니다.' : '가족은 아래 가족사항에 보입니다.';
   const body = near || far ? `${near}${far ? `<span class="ks-far">다른 가정</span>${far}` : ''}` : `<span class="ks-none">${none}</span>`;
   const brief = L.length ? `가족 ${L.length}명${farN ? ` · 다른 가정 ${farN}명` : ''}${askN ? ` · 확인 필요 ${askN}` : ''}` : none;   // 좁은 화면: 이름을 "배… / 자…"로 줄이지 않고 수만 보인다
-  return `<div class="kinsum" id="kinsum"><span class="ks-full">${body}</span><span class="ks-brief">${brief}</span><span class="sp"></span>${L.length ? '<button type="button" class="btn sm" data-act="kin-pane">가족 관계 보기</button>' : ''}</div>`;
+  return `<div class="kinsum" id="kinsum"><span class="ks-full">${body}</span><span class="ks-brief">${brief}</span><span class="sp"></span>${L.length ? '<button type="button" class="btn sm" data-act="kin-pane">가족 관계 보기</button>' : ''}${scanBtn(p)}</div>`;
 }
 /* 가족 관계 보기: 카드 옆에 여는 창(좁은 화면에서는 한 화면 가득). 가정별로 묶어 보여 주고, 이름을 누르면 그분을 기준으로 다시 보여 준다.
    보는 동안 열어 둔 카드(고르던 사람 · 고치던 내용 · 적던 심방 기록)는 건드리지 않는다 — 카드를 바꾸는 것은 "교적 카드 열기"를 누를 때뿐이다.
@@ -351,7 +351,7 @@ function drawKinPane(keep) {
 }
 /* 창이 화면을 덮는 너비(1199px 아래)에서는 뒤의 카드에 초점이 가지 않게 한다(inert) — 창 안에서만 Tab */
 function kpTrap(on) { const app = $('#app'); if (!app) return; const cover = on && matchMedia('(max-width:1199px)').matches; if (app.inert !== cover) app.inert = cover; }
-function openKinPane(pid) { KP.origin = pid; KP.focus = pid; KP.only = null; drawKinPane(); }
+function openKinPane(pid) { if (SCAN.pid) closeScan(); KP.origin = pid; KP.focus = pid; KP.only = null; drawKinPane(); }
 /* 가족 관계 창은 "열어 둔 카드의 사람"을 따라간다: 다른 카드를 열면(목록 · 가족 줄 · 친척 이름) 그분 기준으로 바뀌고, 카드를 닫거나 새 카드를 적기 시작하면 창도 닫힌다.
    창 안에서 이름을 눌러 둘러보는 것은 카드를 바꾸지 않으므로 여기에 걸리지 않는다(같은 카드를 고치거나 저장해 다시 그려도 그대로) */
 function syncKinPane() {
@@ -677,7 +677,7 @@ async function saveCard3(d, next) {
     const ptel = (Object.values(d.smPrev || {}).find(v => v && v.tel && String(v.val).split('|')[1] === c.id) || {}).tel;   // 번호로 고른 분인데 그 번호가 그 사이 바뀌었거나 다른 분에게 갔다(21차 발견 693)
     if (!x || cardSig(x) !== b.sig || (ptel && ptel !== [x.phone || '', telSolo(x)].join('|'))) { const pv = d.smPrev || {}; Object.keys(pv).forEach(k => { if (String((pv[k] || {}).val).split('|')[1] === c.id) delete pv[k]; });   /* 바뀐 분의 답만 비운다 — 다른 줄의 "다른 분"은 그대로(20차 발견 641) */ d.dupCarry = null; d.smForce = true; return fail(`${c.name}님의 카드나 그 가정을 다른 분이 방금 고쳤습니다. 적은 것은 그대로 두었습니다 — 다시 저장해 바뀐 내용을 보고 골라 주세요.`); }
     const both = [];
-    new Set([...Object.keys(x), ...Object.keys(b.x)]).forEach(k => { if (['id', 'hid', 'ord', 'rel', 'photo', 'links'].includes(k)) return; const v = JSON.stringify(x[k]), v0 = JSON.stringify(b.x[k]), cv = JSON.stringify(c[k]); if (v === v0 || cv === v) return; if (cv === v0) c[k] = x[k] == null ? x[k] : clone(x[k]); else if (k === 'note') c.note = noteBoth(b.x.note, c.note, x.note); else if (!/By$|^(updated|lunar)$/.test(k) && x[k]) both.push(k); });
+    new Set([...Object.keys(x), ...Object.keys(b.x)]).forEach(k => { if (['id', 'hid', 'ord', 'rel', 'photo', 'links', 'scan'].includes(k)) return; const v = JSON.stringify(x[k]), v0 = JSON.stringify(b.x[k]), cv = JSON.stringify(c[k]); if (v === v0 || cv === v) return; if (cv === v0) c[k] = x[k] == null ? x[k] : clone(x[k]); else if (k === 'note') c.note = noteBoth(b.x.note, c.note, x.note); else if (!/By$|^(updated|lunar)$/.test(k) && x[k]) both.push(k); });
     /* 두 분이 같은 칸을 다르게 적었다: 한쪽을 버리지 않고 멈춘다 — 다시 저장하면 그분이 적은 값을 두고 이어 간다(20차 발견 644) */
     if (both.length) return fail(`${c.name}님의 ${both.map(k => BOTH_NM[k] || k).join(' · ')}을(를) 다른 분이 방금 적었습니다(${both.map(k => x[k]).join(' · ')}). 적은 것은 그대로 두었습니다 — 다시 저장하면 그분이 적은 값을 둡니다. 다르면 저장한 뒤 그 카드에서 고쳐 주세요.`);
     { const nw = (x.links || []).filter(v => /^x/.test(v) && !(b.x.links || []).includes(v) && !(c.links || []).includes(v)); if (nw.length) c.links = capLinks((c.links || []).concat(nw)); const del = (b.x.links || []).filter(v => /^x/.test(v) && !(x.links || []).includes(v)); if (del.length) c.links = (c.links || []).filter(v => !del.includes(v)); }   // 그 사이 정한 "다른 사람" 표시도 가져간다(660)
@@ -732,6 +732,7 @@ async function saveCard3(d, next) {
     if (isSchool(p) && p.parish) { if (!p.group && !DB.lists.depts.includes(p.parish)) p.group = p.parish; p.parish = ''; }   // 교회학교는 "목장" 한 칸(구역 칸)만 쓴다
     if (!ME.all && was && was.dept && p.dept && p.dept !== was.dept && !ME.depts.includes(p.dept)) sent.push(`${p.name}님을 ${p.dept}(으)로 보냈습니다.`);   // 맡은 부서 밖으로 보낸 분: 어디로 갔는지 알린다(15차 발견 401)
     { const v = String(p.society || '').trim(), v0 = String((was && was.society) || '').trim(); if (v !== v0 || (p.socBy && v && (d.socEd || {})[p.id])) p.socBy = v && socByAge(p, socNow(), real()).name === v ? '' : 'hand'; }   // 카드에서 고친 전도회는 해가 바뀌어도 그대로. 표와 같은 이름으로 적으면 다시 표를 따른다
+    if (was && was.scan) p.scan = was.scan; else delete p.scan;   // 실물 카드도 사진처럼 따로 저장된다
     p.photo = was ? was.photo : (pend[p.id] ? p.photo : '');   // 사진은 카드 저장과 따로 저장되므로 지금 서버에 있는 것을 따른다(새 사람만 함께 올린다)
   });
   if (ME.all && newSp && newSp.dept && newSp.dept !== ADULT && newSp.status !== '비교인') { const from = newSp.dept; newSp.dept = ADULT; fitUnits(newSp, from); if (!wed.includes(newSp.name)) wed.push(newSp.name); }   // 새로 부부가 된 두 분 모두 장년부(21차 발견 701)
@@ -1035,6 +1036,7 @@ async function mergePeople(keep, others, opt) {
     if (!hadBirth && A.birth) A.lunar = !!B.lunar;
     if (A.faith && !faithYear(A.faith) && faithYear(B.faith) && faithKind(A.faith) === faithKind(B.faith)) A.faith = B.faith;   // 같은 신급이면 연도가 적힌 쪽으로
     A.note = tidyNote([A.note, B.note, diff.length && `합친 카드: ${diff.join(', ')}`].filter(Boolean).join(' / '));
+    if (scanOf(B).length) A.scan = scanOf(A).concat(scanOf(B));   // 두 카드의 실물 카드를 모두 남긴다
     if (B === plan.give && gift) { A.photo = B.photo; Store.photoQueue(A.id, gift); PHOTO.put(A.id, A.photo, gift); }
     const oh = B.hid, mv = plan.moves.find(m => m.B === B), ha = IDX.house.get(A.hid), hb = IDX.house.get(oh);
     const fillH = (to, from) => homeInto(to, from, A);   // 가정 합치기와 같은 잣대 — 다른 주소의 전화를 섞지 않고 옛 주소 · 전화는 그분의 기타에(21차 발견 705)

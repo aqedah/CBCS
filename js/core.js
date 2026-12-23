@@ -408,6 +408,7 @@ function render() {
   $('#more').classList.toggle('on', ['reg', 'set', 'data'].includes(S.view));
   VIEWS[S.view]();
   if (typeof KP !== 'undefined' && KP.focus) { if (S.view !== 'card') KP.focus = KP.origin = null; drawKinPane(); }   // 가족 관계 창: 교적 카드가 아닌 화면(명단 · 현황 · 자료 · 설정)으로 가면 닫고, 열려 있으면 바뀐 자료로 다시 그린다
+  if (typeof SCAN !== 'undefined' && SCAN.pid && S.view !== 'card') closeScan();   // 실물 카드 창도 마찬가지
 }
 function topInfo() {
   const el = $('#top-info'); if (!el || !DB) return;
