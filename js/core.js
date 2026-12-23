@@ -71,7 +71,8 @@ const LISTS0 = {
   rels: ['세대주', '배우자', '아들', '딸', '부', '모', '며느리', '사위', '손자', '손녀', '형제', '자매', '배우자의 형제', '배우자의 자매'],
 };
 const LIST_LABEL = { depts: '소속', faiths: '신급', offices: '직분', rels: '관계' };
-const STATUSES = ['재적', '이명', '소천', '제적', '보관', '비교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족
+const STATUSES = ['재적', '이명', '소천', '제적', '보관', '비교인', '타교인'];   // 비교인 = 가족사항에만 적는, 교인이 아닌 가족 · 타교인 = 다른 교회에 나가는 가족(2026-12-23 교역자)
+const NON = ['비교인', '타교인'], isNon = p => !!p && NON.includes(p.status);   // 우리 교회 교인이 아닌 분: 재적 · 등록 숫자에 세지 않는다
 const GONE = ['이명', '소천', '제적', '보관'];
 /* 고인(소천하신 분): 이름 앞에 십자가(✝)를 붙이고, 연락처 · 주소 같은 개인정보는 회색으로 — 목록 · 카드 · 가족사항 · 가족 관계 · 가계도 · 명단 · 인쇄 어디서나 같다(2026-12-18 교역자).
    표시는 화면에만 쓰고 저장하는 이름에는 넣지 않는다(엑셀 · 백업도 그대로) */
@@ -237,7 +238,7 @@ const nextNo = () => { const y = YEAR(); return `${String(y).slice(2)}-${DB.peop
 const regYear = p => (p.made ? p.made.slice(0, 4) : (a => (a ? String(a.y) : ''))(noParts(p.no)));   // 등록한 해: 작성일, 없으면 번호의 연도
 /* 목장 · 셀: 장년부는 목장(종이의 교구 칸) 아래 셀(구역 칸), 교회학교(장년부가 아닌 소속)는 부서(= 소속) 아래 목장(구역 칸) */
 const ADULT = '장년부';
-const MEM_OK = ['재적', '비교인'];   // 가져올 때 사람이 골라 바꿀 수 있는 상태(제적 · 보관 · 이명 · 소천는 카드에서만 바꾼다)
+const MEM_OK = ['재적', '비교인', '타교인'];   // 가져올 때 사람이 골라 바꿀 수 있는 상태(제적 · 보관 · 이명 · 소천는 카드에서만 바꾼다)
 const isSchool = p => !!p.dept && p.dept !== ADULT;
 /* 장년부의 목장 · 셀은 한 가지 꼴로: "5목장" · "2셀" (2026-12-22 교역자: "목장에 2목장이나 2나 2구역을 써도, 셀에 2-1이나 1이라고 써도 … 카드나 왼쪽이나 5목장 2셀로 통일하세요").
    숫자로 된 것만 맞춘다 — "믿음 목장" 같은 이름과 교육부의 반은 적은 그대로. 셀의 앞 숫자가 목장과 다르면("2목장"에 "3-1") 어느 쪽이 맞는지 모르므로 그대로 둔다.
@@ -318,12 +319,12 @@ const bornFirst = (a, al, b, bl) => { const sp = (v, lun) => { const m = /^((?:1
   const A = sp(a, al), B = sp(b, bl); if (!A || !B) return null; if (al && bl && a.length === 10 && b.length === 10) return a === b ? null : a < b; return A[1] < B[0] ? true : B[1] < A[0] ? false : null; };
 /* 같은 뜻의 관계 말(아버지 = 부, 배우자 = 남편 = 아내 …) — 같은 말로 고쳐 적은 것은 바뀐 것이 아니다(19차 발견 576) */
 const relBase = r => { const w = relWord(r).replace(/\?+$/, ''); return /^(아버지|아빠|부친|부)$/.test(w) ? '부' : /^(어머니|엄마|모친|모)$/.test(w) ? '모' : /^(배우자|남편|아내|처|부인)$/.test(w) ? '배우자' : /^(할아버지|조부|친할아버지)$/.test(w) ? '조부' : /^(할머니|조모|친할머니)$/.test(w) ? '조모' : /^(외할아버지|외조부)$/.test(w) ? '외조부' : /^(외할머니|외조모)$/.test(w) ? '외조모' : /^(시아버지|시부)$/.test(w) ? '시부' : /^(시어머니|시모)$/.test(w) ? '시모' : w; };
-/* 기타에 "타교인"이라 적은 가족(2026-12-22 교역자: "기타에 '타교인'을 쓰면 카드를 만들지 마세요"): 가족사항에만 있고 교적 카드 · 목록 · 숫자에는 넣지 않는다(상태 = 비교인) */
-const outNote = p => /(^|[^가-힣])타\s?교인(?!이었|에서)/.test(String(p.note || '')), isOut = p => !!p && p.status === '비교인' && outNote(p);
-/* 새로 "타교인"이라 적었으면 비교인으로, 그 말을 지웠으면 다시 재적으로. 돌려주는 것: 'out' · 'in' · '' */
+/* 기타에 "타교인"이라 적은 가족(2026-12-22 교역자: "기타에 '타교인'을 쓰면 카드를 만들지 마세요"): 가족사항에만 있고 교적 카드 · 목록 · 숫자에는 넣지 않는다(상태 = 타교인. 12/23 전에 적은 것은 비교인). 상태 칸에서 타교인을 고른 분은 카드가 그대로 있다 */
+const outNote = p => /(^|[^가-힣])타\s?교인(?!이었|에서)/.test(String(p.note || '')), isOut = p => isNon(p) && outNote(p);
+/* 새로 "타교인"이라 적었으면 타교인으로, 그 말을 지웠으면 다시 재적으로. 돌려주는 것: 'out' · 'in' · '' */
 function outMark(p, was) {
-  if (outNote(p) && !(was && outNote(was)) && p.status === '재적') { Object.assign(p, { status: '비교인', dept: '', parish: '', group: '', society: '', socBy: '' }); return 'out'; }
-  if (was && outNote(was) && !outNote(p) && p.status === '비교인' && was.status === '비교인' && !(p.religion && !isChristian(p.religion))) { p.status = '재적'; return 'in'; } return '';
+  if (outNote(p) && !(was && outNote(was)) && (p.status === '재적' || p.status === '비교인')) { Object.assign(p, { status: '타교인', dept: '', parish: '', group: '', society: '', socBy: '' }); return 'out'; }
+  if (was && outNote(was) && !outNote(p) && isNon(p) && isNon(was) && !(p.religion && !isChristian(p.religion))) { p.status = '재적'; return 'in'; } return '';
 }
 /* 그 집에서 열 카드: 타교인 가족은 카드가 없으므로 그 집의 교인 카드로 */
 const cardOf = (hid, p) => { const f = famOf(hid).filter(q => !q.shadow && !isOut(q)); return !isOut(p) || !f.length ? p : f.find(q => q.rel === '세대주') || f.find(q => q.status === '재적') || f[0]; };

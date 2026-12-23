@@ -21,7 +21,7 @@ function statPick(q) {
   if (q.k === 'all') return { t: '재적 교인' + st, ps: byN(act.filter(sx)) };
   if (q.k === 'house') return { t: '가정(세대주)', ps: byN([...new Set(act.map(p => p.hid))].map(ownerOf).filter(p => p && !p.shadow)) };
   if (q.k === 'bap') return { t: '세례교인', ps: byN(act.filter(isBap)), col: 'faith' };
-  if (q.k === 'reg') return { t: `${y}년 등록`, ps: byN(DB.people.filter(p => stMine(p) && regYear(p) === y && p.status !== '비교인')), col: 'made' };
+  if (q.k === 'reg') return { t: `${y}년 등록`, ps: byN(DB.people.filter(p => stMine(p) && regYear(p) === y && !isNon(p))), col: 'made' };
   if (q.k === 'gone') return { t: `${y}년 ${q.v || '떠난 분'}`, ps: byN(DB.people.filter(p => stMine(p) && ['이명', '소천', '제적', '보관'].includes(p.status) && (!q.v || p.status === q.v || (q.v === '제적' && p.status === '보관')) && p.statusDate.startsWith(y))), col: 'status' };
   if (q.k === 'todo') { const x = stTodo().find(z => z[0] === q.v); if (!x) return null; return { t: x[1], ps: q.v === 'bday' ? act.filter(x[2]).sort((a, b) => (a.birth.slice(5) < b.birth.slice(5) ? -1 : 1)) : byN(act.filter(x[2])), col: x[3], fix: q.v.startsWith('no') }; }
   if (q.k === 'att') { const d = attDoc(q.v, q.d), v = +q.s, ps = d ? Object.keys(d.m).filter(id => d.m[id] === v).map(bkWho).filter(Boolean) : []; return { t: `${q.v} ${md(q.d)} ${v ? '출석' : '결석'}`, ps: byN(ps), col: 'phone', att: true }; }

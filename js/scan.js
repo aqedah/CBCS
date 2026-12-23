@@ -144,7 +144,7 @@ function scanFileName(f) {
     for (let i = 0; i < t.length; i++) for (n = 3; n <= 5 && i + n <= t.length; n++) if (by.has(t.slice(i, i + n))) odd = true; });   // 알 수 없는 말에 교인 이름이 섞여 있으면 저절로 넣지 않는다
   return hit.size === 1 && !odd ? [...hit][0] : '';
 }
-const scanCand = nm => DB.people.filter(p => !p.shadow && p.status !== '비교인' && nameKey(p) === nm);
+const scanCand = nm => DB.people.filter(p => !p.shadow && !isNon(p) && nameKey(p) === nm);
 /* 이름이 같은 분이 둘이면 파일마다 따로 고르게 한다 — 앞 · 뒤만 다른 파일은 한 분 것(31차 발견 931) */
 const siBase = f => f.replace(/\.[^.]+$/, '').normalize('NFC').replace(/(앞|뒤|뒷)(면|쪽|장)?/g, '').replace(/[\s_.-]+$/, '');
 /* 지금 볼 묶음의 쪽 수: 이름이 같은 파일은 모두, 이름이 없으면 "한 분에 n쪽" — 단 PDF가 끝나면 거기서 끊는다(다음 PDF의 첫 쪽과 섞지 않게. 863) */
@@ -182,7 +182,7 @@ function siImgs() {
 async function siData(x, r) { const k = x + '/' + r, h = SI.img.get(k); if (h) return h; const pg = SI.pages[x], ses = SCAN.ses, d = await scanRead(pg, r); if (ses !== SCAN.ses) throw new Error('로그아웃했습니다'); SI.img.set(k, d); while (SI.img.size > 8) SI.img.delete(SI.img.keys().next().value); return d; }
 function siList(pick) {
   const box = $('#si-list'); if (!box) return; const mt = matcher(SI.q), nk = SI.q.replace(/\s/g, ''), ex = nk ? scanCand(nk) : [];
-  const L = mt ? DB.people.filter(p => !p.shadow && p.status !== '비교인' && (mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => (nameKey(b) === nk) - (nameKey(a) === nk) || (b.status === '재적') - (a.status === '재적') || ko(a.name, b.name)).slice(0, 40) : [];
+  const L = mt ? DB.people.filter(p => !p.shadow && !isNon(p) && (mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => (nameKey(b) === nk) - (nameKey(a) === nk) || (b.status === '재적') - (a.status === '재적') || ko(a.name, b.name)).slice(0, 40) : [];
   if (pick) siPick(ex.length === 1 ? ex[0].id : L.length === 1 ? L[0].id : null);   // 같은 이름이 둘이면 고르게 둔다
   box.innerHTML = L.map(p => { const o = scanOf(p).length, h = IDX.house.get(p.hid) || {}; return `<button type="button" class="li${p.id === SI.sel ? ' on' : ''}" data-pick="${p.id}"><span><b>${ripMark(p)}${esc(p.name)}</b><i>${esc([p.birth, p.office, p.status !== '재적' && p.status].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), `${houseName(p.hid)} 가정`, h.address].filter(Boolean).join(' · '))}</span>${o ? `<span class="cnt">있음 ${o}쪽</span>` : ''}</button>`; }).join('') || (SI.q ? '<p class="sc-msg">찾는 분이 없습니다.</p>' : '');
   $('#si-new').innerHTML = !ex.length && /^[가-힣]{2,5}[A-Za-z]?$/.test(nk) ? `<button type="button" class="btn wide" data-si="new">${esc(nk)} — 새 카드 만들고 넣기</button>` : '';

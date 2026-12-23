@@ -50,7 +50,7 @@ const PRESETS = {
   kin: { label: '친척이 함께', cols: ['name', 'age', 'dept', 'head', 'gens', 'kin'], f: { status: '재적', kin: '1', dept: '' }, sort: ['name', 1] },   // 다른 가정에 재적 친척이 있는 분(부모 카드 잇기 · 분가로 이어진 선)
   same: { label: '같은 이름', cols: ['name', 'birth', 'age', 'sex', 'dept', 'mok', 'status', 'statusDate', 'phone', 'twin', 'head', 'note'], f: { status: '', dup: '1', dept: '' }, sort: ['name', 1] },   // 이름이 같은 카드(모든 상태): 같은 사람이면 골라서 한 장으로 합친다
   house: { label: '가정별', cols: ['head', 'birth', 'famn', 'fam', 'address', 'tel'], f: { status: '', dept: '', house: '1' }, sort: ['head', 1] },   // 한 줄이 한 가정(세대주 기준): 골라서 한 가정으로 합치거나 지운다(전체 계정 — 2026-12-18 교역자)
-  out: { label: '비교인 가족', cols: ['name', 'head', 'rel', 'sex', 'age', 'religion', 'phone', 'note'], f: { status: '비교인', dept: '' }, sort: ['name', 1] },
+  out: { label: '비교인 · 타교인', cols: ['status', 'name', 'head', 'rel', 'sex', 'age', 'religion', 'phone', 'statusNote', 'note'], f: { status: '@non', dept: '' }, sort: ['name', 1] },
 };
 /* 전체 계정의 명단은 지금 보는 쪽(장년부 / 교육부 전체)에서 시작한다. 두 쪽을 함께 봐야 하는 명단(같은 이름 · 비교인 가족)은 "교회 전체"로. 소속 칸에서 "교회 전체"를 고르면 언제든 함께 볼 수 있다 */
 const deptSide = d => (d === ADULT ? 'a' : d && d !== '@none' ? 'e' : '');   // 소속 추리기가 어느 쪽 것인지('' = 어느 쪽도 아님: 교회 전체 · 빈 칸)
@@ -66,7 +66,7 @@ function rosterRows() {
     if (f.kin && !kinOf(p.id).some(x => x.far && x.p.status === '재적')) return false;
     if (f.sick && !String(p.sick || '').trim()) return false;
     if (f.pray && !hasPray(p)) return false;   // 기도제목이 적힌 분만   // 다른 가정에 친척이 있는 분만
-    if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status === '@away') { if (p.status !== '이명' && p.status !== '소천') return false; } else if (f.status && p.status !== f.status) return false;
+    if (f.status === '@gone') { if (!GONE.includes(p.status)) return false; } else if (f.status === '@away') { if (p.status !== '이명' && p.status !== '소천') return false; } else if (f.status === '@non') { if (!isNon(p)) return false; } else if (f.status && p.status !== f.status) return false;
     if (f.up) { const u = upOf(p); if (!u || (f.upto && u.to !== f.upto) || (f.dept && f.dept !== EDU && f.dept !== u.from)) return false; } else if (f.dept && (f.dept === '@none' ? !!p.dept : !inDept(p, f.dept === ADULT ? ADU : f.dept))) return false;   // "장년부" = 장년부 쪽 모두(소속이 빈 사람 포함 — 위쪽 숫자 · 카드 · 현황과 같은 기준)
     if (f.mok && mokOf(p) !== f.mok) return false;
     if (f.office === '@any') { if (!p.office || officeKind(p.office) === '성도') return false; } else if (f.office && officeKind(p.office) !== f.office) return false;   // 직분 칸의 "(받은 해)"는 떼고 견준다
@@ -104,7 +104,7 @@ function renderRoster() {
     <div class="filters" id="r-filters">
       <input type="search" class="r-find" data-f="q" placeholder="이름 찾기 (번호 · 전화 · 주소도)" value="${esc(f.q)}" aria-label="이름 찾기">
       ${f.up ? `<select data-f="upto" class="r-upto" aria-label="올라갈 부서">${`<option value="">${upYear()}년 진급자 모두</option>` + upDepts().map(d => `<option value="${d}"${f.upto === d ? ' selected' : ''}>${d}로</option>`).join('')}</select><button type="button" class="btn sm primary" data-act="r-up-cls">${f.upto === ADULT ? '지금 장년부 목장별 명단' : `${upYear()}년 반 · 목장 편성하기`}</button>${ME.all || upYear() > YEAR() ? '<button type="button" class="btn sm" data-act="r-up-add" title="조기졸업 · 검정고시처럼 태어난 해로는 알 수 없는 진급">+ 진급자 더하기</button>' : ''}` : ''}
-      <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
+      <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@non', '비교인·타교인'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, ME.all ? '교회 전체' : '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
       <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
       <select data-f="office" aria-label="직분">${opt(DB.lists.offices, f.office, '직분 전체', [['@any', '직분 있는 분']])}</select>
@@ -283,7 +283,7 @@ function rosterTitle() {
   const f = S.r.f, P = PRESETS[S.r.preset], f0 = Object.assign(F0(), typeof P.f === 'function' ? P.f() : P.f), same = Object.keys(F0()).every(k => k === 'dept' || k === 'mok' || k === 'q' || String(f[k] || '') === String(f0[k] || ''));
   const dep = f.dept === EDU ? '교육부' : f.dept === '@none' ? '소속 빈 칸' : f.dept || (ME.all ? '교회 전체' : ''), tail = S.r.picked.size ? ` — 고른 ${S.r.picked.size}${f.house ? '가정' : '명'}` : '';
   if (same) { const bits = [dep, f.mok, f.q && `"${f.q}"`].filter(Boolean); return P.label + (bits.length ? ` (${bits.join(' · ')})` : '') + tail; }
-  const st = { '': '모든 상태', '재적': '', '@away': '이명·소천', '@gone': '떠난 분 모두' }, w = [dep, f.mok,
+  const st = { '': '모든 상태', '재적': '', '@away': '이명·소천', '@non': '비교인·타교인', '@gone': '떠난 분 모두' }, w = [dep, f.mok,
     f.status in st ? st[f.status] : f.status, f.sex, f.age1 !== '' || f.age2 !== '' ? `만 ${f.age1}~${f.age2}세` : '',
     f.office === '@any' ? '직분자' : f.office, f.faith === '@bap' ? '세례·입교 교인' : f.faith === '@none' ? '신급 빈 칸' : f.faith ? f.faith + ' 교인' : '',
     f.madeYear && f.madeYear + '년 등록', f.bmonth && f.bmonth + '월 생일', f.noNo && '번호 없는 카드', f.kin && '친척이 함께', f.pray && '기도제목', f.sick && '환우', f.dup && '같은 이름', f.q && `"${f.q}"`].filter(Boolean);
@@ -416,7 +416,7 @@ function statsData() {
   return {
     n: act.length, m: act.filter(p => p.sex === '남').length, f: act.filter(p => p.sex === '여').length, houses: new Set(act.map(p => p.hid)).size,
     bap: act.filter(isBap).length,
-    reg: DB.people.filter(p => mine(p) && regYear(p) === y && p.status !== '비교인').length, out: DB.people.filter(p => mine(p) && p.status === '비교인').length,
+    reg: DB.people.filter(p => mine(p) && regYear(p) === y && !isNon(p)).length, out: DB.people.filter(p => mine(p) && isNon(p)).length,
     gone: ['이명', '소천', '제적'].map(s => [s, DB.people.filter(p => mine(p) && (p.status === s || (s === '제적' && p.status === '보관')) && p.statusDate.startsWith(y)).length]),   // 올해 떠난 분(보관으로 옮긴 분도 제적으로 센다)
     whole: { n: all.length, a: all.filter(p => sideOf(p) === 'a').length, e: all.filter(p => sideOf(p) === 'e').length, houses: new Set(all.map(p => p.hid)).size },   // 교회 전체
     dept: by(p => p.dept, DB.lists.depts), office: by(p => officeKind(p.office), DB.lists.offices), faith: by(p => faithKind(p.faith), DB.lists.faiths), group: by(p => (mokOf(p) ? (p.dept ? p.dept + ' · ' : '') + mokOf(p) : ''), null).sort((a, b) => { const rk = k => { if (k === '(빈 칸)') return 9999; const i = DB.lists.depts.indexOf(k.split(' · ')[0]); return i < 0 ? 999 : i; }; return rk(a.k) - rk(b.k) || ko(a.k, b.k); }),

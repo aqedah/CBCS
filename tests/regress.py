@@ -3754,7 +3754,7 @@ def run(pw):
     r = [bad, toast('소천으로 바꿨습니다'), ev("(p => [p.status, p.statusDate])(IDX.person.get('%s'))" % p['id']), '✝' in page.inner_text('#card-title'), '✝ 소천 2026-12-01' in page.inner_text('#card-chips')]
     ok('카드 → 정리 ▾ → "○○○ — 소천": 없는 날짜는 받지 않고, 날짜를 적으면 상태 · 날짜가 바뀌며 이름 앞에 ✝', r == [True, True, ['소천', '2026-12-01'], True, True], r)
     r = ev("(p => { const d = personDoc(p), old = d.status, q = Object.assign(P0(), d, { id: 'zz-test', hid: p.hid }); DB.people.push(q); reindex(); const now = q.status; DB.people = DB.people.filter(x => x !== q); reindex(); return [old !== '소천' && old.length === 2, now, STATUSES.includes('소천'), STATUSES.includes(old), stIn(old), [...document.querySelectorAll('.kmng [data-b$=\"|status\"] option')].map(o => o.textContent).join()]; })(IDX.person.get('%s'))" % p['id'])
-    ok('말은 "소천" — 고르는 목록에도 소천. 서버에 올리는 값은 전처럼 예전 말(열어 둔 옛 화면이 재적으로 되돌리지 않게)이고, 예전 말로 저장된 것(서버 · 옛 백업 · 엑셀)은 읽을 때 소천이 된다', r == [True, '소천', True, False, '소천', '재적,이명,소천,제적,보관,비교인'], r)
+    ok('말은 "소천" — 고르는 목록에도 소천. 서버에 올리는 값은 전처럼 예전 말(열어 둔 옛 화면이 재적으로 되돌리지 않게)이고, 예전 말로 저장된 것(서버 · 옛 백업 · 엑셀)은 읽을 때 소천이 된다', r == [True, '소천', True, False, '소천', '재적,이명,소천,제적,보관,비교인,타교인'], r)
     q = ev("(async () => { const p = DB.people.find(p => p.status === '재적' && p.rel === '배우자' && p.dept === '장년부' && !p.name.startsWith('가상')); await openHouse(p.hid, p.id); return { id: p.id }; })()")
     page.wait_for_function("id => S.mid === id", arg=q['id'])
     page.click('[data-act="edit"]'); setv(f'[data-b="p|{q["id"]}|statusNote"]', '소천')
@@ -4885,10 +4885,10 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     r += [look("return [P(o.n).status, P(o.n).dept, P(o.n).society || '', ks(o.k).includes('이슬나/아들')]", g)]
     page.click(f'.fam tr[data-mid="{g["n"]}"]'); r += [toast('타교인이라 교적 카드가 없습니다'), ev("S.mid") == g['k'], page.inner_text(f'.fam tr[data-mid="{g["n"]}"] .tag')]
     page.fill('#q', '이슬나'); page.wait_for_timeout(200); page.click('#list-body .li >> nth=0'); r += [ev("S.mid") == g['k']]; page.click('#seg-mode [data-mode="person"]'); page.wait_for_timeout(100); r += [page.locator('#list-body .li').count()]; page.click('#seg-mode [data-mode="house"]'); page.fill('#q', '')
-    ok('기타에 "타교인"이라 적은 가족은 카드 · 목록에 없고 가족사항에만 보인다', r == [True, ['비교인', '', '', True], True, True, '타교인', True, 0], r)
+    ok('기타에 "타교인"이라 적은 가족은 카드 · 목록에 없고 가족사항에만 보인다', r == [True, ['타교인', '', '', True], True, True, '타교인', True, 0], r)
     EDIT(g['h'], g['k']); setv(f'#pane-card [data-b="p|{ev("DB.people.find(p => p.name === '이슬다').id")}|note"]', '타교인'); r = [save(), ev("(p => [p.status, p.dept])(DB.people.find(p => p.name === '이슬다'))")]
     EDIT(g['h'], g['k']); setv(f'#pane-card [data-b="p|{g["n"]}|note"]', ''); r += [save(), look("return [P(o.n).status, P(o.n).dept]", g)]
-    ok('이미 저장한 가족도 "타교인"을 적으면 카드에서 빠지고, 지우면 다시 교인 카드가 된다', r[:2] == [True, ['비교인', '']] and r[2] and r[3][0] == '재적', r)
+    ok('이미 저장한 가족도 "타교인"을 적으면 카드에서 빠지고, 지우면 다시 교인 카드가 된다', r[:2] == [True, ['타교인', '']] and r[2] and r[3][0] == '재적', r)
     r = []
     for q in ('이슬라', '이슬마 집사', '이슬가', '010-0000'):
         page.fill('#q', q); page.wait_for_timeout(150); page.click('.list-foot [data-act="new-card"]'); page.wait_for_function('() => S.editing && S.draft.isNew'); r.append(page.input_value(own('name'))); drop_edit()
@@ -5328,6 +5328,15 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('899: "진급하지 않음"을 했다가 되돌려도 미리 짠 반이 남는다', r == [[None, 'hold', '-1'], [{'g': '중1반'}, 'go', '']], r)
     r = ev("""() => { const h = { id: uid(), address: '', tel: '', housing: '', updated: '' }, a = Object.assign(P0(), { id: uid(), hid: h.id, rel: '세대주', status: '재적', dept: '장년부', sex: '남', name: '새해다' }), b = Object.assign(P0(), { id: uid(), hid: h.id, rel: '배우자', status: '재적', dept: '장년부', sex: '여', name: '새해라', parish: '4목장', group: '1셀' }); DB.houses.push(h); DB.people.push(a, b); reindex(); const n = setCell(a, 'mok', '').note || ''; const mk = mkMates([[b, ['3목장', '1셀']]]).map(p => p.name); setCell(b, 'mok', ''); reindex(); const e = [a.parish, a.group, b.parish, b.group]; DB.people = DB.people.filter(p => p !== a && p !== b); reindex(); return [n.includes('새해라님의 목장'), mk, e]; }""")
     ok('903 · 904: 편성표에서 함께 바뀌는 배우자를 세고, 목장을 지우면 셀도 비우며, 배우자를 따라 다시 채워지면 알린다', r == [True, ['새해다'], ['', '', '', '']], r)
+
+    section('교적 상태 "타교인"(2026-12-23 교역자: "자녀가 타교회 출석하는 상황을 알아보기 힘듭니다")')
+    g = fam20("const h = nh(), o = {}; o.a = mk(h, { name: '쑥국가', rel: '세대주', sex: '남', birth: '1960-01-01', dept: '장년부' }).id; o.b = mk(h, { name: '쑥국나', rel: '딸', sex: '여', birth: '1990-01-01', dept: '장년부', parish: '1목장' }, 1).id; setSide('a'); reindex(); return o;")
+    n0 = ev("statsData().n"); ev("i => openHouse(IDX.person.get(i).hid, i)", g['b']); page.wait_for_timeout(120); page.click('[data-act="edit"]'); page.select_option(f'[data-b="p|{g["b"]}|status"]', '타교인'); page.fill(f'[data-b="p|{g["b"]}|statusNote"]', '가상교회 출석'); page.keyboard.press('Control+s'); page.wait_for_timeout(300)
+    r = [ev("i => { const p = IDX.person.get(i); return [p.status, p.statusNote, p.statusDate]; }", g['b']), ev("statsData().n") - n0, page.is_visible('.kform') and page.input_value(f'[data-b="p|{g["b"]}|status"]')]
+    ev("i => openHouse(IDX.person.get(i).hid, i)", g['a']); page.wait_for_timeout(120); r += [page.inner_text(f'.kchip[data-mid="{g["b"]}"] .oc'), page.inner_text(f'tr[data-mid="{g["b"]}"] .tag'), '타교인 가상교회 출석' in ev("i => cardPrintHTML(IDX.person.get(i).hid, i, false, false)", g['a'])]
+    ev("() => { S.r = null; S.view = 'roster'; render(); setPreset('out'); render(); }"); page.wait_for_timeout(100); r += ['쑥국나' in page.inner_text('#r-table'), page.input_value('[data-f="status"]')]
+    ok('교적 상태에서 타교인을 고르면 재적에서 빠지고, 가족 줄 · 가족 관계 · 인쇄 · 명단에 "타교인"으로 보이며, 사유 칸에 다니는 교회를 적는다. 카드는 그대로 열린다', r == [['타교인', '가상교회 출석', ''], -1, '타교인', '타교인', '타교인', True, True, '@non'], r)
+    ev("i => openHouse(IDX.person.get(i).hid, i)", g['b']); page.wait_for_timeout(120); page.click('[data-act="edit"]'); page.select_option(f'[data-b="p|{g["b"]}|status"]', '재적'); page.keyboard.press('Control+s'); page.wait_for_timeout(300); r = ev("i => { const p = IDX.person.get(i); return [p.status, p.statusNote, p.dept, fixDB(clone(DB)).people.find(q => q.id === i).status]; }", g['b']); ok('다시 재적으로 돌릴 수 있다', r == ['재적', '', '장년부', '재적'], r)
 
     section('명단을 출석부 틀의 엑셀로(2026-12-23 교역자)')
     g = fam20("const o = {}; [['달래가',2002,'남','청년부','1목장'],['달래나',2001,'여','청년부',''],['달래다',2008,'여','중고등부','고3']].forEach(([n, y, x, d, c]) => { o[n] = mk(nh(), { name: n, rel: '세대주', sex: x, birth: y + '-03-02', dept: d, group: c, phone: '010-0000-0001', note: n === '달래가' ? '5월 입대\\n<확인>' : '' }).id; }); reindex(); return o;")

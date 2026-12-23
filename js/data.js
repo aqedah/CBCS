@@ -572,7 +572,7 @@ function applyBundle(b, trace) {
     if (e.faith && !faithYear(e.faith) && faithYear(p.faith) && faithKind(e.faith) === faithKind(p.faith)) { e.faith = p.faith; ch = true; }   // 같은 신급인데 연도가 없었으면 연도를 채운다
     if (e.office && !officeYear(e.office) && officeYear(p.office) && officeKind(e.office) === officeKind(p.office)) { e.office = p.office; ch = true; }   // 같은 직분인데 받은 해가 없었으면 채운다
     if (!b.lite && e.status === '제적' && p.status === '보관') { e.status = '보관'; ch = true; res.kept++; }   // 예전 명단에서 보관해 둔 분이 제적으로 들어와 있었으면 보관으로
-    if (p._mem) { if (p._memPick != null && MEM_OK.includes(e.status) && e.status !== p.status) { e.status = p.status; if (p.status === '재적' && !e.dept) e.dept = p.dept; ch = true; } }   /* 표마다 교회 · 직분이 다르게 적힌 분: 사람이 고른 때에만 교적부의 상태를 바꾼다(양쪽 다). 고르지 않으면 전에 정한 그대로(10차 발견 195) */
+    if (p._mem) { if (p._memPick != null && MEM_OK.includes(e.status) && e.status !== p.status && !(isNon(e) && isNon(p))) { e.status = p.status; if (p.status === '재적' && !e.dept) e.dept = p.dept; ch = true; } }   /* 표마다 교회 · 직분이 다르게 적힌 분: 사람이 고른 때에만 교적부의 상태를 바꾼다(양쪽 다). 고르지 않으면 전에 정한 그대로(10차 발견 195) */
     else if (!b.lite && !p._fam && e.status === '비교인' && p.status === '재적') { e.status = '재적'; ch = true; }   // 오래된 명단(lite)은 이미 있는 카드의 상태를 바꾸지 않는다   // 가족 줄로만 적혀 있던 사람(비교인)이 명단에 교인으로 들어오면 재적으로
     if (yr(p.birth) && yr(e.birth) && !bOK(e.birth, p.birth)) { const t = tidyNote([e.note, `생년월일이 ${p.birth}로 적힌 명단도 있음`].filter(Boolean).join(' / ')); if (t !== e.note) { e.note = t; ch = true; res.bdiff = (res.bdiff || 0) + 1; } }   // 생년월일만 다른 같은 사람: 있던 것을 그대로 두고 다른 쪽을 적어 둔다
     if ((b.addNote || many.get(e) > 1) && p.note && e.note) { const t = tidyNote(e.note + ' / ' + p.note); if (t !== e.note) { e.note = t; ch = true; } }   // 기타는 없는 내용만 덧붙인다(상담내용 · 둘째 줄의 메모가 사라지지 않게)
@@ -1215,7 +1215,7 @@ function buildSheet(aoa, lite) {
     if (isWed(get(r, 'x_married')) || (sp.name && !tooYoung(p) /* 어린 자녀의 배우자 칸은 잘못 적힌 것일 수 있다(735) */)) p._wed = true;   // 혼인한(했던) 분 — 카드로는 따로 한 가정(463)
     if (bNote) p._bNote = bNote;   // 오래된 명단에서도 남긴다(생년월일이 두 칸에서 엇갈림)
     const address = get(r, 'address');
-    return { p, ri, headN: self ? name : headN, self, fam: famList(get(r, 'x_fam')), age: +get(r, 'x_age').replace(/\D/g, '') || 0, address, addrK: addrKey(address), tel: tel0(get(r, 'tel')), housing: get(r, 'housing'), dad, mom, sp, wed: isWed(get(r, 'x_married')), need: !p.dept && p.status !== '비교인', visit: date1(get(r, 'x_visit')) };
+    return { p, ri, headN: self ? name : headN, self, fam: famList(get(r, 'x_fam')), age: +get(r, 'x_age').replace(/\D/g, '') || 0, address, addrK: addrKey(address), tel: tel0(get(r, 'tel')), housing: get(r, 'housing'), dad, mom, sp, wed: isWed(get(r, 'x_married')), need: !p.dept && !isNon(p), visit: date1(get(r, 'x_visit')) };
   }).filter(Boolean);
 
   /* 2) 한 가정으로 묶기.
@@ -1306,7 +1306,7 @@ function buildSheet(aoa, lite) {
     });
     if (g.cands) { const w = g.unsure ? `세대주 ${g.unsure}(같은 이름의 세대주가 여럿 — 어느 가정인지 확인 필요)` : '세대주 칸이 비어 있음(주소가 같은 가정이 여럿 — 어느 가정인지 확인 필요)'; g.m[0].p.note = join([g.m[0].p.note, w]); g.m[0].p._warn = w; }
     if (g.missing) {   // 세대주가 이 명단에는 없다: 교적부에 이미 있는 분이면(이름이 같고 주소가 어긋나지 않는 한 사람) 그 가정에 넣는다
-      const ak = addrKey(h.address), cand = DB.people.filter(q => q.name === g.missing && q.status !== '비교인'), at = q => addrKey((DB.houses.find(x => x.id === q.hid) || {}).address);
+      const ak = addrKey(h.address), cand = DB.people.filter(q => q.name === g.missing && !isNon(q)), at = q => addrKey((DB.houses.find(x => x.id === q.hid) || {}).address);
       const hit = ak ? cand.filter(q => at(q) === ak) : [], one = hit.length === 1 ? hit[0] : (cand.length === 1 && okv(at(cand[0]), ak) ? cand[0] : null);
       if (one) { h._to = one.hid; h._head = one.id; /* 그분이 누구인지도 넘긴다 — 본인 줄이 없어도 가족의 관계를 그 집 세대주 기준으로 바꿔 적게 */ found.push(g.missing); } else { const w = `세대주 ${g.missing}(명단에 없음)`; g.m[0].p.note = join([g.m[0].p.note, w]); g.m[0].p._warn = w; lost.push(g.missing); }
     }

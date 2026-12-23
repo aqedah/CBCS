@@ -1231,3 +1231,4 @@ body.egg-on #toast{display:none}   /* 편성기 안의 알림이 따로 있다 *
 /* 진급자 더하기 · 사유 */
 .modal.ua{max-width:460px}.ua .search{width:100%;box-sizing:border-box}.ua-list{height:216px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:8px 0 10px}.ua-list .li.on{background:var(--tint)}.ua-r{display:flex;align-items:center;gap:10px;margin:8px 0}.ua-r b{flex:0 0 84px;font-size:13px;color:var(--label)}.ua-r select,.ua-r input{border:1px solid var(--line);border-radius:8px;padding:0 10px;background:#fff;font:inherit;flex:1;min-width:0;height:36px;box-sizing:border-box}.ua-c{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px 94px}
 .bt2{display:inline-flex}.bt2 .btn:first-child{border-radius:8px 0 0 8px}.bt2 .btn:last-child{border-radius:0 8px 8px 0;border-left:1px solid rgba(255,255,255,.45);padding-left:9px;padding-right:9px}
+.kchip .oc{color:var(--ink);font-weight:600}
