@@ -895,6 +895,18 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .bk-hint b{color:var(--ink)}
 .lk2{border:0;background:none;padding:0;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 #att-page .chips-row{min-height:31px}
+/* 반(목장) 탭 + 표: 한 덩어리 */
+.att-box,.att-pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.att-tabs{position:relative;display:flex;flex-wrap:wrap;gap:4px 3px;padding:0 10px;margin-bottom:-1px;z-index:1}
+.att-tab{border:1px solid var(--line);border-radius:9px 9px 0 0;background:var(--tint);color:var(--label);font:inherit;font-size:14px;font-weight:700;padding:6px 14px 7px;white-space:nowrap;cursor:pointer}
+.att-tab small{font-weight:500;font-size:12px;color:var(--muted)}
+.att-tab:hover{background:var(--accent-soft)}
+.att-tab.on{background:#fff;color:var(--accent);border-bottom-color:#fff;box-shadow:inset 0 3px 0 var(--accent)}
+.att-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.att-box.tb .att-pane{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 6px 0 14px}
+.att-box.one .att-cards,.att-box.one .wk-cards{columns:auto}
+.att-box.one .att-card,.att-box.one.tb .wk-card{max-width:760px}   /* 이름과 표시가 너무 멀어지지 않게 */
+.att-box.one.tb .wk-card header .btn{display:none}   /* 위 막대의 단추와 같은 일 */
 /* 출석부(화면): 묶음마다 작은 표 — 넓은 화면에서는 옆으로 나란히 */
 .att-wrap{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding-right:2px}
 .att-cards{columns:432px;column-gap:14px}
@@ -1031,6 +1043,7 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
   .att-nav{margin-left:0}
   .bk-hint{height:auto;min-height:40px;white-space:normal}
   .att-wrap{overflow:visible;padding-right:0}.att-cards{columns:auto}
+  .att-box,.att-pane{display:block}.att-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 6px}.att-tab{flex:none;min-height:42px}.att-box.tb .att-pane{padding:10px 8px 8px}
   .att-card{overflow-x:auto}.attb{min-width:474px}
   .attb col.c-d{width:44px}
   .attb th:first-child,.attb td:first-child{position:sticky;left:0;z-index:2;background:#fff}

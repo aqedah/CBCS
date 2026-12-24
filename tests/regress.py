@@ -3077,11 +3077,13 @@ def run(pw):
     g1 = ev(grp_of, A['id'])
     ok('출석부의 이름을 누르면 그 카드가 열리고, 카드에서 목장을 바꾸면 출석부에서도 그 목장 묶음으로 옮겨 간다(적어 둔 출석은 그대로)', g0.startswith(A['from']) and g1.startswith(A['to']) and page.inner_text(cell) == v1, [g0, g1])
     nb = ev("async id => { const p = IDX.person.get(id), m = mateOf(p); [p, m].forEach(q => { if (q) { q.parish = ''; q.group = ''; } }); await commit(); drawAtt(); return m && bkPeople('장년부').includes(m) ? 2 : 1; }", A['id'])   # 부부는 같은 목장이라 함께 비운다
-    ok('목장 칸이 빈 분은 맨 끝의 "목장 없음" 묶음에 — 위쪽 묶음 고르기에도 생긴다', ev(GRP)[-1] == f'목장 없음 {nb}명' and ev("$$('#att-grps .chip').pop().textContent.trim()") == f'목장 없음 {nb}', ev(GRP)[-1])
-    page.click('#att-grps .chip >> nth=1')
+    ok('목장 칸이 빈 분은 맨 끝의 "목장 없음" 묶음에 — 위쪽 묶음 고르기에도 생긴다', ev(GRP)[-1] == f'목장 없음 {nb}명' and ev("$$('#att-grps .att-tab').pop().textContent.trim()") == f'목장 없음 {nb}', ev(GRP)[-1])
+    page.click('#att-grps .att-tab >> nth=1')
     one = ev("[$$('#att-table tr.grp').length, $$('#att-table tbody tr').length, attModel().rows[0].ps.length]")
-    page.click('#att-grps .chip >> nth=0')
-    ok('목장 하나만 골라 볼 수 있다', one[0] == 1 and one[1] == one[2] + 1, one)
+    page.click('#att-grps .att-tab >> nth=0')
+    ok('목장 하나만 골라 볼 수 있다', one[0] == 1 and one[1] == one[2], one)
+    page.click('#att-grps .att-tab >> nth=1'); r = ev("(() => { const t = $('#att-grps .on').getBoundingClientRect(), p = $('.att-pane').getBoundingClientRect(); return [Math.abs(t.bottom - p.top) <= 1.5, $$('#att-table .att-card.sum').length, document.activeElement === $('#att-grps .on')]; })()"); page.click('#att-grps .att-tab >> nth=0'); r += [page.locator('#att-table .att-card.sum').count()]
+    ok('고른 탭은 아래 표와 붙어 있고, 하나만 보면 "전체" 표는 빠진다', r == [True, 0, True, 1], r)
     ev("async d => { DB.att = DB.att.filter(x => x.id !== '장년부|' + d); await commit(); drawAtt(); }", A['date'])
     blank = ev("d => $$(`#att-table [data-act=\"b-att\"][data-date=\"${d}\"]`).every(b => b.textContent === '')", A['date'])
     page.click('#att-table [data-act="b-fill"][data-date="%s"]' % A['date']); page.click('#pop-menu button >> nth=0')

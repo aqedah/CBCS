@@ -115,7 +115,7 @@ function attCardsHTML(M) {
       const od = attOther(M.dept, s, r.p.id);   // 그날 다른 부서 출석부에 적혀 있다(진급 전 주일 — 18차 발견 558)
       return !s || s > M.td ? '<td class="fut"></td>' : `<td class="ac"><button type="button" class="att-c${v === 0 ? ' off' : ''}${od ? ' oth' : ''}" data-act="b-att" data-pid="${r.p.id}" data-date="${s}"${od ? ` title="${esc(od)} 출석부에도 적혀 있습니다"` : ''} aria-label="${esc(M.nm(r.p))} ${md(s)} ${v === 1 ? '출석' : v === 0 ? '결석' : '아직 안 적음'}${od ? ` · ${esc(od)} 출석부에도 적힘` : ''}">${attMark(v)}</button></td>`; }).join('')}<td>${r.month}</td><td>${r.year}</td><td class="memo" title=""${esc(attMemo(g, r))}">${esc(attMemoShort(g, r))}</td></tr>`).join('')}</tbody>
     <tfoot><tr><th class="l" colspan="2">출석</th>${slots.map(i => `<td>${cnt(g.ps, i)}</td>`).join('')}<td></td><td></td><td></td></tr></tfoot></table></section>`; };
-  return sum + M.rows.map(card).join('');
+  return (M.b.grp ? '' : sum) + M.rows.map(card).join('');
 }
 /* 부서 고르기: 펼침 메뉴 대신 알약 단추(2026-12-24 교역자: "부서가 네 개 밖에 없으니까"). 출석부 · 보고서가 함께 쓴다 */
 const deptPills = k => `<div class="bk-pills" role="group" aria-label="부서" data-bksel="${k}">${bkDepts().map(d => `<button type="button" class="chip${d === bk().dept ? ' on' : ''}" data-act="b-dept" data-k="${k}" data-v="${esc(d)}" aria-pressed="${d === bk().dept}">${esc(d)}</button>`).join('')}</div>`;
@@ -126,9 +126,9 @@ function renderAtt() {
       <div class="bk-seg" role="group" aria-label="보기">${[['week', '주별 적기'], ['month', '한 달 보기'], ...(S.side === 'e' ? [['cls', `${TERMS(b.dept).cls} 편성`]] : [])].map(([k, t]) => `<button type="button" class="${attModeOf() === k ? 'on' : ''}" data-act="b-mode" data-k="${k}" aria-pressed="${attModeOf() === k}">${t}</button>`).join('')}</div>
       <span class="att-nav" id="att-nav"><button type="button" class="btn sm" data-act="b-mon" data-d="-1" aria-label="이전">◀</button><b id="att-ym"></b><button type="button" class="btn sm" data-act="b-mon" data-d="1" aria-label="다음">▶</button><button type="button" class="btn sm" data-act="b-mon" data-d="0" id="att-now">이번 달</button></span>
       <span class="sp"></span><button class="btn" data-act="b-att-print" title="이 달의 출석부를 인쇄합니다">인쇄</button><button class="btn primary" data-act="b-att-xlsx">엑셀로 받기</button></header>
-    <div class="chips-row" id="att-grps"></div>
-    <p class="bk-hint" id="att-hint"></p>
-    <div class="att-wrap" id="att-sheet"><div class="att-cards" id="att-table"></div></div>
+    <div class="att-box" id="att-box"><div id="att-grps"></div>
+    <div class="att-pane"><p class="bk-hint" id="att-hint"></p>
+    <div class="att-wrap" id="att-sheet"><div class="att-cards" id="att-table"></div></div></div></div>
     <div class="r-foot" id="att-foot"></div></div>`;
   drawAtt();
   const k = b.back; b.back = null; if (k && k.key === attKey()) { const sh = $('#att-sheet'); sh.scrollTop = k.top; const t = $(`#att-table .lk[data-mid="${k.pid}"]`); if (t) { t.focus({ preventScroll: true }); const r = t.getBoundingClientRect(), w = sh.getBoundingClientRect(); if (r.top < Math.max(w.top, 0) + 70 || r.bottom > Math.min(w.bottom, innerHeight)) t.scrollIntoView({ block: 'center' }); } }
@@ -140,7 +140,7 @@ const attKey = () => { const b = bk(); return [S.side, b.dept, attModeOf(), attM
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#att-table .lk[data-mid]'); if (t) bk().back = { key: attKey(), pid: t.dataset.mid, top: $('#att-sheet').scrollTop }; }, true);
 const attModeOf = () => (S.side !== 'e' && bk().mode === 'cls' ? 'week' : bk().mode);
 function drawAtt(focus) {
-  const mode = attModeOf(); $('#att-table').className = mode === 'month' ? 'att-cards' : mode === 'week' ? 'att-week' : 'att-cls'; $('#att-nav').style.visibility = mode === 'cls' ? 'hidden' : ''; $('#att-ym').classList.toggle('w', mode === 'week'); $('#att-now').textContent = mode === 'week' ? '이번 주' : '이번 달'; $('#att-grps').style.visibility = mode === 'cls' ? 'hidden' : '';
+  const mode = attModeOf(); $('#att-table').className = mode === 'month' ? 'att-cards' : mode === 'week' ? 'att-week' : 'att-cls'; $('#att-nav').style.visibility = mode === 'cls' ? 'hidden' : ''; $('#att-ym').classList.toggle('w', mode === 'week'); $('#att-now').textContent = mode === 'week' ? '이번 주' : '이번 달'; { const g = $('#att-grps'), t = mode !== 'cls'; g.className = t ? 'att-tabs' : 'chips-row'; if (t) { g.setAttribute('role', 'group'); g.setAttribute('aria-label', '묶음 고르기'); } $('#att-box').classList.toggle('tb', t); }
   if (mode === 'cls') return drawCls(); if (mode === 'week') bk().ym = bk().wk.slice(0, 7);
   const M = attModel(), b = M.b, sh = $('#att-sheet'), top = sh ? sh.scrollTop : 0, cls = M.dept === ADULT ? '목장' : TERMS(M.dept).cls;
   $('#att-ym').textContent = `${M.y}년 ${M.m}월`;
@@ -148,7 +148,10 @@ function drawAtt(focus) {
   const early = mode === 'week' && b.wk < lastSunday() && M.ps.length && !attDocs(M.dept).some(x => x.date < b.wk && Object.keys(x.m).length);   // 앞선 기록이 없어 그때 명단을 알 수 없는 주(885)
   const fst = new Map(), lt = mode === 'week' && !early && b.wk < lastSunday() ? attLate(M.dept, b.wk) : null; if (lt) attDocs(M.dept).forEach(x => Object.keys(x.m).forEach(id => { if (!fst.has(id) || x.date < fst.get(id)) fst.set(id, x.date); })); const nw = lt ? bkPeople(M.dept).filter(p => fst.has(p.id) && fst.get(p.id) > b.wk && !lt.has(p.id)).length : 0;   // 앞선 기록이 몇 분 것뿐인 주(910)
   $('#att-hint').textContent = nw ? `이 주보다 앞서 적은 출석이 없는 분이 ${nw}명 있습니다. "나머지" 단추를 누르면 그분들도 적히니, 이 주 뒤에 온 분은 다시 눌러 비워 주세요.` : early ? `이 주보다 앞서 적은 출석이 없습니다. "나머지" 단추를 누르면 지금 명단 ${M.ps.length - M.left}명에게 적히니, 이 주 뒤에 온 분은 다시 눌러 비워 주세요.` : mode === 'week' ? '누르면 바로 저장됩니다. 한 번 더 누르면 지워집니다. 온 분만 누른 뒤 "나머지 결석"을 누르면 빠릅니다.' : `날짜를 누르면 그 주를 모두 출석 · 결석으로 적거나 지웁니다(${cls} 표의 날짜는 그 ${cls}만). 칸은 누를 때마다 ○ → × → 빈칸.`;
-  $('#att-grps').innerHTML = `<button class="chip ${b.grp ? '' : 'on'}" data-act="b-grp" data-g="">전체 <small>${M.all.length}</small></button>` + M.groups.map(g => `<button class="chip ${(g ? b.grp === g : b.grp === '*') ? 'on' : ''}" data-act="b-grp" data-g="${esc(g || '*')}">${esc(grpName(g, M.dept))} <small>${M.all.filter(p => mokOf(p) === g).length}</small></button>`).join('');
+  /* 반(목장) 고르기는 아래 표에 붙은 탭(2026-12-24 교역자: "반별 알약단추를 아래의 표랑 탭으로 만들어서 합치세요") */
+  { const tab = (g, on, t, n) => `<button type="button" class="att-tab${on ? ' on' : ''}" data-act="b-grp" data-g="${esc(g)}" aria-pressed="${on}">${esc(t)} <small>${n}</small></button>`; $('#att-box').classList.toggle('one', !!b.grp);
+    $('#att-grps').innerHTML = tab('', !b.grp, '전체', M.all.length) + M.groups.map(g => tab(g || '*', g ? b.grp === g : b.grp === '*', grpName(g, M.dept), M.all.filter(p => mokOf(p) === g).length)).join('');
+    const w = $('#att-grps'), t = $('#att-grps .on'); if (t && w.scrollWidth > w.clientWidth && (t.offsetLeft < w.scrollLeft || t.offsetLeft + t.offsetWidth > w.scrollLeft + w.clientWidth)) w.scrollLeft = t.offsetLeft - (w.clientWidth - t.offsetWidth) / 2; }
   $('#att-table').innerHTML = mode === 'week' ? attWeekHTML(M) : attCardsHTML(M); sh.scrollTop = top;
   $('#att-foot').innerHTML = M.ps.length ? `<b>${M.ps.length - M.left}명</b> · ${M.rows.length - (M.left ? 1 : 0)}개 ${cls}${M.left ? ` · 지금은 명단에 없는 분 ${M.left}명` : ''} ${mode === 'week' ? '' : ` · ○ 출석 · × 결석 · 빈칸은 아직 적지 않은 주 · ${M.y}년 = 그해에 나온 주 / 적은 주`} · ${cls}은 ${S.side === 'e' ? `"${cls} 편성"에서` : '교적 카드에서'} 바꿉니다` : `재적 교인이 없습니다. 교적 카드에서 ${S.side === 'a' ? '장년부' : esc(b.dept)} 카드를 먼저 적어 주세요.`;
   if (focus && focus.v != null) { const t = $(`#att-table .wk-b[data-pid="${focus.pid}"][data-v="${focus.v}"]`); if (t) t.focus({ preventScroll: true }); }
@@ -266,7 +269,7 @@ function attPrintHTML() {
 }
 Object.assign(ACT, {
   'b-mon': el => { attUndoOff(); const b = bk(), n = +el.dataset.d; b.only = ''; if (attModeOf() === 'week') { const to = n ? addDays(b.wk, 7 * n) : lastSunday(); if (to > lastSunday()) return toast('아직 오지 않은 주일입니다.'); b.wk = to; return drawAtt(); } if (!n) b.ym = today().slice(0, 7); else { const d = new Date(+b.ym.slice(0, 4), +b.ym.slice(5, 7) - 1 + n, 1); b.ym = iso(d).slice(0, 7); } drawAtt(); },
-  'b-grp': el => { attUndoOff(); bk().grp = el.dataset.g; drawAtt(); },
+  'b-grp': el => { attUndoOff(); bk().grp = el.dataset.g; drawAtt(); $('#att-sheet').scrollTop = 0; const t = $('#att-grps .on'); if (t) t.focus({ preventScroll: true }); },
   'b-dept': async el => { const b = bk(), { k, v } = el.dataset; if (v === b.dept) return;
     if (k === 'dept') { attUndoOff(); b.dept = v; b.grp = ''; b.only = ''; b.pick.clear(); renderAtt(); }
     else { if (!(await bookGuard())) return; b.dept = v; const r = sunFind(v, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); Object.assign(b.mon, { id: null, year: 0, ed: false, d: null, dirty: false }); renderRep(); }
