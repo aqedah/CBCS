@@ -1237,3 +1237,4 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 .kchip.noc{cursor:default}
 .pastu{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 2px 0;font-size:13px;color:var(--muted)}.pastu b{color:var(--ink)}
 #st-y{font:inherit;font-size:13.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}#st-y.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.lg .mk.w::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;box-sizing:border-box;border:2px solid #a8521a}

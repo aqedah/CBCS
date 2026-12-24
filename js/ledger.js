@@ -66,7 +66,7 @@ function drawLg() { lgIdx(); const pg = $('#lg-pg'), n = lgN(LGS.k); $('#lg-t tb
   pg.innerHTML = Array.from({ length: Math.ceil(n / 100) }, (_, i) => `<button type="button" class="${!LGS.q && i === LGS.pg[LGS.k] ? 'on' : ''}" data-act="lg-pg" data-i="${i}">${i * 100 + 1}~${Math.min(n, i * 100 + 100)}</button>`).join(''); lgFoot(); }
 function lgFoot() {
   const k = LGS.k, n = lgN(k), done = Object.values(lgRows(k)).filter(lgHas).length, f = $('#lg-foot'); if (!f) return;
-  f.innerHTML = `<b>${LG[k].name}</b> 1 ~ ${n}번 · 적은 번호 <b>${done}</b>개${LGS.q ? ` · 찾은 번호 ${$$('#lg-t tbody tr').length}개` : ''} <span class="hint lg-key"><i class="mk ok"></i>교적과 이어짐 <i class="mk q">?</i>같은 이름 있음 <i class="mk d">≠</i>교적과 다름 <i class="mk n">=</i>동명이인</span>`;
+  f.innerHTML = `<b>${LG[k].name}</b> 1 ~ ${n}번 · 적은 번호 <b>${done}</b>개${LGS.q ? ` · 찾은 번호 ${$$('#lg-t tbody tr').length}개` : ''} <span class="hint lg-key"><i class="mk ok"></i>교적과 이어짐 <i class="mk w"></i>채울 칸 있음 <i class="mk q">?</i>같은 이름 있음 <i class="mk d">≠</i>교적과 다름 <i class="mk n">=</i>동명이인</span>`;
   { const w = lgWork(k), n1 = w.fill.length + w.dup.length + w.diff.length, x = $('#lg-sync'); x.textContent = `교적과 맞추기${n1 ? ` ${n1}` : ''}`; x.classList.toggle('on', n1 > 0); }
   const b = $('#lg-undo'), u = LGS.undo[LGS.undo.length - 1]; b.classList.toggle('on', !!u); b.disabled = !u; b.title = u ? `방금 적은 것: ${LG[u.k].tab} ${u.label}` : '';
 }
@@ -124,7 +124,8 @@ function bindLg(t) {
     src.forEach((r, j) => { const no = num ? +r[0] : no0 + j, o = {}; if (no < 1 || no > 9999) return; (num ? r.slice(1) : r).forEach((v, q) => { const c = cs[i0 + q]; if (!c) return; const nv = lgClean(c, v), ov = lgRow(k, no)[c] || (c === 'bdate' && lgRaw(k, no).bdate) || ''; if (!nv || nv === ov) return; if (ov) over++; o[c] = nv; }); if (Object.keys(o).length) ch.push([no, 'cdate' in o ? lgWith(k, no, o) : o]); });   // 붙인 표의 빈 칸은 있던 것을 지우지 않는다
     if (!ch.length) return toast('붙여 넣을 것이 없습니다.');
     if (over && !(await confirmBox('이미 적힌 칸이 있습니다', `<p>${ch[0][0]}번부터 ${ch.length}개 번호에 붙여 넣습니다. 이미 적힌 칸 <b>${over}개</b>가 새 값으로 바뀝니다.</p>`, '바꾸며 붙여 넣기'))) return;
-    if (await lgPut(k, ch, `붙여 넣기 ${ch.length}개 번호`)) toast(`${ch.length}개 번호에 붙여 넣었습니다(${ch[0][0]}번 ~ ${ch[ch.length - 1][0]}번). 잘못 붙였으면 "되돌리기"를, 교적 카드와 맞추려면 "교적과 맞추기"를 누르세요.`, '', 6000);
+    const m = LGS.old = LGS.old || new Map(), ix0 = lgIdx(k), keep = n => { const id = `${k}~${n}`; if (!m.has(id)) m.set(id, Object.assign({}, lgR(k, n, ix0))); }; ch.forEach(([n]) => keep(n));   // 붙여 넣은 줄도 손으로 적은 줄처럼 교적과 맞춘다(2026-12-24 교역자: "신급이 연동 안 된 이유는?")
+    if (await lgPut(k, ch, `붙여 넣기 ${ch.length}개 번호`)) { const d1 = lgIdx(k).d; new Set([...ix0.d.keys(), ...d1.keys()]).forEach(n => { if (ix0.d.get(n) !== d1.get(n)) keep(n); }); lgLater(); toast(`${ch.length}개 번호에 붙여 넣었습니다(${ch[0][0]}번 ~ ${ch[ch.length - 1][0]}번). 잘못 붙였으면 "되돌리기"를 누르세요.`, '', 6000); }
   });
 }
 /* ---------- 교적과 맞추기 (2026-12-22 교역자: "명부에 있는 이름과 생일이 교적과 같으면 서로 동기화 하세요. 이름만 같고 나이가 다르면 동명이인 찾기 하세요") ----------
@@ -160,8 +161,8 @@ function lgWork(k, only) {
   return w;
 }
 function lgNo(k, no, r) {
-  const ix = LGS.ix || lgIdx(), x = lgLink(r, ix), d = x && x.p && lgPlan(k, r, x.p).diff.length, m = !x ? (r.nid && r.name ? 'n' : '') : x.c ? 'q' : d ? 'd' : 'ok';
-  return `<td class="no${m ? ' lk' : ''}" title="${m === 'ok' ? '교적 카드와 이어져 있습니다' : m === 'q' ? `교적에 이름이 같은 분이 ${x.c.length}명 있습니다. 눌러서 고르세요` : m === 'd' ? '교적과 다르게 적힌 칸이 있습니다' : m === 'n' ? '교적의 같은 이름과 다른 분(동명이인)으로 정했습니다' : ''}">${m ? `<i class="mk ${m}">${{ q: '?', d: '≠', n: '=' }[m] || ''}</i>` : ''}${no}</td>`;
+  const ix = LGS.ix || lgIdx(), x = lgLink(r, ix), P = x && x.p && lgPlan(k, r, x.p), d = P && P.diff.length, w = P && (Object.keys(P.row).length || Object.keys(P.card).length), m = !x ? (r.nid && r.name ? 'n' : '') : x.c ? 'q' : d ? 'd' : w ? 'w' : 'ok';
+  return `<td class="no${m ? ' lk' : ''}" title="${m === 'w' ? '이어져 있지만 아직 채우지 않은 칸이 있습니다. 눌러서 채우세요' : m === 'ok' ? '교적 카드와 이어져 있습니다' : m === 'q' ? `교적에 이름이 같은 분이 ${x.c.length}명 있습니다. 눌러서 고르세요` : m === 'd' ? '교적과 다르게 적힌 칸이 있습니다' : m === 'n' ? '교적의 같은 이름과 다른 분(동명이인)으로 정했습니다' : ''}">${m ? `<i class="mk ${m}">${{ q: '?', d: '≠', n: '=' }[m] || ''}</i>` : ''}${no}</td>`;
 }
 /* 카드를 고치고 저장한다(이 저장은 다시 명부로 옮기지 않는다) */
 async function lgCommit(ids) { (ids || []).forEach(id => { const p = IDX.person.get(id), h = p && IDX.house.get(p.hid); if (h) h.updated = nowISO(); }); LGS.mute = true; try { return await commit(); } finally { LGS.mute = false; } }
@@ -201,7 +202,7 @@ function lgFromCards() {
 /* 번호를 누르면: 이은 카드 열기 · 끊기 · 고르기 */
 function lgNoMenu(no, el) {
   const k = LGS.k, ix = lgIdx(), r = lgR(k, no, ix), x = lgLink(r, ix), it = [];
-  if (x && x.p) { const p = x.p; if (lgPlan(k, r, p).diff.length) it.push({ label: '다르게 적힌 칸 보기', run: () => lgSync(no) }); it.push({ label: '교적 카드 열기', run: async () => { if (sideOf(p) !== S.side) setSide(sideOf(p)); openHouse(p.hid, p.id); } }, { label: '다른 분입니다(이음 끊기)', run: async () => { if (await lgPut(k, [[no, { pid: '', nid: [...lgIds(r.nid), p.id].join(',') }]], `${no}번 이음 끊기`)) toast(`${no}번과 교적 카드의 이음을 끊었습니다.`); } }); }
+  if (x && x.p) { const p = x.p; const P = lgPlan(k, r, p); if (P.diff.length) it.push({ label: '다르게 적힌 칸 보기', run: () => lgSync(no) }); else if (Object.keys(P.row).length || Object.keys(P.card).length) it.push({ label: `빈 칸 채우기 — ${lgSay(P.row, P.card)}`, run: async () => { if (await lgApply(k, [[no, Object.assign({ pid: p.id }, P.row)]], [[p.id, P.card]], `${no}번 교적과 맞춤`)) toast(`${no}번 ${r.name}님을 교적 카드와 맞췄습니다.`); } }); it.push({ label: '교적 카드 열기', run: async () => { if (sideOf(p) !== S.side) setSide(sideOf(p)); openHouse(p.hid, p.id); } }, { label: '다른 분입니다(이음 끊기)', run: async () => { if (await lgPut(k, [[no, { pid: '', nid: [...lgIds(r.nid), p.id].join(',') }]], `${no}번 이음 끊기`)) toast(`${no}번과 교적 카드의 이음을 끊었습니다.`); } }); }
   else if (x) return lgSync(no); else it.push({ label: '동명이인 다시 찾기', run: async () => { if (await lgPut(k, [[no, { nid: '' }]], `${no}번 다시 찾기`)) lgSync(no); } });
   popMenu(el, it);
 }

@@ -187,6 +187,7 @@ function setCell(p, k, raw) {
   else p[k] = k === 'phone' ? normPhone(t) : k === 'faith' ? normFaith(t) : k === 'training' ? normTrain(t) : t;
   if (k === 'note' && ME.all && p.rel !== '세대주' && famOf(p.hid).some(q => q !== p && !isOut(q)) && outMark(p, was) === 'out') note = '타교인이라 교적 카드에서 빼고 가족사항에만 둡니다.';
   if (k === 'birth' || k === 'sex') { const m = socMove(p, was, famOf(p.hid).map(q => (q === p ? was : q)), famOf(p.hid)); if (m) note = [note, `전도회(${socNow()}년 기준): ${m}.`].filter(Boolean).join(' '); }
+  if (['birth', 'sex', 'dept', 'office'].includes(k) && socFill([p]).length) note = [note, `전도회(${socNow()}년 기준): ${p.name} ${p.society}.`].filter(Boolean).join(' ');
   return { note };
 }
 /* 고치는 중에 다른 분의 저장이 들어오면 달라진 줄만 새로 그린다(적고 있는 줄은 그대로) */

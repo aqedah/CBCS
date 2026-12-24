@@ -876,8 +876,8 @@ function previewBundle(sel, b) {
         reindex(); e.target.textContent = '사진을 넣는 중…';
         for (const [pid, im] of b.photos) { const p = IDX.person.get(r2.ids.get(pid)); if (!p || p.photo) continue; const data = await hwpPhotoData(im); if (!data) continue; p.photo = Date.now().toString(36) + (np++).toString(36); PHOTO.put(p.id, p.photo, data); Store.photoQueue(p.id, data); }
       }
-      const done = commit(); Object.assign(S, { hid: null, mid: null, r: null, q: '' }); render();
-      $(sel).innerHTML = `<div class="pv"><b>가져왔습니다.</b> 새 가정 ${r2.houses} · 새로 넣은 사람 ${r2.people}명${r2.filled ? ` · 이미 있어 빈 칸만 채운 사람 ${r2.filled}명` : ''}${r2.joined ? ` · 가족에게 합친 사람 ${r2.joined}명` : ''}${r2.merged ? ` · 합쳐져 없어진 가정 ${r2.merged}` : ''}${r2.split ? ` · 분가해 따로 선 가정 ${r2.split}` : ''}${r2.up ? ` · 주소가 같아 한 가정으로 묶은 가정 ${r2.up}` : ''}${r2.kin ? ` · 부모 카드를 이은 사람 ${r2.kin}명 · 이은 부모 카드 ${r2.kinN}장` : ''}${r2.joinC ? ` · 두 장이던 카드를 한 장으로 ${r2.joinC}` : ''}${r2.cut ? ` · 끊은 부모 카드 연결 ${r2.cut}` : ''}${r2.keptPar ? ` · 그대로 둔 부모 카드 연결 ${r2.keptPar}` : ''}${r2.joinNo ? ` · 합치지 않고 두 장으로 둔 카드 ${r2.joinNo}` : ''}${np ? ` · 사진 ${np}장` : ''}${r2.visits ? ` · 심방 기록 ${r2.visits}건` : ''}${r2.vfill ? ` · 이미 있던 심방 기록 보완 ${r2.vfill}건` : ''}${r2.vkeep ? ` · 분가 전 집에 그대로 둔 심방 ${r2.vkeep}건${r2.vkeptL && r2.vkeptL.length ? `(${esc([...new Set(r2.vkeptL)].slice(0, 6).join(', '))})` : ''}` : ''}${r2.skip ? ` · 보류 ${r2.skip}줄(넣지 않음)` : ''}</div>`;
+      reindex(); const soN = socFill([...new Set(r2.ids.values())].map(id => IDX.person.get(id))).length, done = commit(); Object.assign(S, { hid: null, mid: null, r: null, q: '' }); render();
+      $(sel).innerHTML = `<div class="pv"><b>가져왔습니다.</b> 새 가정 ${r2.houses} · 새로 넣은 사람 ${r2.people}명${soN ? ` · 전도회를 채운 사람 ${soN}명(${socNow()}년 기준)` : ''}${r2.filled ? ` · 이미 있어 빈 칸만 채운 사람 ${r2.filled}명` : ''}${r2.joined ? ` · 가족에게 합친 사람 ${r2.joined}명` : ''}${r2.merged ? ` · 합쳐져 없어진 가정 ${r2.merged}` : ''}${r2.split ? ` · 분가해 따로 선 가정 ${r2.split}` : ''}${r2.up ? ` · 주소가 같아 한 가정으로 묶은 가정 ${r2.up}` : ''}${r2.kin ? ` · 부모 카드를 이은 사람 ${r2.kin}명 · 이은 부모 카드 ${r2.kinN}장` : ''}${r2.joinC ? ` · 두 장이던 카드를 한 장으로 ${r2.joinC}` : ''}${r2.cut ? ` · 끊은 부모 카드 연결 ${r2.cut}` : ''}${r2.keptPar ? ` · 그대로 둔 부모 카드 연결 ${r2.keptPar}` : ''}${r2.joinNo ? ` · 합치지 않고 두 장으로 둔 카드 ${r2.joinNo}` : ''}${np ? ` · 사진 ${np}장` : ''}${r2.visits ? ` · 심방 기록 ${r2.visits}건` : ''}${r2.vfill ? ` · 이미 있던 심방 기록 보완 ${r2.vfill}건` : ''}${r2.vkeep ? ` · 분가 전 집에 그대로 둔 심방 ${r2.vkeep}건${r2.vkeptL && r2.vkeptL.length ? `(${esc([...new Set(r2.vkeptL)].slice(0, 6).join(', '))})` : ''}` : ''}${r2.skip ? ` · 보류 ${r2.skip}줄(넣지 않음)` : ''}</div>`;
       if (await done) toast('가져왔습니다.');
     };
   };
@@ -951,6 +951,11 @@ function socByAge(p, Y, fam) {
   const wed = seemsMarried(p, fam || famOf(p.hid)), deacon = p.sex === '남' && r[2] === '디모데' && (!p.office || officeKind(p.office) === '성도') ? '서리집사' : '';   // 기혼 남(디모데)은 집사 직분을 함께
   if (r[3] === 'wed' && !wed) return { a, name: r[2], unwed: true, office: deacon };
   return { a, name: r[2], office: wed ? deacon : '' };
+}
+/* 빈 전도회 채우기: 명단을 가져왔을 때 · 명단에서 생년월일 · 성별 · 소속 · 상태를 적었을 때(2026-12-24 교역자: "왜 전도회 자동으로 안 들어가요?"). 직접 비운 분 · 기혼인지 알 수 없는 분은 그대로, 직분은 넣지 않는다 */
+function socFill(ps) {
+  if (!ME.all) return []; const L = ps.filter(p => { if (!p || p.shadow || p.dept !== ADULT || p.status !== '재적' || String(p.society || '').trim() || p.socBy) return false; const r = socByAge(p, socNow()); if (!r.name || r.unwed) return false; p.society = r.name; return true; });
+  if (L.length && !(DB.soc && DB.soc.y)) DB.soc = { on: DB.soc ? DB.soc.on : true, y: socNow(), n: 0 }; return L;
 }
 /* 생년월일 · 성별을 바로잡아 표의 자리가 달라졌다: 표를 따르던 분(직접 고치지 않은 분)은 새 자리로 옮기고 알릴 말을 돌려준다(25차 발견 769). 카드 · 명단에서 함께 쓴다 */
 function socMove(p, was, famWas, fam) {
