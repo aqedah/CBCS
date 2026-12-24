@@ -1309,3 +1309,9 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
   #r-filters>*{order:3}#r-filters [data-f="dept"]{order:1}#r-filters .r-fx{order:2}#r-filters .r-find,#r-filters .r-upto,#r-filters [data-act^="r-up-"]{order:0}
   #r-filters:not(.fopen)>:not(.r-find):not([data-f="dept"]):not(.r-fx):not(.r-upto):not([data-act^="r-up-"]){display:none}}
 .me-head .me-av.lg{display:flex;align-items:center;justify-content:center}
+
+/* 세대주를 고르는 창 */
+.hd-pick { display: grid; gap: 6px; margin-top: 10px; max-height: 46vh; overflow: auto; }
+.hd-pick label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.hd-pick label:has(:checked) { border-color: var(--accent, currentColor); }
+.hd-pick span { color: var(--muted, inherit); }

@@ -549,10 +549,12 @@ function kinGraph() {
     /* 세대주의 형제자매 · 조부모 줄도 위의 걸러 낸 부모(upOK)를 쓴다 — 세대주 카드에 이어 둔 부모가 있으면 그분이 부모이고, 가족사항의 부 · 모 줄(따로 만든 카드)은 부모로 다시 넣지 않는다(13차 발견 327) */
     const hLinked = head ? [head.pa, head.ma].filter(a => a && P.has(a)) : [], upH = hLinked.length ? [...new Set([...up.filter(upOK).filter(a => !String(a).startsWith('?p:')), ...hLinked])] : up.filter(upOK);
     const sibs = f.filter(p => is(p, SIBW) && !notMine.has(p.id)); if (head && sibs.length) { upH.forEach(a => add(head.id, a)); sibs.forEach(x => upH.forEach(a => add(x.id, a))); }   // 세대주의 형제자매: 같은 부모
-    f.filter(p => is(p, /^(조부|조모|할아버지|할머니)$/)).forEach(g => { if (head) upH.forEach(a => { add(head.id, a); add(a, g.id); }); });
+    f.filter(p => is(p, /^(조부|조모|할아버지|할머니)$/)).forEach(g => { if (head && upH.some(a => (par.get(a) || new Set()).has(g.id))) return upH.forEach(a => add(head.id, a));   /* 어느 부모의 부모인지 카드로 이어져 있으면 다른 쪽 부모에게는 잇지 않는다 */ if (head) upH.forEach(a => { add(head.id, a); add(a, g.id); }); });
     /* 며느리 · 사위: 그 집 아들(딸) 가운데 한 사람으로 정해질 때만 부부로 본다. 예전 명단의 어느 줄(아들 X의 배우자 칸)에서 온 분이면 그 아들만 짝이다 —
        그 아들이 분가해 이 집에 없으면 남은 다른 아들과 짝짓지 않는다(13차 발견 315) */
     f.filter(p => p.rel === '며느리' || p.rel === '사위').sort((a, b) => (spId(b) || spOf(b) ? 1 : 0) - (spId(a) || spOf(a) ? 1 : 0)).forEach(w => { const of = spOf(w), sid = spId(w), cs = kids.filter(k => (sid ? k.id === sid : !of || String(k.name || '').replace(/\s/g, '') === of) && (w.rel === '며느리' ? k.sex !== '여' && kidSex(k.rel) !== '여' : k.sex !== '남' && kidSex(k.rel) !== '남')), twoW = !sid && !of && f.filter(q => q.rel === w.rel && !spId(q) && !spOf(q)).length > 1, one = cs.length === 1 && !mate.has(cs[0].id) && !twoW /* 아들 한 분에 며느리가 둘이면 먼저 적힌 쪽으로 정하지 않는다(21차 발견 709) */ && !tooYoung(cs[0]) && !tooYoung(w) && (sid || !saidSingle(cs[0])) ? cs[0] : null; if (one) wed(one.id, w.id); });   /* 한 며느리의 짝을 정했다고 남은 아들 · 며느리가 저절로 부부가 되지 않는다(19차 발견 603) */   // 아들(딸)이 여럿이면 나이가 가깝다는 것만으로 짝을 정하지 않는다 — 분가할 때 그 짐작이 사실로 굳는다(17차 발견 460)
+    /* 세대주를 바꾸면서 부부로 남겨 둔 두 분(links 's~'): 형수 · 숙모처럼 관계 말로는 짝을 알 수 없는 줄만 */
+    f.filter(w => spId(w) && !(w.rel === '세대주' || REL_SPOUSE.includes(w.rel) || isKid(w.rel) || is(w, SIBW) || GKID.test(w.rel || '') || SP_SIB.test(relWord(w.rel)) || /^(며느리|사위)$/.test(w.rel || '') || REL_ELDER.includes(w.rel))).forEach(w => { if (f.some(q => q.id === spId(w))) wed(spId(w), w.id); });
     /* 손자 · 손녀: 부모는 카드에 이어 둔 것(pa · ma)만 믿는다. 그 집에 아들 · 딸이 한 사람뿐이라는 것만으로는 부모로 정하지 않는다 —
        함께 살지 않는 다른 자녀의 아이일 수 있다(독립 검증 우선 3). 이어 둔 부모가 이 집 세대주 부부의 자녀이면 그 선으로 조부모까지 닿고,
        그렇지 않으면 "부모 미상" 자리(?c:)를 손주마다 따로 두고 세대주 부부의 손주로만 잇는다.

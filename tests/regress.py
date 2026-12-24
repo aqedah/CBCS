@@ -3756,6 +3756,7 @@ def run(pw):
     setv('#so-date', '2026-02-30'); modal('소천으로 바꾸기'); bad = page.is_visible('#modal') and '없는 날짜' in page.inner_text('#so-hint')
     setv('#so-date', '2026-12-01'); modal('소천으로 바꾸기')
     r = [bad, toast('소천으로 바꿨습니다'), ev("(p => [p.status, p.statusDate])(IDX.person.get('%s'))" % p['id']), '✝' in page.inner_text('#card-title'), '✝ 소천 2026-12-01' in page.inner_text('#card-chips')]
+    if page.is_visible('.hd-pick'): modal('그대로 두기')
     ok('카드 → 정리 ▾ → "○○○ — 소천": 없는 날짜는 받지 않고, 날짜를 적으면 상태 · 날짜가 바뀌며 이름 앞에 ✝', r == [True, True, ['소천', '2026-12-01'], True, True], r)
     r = ev("(p => { const d = personDoc(p), old = d.status, q = Object.assign(P0(), d, { id: 'zz-test', hid: p.hid }); DB.people.push(q); reindex(); const now = q.status; DB.people = DB.people.filter(x => x !== q); reindex(); return [old !== '소천' && old.length === 2, now, STATUSES.includes('소천'), STATUSES.includes(old), stIn(old), [...document.querySelectorAll('.kmng [data-b$=\"|status\"] option')].map(o => o.textContent).join()]; })(IDX.person.get('%s'))" % p['id'])
     ok('말은 "소천" — 고르는 목록에도 소천. 서버에 올리는 값은 전처럼 예전 말(열어 둔 옛 화면이 재적으로 되돌리지 않게)이고, 예전 말로 저장된 것(서버 · 옛 백업 · 엑셀)은 읽을 때 소천이 된다', r == [True, '소천', True, False, '소천', '재적,이명,소천,제적,보관,비교인,타교인'], r)
@@ -4001,7 +4002,7 @@ def run(pw):
     page.click('[data-act="edit"]'); page.select_option(own('status'), '소천'); r = [page.input_value(own('statusDate')) == ev('today()')]
     setv(own('statusDate'), '1939-12-31'); page.keyboard.press('Control+s'); r.append(toast('생년월일보다 앞섭니다'))
     setv(own('statusDate'), ev('addDays(today(), 10)')); page.keyboard.press('Control+s'); r.append(toast('오늘보다 뒤입니다'))
-    setv(own('statusDate'), ''); r.append(save())
+    setv(own('statusDate'), ''); r.append(save()); page.wait_for_selector('.hd-pick'); modal('그대로 두기')
     r.append(ev("id => { const p = IDX.person.get(id); return [p.status, p.statusDate]; }", a['p']))
     ok('교적 상태를 소천으로 골라도 날짜는 비어 있고, 태어나기 전 · 오늘보다 뒤의 날짜는 저장하지 않는다(487) · 날짜를 지우고 저장하면 모르는 날로 빈 채 남는다(전에는 오늘 날짜가 저장됐다 — 486)', r == [False, True, True, True, ['소천', '']], r)
     f_open(a['h'], a['k']); page.click('[data-act="kin-pane"]'); page.wait_for_selector('.kp-row')
@@ -5200,6 +5201,27 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('그 사이 다른 분이 같은 보고서를 저장했으면 저절로 덮지 않고 알린다', r == ['동료 글', '내 글'], r)
     ev("() => { localStorage.setItem('cbcs-rep-view', 'paper'); DB.reports = DB.reports.filter(r => r.dept !== '초등부'); DB.att = DB.att.filter(d => d.dept !== '초등부'); DB.people = DB.people.filter(p => !p.name.startsWith('귀리')); S.bk = null; bk().mode = 'week'; reindex(); LocalStore.push(); setSide('a'); render(); }")
 
+    section('세대주가 소천하면 다음 세대주를 묻는다 (2026-12-25 교역자)')
+    ev("""window.HD = (rows) => { const h = H0(), m = {}; DB.houses.push(h); rows.forEach(([n, rel, sex, b, x], i) => { const p = Object.assign(P0(), { hid: h.id, name: n, rel, sex, birth: b, ord: i, status: '재적', dept: ADULT, society: '-' }, x || {}); m[n] = p.id; DB.people.push(p); }); reindex(); KINC.key = ''; return Object.assign({ h: h.id }, m); };
+      window.HP = h => { KINC.key = ''; const f = famOf(h), o = {}; f.forEach(a => f.forEach(b => { if (a !== b) { const x = kinOf(a.id).find(q => q.p.id === b.id); o[a.id + b.id] = x ? x.term + x.sure.replace('calc', 'ok') : '-'; } })); return o; }; window.HR = h => famOf(h).map(p => p.name + ':' + p.rel).join(' ');""")
+    HB = "[['가상갑','세대주','남','1950-01-01'],['가상을','배우자','여','1953-01-01'],['가상병','아들','남','1978-01-01'],['가상정','딸','여','1981-01-01']]"
+    def hd_open(v, h, i): ev("a => { closeModal(null); setSide('a'); S.view = 'card'; S.hid = a[0]; S.mid = a[1]; render(); }", [h, i]); page.wait_for_timeout(120)
+    a = ev(f"HD({HB})"); hd_open(0, a['h'], a['가상갑']); page.click('[data-act="card-menu"]'); page.wait_for_timeout(100); page.locator('.menu button', has_text='— 소천').first.click(); page.wait_for_selector('#so-date'); modal('소천으로 바꾸기'); page.wait_for_selector('.hd-pick')
+    r = [ev("[...document.querySelectorAll('.hd-pick label')].map(l => l.querySelector('b').textContent + (l.querySelector('input').checked ? '*' : ''))")]; modal('세대주 바꾸기'); r += [toast('이제 가상을님이 세대주입니다'), ev("h => HR(h)", a['h']), ev("h => houseName(h)", a['h']), ev("i => IDX.person.get(i).status", a['가상갑'])]
+    ok('정리 ▾ → 소천: 배우자가 미리 골라져 있고, 바꾸면 아내가 세대주 · 남편은 ✝ 배우자로 남는다', r == [['가상을*', '가상병', '가상정'], True, '가상을:세대주 가상갑:배우자 가상병:아들 가상정:딸', '가상을', '소천'], r)
+    a = ev(f"HD({HB})"); hd_open(0, a['h'], a['가상갑']); page.click('[data-act="edit"]'); page.select_option(f'[data-b="p|{a["가상갑"]}|status"]', '소천'); page.click('[data-act="save"]'); page.wait_for_selector('.hd-pick'); modal('그대로 두기'); page.wait_for_timeout(200)
+    r = [ev("h => HR(h)", a['h']), ev('S.editing')]; page.click('[data-act="card-menu"]'); page.wait_for_timeout(100); page.locator('.menu button', has_text='세대주 바꾸기').click(); page.wait_for_selector('.hd-pick'); page.locator('.hd-pick label', has_text='가상병').click(); modal('세대주 바꾸기'); page.wait_for_timeout(300); r += [ev("h => HR(h)", a['h'])]
+    ok('카드에서 고쳐 저장해도 묻고, "그대로 두기"는 아무것도 바꾸지 않는다. 나중에 정리 ▾ → "세대주 바꾸기"에서 아들을 고를 수 있다', r == ['가상갑:세대주 가상을:배우자 가상병:아들 가상정:딸', False, '가상병:세대주 가상갑:부 가상을:모 가상정:자매'], r)
+    a = ev(f"HD({HB})"); ev("a => { S.view = 'roster'; render(); S.r.picked.clear(); S.r.picked.add(a['가상갑']); drawRoster(); }", a)
+    page.evaluate("() => { $('#bk-key').value = 'status'; $('#bk-key').dispatchEvent(new Event('change', { bubbles: true })); const v = $('#bk-val'); v.value = '소천'; v.dispatchEvent(new Event('change', { bubbles: true })); window.hdP = ACT['r-bulk'](); }"); page.wait_for_selector('#modal:not([hidden])'); modal('바꾸기'); page.wait_for_selector('.hd-pick'); modal('세대주 바꾸기'); page.wait_for_timeout(300)
+    r = [ev("h => HR(h)", a['h'])]; page.click('#r-undo'); page.wait_for_timeout(300); r += [ev("h => HR(h)", a['h'])]
+    ok('명단에서 한꺼번에 소천으로 바꿔도 묻고, "되돌리기"로 관계까지 돌아온다', r == ['가상을:세대주 가상갑:배우자 가상병:아들 가상정:딸', '가상갑:세대주 가상을:배우자 가상병:아들 가상정:딸'], r)
+    r = ev("""(() => { const B = [['ㄱ남편','세대주','남','1950-01-01'],['ㄱ아내','배우자','여','1953-01-01'],['ㄱ큰아','아들','남','1978-01-01'],['ㄱ작은','딸','여','1981-01-01'],['ㄱ며늘','며느리','여','1980-01-01'],['ㄱ손주','손자','남','2008-01-01'],['ㄱ시엄','모','여','1925-01-01'],['ㄱ장모','장모','여','1928-01-01'],['ㄱ시동','형제','남','1955-01-01'],['ㄱ처제','처제','여','1956-01-01']];
+      return ['ㄱ아내', 'ㄱ큰아', 'ㄱ작은'].map(who => { const m = HD(B); IDX.person.get(m['ㄱ며늘']).links = ['s~' + m['ㄱ큰아']]; IDX.person.get(m['ㄱ손주']).pa = m['ㄱ큰아']; reindex(); const b = HP(m.h), z = headSwap(m.h, m[who]), c = HP(m.h); return [Object.keys(b).filter(k => b[k] !== c[k]).length, z.odd.length, HR(m.h)]; }); })()""")
+    ok('시어머니 · 장모 · 시동생 · 며느리 · 손주까지 있는 집: 아내 · 아들 · 딸 누가 세대주가 되어도 서로의 사이는 하나도 달라지지 않는다', all(x[:2] == [0, 0] for x in r) and 'ㄱ시엄:시모 ㄱ장모:모 ㄱ시동:배우자의형제 ㄱ처제:자매' in r[0][2] and 'ㄱ며늘:배우자' in r[1][2] and 'ㄱ손주:아들' in r[1][2], r)
+    r = ev("""(() => { const m = HD([['ㄴ부','세대주','남','1950-01-01'],['ㄴ큰','아들','남','1978-01-01'],['ㄴ작','딸','여','1981-01-01'],['ㄴ손','손녀','여','2009-01-01']]), z = headSwap(m.h, m['ㄴ큰']), g = IDX.person.get(m['ㄴ손']); const k = HD([['ㄷ부','세대주','남','1980-01-01'],['ㄷ모','배우자','여','1981-01-01', { status: '비교인' }],['ㄷ자','아들','남','2015-01-01']]); const p = IDX.person.get(k['ㄷ부']); p.status = '소천'; const n = headCan(k.h).length, q = headGone(p), all = ME.all, m2 = HD([['ㄹ부','세대주','남','1950-01-01', { status: '소천' }],['ㄹ모','배우자','여','1953-01-01']]); ME.all = false; const d = headGone(IDX.person.get(m2['ㄹ부'])); ME.all = all; return [g.rel, g.note, z.odd.map(x => x.name), n, q, d, headGone(IDX.person.get(m2['ㄹ부']))]; })()""")
+    ok('부모를 모르는 손주는 짐작하지 않고 비운 뒤 기타에 남기고 · 비교인과 미성년자만 남은 집은 묻지 않고 · 부서 계정에는 묻지 않는다', r == ['', 'ㄴ부님의 손녀', ['ㄴ손'], 0, False, False, True], r)
+    ev("(() => { const hs = new Set(DB.people.filter(p => /^(가상[갑을병정]|[ㄱㄴㄷㄹ].)/.test(p.name)).map(p => p.hid)); DB.people = DB.people.filter(p => !hs.has(p.hid)); DB.houses = DB.houses.filter(h => !hs.has(h.id)); if (S.r) S.r.picked.clear(); S.hid = S.mid = null; reindex(); S.view = 'card'; render(); return commit(); })()")
     section('휴대폰의 뒤로가기 (2026-12-25 교역자: "뒤로가기 버튼을 누르니까 앱이 꺼져요")')
     page.set_viewport_size({'width': 390, 'height': 844}); ev("() => { setSide('a'); S.r = null; return goHome(); }"); page.wait_for_timeout(200); BK = lambda: (ev("() => { history.back(); }"), page.wait_for_timeout(350)); AT = lambda: ev("[S.view, !!S.hid, $('#app').hidden]"); L0 = page.url
     page.click('#list-body .li >> nth=2'); page.wait_for_timeout(200); r = [AT()]; BK(); r += [AT(), page.locator('.split.has-card').count()]; BK(); r += [AT(), page.inner_text('#toast'), ev("NAV.h")]

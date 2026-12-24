@@ -407,7 +407,7 @@ Object.assign(ACT, {
       if (k === 'office' && isDeacon(v) && p.dept === '청년부' && ME.all) { p.dept = ADULT; fitUnits(p, '청년부'); toAdult++; }   // 집사 임명을 받으면 장년부
       const h = IDX.house.get(p.hid); if (h) h.updated = now; });
     clsLeave(ids); reindex(); undoPush(`${BULK[k]} 바꾸기 ${bs.length}명`, bs);
-    S.r.bulkVal = ''; const done = commit(); S.r.picked.clear(); renderRoster(); if (await done) toast((k === 'dept' && v ? `${ids.length}명을 ${v}(으)로 옮겼습니다.` : `${ids.length}명을 바꿨습니다.`) + (toAdult ? ` 청년부였던 ${toAdult}명은 집사 임명을 받은 분이라 장년부로 옮겼습니다.` : ''), '', toAdult ? 8000 : 0);
+    S.r.bulkVal = ''; const done = commit(); S.r.picked.clear(); renderRoster(); const okB = await done; const hm = []; if (okB && k === 'status' && v === '소천') for (const b of bs) { const q = b.status !== '소천' && IDX.person.get(b.id); if (q && headGone(q)) { const m = await headAsk(q.hid, true); if (m) hm.push(m); } } if (hm.length) renderRoster(); if (okB) toast((hm.length ? hm.join(' ') + ' ' : '') + (k === 'dept' && v ? `${ids.length}명을 ${v}(으)로 옮겼습니다.` : `${ids.length}명을 바꿨습니다.`) + (toAdult ? ` 청년부였던 ${toAdult}명은 집사 임명을 받은 분이라 장년부로 옮겼습니다.` : ''), '', toAdult || hm.length ? 8000 : 0);
   },
 });
 
