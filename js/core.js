@@ -404,7 +404,7 @@ async function commit() {
 /* ---------- 화면 상태 · 틀 ---------- */
 const S = { view: 'card', side: savedSide(), q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
 const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), reg: () => renderReg(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
-function render() {
+function render() { navSoon();   // 휴대폰의 뒤로가기(js/back.js)
   if ((S.view === 'att' || S.view === 'rep') && !bookOn()) S.view = 'card';   // 출석부 · 보고서가 없는 쪽(서버 화면 · 체험판의 장년부)
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || (b.dataset.view === 'set' && S.view === 'data')));   // 자료는 설정 안에 있다
   $('#more').classList.toggle('on', ['reg', 'set', 'data'].includes(S.view));

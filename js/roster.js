@@ -94,18 +94,21 @@ function rosterRows() {
   rows.sort((a, b) => { const x = key(a), y = key(b); if (x == null || y == null) return x == null && y == null ? ko(a.name, b.name) : x == null ? 1 : -1; const c = typeof x === 'number' && typeof y === 'number' ? x - y : ko(x, y); return c ? c * dir : ko(a.name, b.name); });
   return rows;
 }
+/* 휴대폰: 이름 찾기 · 소속만 늘 보이고 나머지 조건은 "거르기 · 정렬"을 눌러 편다. 걸어 둔 조건의 수를 단추에 적는다(2026-12-25 교역자: "모바일로 보니까 되게 난잡하네요") */
+const fxText = () => { const f = S.r.f, n = ['mok', 'office', 'faith', 'sex', 'bmonth'].filter(k => f[k]).length + (f.age1 || f.age2 ? 1 : 0) + (f.status === '재적' ? 0 : 1); return `거르기 · 정렬${n ? ` (${n})` : ''} ${S.r.fx ? '▴' : '▾'}`; };
 function renderRoster() {
   if (!S.r) setPreset('all');
   if (ME.all) { const ds = deptSide(S.r.f.dept); if (ds && ds !== S.side) { S.r.f.dept = S.side === 'e' ? EDU : ADULT; S.r.f.mok = ''; S.r.hold = null; } }   // 쪽이 바뀌었으면 소속 추리기도 그쪽으로
   const f = S.r.f, opt = (arr, cur, first, extra = []) => `<option value="">${first}</option>${extra.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('')}${arr.map(v => `<option${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   $('#main').innerHTML = `<div class="page fixed">
-    <header class="page-head"><h1>명단</h1>${f.ids ? `<span class="r-ids">현황에서 고른 분: <b>${esc(f.idsT)}</b><button type="button" data-act="r-ids-x" aria-label="전체 명단으로">✕</button></span>` : ''}<span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}${S.r.preset === 'sick' ? '<button class="btn" data-act="sk-in" title="엑셀 · 한글 · 워드의 표">환우 명단 불러오기</button><button class="btn" data-act="sk-add">환우 더하기</button>' : ''}<button class="btn" data-act="r-cards">교적 카드로 인쇄</button><button class="btn" data-act="r-print">명단 인쇄</button><span class="bt2"><button class="btn primary" data-act="r-xlsx" title="전체 명단 · 목장별은 출석부 틀로, 다른 명단은 보이는 칸 그대로">엑셀로 받기</button><button class="btn primary" data-act="r-xlsx-m" aria-label="엑셀로 받는 꼴 고르기" aria-haspopup="true">▾</button></span></header>
+    <header class="page-head"><h1>명단</h1>${f.ids ? `<span class="r-ids">현황에서 고른 분: <b>${esc(f.idsT)}</b><button type="button" data-act="r-ids-x" aria-label="전체 명단으로">✕</button></span>` : ''}<span class="sp"></span><button class="btn r-undo" data-act="r-undo" id="r-undo">되돌리기</button><button class="btn r-edit${S.r.edit ? ' primary' : ''}" data-act="r-edit" aria-pressed="${!!S.r.edit}"${S.r.f.house ? ' disabled title="가정별에서는 고칠 수 없습니다"' : ''}>${S.r.edit ? '수정 끝' : '수정'}</button>${S.r.preset === 'pray' ? '<button class="btn" data-act="r-pray-in">새해 기도제목 넣기 (엑셀)</button>' : ''}${S.r.preset === 'sick' ? '<button class="btn" data-act="sk-in" title="엑셀 · 한글 · 워드의 표">환우 명단 불러오기</button><button class="btn" data-act="sk-add">환우 더하기</button>' : ''}<button class="btn x" data-act="r-cards">교적 카드로 인쇄</button><button class="btn x" data-act="r-print">명단 인쇄</button><button type="button" class="btn r-more" data-act="r-more">더 보기</button><span class="bt2 x"><button class="btn primary" data-act="r-xlsx" title="전체 명단 · 목장별은 출석부 틀로, 다른 명단은 보이는 칸 그대로">엑셀로 받기</button><button class="btn primary" data-act="r-xlsx-m" aria-label="엑셀로 받는 꼴 고르기" aria-haspopup="true">▾</button></span></header>
     <div class="chips-row">${PRESET_ORD[S.side === 'e' ? 'e' : 'a'].filter(k => (k !== 'same' && k !== 'house') || ME.all).map(k => [k, PRESETS[k]]).map(([k, p]) => `<button class="chip ${S.r.preset === k ? 'on' : ''}" data-act="r-preset" data-k="${k}">${p.label}</button>`).join('')}</div>
-    <div class="filters" id="r-filters">
+    <div class="filters${S.r.fx ? ' fopen' : ''}" id="r-filters">
       <input type="search" class="r-find" data-f="q" placeholder="이름(번호, 전화, 주소)" value="${esc(f.q)}" aria-label="이름 찾기">
       ${f.up ? `<select data-f="upto" class="r-upto" aria-label="올라갈 부서">${`<option value="">${upYear()}년 진급자 모두</option>` + upDepts().map(d => `<option value="${d}"${f.upto === d ? ' selected' : ''}>${d}로</option>`).join('')}</select><button type="button" class="btn sm primary" data-act="r-up-cls">${f.upto === ADULT ? '지금 장년부 목장별 명단' : `${upYear()}년 반 · 목장 편성하기`}</button>${ME.all || upYear() > YEAR() ? '<button type="button" class="btn sm" data-act="r-up-add" title="조기졸업 · 검정고시처럼 태어난 해로는 알 수 없는 진급">+ 진급자 더하기</button>' : ''}` : ''}
       <select data-f="status" aria-label="상태">${opt(STATUSES, f.status, '상태 전체', [['@away', '이명·소천'], ['@non', '비교인·타교인'], ['@gone', '떠난 분 모두(보관 포함)']])}</select>
       <select data-f="dept" aria-label="소속">${opt(DB.lists.depts, f.dept, ME.all ? '교회 전체' : '소속 전체', [[EDU, '교육부 전체'], ['@none', '소속 빈 칸']])}</select>
+      <button type="button" class="btn sm r-fx" data-act="r-fx" aria-expanded="${!!S.r.fx}">${fxText()}</button>
       <select data-f="mok" aria-label="목장">${opt(moksIn(f.dept), f.mok, '목장 전체')}</select>
       <select data-f="office" aria-label="직분">${opt(DB.lists.offices, f.office, '직분 전체', [['@any', '직분 있는 분']])}</select>
       <select data-f="faith" aria-label="신급">${opt(DB.lists.faiths, f.faith, '신급 전체', [['@bap', '세례·입교'], ['@none', '신급 빈 칸']])}</select>
@@ -119,7 +122,7 @@ function renderRoster() {
     <div class="sheet-wrap"><div class="sheet"><table class="roster" id="r-table"></table></div><div class="bulk pin" id="r-bulk" hidden></div></div>
     <div class="r-foot" id="r-foot"></div></div>`;
   $('#r-filters').addEventListener('input', e => {
-    const k = e.target.dataset.f; if (!k) return; S.r.f[k] = e.target.value.trim(); S.r.picked.clear(); S.r.hold = null;
+    const k = e.target.dataset.f; if (!k) return; S.r.f[k] = e.target.value.trim(); { const x = $('#r-filters .r-fx'); if (x) x.textContent = fxText(); } S.r.picked.clear(); S.r.hold = null;
     if (k === 'dept' && ME.all) { const ds = deptSide(f.dept); if (ds && ds !== S.side) setSide(ds, true); }   // 반대쪽 소속을 골랐으면 단추와 색도 그쪽으로
     if (k === 'dept') { const list = moksIn(f.dept), m = $('#r-filters [data-f="mok"]'); if (!list.includes(f.mok)) f.mok = ''; m.innerHTML = opt(list, f.mok, '목장 전체'); }   // 목장 목록은 고른 소속의 것만
     drawRoster();
@@ -308,6 +311,8 @@ Object.assign(ACT, {
     { const gone = new Set((u.made || []).filter(m => { const p = IDX.person.get(m.id); if (!p) return false; if (Object.keys(m).some(k => !/^(ord|updated|upBy|upAt)$/.test(k) && !same(p[k], m[k])) || famOf(p.hid).length > 1) { skip++; return false; } return true; }).map(m => m.id)); if (gone.size) { DB.people = DB.people.filter(p => !gone.has(p.id)); if (S.r) S.r.hold = null; } }
     reindex(); const done = commit(); drawRoster(); topInfo(); if (await done) toast(`되돌렸습니다: ${u.label}${skip ? ` — 그 뒤에 다시 고친 ${skip}명은 그대로 두었습니다` : ''}.`, '', skip ? 7000 : 0);
   },
+  'r-fx': el => { S.r.fx = !S.r.fx; $('#r-filters').classList.toggle('fopen', S.r.fx); el.textContent = fxText(); el.setAttribute('aria-expanded', String(S.r.fx)); },
+  'r-more': el => popMenu(el, [{ label: '교적 카드로 인쇄', run: () => ACT['r-cards']($('[data-act="r-cards"]')) }, { label: '명단 인쇄', run: () => ACT['r-print']($('[data-act="r-print"]')) }, { label: '엑셀로 받기', run: () => ACT['r-xlsx']($('[data-act="r-xlsx"]')) }, { label: '엑셀로 받는 꼴 고르기', run: () => ACT['r-xlsx-m'](el) }]),
   'r-cols': () => { S.r.colsOpen = !S.r.colsOpen; $('#r-cols').hidden = !S.r.colsOpen; },
   'r-open': el => openHouse(el.dataset.hid, el.dataset.mid),
   'r-unpick': () => { S.r.picked.clear(); drawRoster(); },

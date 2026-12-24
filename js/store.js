@@ -434,11 +434,13 @@ function adminWatch() {
 const avatarHTML = cls => (ME.photo ? `<img class="me-av${cls ? ' ' + cls : ''}" src="${esc(ME.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="me-av${cls ? ' ' + cls : ''}" aria-hidden="true">${esc([...String(ME.name || ME.email || '?')][0])}</span>`);
 function drawMe() {
   const b = $('#me'), pop = $('#me-pop'), on = !!ME.name && (DEMO || !ME.old);
+  const lo = $('#logout'); if (pop.contains(lo)) pop.after(lo);   // 로그아웃: 프로필이 있으면 그 안에(2026-12-25 교역자: "로그아웃은 프로필사진 누르면 나오게 하세요"), 없으면(옛 공용 계정) 전처럼 위쪽 줄에
   b.hidden = !on; pop.hidden = true; b.setAttribute('aria-expanded', 'false'); b.parentNode.classList.toggle('has-me', on);   // 좁은 화면에서는 범위 꼬리표 대신 프로필(범위는 프로필 안에)
   if (!on) { b.innerHTML = ''; pop.innerHTML = ''; b.removeAttribute('title'); return; }
   b.innerHTML = `${avatarHTML()}<span class="me-nm">${esc(ME.name)}</span>`; b.title = [ME.name, ME.email].filter(Boolean).join(' · '); b.setAttribute('aria-label', '내 계정 — ' + ME.name);
   pop.innerHTML = `<div class="me-head">${avatarHTML('lg')}<div><b>${esc(ME.name)}</b>${ME.email ? `<span>${esc(ME.email)}</span>` : ''}</div></div>
     <dl><dt>볼 수 있는 범위</dt><dd>${esc(ME.all ? '전체(장년부까지)' + (ME.admin ? ' · 관리자' : '') : ME.depts.join(' · '))}</dd></dl><dl id="me-dev"></dl><p class="hint">${DEMO ? '체험판입니다.' : '구글 계정으로 로그인했습니다.'}</p>`;
+  pop.append(lo);
   $$('#me img.me-av, #me-pop img.me-av').forEach(i => i.addEventListener('error', () => { ME.photo = ''; drawMe(); }, { once: true }));   // 사진을 못 읽으면 첫 글자로
   devRow();
 }
