@@ -1000,7 +1000,7 @@ function bookMove(from, to) {
      합치면서 **이번에 겹치게 된 날짜만** 정리한다 — 전부터 있던 다른 날짜의 기록은 그대로(18차 발견 546 · 19차 발견 617) */
   { const byDate = new Map(); (DB.att || []).forEach(d => { if (d.m && (d.m[from] != null || d.m[to] != null)) { if (!byDate.has(d.date)) byDate.set(d.date, []); byDate.get(d.date).push(d); } });
     byDate.forEach(ds => { const F = ds.filter(d => d.m[from] != null), T = ds.filter(d => d.m[to] != null); if (!F.length) return;
-      F.forEach(d => { const v = d.m[from]; delete d.m[from]; if (d.m[to] != null) { if (v === 1) d.m[to] = 1; return; }   // 같은 출석부에 둘 다: 하나라도 ○이면 ○
+      F.forEach(d => { const v = d.m[from]; delete d.m[from]; if (d.w && d.w[from]) { d.w[to] = whyJoin(d.w[to], d.w[from]); delete d.w[from]; } if (d.m[to] != null) { if (v === 1) d.m[to] = 1; return; }   // 같은 출석부에 둘 다: 하나라도 ○이면 ○
         if (!T.length) { d.m[to] = v; return; } if (v === 1 && !T.some(t => t.m[to] === 1)) { T.forEach(t => { delete t.m[to]; }); T.length = 0; T.push(d); d.m[to] = 1; } }); });
     DB.att = (DB.att || []).filter(d => !d.m || Object.keys(d.m).length); }
   (DB.reports || []).forEach(r => {

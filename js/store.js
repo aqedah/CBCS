@@ -101,6 +101,8 @@ const LocalStore = {
   logClear() { const a = this.adm(), n = (a.log || []).length; a.log = []; this.admSave(); return Promise.resolve(n); },
 };
 
+/* 출석 문서 { m: 사람 → 1 · 0, w: 사람 → 결석 사유 }를 한 겹으로: 사유는 'w~사람' */
+const attFlat = d => { const o = {}; Object.entries((d && d.m) || {}).forEach(([k, v]) => { if (v === 0 || v === 1) o[k] = v; }); Object.entries((d && d.w) || {}).forEach(([k, v]) => { if (typeof v === 'string' && v) o['w~' + k] = v; }); return o; };
 const FireStore = {
   kind: 'fire', f: null, auth: null, db: null, unsub: [], unsubMe: [], unsubA: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(), rawB: new Map(), qP: [], qH: [], qB: [],
   syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), meta: '', pq: new Map(), photoDept: new Map(), syncS: new Map(), junk: new Set(),
@@ -235,16 +237,17 @@ const FireStore = {
   booksIn() {
     DB.att = []; DB.reports = []; DB.gone = new Map(); this.syncB.clear();
     this.rawB.forEach((d, id) => {
-      if (d.k === 'att' && d.dept && d.date) { const m = {}; Object.entries(d.m || {}).forEach(([pid, v]) => { if (v === 0 || v === 1) m[pid] = v; }); this.syncB.set(id, Object.assign({}, m)); if (Object.keys(m).length) DB.att.push({ id: `${d.dept}|${d.date}`, dept: d.dept, date: d.date, m });
+      if (d.k === 'att' && d.dept && d.date) { const fl = attFlat(d), m = {}, w = {}; Object.entries(fl).forEach(([k, v]) => { if (k.startsWith('w~')) w[k.slice(2)] = v; else m[k] = v; }); this.syncB.set(id, fl); if (Object.keys(m).length) DB.att.push(Object.assign({ id: `${d.dept}|${d.date}`, dept: d.dept, date: d.date, m }, Object.keys(w).length ? { w } : {}));
         if (!ME.all) Object.keys(m).forEach(pid => { const n = (d.n || {})[pid]; if (Array.isArray(n) && !this.rawP.has(pid)) DB.gone.set(pid, Object.assign(P0(), { id: pid, name: n[0] || '', sex: n[1] || '', moved: true })); }); }
       else if (d.k === 'rep') { try { const r = JSON.parse(d.json); if (r && r.id && r.kind) { DB.reports.push(r); this.syncB.set(id, d.json); } } catch (e) { /* 읽을 수 없는 문서는 건너뛴다 */ } }
     });
   },
   booksOut(ops) {
     const seen = new Set(), key = s => String(s).replace(/\//g, '／'), by = { upBy: ME.name || ME.label || '', upAt: nowISO() };
-    const mark = (id, dept, date, m) => { const was = this.syncB.get(id) || {}, ch = {}, n = {}; Object.keys(m).forEach(pid => { if (was[pid] !== m[pid]) { ch[pid] = m[pid]; const p = IDX.person.get(pid); if (p) n[pid] = [p.name || '', p.sex || '']; } }); Object.keys(was).forEach(pid => { if (m[pid] == null) ch[pid] = null; });
-      if (Object.keys(ch).length) ops.push(['photos', id, Object.assign({ bk: 1, k: 'att', dept, date, m: ch, n }, by), JSON.stringify(ch).length * 3, true]); this.syncB.set(id, Object.assign({}, m)); };
-    (DB.att || []).forEach(d => { const id = `att~${key(d.dept)}~${d.date}`; seen.add(id); mark(id, d.dept, d.date, d.m); });
+    const mark = (id, dept, date, d) => { const m = attFlat(d), was = this.syncB.get(id) || {}, ch = {}, cw = {}, n = {}, has = o => Object.keys(o).length > 0, set = (k, v) => { if (k.startsWith('w~')) cw[k.slice(2)] = v; else ch[k] = v; }; Object.keys(m).forEach(k => { if (was[k] !== m[k]) { set(k, m[k]); const p = !k.startsWith('w~') && IDX.person.get(k); if (p) n[k] = [p.name || '', p.sex || '']; } }); Object.keys(was).forEach(k => { if (m[k] == null) set(k, null); });
+      /* 빈 묶음({})을 보내면 서버의 그 칸이 통째로 비워진다 — 바뀐 것이 있는 묶음만 보낸다 */
+      if (has(ch) || has(cw)) ops.push(['photos', id, Object.assign({ bk: 1, k: 'att', dept, date }, has(ch) ? { m: ch } : {}, has(cw) ? { w: cw } : {}, has(n) ? { n } : {}, by), JSON.stringify([ch, cw]).length * 3, true]); this.syncB.set(id, m); };
+    (DB.att || []).forEach(d => { const id = `att~${key(d.dept)}~${d.date}`; seen.add(id); mark(id, d.dept, d.date, d); });
     (DB.reports || []).forEach(r => { if (!r.dept) return; const id = `rep~${key(r.id)}`, js = JSON.stringify(r); seen.add(id); if (this.syncB.get(id) === js) return; ops.push(['photos', id, Object.assign({ bk: 1, k: 'rep', dept: r.dept, json: js }, by), js.length, false, this.syncB.get(id)]); this.syncB.set(id, js); });
     for (const id of [...this.syncB.keys()]) if (!seen.has(id)) { if (/^rep~/.test(id)) { ops.push(['photos', id, null, 0]); this.syncB.delete(id); } else { const d = this.rawB.get(id); if (d && Object.keys(this.syncB.get(id)).length) mark(id, d.dept, d.date, {}); else if (!d) { const [, dept, date] = id.split('~'); mark(id, dept, date, {}); } } }   // 비운 주는 칸만 비운다(다른 분이 방금 적은 칸은 남는다)
   },
@@ -308,7 +311,7 @@ const FireStore = {
     return Promise.allSettled(packs.map(send)).then(rs => {   // 받지 못한 것은 "올렸다"고 적어 두지 않는다 — 다시 누르면 다시 보낸다. 올라간 묶음의 것은 그대로
       const bad = rs.find(r => r.status === 'rejected'); if (!bad) return;
       rs.forEach((r, i) => { if (r.status !== 'rejected') return; packs[i].lists.forEach(([id, , was]) => { if (was == null) this.syncS.delete(id); else this.syncS.set(id, was); });
-        packs[i].ops.forEach(o => { if (o.bk) { const [m, id, was, js] = o.bk; if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); } else if (o[0] === 'photos' && /^(att|rep)~/.test(o[1])) { const id = o[1], d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : Object.fromEntries(Object.entries(d.m || {}).filter(x => x[1] === 0 || x[1] === 1))); } }); });
+        packs[i].ops.forEach(o => { if (o.bk) { const [m, id, was, js] = o.bk; if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); } else if (o[0] === 'photos' && /^(att|rep)~/.test(o[1])) { const id = o[1], d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : attFlat(d)); } }); });
       const e = bad.reason || new Error('save'); try { e.part = rs.some(r => r.status === 'fulfilled'); } catch (x) { /* 고칠 수 없는 오류 */ } throw e; });
   },
   /* 명부: member/main/visits/reg~{b · i · l}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
