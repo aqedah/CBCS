@@ -190,7 +190,7 @@ function blankDB() { return { v: 2, church: window.CBCS_CHURCH || '중앙성서�
 /* 전도회를 해마다 다시 정하기(교적부 공통 설정): on = 켬 · y = 마지막으로 정한 기준 연도 · n = 그때 바뀐 분 수. 사람 칸 socBy: 'hand' = 카드에서 직접 고친 전도회(저절로 바꾸지 않는다) */
 const socSet = v => (v && typeof v === 'object' ? { on: !!v.on, y: +v.y || 0, n: +v.n || 0 } : null);
 /* 명부(js/ledger.js): { b: 세례교인, i: 유아세례교인, l: 학습 } — 번호 → 칸 */
-const LG_KEYS = ['name', 'sex', 'age', 'birth', 'office', 'ldate', 'bdate', 'by', 'note', 'fa', 'mo', 'fch', 'mch', 'pid', 'nid', 'kd'], LG_LINK = ['pid', 'nid', 'kd'];   // pid · nid · kd: 교적 카드와 이은 표시(js/ledger.js)
+const LG_KEYS = ['name', 'sex', 'age', 'birth', 'office', 'ldate', 'bdate', 'cdate', 'by', 'note', 'fa', 'mo', 'fch', 'mch', 'pid', 'nid', 'kd', 'n3'], LG_LINK = ['pid', 'nid', 'kd', 'n3'];   // cdate 입교일 · n3 = 입교인의 세례일을 따로 적었다 · pid · nid · kd: 교적 카드와 이은 표시(js/ledger.js)
 const regSet = v => { const o = { b: {}, i: {}, l: {} }; Object.keys(o).forEach(k => Object.entries((v && v[k]) || {}).forEach(([no, r]) => { if (!/^[1-9]\d{0,3}$/.test(no) || !r || typeof r !== 'object') return; const x = {}; LG_KEYS.forEach(c => { if (r[c]) x[c] = String(r[c]).slice(0, LG_LINK.includes(c) ? 3000 : 300); }); if (Object.keys(x).length) o[k][no] = x; })); return o; };
 const regCount = v => ['b', 'i', 'l'].reduce((n, k) => n + Object.keys((v && v[k]) || {}).length, 0);
 function fixDB(d) {
