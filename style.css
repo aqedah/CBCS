@@ -882,8 +882,12 @@ body.side-e .card.rip .kfam{--line:#e2cfb9;--line-soft:#f0e5d6;--tint:#f8e3cb;--
 .pin-pv select.f{width:100%;max-width:420px;height:32px;margin-top:3px;border:1px solid var(--line);border-radius:6px;background:#fff}
 
 /* ── 출석부 · 주일 보고서 · 목장 보고서 (js/books.js) ── */
-.bk-sel{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-weight:700;color:var(--accent);min-width:0}
-.bk-sel.wide{width:100%}
+.bk-pills{display:flex;flex-wrap:wrap;gap:5px}
+.bk-pills .chip{white-space:nowrap;font-weight:700}   /* 고른 것만 굵으면 누를 때마다 옆 단추가 밀린다 */
+@media (max-width:1180px){#att-page .bk-pills{gap:4px}#att-page .bk-pills .chip{padding-left:7px;padding-right:7px}}
+@media (min-width:861px) and (max-width:1180px){#att-page .page-head .bk-seg button{padding-left:8px;padding-right:8px}#att-page .att-nav b.w{min-width:146px}#att-page .page-head .btn{padding-left:9px;padding-right:9px}}
+@media (max-width:860px){.bk-pills .chip{min-height:38px}#att-page .bk-pills .chip{padding-left:12px;padding-right:12px}}
+.bk-list .bk-pills{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.bk-list .bk-pills .chip{padding:5px 0;font-size:12px;min-width:0}
 .bk-dept{color:var(--accent);font-size:15px}
 .att-nav{display:inline-flex;align-items:center;gap:6px;margin-left:6px}
 .att-nav b{min-width:98px;text-align:center;font-size:15px}

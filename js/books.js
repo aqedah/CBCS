@@ -117,10 +117,12 @@ function attCardsHTML(M) {
     <tfoot><tr><th class="l" colspan="2">출석</th>${slots.map(i => `<td>${cnt(g.ps, i)}</td>`).join('')}<td></td><td></td><td></td></tr></tfoot></table></section>`; };
   return sum + M.rows.map(card).join('');
 }
+/* 부서 고르기: 펼침 메뉴 대신 알약 단추(2026-12-24 교역자: "부서가 네 개 밖에 없으니까"). 출석부 · 보고서가 함께 쓴다 */
+const deptPills = k => `<div class="bk-pills" role="group" aria-label="부서" data-bksel="${k}">${bkDepts().map(d => `<button type="button" class="chip${d === bk().dept ? ' on' : ''}" data-act="b-dept" data-k="${k}" data-v="${esc(d)}" aria-pressed="${d === bk().dept}">${esc(d)}</button>`).join('')}</div>`;
 function renderAtt() {
   const b = bk(), ds = bkDepts();
   $('#main').innerHTML = `<div class="page fixed" id="att-page">
-    <header class="page-head"><h1>${S.side === 'a' ? '예배 출석부' : '출석부'}</h1>${S.side === 'e' && ds.length > 1 ? `<select class="bk-sel" data-bksel="dept" aria-label="부서">${ds.map(d => `<option${d === b.dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : S.side === 'e' ? `<b class="bk-dept">${esc(b.dept)}</b>` : ''}
+    <header class="page-head"><h1>${S.side === 'a' ? '예배 출석부' : '출석부'}</h1>${S.side === 'e' && ds.length > 1 ? deptPills('dept') : S.side === 'e' ? `<b class="bk-dept">${esc(b.dept)}</b>` : ''}
       <div class="bk-seg" role="group" aria-label="보기">${[['week', '주별 적기'], ['month', '한 달 보기'], ...(S.side === 'e' ? [['cls', `${TERMS(b.dept).cls} 편성`]] : [])].map(([k, t]) => `<button type="button" class="${attModeOf() === k ? 'on' : ''}" data-act="b-mode" data-k="${k}" aria-pressed="${attModeOf() === k}">${t}</button>`).join('')}</div>
       <span class="att-nav" id="att-nav"><button type="button" class="btn sm" data-act="b-mon" data-d="-1" aria-label="이전">◀</button><b id="att-ym"></b><button type="button" class="btn sm" data-act="b-mon" data-d="1" aria-label="다음">▶</button><button type="button" class="btn sm" data-act="b-mon" data-d="0" id="att-now">이번 달</button></span>
       <span class="sp"></span><button class="btn" data-act="b-att-print" title="이 달의 출석부를 인쇄합니다">인쇄</button><button class="btn primary" data-act="b-att-xlsx">엑셀로 받기</button></header>
@@ -265,6 +267,10 @@ function attPrintHTML() {
 Object.assign(ACT, {
   'b-mon': el => { attUndoOff(); const b = bk(), n = +el.dataset.d; b.only = ''; if (attModeOf() === 'week') { const to = n ? addDays(b.wk, 7 * n) : lastSunday(); if (to > lastSunday()) return toast('아직 오지 않은 주일입니다.'); b.wk = to; return drawAtt(); } if (!n) b.ym = today().slice(0, 7); else { const d = new Date(+b.ym.slice(0, 4), +b.ym.slice(5, 7) - 1 + n, 1); b.ym = iso(d).slice(0, 7); } drawAtt(); },
   'b-grp': el => { attUndoOff(); bk().grp = el.dataset.g; drawAtt(); },
+  'b-dept': async el => { const b = bk(), { k, v } = el.dataset; if (v === b.dept) return;
+    if (k === 'dept') { attUndoOff(); b.dept = v; b.grp = ''; b.only = ''; b.pick.clear(); renderAtt(); }
+    else { if (!(await bookGuard())) return; b.dept = v; const r = sunFind(v, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); Object.assign(b.mon, { id: null, year: 0, ed: false, d: null, dirty: false }); renderRep(); }
+    const on = $(`[data-bksel="${k}"] .on`); if (on) on.focus({ preventScroll: true }); },
   'b-att': el => { const p = bkWho(el.dataset.pid); if (!p) return; const d = attDoc(bkDept(), el.dataset.date, true), v = d.m[p.id]; attUndoOff(); stayAdd(p, el.dataset.date);
     if (v === 1) d.m[p.id] = 0; else if (v === 0) delete d.m[p.id]; else d.m[p.id] = 1;   // ○ → × → 빈칸(잘못 적은 주를 지울 수 있게 — 16차 발견 429)
     const od = v == null ? attOther(bkDept(), el.dataset.date, p.id) : '';
@@ -508,7 +514,7 @@ async function sunSave() {
 
 /* 보고서 현황 — 예전 HTML 양식의 "52주 현황판"과 같은 꼴(2026-12-19 교역자: "html처럼 보고서 현황은 간략화 하세요"): 달마다 한 줄, 주일마다 작은 칸.
    저장됨(찬 칸) · 빠짐(붉은 칸 — 첫 보고서 뒤의 지난 주일인데 보고서가 없음) · 앞으로(점선). 칸을 누르면 그 주의 보고서가 열리거나(있으면) 바로 쓴다(없으면) */
-const repHead = () => { const b = bk(), ds = bkDepts(); return `${ds.length > 1 ? `<select class="bk-sel wide" data-bksel="sdept" aria-label="부서">${ds.map(d => `<option${d === b.dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : `<b class="bk-dept">${esc(b.dept)}</b>`}
+const repHead = () => { const b = bk(), ds = bkDepts(); return `${ds.length > 1 ? deptPills('sdept') : `<b class="bk-dept">${esc(b.dept)}</b>`}
     <div class="bk-seg" role="group" aria-label="보고서 종류">${[['sun', '주일 보고서'], ['mon', '월별 보고서']].map(([k, t]) => `<button type="button" class="${b.kind === k ? 'on' : ''}" data-act="b-kind" data-k="${k}" aria-pressed="${b.kind === k}">${t}</button>`).join('')}</div>`; };
 const bkStat = (n, unit) => `<div class="bk-stat"><div><b>${n.ok}</b>저장</div><div class="${n.miss ? 'miss' : ''}"><b>${n.miss}</b>빠짐</div><div><b>${n.fut}</b>남은 ${unit}</div></div>`;
 const BK_LEG = '<div class="bk-leg"><span><i class="k ok"></i>저장됨</span><span><i class="k miss"></i>빠짐</span><span><i class="k fut"></i>앞으로</span></div>';
@@ -818,11 +824,6 @@ document.addEventListener('input', e => {
   const cn = /^care\|(\d+)\|n$/.exec(t.dataset.bk); if (cn && c.d.care[+cn[1]] && c.d.care[+cn[1]].pid) { const x = c.d.care[+cn[1]], b = $(`#bk-main [data-act="b-care"][data-pid="${x.pid}"]`); delete x.pid; if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } }   // 이름을 직접 고치면 앞 학생과의 이음을 푼다(27차 발견 793)
   const wy = /^why\|(.+)$/.exec(t.dataset.bk); if (wy) { const i = (c.d.care || []).findIndex(x => x && x.pid === wy[1]); if (i >= 0 && String(c.d.care[i].why || '') === was0) { c.d.care[i].why = t.value; const f = $(`#bk-main [data-bk="care|${i}|why"]`); if (f) { f.value = t.value; bkGrow([f]); } } }   // 담아 둔 분의 사유를 고치면 연락 표도 함께
   if (S.side === 'e' && bk().kind === 'sun' && /^(g|newc)\|/.test(t.dataset.bk)) { const r = c.d, f = newCnt(r, '새친구'), v = newCnt(r, '방문'), set = (k, x) => { const el = $(`#bk-main [data-ax="${k}"]`); if (el) el.textContent = x; }; set('gsum', gsum(r)); [0, 1, 2].forEach(i => { set('f' + i, f[i]); set('v' + i, v[i]); }); }
-});
-document.addEventListener('change', async e => {
-  const t = e.target; if (!t.dataset || !t.dataset.bksel) return;
-  if (t.dataset.bksel === 'dept') { const b = bk(); attUndoOff(); b.dept = t.value; b.grp = ''; b.only = ''; b.pick.clear(); renderAtt(); }
-  else if (t.dataset.bksel === 'sdept') { const b = bk(), v = t.value; if (!(await bookGuard())) { t.value = b.dept; return; } b.dept = v; const r = sunFind(v, lastSunday()); Object.assign(b.sun, { id: r ? r.id : null, date: '', year: 0, ed: false, d: null, dirty: false }); Object.assign(b.mon, { id: null, year: 0, ed: false, d: null, dirty: false }); renderRep(); }
 });
 
 /* ───────── 체험 자료: 최근 여덟 주의 출석과 보고서 몇 건(난수를 쓰지 않는다 — 늘 같은 모양) ───────── */
