@@ -4938,6 +4938,19 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     f_open(g['h'], g['a']); x1 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); page.click('[data-act="edit"]'); x2 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); drop_edit()
     ok('가족 관계 칸의 높이는 볼 때와 고칠 때가 같다', x1 == x2, [x1, x2])
 
+    section('자녀 카드 잇기 (2026-12-26 교역자)')
+    g = fam20("const one = (n, y, s, x) => { const h = nh(); return mk(h, Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)); }; const a = one('무지개부', 1950, '남'), w = mk(IDX.house.get(a.hid) || DB.houses.find(h => h.id === a.hid), { name: '무지개모', rel: '배우자', sex: '여', birth: '1953-01-01', dept: '장년부' }, 1), c = one('무지개녀', 1980, '여'), d = one('무지개남', 1983, '남'), y = one('무지개벗', 1960, '남'), z = one('무지개칸', 1950, ''); reindex(); return { a: a.id, w: w.id, c: c.id, d: d.id, y: y.id, z: z.id, h: a.hid };")
+    def kid(n):
+        page.click('.kinblk [data-act="kin-join"]'); page.click('#pop-menu button:has-text("자녀 카드 잇기")'); page.fill('#pk-q', n); page.click('#pk-list [data-pk] >> nth=0')
+    PM = lambda k: ev("i => { const p = IDX.person.get(i); return [p.pa, p.ma]; }", g[k])
+    f_open(g['h'], g['a']); page.click('.kinblk [data-act="kin-join"]'); r = [ev("[...document.querySelectorAll('#pop-menu button')].map(b => b.textContent)")]; page.click('#card-title'); kid('무지개녀'); page.wait_for_selector('#modal .modal-btns'); modal('무지개모님도 함께 잇기'); r += [toast('자녀로 이었습니다'), PM('c') == [g['a'], g['w']], ev("o => IDX.person.get(o.c).hid !== o.h", g), '무지개녀' in page.inner_text('.card')]
+    ok('카드 잇기 ▾ → "자녀 카드 잇기": 고른 분에게 이 카드가 아버지로, 배우자는 물어보고 어머니로 이어진다. 가정은 그대로이고 부모 카드에 자녀가 보인다', r == [['아버지 카드 잇기', '어머니 카드 잇기', '형제자매 카드 잇기', '자녀 카드 잇기'], True, True, True, True], r)
+    kid('무지개남'); page.wait_for_selector('#modal .modal-btns'); modal('무지개부님만 잇기'); r = [toast('무지개남님을 무지개부님의 자녀로'), PM('d') == [g['a'], '']]; kid('무지개남'); r += [toast('이미 무지개부님의 자녀')]; kid('무지개벗'); r += [toast('열다섯 살이 안 되어'), PM('y')]
+    ok('한 분만 이을 수도 있다. 이미 이은 분 · 나이가 맞지 않는 분은 잇지 않고 알린다', r == [True, True, True, True, ['', '']], r)
+    f_open(ev("i => IDX.person.get(i).hid", g['c']), g['c']); kid('무지개부'); r = [toast('나이 차이')]; f_open(ev("i => IDX.person.get(i).hid", g['z']), g['z']); page.click('.kinblk [data-act="kin-join"]'); page.click('#pop-menu button:has-text("자녀 카드 잇기")'); r += [toast('성별을 먼저')]
+    ev("i => { IDX.person.get(i).sex = '남'; reindex(); renderCard(); }", g['z']); kid('무지개녀'); page.wait_for_selector('#modal .modal-btns'); r += ['무지개부' in page.inner_text('#modal')]; modal('취소'); r += [PM('c') == [g['a'], g['w']]]
+    ok('부모를 자녀로 잇지 않고, 성별이 비었으면 먼저 적게 하며, 다른 아버지가 이어져 있으면 묻고 나서만 바꾼다', r == [True, True, True, True], r)
+
     section('명부 — 세례교인 · 유아세례교인 · 학습 (2026-12-22 교역자)')
     LC = lambda no, c: f'#lg-t tr[data-no="{no}"] td[data-c="{c}"]'
     def lw(no, c, v): page.click(LC(no, c)); page.fill('.ce', v); page.keyboard.press('Enter'); page.keyboard.press('Escape')
