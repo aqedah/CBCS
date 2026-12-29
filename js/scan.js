@@ -2,7 +2,7 @@
 /* ---------- 실물 카드: 종이 교적 카드를 스캔해 보관하고, 전산 카드와 그 자리에서 바꿔 본다 ----------
    그림은 사람 기록에 넣지 않는다. 한 쪽 = 문서 하나(member/main/photos/scan~{k} = { data, dept: '', at }), 사람에게는 쪽의 차례만 둔다: p.scan = [{ k: 표시, r: 돌린 횟수(0~3) }] — 서버에서는 member/main/visits/scan~{사람}에(store.js).
    dept를 비워 두므로 서버 규칙이 전체를 보는 분에게만 내준다(뒷면이 심방카드라서 심방 기록과 같은 범위). 볼 때만 한 쪽씩 읽는다. */
-const SCAN = { ses: 0, pid: null, own: null, i: 0, z: 1, cache: new Map(), turn: 0,
+const SCAN = { ses: 0, pid: null, own: null, i: 0, z: 1, fit: true, cache: new Map(), turn: 0,
   put(k, d) { this.cache.delete(k); this.cache.set(k, d); while (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value); } };   // 손에 쥐고 있는 것은 열두 쪽까지
 const scanOf = p => (p && Array.isArray(p.scan) ? p.scan.filter(x => x && /^[\w-]{4,40}$/.test(x.k)) : []);
 /* 종이 카드는 한 가정에 한 장인 일이 많다: 본인 것이 없으면 같은 가정에서 카드가 있는 분의 것을 보여 준다(세대주 먼저) */
@@ -60,7 +60,7 @@ async function scanData(k) { const h = SCAN.cache.get(k); if (h) return h; const
 /* ── 카드 자리에서 바꿔 보기(2026-12-23 교역자: "실물카드를 누르면 전산상에 있는 교인기록카드 창이 실물카드로 바뀌게 하세요") ──
    전산 카드는 가려 둘 뿐 그대로 있다 — 고치던 것도 남는다. 같은 단추를 다시 누르거나 Esc면 돌아온다 */
 function closeScan() { if (!SCAN.pid && !SCAN.el) return; const back = SCAN.pid; SCAN.pid = SCAN.own = null; drawScan(); if (back && back === S.mid) { const pn = $('#pane-card'); if (pn) { growAll(pn); pn.scrollTop = SCAN.top || 0; } } }
-function openScan(pid) { const pn = $('#pane-card'); SCAN.top = pn ? pn.scrollTop : 0; SCAN.pid = pid; SCAN.own = null; SCAN.i = 0; SCAN.z = 1; if (pn) pn.scrollTop = 0; drawScan(); }
+function openScan(pid) { const pn = $('#pane-card'); SCAN.top = pn ? pn.scrollTop : 0; SCAN.pid = pid; SCAN.own = null; SCAN.i = 0; SCAN.fit = true; if (pn) pn.scrollTop = 0; drawScan(); }
 function syncScan() { if (!SCAN.pid) return; if (!S.hid || S.mid !== SCAN.pid) return closeScan(); drawScan(); }   // 카드를 다시 그릴 때: 같은 분이면 그대로, 다른 분을 열면 전산 카드부터
 function drawScan() {
   let el = SCAN.el; const p = SCAN.pid ? IDX.person.get(SCAN.pid) : null, card = $('#pane-card .card'), btn = $('#pane-card .scan-b'), on = !!(p && ME.all && card);
@@ -69,53 +69,59 @@ function drawScan() {
   if (!on) { SCAN.pid = null; if (el) { el.remove(); SCAN.el = null; } return; }
   if (!el) {
     el = SCAN.el = document.createElement('section'); el.id = 'scanpane'; el.className = 'scanpane'; el.setAttribute('aria-label', '실물 카드');
-    el.innerHTML = `<div class="sc-bar"><div class="seg" id="sc-tabs"></div><span id="sc-who"></span><span class="sp"></span><button type="button" class="btn sm" data-sc="out" aria-label="작게">−</button><button type="button" class="btn sm" data-sc="fit" title="한 쪽이 다 보이게 · 다시 누르면 너비에 맞게">맞춤</button><button type="button" class="btn sm" data-sc="in" aria-label="크게">+</button><button type="button" class="btn sm" data-sc="rot">돌리기</button></div>
+    el.innerHTML = `<div class="sc-bar"><div class="seg" id="sc-tabs"></div><span id="sc-who"></span><span class="sp"></span><button type="button" class="btn sm" data-sc="out" aria-label="작게">−</button><button type="button" class="btn sm" data-sc="fit" title="창에 맞춰 한 쪽이 다 보이게 · 다시 누르면 너비에 맞게">맞춤</button><button type="button" class="btn sm" data-sc="in" aria-label="크게">+</button><button type="button" class="btn sm" data-sc="rot">돌리기</button></div>
       <div class="sc-view" id="sc-view" tabindex="0"></div>
-      <div class="sc-foot"><label class="btn sm"><span id="sc-add">쪽 더하기</span><input type="file" id="sc-file" accept="image/*,.pdf" multiple class="vh"></label><label class="btn sm" id="sc-own" hidden><span></span><input type="file" id="sc-file3" accept="image/*,.pdf" multiple class="vh"></label><button type="button" class="btn sm" data-sc="swap">앞뒤 바꾸기</button><span class="sp"></span><button type="button" class="btn sm danger" data-sc="del">이 쪽 지우기</button></div>`;
+      <div class="sc-foot"><label class="btn sm sc-cam"><span id="sc-shot"></span><input type="file" id="sc-cam" accept="image/*" capture="environment" class="vh"></label><label class="btn sm"><span id="sc-add"></span><input type="file" id="sc-file" accept="image/*,.pdf" multiple class="vh"></label><label class="btn sm" id="sc-own" hidden><span></span><input type="file" id="sc-file3" accept="image/*,.pdf" multiple class="vh"></label><button type="button" class="btn sm" data-sc="swap">앞뒤 바꾸기</button><span class="sp"></span><button type="button" class="btn sm danger" data-sc="del">지우기</button></div>`;
     el.addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b && !b.disabled) scanDo(b.dataset.sc, b); }); const v = el.querySelector('#sc-view'); scanHand(v); v.addEventListener('scroll', () => { if (v.isConnected) SCAN.at = [v.scrollLeft, v.scrollTop]; });
-    el.querySelector('#sc-file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs); });
+    ['#sc-file', '#sc-cam'].forEach(k => el.querySelector(k).addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs); }));
+    if (window.ResizeObserver) new ResizeObserver(() => { if (SCAN.fit) scanFit(); }).observe(v);   // 창 크기를 바꿔도 맞춤 그대로
     el.querySelector('#sc-file3').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs, SCAN.pid); });
     el.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); el.classList.add('drop'); } }); el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drop'); });
     el.addEventListener('drop', e => { el.classList.remove('drop'); if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); scanTake([...e.dataTransfer.files]); });
   }
   if (el.parentNode !== card) { const at = SCAN.at; $('#kinsum').after(el); if (at && $('#sc-img')) { const v = $('#sc-view'); v.scrollLeft = at[0]; v.scrollTop = at[1]; } }   // 카드를 다시 그려도 보던 자리 그대로
-  const ow = scanOwner(p), L = scanOf(ow), n = L.length; SCAN.own = ow ? ow.id : null; SCAN.i = Math.max(0, Math.min(SCAN.i, n - 1));
-  $('#sc-who').textContent = ow && ow !== p ? `${ow.name}님의 카드(같은 가정)` : ''; const oth = !!(ow && ow !== p); $('#sc-add').textContent = oth ? `${ow.name}님 카드에 더하기` : '쪽 더하기'; $('#sc-own').hidden = !oth; $('#sc-own span').textContent = `${p.name}님 카드로 따로 넣기`;
-  $('#sc-tabs').innerHTML = (n ? L : [0, 1]).map((_, i) => `<button type="button" data-sc="tab" data-i="${i}" class="${n && i === SCAN.i ? 'on' : ''}"${n ? '' : ' disabled'}>${scanName(i, n)}</button>`).join('');
-  el.querySelectorAll('[data-sc]').forEach(b => { if (b.dataset.sc !== 'tab') b.disabled = !n || (b.dataset.sc === 'swap' && n < 2); }); const sw = el.querySelector('[data-sc="swap"]'); sw.textContent = n > 2 ? '앞으로 옮기기' : '앞뒤 바꾸기'; if (n > 2 && !SCAN.i) sw.disabled = true;
+  const ow = scanOwner(p), L = scanOf(ow), n = L.length; SCAN.own = ow ? ow.id : null; SCAN.i = Math.max(0, Math.min(SCAN.i, n < 2 ? n : n - 1));   // 아직 없는 앞면 · 뒷면 자리도 열어 볼 수 있다
+  $('#sc-who').textContent = ow && ow !== p ? `${ow.name}님의 카드(같은 가정)` : ''; const oth = !!(ow && ow !== p); const nx = n < 2 ? scanName(n, 2) : '쪽', wh = oth ? `${ow.name}님 ` : ''; $('#sc-add').textContent = `${wh}${nx} ${n < 2 ? '올리기' : '더하기'}`; $('#sc-shot').textContent = `${nx} 찍기`; $('#sc-add').parentNode.classList.toggle('primary', n < 2); $('#sc-shot').parentNode.classList.toggle('primary', n < 2); $('#sc-own').hidden = !oth; $('#sc-own span').textContent = `${p.name}님 카드로 따로 넣기`;
+  $('#sc-tabs').innerHTML = (n > 1 ? L : [0, 1]).map((_, i) => `<button type="button" data-sc="tab" data-i="${i}" class="${i === SCAN.i ? 'on' : ''}${i < n ? '' : ' none'}"${i > n ? ' disabled' : ''}${i < n ? '' : ' title="아직 없습니다"'}>${i < n ? '' : '+ '}${scanName(i, n)}</button>`).join('');
+  el.querySelectorAll('[data-sc]').forEach(b => { if (b.dataset.sc !== 'tab') b.disabled = SCAN.i >= n || (b.dataset.sc === 'swap' && n < 2); }); const sw = el.querySelector('[data-sc="swap"]'); sw.textContent = n > 2 ? '앞으로 옮기기' : '앞뒤 바꾸기'; if (n > 2 && !SCAN.i) sw.disabled = true;
   scanShow();
 }
 async function scanShow() {
   const v = $('#sc-view'); if (!v) return; const ow = SCAN.own && IDX.person.get(SCAN.own), pg = scanOf(ow)[SCAN.i], turn = ++SCAN.turn;
-  if (!pg) { v.dataset.k = ''; v.innerHTML = '<label class="sc-empty"><b>스캔한 파일을 여기에 놓거나 눌러서 고르세요</b><span>앞면 · 뒷면 차례로. 사진(JPG · PNG)과 PDF</span><input type="file" id="sc-file2" accept="image/*,.pdf" multiple class="vh"></label>'; $('#sc-file2').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) scanTake(fs); }; return; }
-  const key = pg.k + '/' + (pg.r || 0); if (v.dataset.k === key) return scanZoom(SCAN.z);
+  if (!pg) {   // 고르는 칸은 아래 줄에 늘 있는 것을 쓴다 — 사진을 찍는 사이 화면이 다시 그려져도 찍은 것이 사라지지 않게
+    const nm = scanName(scanOf(ow).length, 2), key = 'none/' + nm; if (v.dataset.k === key) return; v.dataset.k = key; v.scrollTop = v.scrollLeft = 0;
+    v.innerHTML = `<div class="sc-empty"><b>${nm}이 아직 없습니다</b><div class="row"><label class="btn primary sc-cam" for="sc-cam">사진 찍기</label><label class="btn primary" for="sc-file">파일 고르기</label></div><span>사진(JPG · PNG)과 PDF. <i class="sc-drag">이 자리에 끌어다 놓아도 됩니다. </i>${scanOf(ow).length ? '' : '앞면 · 뒷면을 한꺼번에 골라도 됩니다.'}</span></div>`; return; }
+  const key = pg.k + '/' + (pg.r || 0); if (v.dataset.k === key) return SCAN.fit ? scanFit() : scanZoom(SCAN.z);
   v.dataset.k = ''; v.innerHTML = '<p class="sc-msg">여는 중…</p>'; let d = null, err = null;
   try { d = await scanData(pg.k); if (d && pg.r) { const im = await scanImg(d), c = document.createElement('canvas'), w = im.naturalWidth, h = im.naturalHeight; c.width = pg.r % 2 ? h : w; c.height = pg.r % 2 ? w : h; const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(pg.r * Math.PI / 2); x.drawImage(im, -w / 2, -h / 2); d = c.toDataURL('image/jpeg', 0.92); } } catch (e) { err = e; }
   if (turn !== SCAN.turn || !v.isConnected) return;
-  if (!d) { v.innerHTML = `<p class="sc-msg">${err ? '실물 카드를 읽지 못했습니다. ' + esc(Store.why(err).replace(/^서버에 저장하지 못했습니다\. ?/, '')) : '이 쪽의 그림이 없습니다. "이 쪽 지우기"를 누르고 다시 넣어 주세요.'}</p>`; return; }
-  v.innerHTML = '<img id="sc-img" alt="스캔한 종이 카드" draggable="false">'; $('#sc-img').src = d; v.dataset.k = key; v.scrollTop = v.scrollLeft = 0; scanZoom(SCAN.z);
+  if (!d) { v.innerHTML = `<p class="sc-msg">${err ? '실물 카드를 읽지 못했습니다. ' + esc(Store.why(err).replace(/^서버에 저장하지 못했습니다\. ?/, '')) : '이 쪽의 그림이 없습니다. "지우기"를 누르고 다시 넣어 주세요.'}</p>`; return; }
+  v.innerHTML = '<img id="sc-img" alt="스캔한 종이 카드" draggable="false">'; { const im = $('#sc-img'); im.style.visibility = 'hidden'; im.src = d; try { await im.decode(); } catch (e) { /* 그림이 깨졌으면 그대로 둔다 */ } if (turn !== SCAN.turn || !im.isConnected) return; im.style.visibility = ''; } v.dataset.k = key; v.scrollTop = v.scrollLeft = 0; if (SCAN.fit) scanFit(); else scanZoom(SCAN.z);
 }
+/* 창에 맞춤: 한 쪽이 통째로 보이는 크기(2026-12-29 교역자: "처음부터 브라우저 창 크기에 맞춤으로 나오게 하세요") */
+function scanWhole() { const v = $('#sc-view'), im = $('#sc-img'); return v && im && im.naturalWidth && v.offsetWidth ? Math.min(1, (v.offsetHeight - 1) / (v.offsetWidth * im.naturalHeight / im.naturalWidth)) : 1; }
+function scanFit() { SCAN.fit = true; scanZoom(scanWhole()); }
 /* 크기 바꾸기: 보고 있던 자리(cx · cy = 창 안의 자리)를 붙잡는다. 1 = 창 너비에 맞춤 */
-function scanZoom(z, cx, cy) { const v = $('#sc-view'), im = $('#sc-img'); if (!v || !im) return; z = Math.min(6, Math.max(0.3, z)); const x = cx == null ? v.clientWidth / 2 : cx, y = cy == null ? v.clientHeight / 2 : cy, f = z / (+im.dataset.z || 1), sx = (v.scrollLeft + x) * f - x, sy = (v.scrollTop + y) * f - y; SCAN.z = z; im.dataset.z = z; im.style.width = z * 100 + '%'; v.classList.toggle('big', z > 1); if (f !== 1) { v.scrollLeft = sx; v.scrollTop = sy; } }
+function scanZoom(z, cx, cy) { const v = $('#sc-view'), im = $('#sc-img'); if (!v || !im) return; z = Math.min(6, Math.max(0.1, z)); const x = cx == null ? v.clientWidth / 2 : cx, y = cy == null ? v.clientHeight / 2 : cy, f = z / (+im.dataset.z || 1), sx = (v.scrollLeft + x) * f - x, sy = (v.scrollTop + y) * f - y; SCAN.z = z; im.dataset.z = z; im.style.width = z * 100 + '%'; v.classList.toggle('big', z > 1); if (f !== 1) { v.scrollLeft = sx; v.scrollTop = sy; } }
 function scanHand(v) {   // 끌어서 옮기기(마우스) · Ctrl+휠 · 두 손가락 · 두 번 누르기
   let d = null, pin = null; const at = (x, y) => { const b = v.getBoundingClientRect(); return [x - b.left, y - b.top]; };
   v.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button || !$('#sc-img')) return; d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); v.classList.add('grab'); });
   v.addEventListener('pointermove', e => { if (d) { v.scrollLeft = d.l - (e.clientX - d.x); v.scrollTop = d.t - (e.clientY - d.y); } }); ['pointerup', 'pointercancel'].forEach(t => v.addEventListener(t, () => { d = null; v.classList.remove('grab'); }));
-  v.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); scanZoom(SCAN.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), ...at(e.clientX, e.clientY)); }, { passive: false });
-  v.addEventListener('dblclick', e => { if ($('#sc-img')) scanZoom(SCAN.z > 1 ? 1 : 2.2, ...at(e.clientX, e.clientY)); });
+  v.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); SCAN.fit = false; scanZoom(SCAN.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), ...at(e.clientX, e.clientY)); }, { passive: false });
+  v.addEventListener('dblclick', e => { if (!$('#sc-img')) return; if (SCAN.fit) { SCAN.fit = false; scanZoom(SCAN.z * 2.2, ...at(e.clientX, e.clientY)); } else scanFit(); });
   const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
   v.addEventListener('touchstart', e => { pin = e.touches.length === 2 ? { g: gap(e.touches), z: SCAN.z } : null; }, { passive: true }); v.addEventListener('touchend', () => { pin = null; });
-  v.addEventListener('touchmove', e => { if (!pin || e.touches.length !== 2) return; e.preventDefault(); const t = e.touches; scanZoom(pin.z * gap(t) / pin.g, ...at((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2)); }, { passive: false });
+  v.addEventListener('touchmove', e => { if (!pin || e.touches.length !== 2) return; e.preventDefault(); SCAN.fit = false; const t = e.touches; scanZoom(pin.z * gap(t) / pin.g, ...at((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2)); }, { passive: false });
 }
 async function scanDo(k, b) {
-  const ow = SCAN.own && IDX.person.get(SCAN.own), L = scanOf(ow), i = SCAN.i; if (!L.length) return;
-  if (k === 'tab') { SCAN.i = +b.dataset.i; return drawScan(); }
-  if (k === 'in') return scanZoom(SCAN.z * 1.3); if (k === 'out') return scanZoom(SCAN.z / 1.3); if (k === 'fit') { const im = $('#sc-img'), v = $('#sc-view'); if (!im) return; const whole = Math.min(1, v.clientHeight / (v.clientWidth * im.naturalHeight / im.naturalWidth)); return scanZoom(Math.abs(SCAN.z - whole) < 0.01 ? 1 : whole); }
+  const ow = SCAN.own && IDX.person.get(SCAN.own), L = scanOf(ow), i = SCAN.i;
+  if (k === 'tab') { SCAN.i = +b.dataset.i; SCAN.fit = true; return drawScan(); } if (!L[i]) return;
+  if (k === 'in' || k === 'out') { SCAN.fit = false; return scanZoom(k === 'in' ? SCAN.z * 1.3 : SCAN.z / 1.3); } if (k === 'fit') { if (!SCAN.fit) return scanFit(); SCAN.fit = false; return scanZoom(1); }
   if (k === 'rot' || k === 'swap') { const N = L.map(x => ({ ...x })); if (k === 'rot') N[i].r = ((N[i].r || 0) + 1) % 4; else { const j = N.length > 2 ? i - 1 : 0, o = N.length > 2 ? i : 1; [N[j], N[o]] = [N[o], N[j]]; if (N.length > 2) SCAN.i = j; } scanSet(ow.id, N); drawScan(); if (!(await commit())) { scanSet(ow.id, L); drawScan(); } return; }
   if (k === 'print') { const im = $('#sc-img'); if (!im) return; const ds = [], no = []; try { for (const [n, x] of L.entries()) { const d = await scanData(x.k); if (!d) no.push(n + 1); ds.push(d ? await scanTurn(d, x.r || 0) : null); } } catch (e) { return toast('실물 카드를 읽지 못했습니다.', 'bad'); } const wide = []; for (const d of ds) { if (!d) { wide.push(null); continue; } const q = await scanImg(d); wide.push(q.naturalWidth >= q.naturalHeight); } const land = wide.some(Boolean), out = []; for (let n = 0; n < ds.length; n++) out.push(ds[n] && land && !wide[n] ? await scanTurn(ds[n], 3) : ds[n]);   // 가로가 섞여 있으면 세로 쪽은 눕혀서 종이에 가득 차게
     if (no.length) toast(`${no.join(' · ')}쪽은 그림이 없습니다. 인쇄에는 그 자리에 적혀 나옵니다.`, 'bad', 8000);   // 빠진 쪽을 조용히 건너뛰지 않는다(934)
     return printDoc(out.map((d, n) => `<section class="pg sc-pg ${land ? 'land' : 'port'}">${d ? `<img src="${d}" alt="">` : `<p>${n + 1}쪽 그림 없음</p>`}</section>`).join(''), land); }
-  if (k === 'del') { if (!(await ask('이 쪽을 지울까요?', `<p>${esc(ow.name)}님의 실물 카드 ${scanName(i, L.length)}을 지웁니다. 되돌릴 수 없습니다.</p>`, [{ label: '지우기', cls: 'danger', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return; if (await scanCut(ow.id, [L[i].k])) toast('지웠습니다.'); render1(); }
+  if (k === 'del') { if (!(await ask('이 쪽을 지울까요?', `<p>${esc(ow.name)}님의 실물 카드 ${scanName(i, L.length)}을 지웁니다. 되돌릴 수 없습니다.</p>`, [{ label: '지우기', cls: 'danger', val: 1 }, { label: '취소', cls: 'ghost', val: null }]))) return; if (await scanCut(ow.id, [L[i].k])) { SCAN.i = Math.max(0, Math.min(i, L.length - 2)); SCAN.fit = true; toast('지웠습니다.'); } render1(); }
 }
 const scanTurn = async (d, r) => { if (!r) return d; const im = await scanImg(d); return scanShrink(im, im.naturalWidth, im.naturalHeight, r); };
 const render1 = () => { if (S.view === 'card' && !S.editing) keepScroll(renderCard); drawScan(); };
@@ -127,7 +133,7 @@ async function scanTake(files, to) {
     if (!pages.length) return toast('읽을 수 있는 파일이 없습니다. JPG · PNG · PDF를 골라 주세요.', 'bad');
     if (pages.length > 8) return toast(`${pages.length}쪽입니다. 여러 분의 카드라면 ☰ → 불러오기 → 실물 카드 스캔에서 넣어 주세요.`, 'bad', 8000);
     const ds = []; for (const g of pages) ds.push(await scanRead(g)); const ks = await scanAdd(pid, ds); if (!ks) return;
-    if (SCAN.pid) { SCAN.own = pid; SCAN.i = n0; } toast(`실물 카드 ${ks.length}쪽을 넣었습니다.${bad.length ? ` 읽지 못한 파일 ${bad.length}개.` : ''}`); render1();
+    if (SCAN.pid) { SCAN.own = pid; SCAN.i = n0; SCAN.fit = true; } toast(`${n0 + ks.length === 1 ? '앞면을 넣었습니다. 뒷면도 넣을 수 있습니다.' : n0 === 1 && ks.length === 1 ? '뒷면을 넣었습니다.' : `실물 카드 ${ks.length}쪽을 넣었습니다.`}${bad.length ? ` 읽지 못한 파일 ${bad.length}개.` : ''}`); render1();
   } catch (e) { toast('파일을 읽지 못했습니다. ' + (e.message || ''), 'bad'); } finally { SCAN.busy = false; }
 }
 

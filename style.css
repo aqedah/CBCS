@@ -1314,3 +1314,10 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 @media(max-width:860px){.soc-body{padding:10px 8px;overflow-x:auto}}
 
 .fam .f.fcell{font-size:12.5px;letter-spacing:-.03em;text-overflow:ellipsis}.card.edit .fam .f.fcell{background:transparent}
+
+/* 실물 카드(2026-12-29): 찍기 단추는 손가락으로 쓰는 기기에만 · 단추 높이를 하나로 */
+.sc-view{display:grid;grid-template-columns:minmax(0,1fr);align-content:safe center}.sc-view .sc-empty{height:auto;min-height:220px;align-self:stretch;cursor:default}.sc-view:has(.sc-empty){align-content:stretch}.sc-empty:hover{border-color:var(--line)}.sc-empty .row{display:flex;gap:8px;margin:4px 0}.sc-empty i{font-style:normal}
+.sc-cam{display:none!important}#sc-tabs .none{color:var(--accent);background:var(--paper,#fff);font-weight:500}#sc-tabs .none.on{color:#fff;background:var(--accent)}#sc-tabs button:disabled{opacity:.5}
+.sc-bar .btn,.sc-foot .btn,.sc-empty .btn{display:inline-flex;align-items:center;justify-content:center}.sc-foot{flex-wrap:wrap}
+@media (pointer:coarse){.sc-cam{display:inline-flex!important}.sc-drag{display:none}.sc-empty .btn{min-height:44px}}
+@media (max-width:860px) and (pointer:coarse){.sc-bar .btn.sm,.sc-foot .btn.sm,#sc-tabs{height:40px;box-sizing:border-box}.card.sc-on .sc-view{height:calc(100dvh - 340px)}.sc-bar .btn.sm{min-width:36px;padding:4px 9px}.sc-foot .btn.sm{padding:4px 9px}.kinsum{height:52px}.kinsum .btn.sm{min-height:36px}}
