@@ -220,7 +220,7 @@ const FireStore = {
     });
     /* 가정 문서가 아직 오지 않은 사람(알림이 잠깐 어긋난 때)도 화면이 깨지지 않게 빈 가정을 둔다. 이런 가정은 서버에 올리지 않는다 */
     people.forEach(p => { if (!hs.has(p.hid)) { hs.add(p.hid); houses.push({ id: p.hid, address: '', tel: '', housing: '', updated: '', ghost: true }); } });
-    { const g = { b: {}, i: {}, l: {} }; this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && g[d.reg]) Object.assign(g[d.reg], d.rows || {}); }); DB.reg = regSet(g); }
+    { const g = { b: {}, i: {}, l: {}, o: {} }; this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && g[d.reg]) Object.assign(g[d.reg], d.rows || {}); }); DB.reg = regSet(g); }
     this.rawV.forEach((d, hid) => (d.items || []).forEach((v, i) => visits.push(Object.assign(V0(hid), v, { id: v.id || hid + '-v' + i, hid }))));
     DB.houses = houses; DB.people = people; DB.visits = visits; DB.shadows = shadows; this.booksIn(); reindex(); lgSnap();
     /* 지금 서버에 있는 모습을 적어 둔다(다음에 저장할 때 달라진 것만 올리려고) */
@@ -314,7 +314,7 @@ const FireStore = {
         packs[i].ops.forEach(o => { if (o.bk) { const [m, id, was, js] = o.bk; if ((m.get(id) || '') !== js) return; if (was == null) m.delete(id); else m.set(id, was); } else if (o[0] === 'photos' && /^(att|rep)~/.test(o[1])) { const id = o[1], d = this.rawB.get(id); if (!d) this.syncB.delete(id); else this.syncB.set(id, d.k === 'rep' ? d.json : attFlat(d)); } }); });
       const e = bad.reason || new Error('save'); try { e.part = rs.some(r => r.status === 'fulfilled'); } catch (x) { /* 고칠 수 없는 오류 */ } throw e; });
   },
-  /* 명부: member/main/visits/reg~{b · i · l}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
+  /* 명부: member/main/visits/reg~{b · i · l · o}~{묶음} = { reg, rows: { 번호: { 칸: 값 } } } — 번호 쉰 개씩 한 문서. 심방카드와 같은 자리라 전체를 보는 분만 읽고 쓴다(규칙을 따로 올릴 필요가 없다).
      바뀐 칸만 덧써서(merge) 두 분이 함께 적어도 서로의 것을 지우지 않는다 */
   async regPut(k, ch) {
     const f = this.f, by = new Map(), stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() }; ch.forEach(([no, o]) => { const c = Math.floor((no - 1) / 50); if (!by.has(c)) by.set(c, {}); by.get(c)[no] = o; });
@@ -322,7 +322,7 @@ const FireStore = {
   },
   /* 백업으로 바꿀 때: 명부를 통째로 */
   async regAll(reg) {
-    const f = this.f, b = f.writeBatch(this.db), keep = new Set(); ['b', 'i', 'l'].forEach(k => { const by = new Map(); Object.entries(reg[k]).forEach(([no, r]) => { const c = Math.floor((no - 1) / 50); if (!by.has(c)) by.set(c, {}); by.get(c)[no] = r; }); by.forEach((rows, c) => { const id = `reg~${k}~${c}`; keep.add(id); b.set(this.ref('visits', id), { reg: k, rows, upBy: ME.name || '', upAt: nowISO() }); }); });
+    const f = this.f, b = f.writeBatch(this.db), keep = new Set(); ['b', 'i', 'l', 'o'].forEach(k => { const by = new Map(); Object.entries(reg[k]).forEach(([no, r]) => { const c = Math.floor((no - 1) / 50); if (!by.has(c)) by.set(c, {}); by.get(c)[no] = r; }); by.forEach((rows, c) => { const id = `reg~${k}~${c}`; keep.add(id); b.set(this.ref('visits', id), { reg: k, rows, upBy: ME.name || '', upAt: nowISO() }); }); });
     this.rawV.forEach((d, id) => { if (/^reg~/.test(id) && !keep.has(id)) b.delete(this.ref('visits', id)); }); await b.commit();
   },
   /* 새해로 넘기기(js/year.js): 사람마다 지금 서버의 카드에서 셈한다. 이미 그해로 넘긴 카드 · 편성은 건드리지 않는다 */
@@ -420,10 +420,10 @@ async function waitApproval(note) {
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
-  $$('#more-pop .tab').forEach(t => { t.hidden = !ME.all; }); $('#more').hidden = !ME.all; closeMore(); Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
+  $$('#more-pop .tab').forEach(t => { t.hidden = !ME.all; }); $('#more').hidden = !ME.all; closeMore(); Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0, o: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
-  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); ROLL.y = 0; yearRoll().then(socAuto);   // 해가 바뀌었으면 전도회를 다시 정한다
+  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); ROLL.y = 0; yearRoll().then(socAuto).then(offAuto);   // 해가 바뀌었으면 전도회를 다시 정한다
 }
 /* 관리자: 승인 명단 · 요청을 듣는다. 기다리는 분이 있으면 설정 탭에 점을 찍는다 */
 function adminWatch() {
