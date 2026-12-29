@@ -1321,3 +1321,5 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 .sc-bar .btn,.sc-foot .btn,.sc-empty .btn{display:inline-flex;align-items:center;justify-content:center}.sc-foot{flex-wrap:wrap}
 @media (pointer:coarse){.sc-cam{display:inline-flex!important}.sc-drag{display:none}.sc-empty .btn{min-height:44px}}
 @media (max-width:860px) and (pointer:coarse){.sc-bar .btn.sm,.sc-foot .btn.sm,#sc-tabs{height:40px;box-sizing:border-box}.card.sc-on .sc-view{height:calc(100dvh - 340px)}.sc-bar .btn.sm{min-width:36px;padding:4px 9px}.sc-foot .btn.sm{padding:4px 9px}.kinsum{height:52px}.kinsum .btn.sm{min-height:36px}}
+
+.fam .cx{display:flex;align-items:center;padding-right:5px}.fam .cx .f{flex:1 1 0;min-width:0;width:0}.fam .cx>:not(.f){flex:none;margin:0;position:static}.fam .cx .f{padding-right:2px}

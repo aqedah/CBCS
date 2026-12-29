@@ -5422,8 +5422,8 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
 
     section('가족사항의 목장/셀(2026-12-29 교역자)')
     g = fam20("const h = nh(), a = mk(h, { name: '갈가장', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부', parish: '2목장', group: '3셀' }), b = mk(h, { name: '갈아내', rel: '배우자', sex: '여', birth: '1972-01-01', dept: '장년부', parish: '2목장', group: '3셀' }, 1), c = mk(h, { name: '갈아이', rel: '아들', sex: '남', birth: '2015-01-01', dept: '초등부', group: '5학년1반' }, 2); reindex(); return { h: a.hid, a: a.id, b: b.id, c: c.id };")
-    f_open(g['h'], g['a']); FC = "$$('.fam tr[data-mid]').map(t => [t.querySelector('.f').value, t.querySelector('.fcell').value, t.querySelector('.fcell').readOnly])"; r = [ev(FC), page.inner_text(f'.fam tr[data-mid="{g["c"]}"] td.x')]; page.click('[data-act="edit"]'); r += [ev(FC)[:2]]; page.click('[data-act="cancel"]')
-    ok('가족 줄에 장년의 목장/셀이 보이고, 교육부 가족은 비워 두고 오른쪽의 "교육부" 꼬리표로 알린다', r == [[['갈아내', '2목장 3셀', True], ['갈아이', '', True]], '교육부', [['갈아내', '2목장 3셀', True], ['갈아이', '', True]]], r)
+    f_open(g['h'], g['a']); FC = "$$('.fam tr[data-mid]').map(t => [t.querySelector('.f').value, t.querySelector('.fcell').value, t.querySelector('.fcell').readOnly])"; r = [ev(FC), page.inner_text(f'.fam tr[data-mid="{g["c"]}"] td.x').strip()]; ok('가족사항의 마지막 칸은 휴대폰', ev("$$('.fam thead th').pop().textContent === '휴대폰' && $$('.fam tbody tr').every(t => t.children.length === 12)")); page.click('[data-act="edit"]'); r += [ev(FC)[:2]]; page.click('[data-act="cancel"]')
+    ok('가족 줄에 장년의 목장/셀이 보이고, 교육부 가족은 비워 두고 같은 칸의 "교육부" 꼬리표로 알린다. 맨 끝 칸은 없다', r == [[['갈아내', '2목장 3셀', True], ['갈아이', '', True]], '교육부', [['갈아내', '2목장 3셀', True], ['갈아이', '', True]]], r)
 
     section('메뉴의 화면들(2026-12-29 교역자: "실무자에게 편한 방법으로 구성해 보세요")')
     MN = lambda v: (page.click('#more'), page.click(f'#more-pop [data-view="{v}"]'), page.wait_for_timeout(60)); r = []
