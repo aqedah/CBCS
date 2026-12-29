@@ -108,9 +108,8 @@ def run(pw):
         except Exception:
             return False
 
-    def go_data():   # 자료는 설정 안에 있다(2026-12-19 밤 교역자: "자료 탭도 설정 안에 넣어둘 수 있죠")
-        (page.click('#more'), page.click('.tab[data-view="set"]'))
-        page.click('#main [data-act="go-sub"][data-view="data"]')
+    def go_data():   # ☰의 전도회 · 불러오기 · 정리 · 백업을 한 화면에 모아 연다(시험에서만). 화면마다 여는 길은 '메뉴의 화면들' 구역에서 본다
+        ev("go('data')"); page.wait_for_selector('.di[data-k="wipe"]')
         for i in range(page.locator('#main .di-more:not([open])').count()): page.locator('#main .di-more:not([open]) > summary').first.click()   # 접어 둔 설명 · 붙여넣기 칸을 편다
     def modal(label):
         page.locator('#modal').get_by_role('button', name=label, exact=True).click()
@@ -956,7 +955,7 @@ def run(pw):
     ok('고르는 목록 고치기(설정)', toast('목록을 저장했습니다') and ev("DB.lists.depts.includes('새가족부')") and ev("S.view") == 'set')
     go_data()
     r = [[g.locator('h2').inner_text(), g.locator('h3').all_inner_texts()] for g in page.locator('.dgrp').all()]
-    ok('자료 화면은 하는 일로 묶는다: 백업 · 명단 불러오기 · 정리하기 · 지우기', r == [['백업', ['교적부 백업']], ['명단 불러오기', ['실물 카드 스캔', '목장편성표', '환우 명단', '교적 명단 (엑셀)', '주일학교 학생 명단 (한글)']], ['정리하기', ['전도회 정하기', '가정 합치기', '가져온 자료 다듬기']], ['지우기', ['모두 지우기']]], r)
+    ok('하는 일로 묶는다: 전도회 · 불러오기 · 정리 · 백업 · 지우기', r == [['전도회', ['전도회 채우기']], ['자주 쓰는 것', ['목장편성표', '환우 명단', '실물 카드 스캔']], ['교적 카드를 만드는 것', ['교적 명단 (엑셀)', '주일학교 학생 명단 (한글)']], ['정리', ['가정 합치기', '가져온 자료 다듬기']], ['백업', ['백업 받기', '백업 불러오기']], ['지우기', ['모두 지우기']]], r)
     with page.expect_download() as d:
         page.click('[data-act="d-backup"]')
     ok('백업은 묻는 것 없이 바로 받는다(암호를 넣지 않는다)', not page.is_visible('#modal'))
@@ -967,7 +966,7 @@ def run(pw):
     ok('백업 파일에 모두 들어 있다', b.get('kind') == 'cbcs-gyojeok-backup' and b.get('v') == 2 and isinstance(b.get('photos'), dict) and [len(b['db'][k]) for k in ('houses', 'people', 'visits')] == [c['h'], c['p'], c['v']] and '새가족부' in b['db']['lists']['depts'])
     ok('백업 파일 이름', d.value.suggested_filename == f"중앙성서교회 교적부 백업 {ev('today()')}.json", d.value.suggested_filename)
     ok('백업에 사진도 들어 있다', len(b['photos']) == 1 and list(b['photos'].values())[0].startswith('data:image/jpeg'))
-    ok('마지막 백업 날짜가 보인다', ev('today()') in page.inner_text('.panels .panel:first-child'))
+    ok('마지막 백업 날짜가 보인다', ev('today()') in page.inner_text('.di[data-k="bk"]'))
     page.click('[data-act="d-wipe"]')
     ok('모두 지우기는 글자를 적어야 눌린다', page.is_disabled('#wipe-go'))
     page.fill('#wipe-in', '모두 지우기')
@@ -975,7 +974,7 @@ def run(pw):
     ok('모두 지우기', toast('모두 지웠습니다') and counts() == {'h': 0, 'p': 0, 'a': 0, 'v': 0})
     ok('모두 지우면 사진도 지워진다', ev('Object.keys(LocalStore.photos()).length') == 0)
     page.click('.tab[data-view="card"]')
-    ok('빈 교적부는 무엇을 할지 알려 준다(카드가 있을 때와 같은 배치 — 숫자 자리에 새 카드 · 자료 가져오기)', '카드가 없습니다' in page.inner_text('#pane-card') and page.locator('.empty-card [data-act="new-card"]').count() == 1)
+    ok('빈 교적부는 무엇을 할지 알려 준다(카드가 있을 때와 같은 배치 — 숫자 자리에 새 카드 · 명단 불러오기)', '카드가 없습니다' in page.inner_text('#pane-card') and page.locator('.empty-card [data-act="new-card"]').count() == 1)
     v1 = {'kind': 'cbcs-gyojeok-backup', 'v': 1, 'saved': '2026-12-16T00:00:00.000Z', 'db': {
         'houses': [{'id': 'h1', 'no': '12', 'made': '2001-02-03', 'address': '가상시 옛구 옛길 1', 'tel': '', 'note': '가정 메모'}],
         'people': [{'id': 'p1', 'hid': 'h1', 'ord': 0, 'rel': '세대주', 'name': '옛사람', 'sex': '남', 'birth': '1950-01-01', 'regDate': '2001-02-03', 'bapDate': '1970-04-05', 'bapChurch': '옛교회', 'status': '재적'}],
@@ -3019,7 +3018,7 @@ def run(pw):
     ma, mv = ev(POS), ev(VIS)
     page.set_viewport_size({'width': 1440, 'height': 900})
     ok('탭의 차례(2026-12-19 밤 교역자: "명단, 출석부, 주일 보고서, 현황, 자료, 설정 순서가 실무자에게 직관적" · "자료 탭도 설정 안에"): 교육부 = 교적 카드 · 명단 · 출석부 · 보고서 · 현황 · 설정, 장년부 = 출석부 · 보고서 없이 네 개 — 자료 탭은 따로 없다(PC · 휴대폰)',
-       ta == ['교적', '명단', '현황', '명부', '설정'] and te == ['교적', '명단', '출석부', '보고서', '현황', '명부', '설정'] and json.loads(pa)[:2] == json.loads(pe)[:2] and len(json.loads(me)) == 7 and len(json.loads(ma)) == 5 and mv == ta, [ta, te, pa, pe])
+       ta == ['교적', '명단', '현황', '명부', '전도회', '불러오기', '정리', '백업', '설정'] and te == ['교적', '명단', '출석부', '보고서', '현황', '명부', '전도회', '불러오기', '정리', '백업', '설정'] and json.loads(pa)[:2] == json.loads(pe)[:2] and len(json.loads(me)) == 11 and len(json.loads(ma)) == 9 and mv == ta, [ta, te, pa, pe])
     go_side('e')
     page.click('.tab[data-view="att"]')
     page.wait_for_selector('#att-table tbody tr')
@@ -3038,7 +3037,7 @@ def run(pw):
     go_side('a')
     t3 = ev(VIS)
     ok('예전 판에서 목장 보고서를 써 본 브라우저: 장년부 쪽을 끈 동안에는 카드의 "[목장 …]" 줄만 거두고 손으로 적은 줄 · 보고서 자료는 둔다 — 코드는 남아 있어 주소에 books=all 을 붙이면 장년부 쪽 탭과 그 줄이 돌아온다',
-       t1 == ['손으로 적은 줄', True] and len(t2) == 2 and t2[0].startswith('[목장 ') and t2[0].endswith('] 예전 기도제목') and t2[1] == '손으로 적은 줄' and t3 == ['교적', '명단', '출석부', '목장 보고서', '현황', '명부', '설정'], [t1, t2, t3])
+       t1 == ['손으로 적은 줄', True] and len(t2) == 2 and t2[0].startswith('[목장 ') and t2[0].endswith('] 예전 기도제목') and t2[1] == '손으로 적은 줄' and t3 == ['교적', '명단', '출석부', '목장 보고서', '현황', '명부', '전도회', '불러오기', '정리', '백업', '설정'], [t1, t2, t3])
     ctx.close()
 
     # 아래 두 절은 장년부 쪽도 켠 체험판(?demo=1&books=all)에서 한다 — 꺼 둔 코드(장년부 출석부 · 목장 보고서 · 기도제목 ↔ 카드)가 썩지 않게
@@ -3553,11 +3552,6 @@ def run(pw):
     back = ev("[S.bk.kind, $$('#bk-grid .wk').length]")
     ok('월별 보고서를 저장하면 두 쪽 종이로 보이고(금액은 쉼표와 함께) 그 달 칸이 "저장됨"으로 바뀐다 · 인쇄 이름은 "2026 초등부 월별보고서(12월)" · 다음 달 보고서는 찬조금 잔액을, 1월이 아니면 부서 예산과 전월 잔액도 이어받는다',
        sv and pt == ['2026 초등부 월별보고서(12월)', 2, 0] and carry == ['110,000', '', '', '90,000', '1200000', '289,000'] and back == ['sun', 52], [sv, pt, carry, back])
-    (page.click('#more'), page.click('.tab[data-view="set"]'))
-    st1 = ev("[S.view, $('#main h1').textContent, $('.subtab.on').textContent, $$('.tab').some(t => t.dataset.view === 'data')]")
-    page.click('#main [data-act="go-sub"][data-view="data"]')
-    st2 = ev("[S.view, $('.tab.on').dataset.view, $('#main h1').textContent, $('.subtab.on').textContent, !!$('[data-act=\"d-backup\"]')]")
-    ok('자료는 설정 안에 있다(2026-12-19 교역자: "자료 탭도 설정 안에 넣어둘 수 있죠") — 위쪽 탭은 설정 하나, 그 안에서 "일반 | 자료"로 오간다', st1 == ['set', '설정', '일반', False] and st2 == ['data', 'set', '설정', '자료', True], [st1, st2])
     ctx.close()
 
     # ══ 가족을 손으로 적는 기본 사용(2026-12-20 교역자가 직접 써 보며 알려 준 경우들) — 새 체험판에서. 15차까지의 검토가 한 번도 따라가 보지 않은 길이라 그대로 시험에 둔다 ══
@@ -3705,7 +3699,7 @@ def run(pw):
     ok('부서 계정은 부모 · 조부모를 가족 줄에 적지 않는다(기타 칸에 적으라고 알린다 — 요약으로만 보이는 세대주 옆에 배우자로 잘못 들어가지 않게)', r == [True, True, '아버지'], r)
     page.click('[data-act="cancel"]'); modal('버리기')
 
-    section('같은 분이 두 번 적힌 경우: 카드에서 손으로 합치기 · 설정 → 자료 → 가정 합치기 도우미가 찾아 준다 (2026-12-20 교역자 원칙 3 · "이렇게 겹치는 가정은 중복 정리 못하나요?")')
+    section('같은 분이 두 번 적힌 경우: 카드에서 손으로 합치기 · ☰ → 정리 → 가정 합치기 도우미가 찾아 준다 (2026-12-20 교역자 원칙 3 · "이렇게 겹치는 가정은 중복 정리 못하나요?")')
     f_cands = lambda: ev("mergeCands().map(x => x.twin ? 'twin:' + x.twin.map(id => IDX.person.get(id).name).join('=') + (x.sure ? '' : '?') : x.dup ? 'dup:' + houseName(x.to) + '<' + x.dup.pairs.map(p => IDX.person.get(p[0]).name).join('+') : 'mv')")
     c0 = [x for x in f_cands() if x != 'mv']
     g = ev("(async () => { " + F_MK + """ const h = nh(), hu = mk(h, { name: '가상길', rel: '세대주', sex: '남', birth: '1950-02-11', dept: '장년부' }), w1 = mk(h, { name: '가상순A', rel: '배우자', sex: '여', birth: '1952-06-14', office: '서리집사', dept: '장년부' }, 1), w2 = mk(h, { name: '가상순', rel: '배우자', sex: '여', office: '집사', phone: '010-0000-1111', dept: '장년부' }, 2), k = mk(h, { name: '가상들', rel: '아들', sex: '남', dept: '장년부' }, 3);
@@ -4954,7 +4948,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     soc0 = ev("JSON.stringify(DB.soc)"); ev("DB.soc = { on: true, y: 2027, n: 0 }")
     g = fam20("const one = (n, y, s, x) => mk(nh(), Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)).id; const o = { a: one('표가', 1944, '여', { society: '마리아' }), b: one('표나', 1950, '여'), c: one('표다', 1951, '여', { socBy: 'hand' }), d: one('표라', 1930, '여') }; reindex(); return o;")
     SO = lambda: ev("o => ['a', 'b', 'c', 'd'].map(k => IDX.person.get(o[k]).society)", g); RW = lambda n: f'.soct tr:has(input[value="{n}"])'
-    go_data(); page.select_option('#soc-year', '2027'); page.click('.di[data-k="soc"] details summary') if not ev("document.querySelector('.di[data-k=soc] details').open") else None
+    go_data(); page.select_option('#soc-year', '2027')
     r = [ev("[...document.querySelectorAll('.soct2 > div:last-child tbody tr')].slice(0, 2).map(t => [t.querySelector('[data-k=n]').value, t.querySelector('.yr span').textContent, t.querySelector('[data-k=y]').value, t.querySelector('.ag').textContent].join('|'))"), page.is_disabled('[data-act="d-soct-save"]')]
     page.click('[data-act="d-soc-fill"]'); r += [toast('채웠습니다'), SO()]
     ok('표에는 태어난 해가 보이고(사랑방 ~1944), "빈 칸만 채우기"는 빈 분만 채운다 — 이미 적힌 분 · 직접 비운 분은 그대로', r == [['사랑방|~|1944|83세부터', '마리아|1945 ~|1951|76~82세'], True, True, ['마리아', '마리아', '', '사랑방']], r)
@@ -5143,7 +5137,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     go_data()
     with page.expect_file_chooser() as fc: page.click('.di[data-k="sick"] [data-act="sk-in"]')
     fc.value.set_files({'name': '가상.csv', 'mimeType': 'text/csv', 'buffer': '환우,내용\n솔방라,골절 병원\n'.encode()}); page.wait_for_selector('#modal .pv-from'); modal('환우로 넣기'); r = [toast('환우 1명을 넣었습니다'), look("return P(o.d).sickAt", g), ev("[S.view, S.r.preset]"), page.locator('.tab[data-view="roster"].on').count()]
-    ok('설정 → 자료에서도 환우 명단을 불러오고, 넣으면 명단의 환우가 열린다', r == [True, '병원', ['roster', 'sick'], 1], r)
+    ok('☰ → 불러오기에서도 환우 명단을 불러오고, 넣으면 명단의 환우가 열린다', r == [True, '병원', ['roster', 'sick'], 1], r)
     r = []
     for nm, d in (('편성.docx', docx()), ('편성.hwpx', hwpx())): go_data(); page.set_input_files('#d-mok', {'name': nm, 'mimeType': 'application/octet-stream', 'buffer': d}); page.wait_for_selector('#pv-mok [data-act="mk-go"]'); r.append(page.inner_text('#pv-mok').split('\n')[1].split(' — ')[0]); page.click('[data-act="mk-x"]')
     ok('목장편성표도 한글 · 워드 파일로 넣을 수 있다', r == ['2개 목장 · 3개 셀'] * 2, r)
@@ -5424,7 +5418,18 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     r = [MU()]; ev("o => { IDX.person.get(o.b).parish = '4목장'; reindex(); }", g); r += [MU()]; ev("o => { IDX.person.get(o.a).parish = '7목장'; reindex(); IDX.person.get(o.b).parish = '5목장'; reindex(); }", g); r += [MU()]; ev("o => { const p = IDX.person.get(o.a); p.parish = ''; p.group = ''; reindex(); }", g); r += [MU()]
     ok('한 분만 목장이 적혀 있으면 다른 분도 같은 목장 · 셀로. 바뀌면 함께 바뀌고, 손으로 다르게 적으면 그대로 둔다', r == [['2목장3셀', '2목장3셀'], ['4목장3셀', '4목장3셀'], ['7목장3셀', '5목장3셀'], ['5목장3셀', '5목장3셀']], r)
     r = [page.locator('.tabs .tab:visible').count(), page.locator('.tabs [data-view="reg"], .tabs [data-view="set"]').count(), page.is_visible('#more-pop')]; page.click('#more'); r += [page.locator('#more-pop .tab:visible').all_inner_texts()]; page.click('#more-pop [data-view="reg"]'); page.wait_for_timeout(100); r += [ev("S.view"), page.is_visible('#more-pop'), ev("$('#more').classList.contains('on')")]
-    ok('명부 · 설정은 오른쪽 위 메뉴(☰)에', r[1:] == [0, False, ['명부', '설정'], 'reg', False, True], r)
+    ok('명부 · 설정은 오른쪽 위 메뉴(☰)에', r[1:] == [0, False, ['명부', '전도회', '불러오기', '정리', '백업', '설정'], 'reg', False, True], r)
+
+    section('메뉴의 화면들(2026-12-29 교역자: "실무자에게 편한 방법으로 구성해 보세요")')
+    MN = lambda v: (page.click('#more'), page.click(f'#more-pop [data-view="{v}"]'), page.wait_for_timeout(60)); r = []
+    for v in ('soc', 'load', 'tidy', 'bak', 'set'): MN(v); r += [ev("[S.view, $('#main h1').textContent, $$('#main .di h3').map(x => x.textContent), $$('#more-pop .tab.on').map(x => x.dataset.view).join(), $('#more').classList.contains('on'), $$('.subtab').length]")]
+    ok('☰ → 전도회 · 불러오기 · 정리 · 백업 · 설정이 저마다 한 화면이고, 설정 안의 "일반 | 자료"는 없다', r == [['soc', '전도회', ['전도회 채우기'], 'soc', True, 0], ['load', '불러오기', ['목장편성표', '환우 명단', '실물 카드 스캔', '교적 명단 (엑셀)', '주일학교 학생 명단 (한글)'], 'load', True, 0], ['tidy', '정리', ['가정 합치기', '가져온 자료 다듬기'], 'tidy', True, 0], ['bak', '백업', ['백업 받기', '백업 불러오기', '모두 지우기'], 'bak', True, 0], ['set', '설정', [], 'set', True, 0]], r)
+    MN('soc'); r = [page.is_visible('#soc-tb table') or page.is_visible('#soc-tb input'), page.is_visible('[data-act="d-soc-fill"]')]; page.locator('#soc-tb input').first.fill('갈전도회'); page.locator('#soc-tb input').first.press('Tab'); MN('tidy'); page.click('[data-act="d-cands"]'); page.wait_for_timeout(150); r += [ev("$('#pv-cands').textContent.length > 0")]; page.click('[data-act="d-tidy"]'); page.wait_for_timeout(150); r += [ev("$('#pv-tidy').textContent.length > 0")]; MN('soc'); r += [page.locator('#soc-tb input').first.input_value()]; ev("S.data.soct = null; render()"); page.click('[data-act="d-soc"]'); page.wait_for_timeout(100); r += [ev("$('#pv-soc').textContent.length > 0")]
+    ok('전도회 표는 펴진 채로 바로 보이고, 고치다 다른 화면에 다녀와도 남는다. 저마다의 화면에서 단추가 된다', r == [True, True, True, True, '갈전도회', True], r)
+    MN('bak'); 
+    with page.expect_download() as d: page.click('[data-act="d-backup"]')
+    page.wait_for_timeout(150); r = [ev("S.view"), '없음' not in page.inner_text('.di[data-k="bk"]')]; MN('load'); page.locator('.di[data-k="xls"] summary').click(); page.fill('#d-paste', '이름\t생년월일\n갈붙임\t1970-01-01'); page.wait_for_timeout(400); r += [ev("$('#pv-xls').textContent.length > 0")]; ev("renderData.call(null, S.view = 'card', render())"); r += [ev("!!$('#pane-card')")]
+    ok('백업을 받으면 그 화면에 날짜가 바뀌고, 다른 화면에 가 있으면 늦게 끝난 일이 그 화면을 덮지 않는다', r == ['bak', True, True, True], r)
 
     page.clock.set_fixed_time(datetime.datetime.now()); page.reload(); page.wait_for_selector('#app:not([hidden])')
 
@@ -5727,7 +5732,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     login('bible')
     page.wait_for_selector('#app:not([hidden])')
     ok('ID와 비밀번호로 들어간다(전체 계정)', ev("__fakeAuthState.user.email") == 'bible@centralbible.net' and page.is_visible('#logout') and not page.is_visible('#demo-bar') and page.inner_text('#who') == '전체')
-    ok('서버로 들어온 화면: 장년부 쪽에는 출석부 · 보고서 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,stats,reg,set' and ev("(S.view = 'att', render(), S.view)") == 'card')
+    ok('서버로 들어온 화면: 장년부 쪽에는 출석부 · 보고서 탭이 없고, 그 화면으로 가라고 해도 교적 카드에 머문다', ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()") == 'card,roster,stats,reg,soc,load,tidy,bak,set' and ev("(S.view = 'att', render(), S.view)") == 'card')
     ok('로그인 유지를 고르지 않으면 이 창에서만', ev("!!sessionStorage.getItem('fake-auth') && !localStorage.getItem('fake-auth')"))
     page.wait_for_function("() => !!__fake.get('member/main/people/oldp')")
     oh = get(H + 'oldh')
@@ -6588,7 +6593,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     tabs = ev("$$('.tab').filter(b => !b.hidden).map(b => b.dataset.view).join()"); page.click('.tab[data-view="att"]'); page.click('[data-bksel="dept"] [data-v="초등부"]'); page.click(C(1)); page.wait_for_function("p => __fake.get(p)", arg=DOC)
     fakeset(DOC, "d.m.k2 = 0; d.n.k2 = ['책갈나', '여'];"); page.wait_for_function("s => document.querySelector(s).textContent === '×'", arg=C(2)); page.click(C(3)); page.wait_for_function("p => __fake.get(p).m.k3 === 1", arg=DOC); d = get(DOC); page.click(C(1)); page.click(C(1)); page.wait_for_function("p => __fake.get(p).m.k1 == null", arg=DOC); page.wait_for_timeout(200)
     r = [tabs, d['m'], d['dept'], d['n']['k1'], get(DOC)['m'], page.inner_text(C(1)), page.inner_text(C(2)), ev("DB.att.length"), get('member/main/photos/k1')['data'][:10]]
-    ok('교육부 쪽에 출석부 · 보고서 탭이 있고, 출석을 누르면 바로 서버에 남으며 다른 분이 적은 칸은 그대로다. 비운 칸도 저장된다', r == ['card,roster,att,rep,stats,reg,set', {'k1': 1, 'k2': 0, 'k3': 1}, '초등부', ['책갈가', '남'], {'k1': None, 'k2': 0, 'k3': 1}, '', '×', 1, 'data:image'], r)
+    ok('교육부 쪽에 출석부 · 보고서 탭이 있고, 출석을 누르면 바로 서버에 남으며 다른 분이 적은 칸은 그대로다. 비운 칸도 저장된다', r == ['card,roster,att,rep,stats,reg,soc,load,tidy,bak,set', {'k1': 1, 'k2': 0, 'k3': 1}, '초등부', ['책갈가', '남'], {'k1': None, 'k2': 0, 'k3': 1}, '', '×', 1, 'data:image'], r)
     page.click('.tab[data-view="rep"]'); page.click('[data-bksel="sdept"] [data-v="초등부"]'); ev("d => ACT['b-sun-open']({ dataset: { date: d } })", SUN); page.wait_for_selector('[data-bk="title"]'); page.fill('[data-bk="title"]', '가상 제목'); page.keyboard.press('Control+s'); RP = f'member/main/photos/rep~sun|초등부|{SUN}'
     r = [toast('주일 보고서를 저장했습니다'), json.loads(get(RP)['json'])['title'], get(RP)['dept'], json.loads(get(RP)['json'])['auto']['a']]
     page.click('[data-act="b-rep-edit"]'); page.fill('[data-bk="title"]', '내가 고친 제목'); fakeset(RP, "const r = JSON.parse(d.json); r.title = '남이 고친 제목'; r.upBy = '가상 전도사'; r.upAt = '2099-01-01T00:00:00.000Z'; d.json = JSON.stringify(r);"); page.wait_for_function("() => DB.reports[0].title === '남이 고친 제목'"); r += [page.input_value('[data-bk="title"]')]; page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); r += [page.inner_text('#modal h2'), '가상 전도사' in page.inner_text('#modal')]; modal('취소'); r += [json.loads(get(RP)['json'])['title']]; page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); modal('내 것으로 저장'); r += [toast('저장했습니다'), json.loads(get(RP)['json'])['title']]

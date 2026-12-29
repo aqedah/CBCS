@@ -406,11 +406,11 @@ async function commit() {
 
 /* ---------- 화면 상태 · 틀 ---------- */
 const S = { view: 'card', side: savedSide(), q: '', fDept: '', mode: 'house', gone: false, hid: null, mid: null, prev: null, editing: false, dirty: false, draft: null, r: null, data: {} };
-const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), reg: () => renderReg(), stats: () => renderStats(), data: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
+const VIEWS = { card: () => renderCardView(), roster: () => renderRoster(), reg: () => renderReg(), stats: () => renderStats(), data: () => renderData(), soc: () => renderData(), load: () => renderData(), tidy: () => renderData(), bak: () => renderData(), set: () => renderSettings(), att: () => renderAtt(), rep: () => renderRep() };   // att · rep = 출석부 · 보고서(js/books.js)
 function render() { navSoon();   // 휴대폰의 뒤로가기(js/back.js)
   if ((S.view === 'att' || S.view === 'rep') && !bookOn()) S.view = 'card';   // 출석부 · 보고서가 없는 쪽(서버 화면 · 체험판의 장년부)
-  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || (b.dataset.view === 'set' && S.view === 'data')));   // 자료는 설정 안에 있다
-  $('#more').classList.toggle('on', ['reg', 'set', 'data'].includes(S.view));
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
+  $('#more').classList.toggle('on', !!$(`#more-pop [data-view="${S.view}"]`));
   VIEWS[S.view]();
   if (typeof KP !== 'undefined' && KP.focus) { if (S.view !== 'card') KP.focus = KP.origin = null; drawKinPane(); }   // 가족 관계 창: 교적 카드가 아닌 화면(명단 · 현황 · 자료 · 설정)으로 가면 닫고, 열려 있으면 바뀐 자료로 다시 그린다
   if (typeof SCAN !== 'undefined' && SCAN.pid && S.view !== 'card') closeScan();   // 실물 카드 창도 마찬가지

@@ -160,7 +160,7 @@ function emptyCardHTML() {
      없는지는 **지금 보는 쪽**으로 따진다 — 장년부에 한 명을 넣었다고 교육부(0명)의 화면이 바뀌지 않게. 숫자 자리에는 "새 카드" · "자료 가져오기" 단추 */
   const none = ME.all ? !DB.people.some(p => sideOf(p) === S.side) : !DB.houses.length;
   const say = !none ? '왼쪽에서 고르면 교인기록카드가 열립니다.' : ME.all ? `아직 ${sideName(S.side)} 카드가 없습니다. "새 카드"로 옮겨 적거나 "자료"에서 가져옵니다.` : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`;   // 부서 계정: 마지막 학생을 다른 부서로 보낸 뒤에 "옮겨 적기 시작하세요"라고 하지 않는다(15차 발견 401)
-  const nums = none ? `<div class="nums acts"><button class="btn${ME.all ? ' primary' : ''}" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">자료 가져오기</button>' : ''}</div>`
+  const nums = none ? `<div class="nums acts"><button class="btn${ME.all ? ' primary' : ''}" data-act="new-card">+ 새 카드</button>${ME.all ? '<button class="btn" data-act="go-data">명단 불러오기</button>' : ''}</div>`
     : `<div class="nums"><span><b>${act.length}</b>${ME.all ? sideName(S.side) + ' 재적' : '재적 교인'}</span><span><b>${nh}</b>가정</span></div>`;
   const tips = '<ul><li>찾기 칸에 <b>이름</b>, <b>초성</b>(ㄱㅎㄷ), <b>카드 번호</b>, <b>전화 뒷자리</b>, <b>주소</b>를 적으면 바로 좁혀집니다.</li><li><b>새 카드</b>는 종이 카드와 같은 순서로 칸이 놓여 있습니다. Tab으로 옆 칸, Enter로 다음 칸, <b>Ctrl+Enter</b>로 저장하고 다음 카드.</li><li>카드는 보기만 되고, <b>수정</b>을 눌러야 고칠 수 있습니다. 고친 뒤에는 <b>저장</b>을 누르세요.</li></ul>';
   /* 월간 계획이 있으면: 위에 이름 · 숫자를 한 줄로 줄이고, 달력을 가운데 크게, 쓰는 법은 아래로 */
@@ -1537,7 +1537,7 @@ async function twinMerge(hid, mid) {
 }
 /* ---------- 누름 동작 ---------- */
 const ACT = {
-  'go-data': () => go('data'),
+  'go-data': () => go('load'),
   'new-card': async () => {
     if (!(await guard())) return;
     const h = H0(), p = P0(); p.hid = h.id; if (ME.all) { p.rel = '세대주'; if (S.side === 'e' && S.fDept) p.dept = S.fDept; } else p.dept = [S.fDept].concat(ME.depts).find(d => d && ME.depts.includes(d)) || ME.dept;   // 부서만 보는 분이 적는 카드는 맡은 부서 사람(둘 이상이면 고른 부서, 안 골랐으면 첫 부서). 전체 계정이 교육부 쪽에서 부서를 골라 두었으면 그 부서
@@ -1717,7 +1717,7 @@ const ACT = {
         /* 없앨 카드 = 부모 집에 자녀로 적힌 줄, 남길 카드 = 자기 가족이 있는 세대주(배우자) — 어느 쪽 카드에서 시작해도 같다(분가한 쪽에서 시작하면 그 집에 세대주가 없어지던 것 — 17차 발견 475) */
         const isLead = q => q.rel === '세대주' || REL_SPOUSE.includes(q.rel), withFam = q => isLead(q) && famOf(q.hid).some(x => x !== q), leadP = isLead(p);
         /* 두 분 모두 가족이 있는 세대주(배우자): 한 장만 합치면 없어지는 쪽의 가족이 세대주 없이 남는다 → 가정째 합치는 길로 보낸다. 한쪽만 가족이 있으면 그 카드를 남긴다 — 어느 카드에서 시작해도 같다(18차 발견 544) */
-        if (withFam(p) && withFam(o)) return toast(`두 분 모두 가족이 있는 ${p.rel}입니다 — 카드 한 장만 합치면 남은 가족이 세대주 없이 남습니다. 설정 → 자료 → "합칠 만한 가정 찾기"나 정리 ▾ → "다른 가정을 이 가정에 합치기"로 가정째 합친 뒤(사이는 "모름") 가족 줄 합치기로 두 줄을 한 줄로 해 주세요.`, 'bad', 10000);
+        if (withFam(p) && withFam(o)) return toast(`두 분 모두 가족이 있는 ${p.rel}입니다 — 카드 한 장만 합치면 남은 가족이 세대주 없이 남습니다. ☰ → 정리 → "가정 합치기"나 정리 ▾ → "다른 가정을 이 가정에 합치기"로 가정째 합친 뒤(사이는 "모름") 가족 줄 합치기로 두 줄을 한 줄로 해 주세요.`, 'bad', 10000);
         const flip = (leadP && isKid(o.rel)) || (withFam(p) && !withFam(o)), c = flip ? o : p, k = flip ? p : o, ch = c.hid;
         const hd = q => famOf(q.hid).find(x => x.rel === '세대주' && x !== q) || null, hc = hd(c), hk = hd(k), two = isKid(c.rel) && isKid(k.rel) && hc && hk && hc !== hk && !(sexOf(hc) && sexOf(hk) && sexOf(hc) !== sexOf(hk)) /* 아버지 한 분 · 어머니 한 분이면 고를 것이 없다 — 두 분 다 남는다(478) */, nv = (IDX.vis.get(c.hid) || []).length, ad = (IDX.house.get(k.hid) || {}).address;
         const slT = hc && sexOf(hc) === '여' ? 'ma' : 'pa', fixed = [k, c].map(q => q[slT] && IDX.person.get(q[slT])).find(Boolean) || null;   // 그 자리의 부모가 이미 정해져 있으면 후보라고 하지 않는다(17차 발견 478의 남은 부분)

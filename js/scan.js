@@ -125,7 +125,7 @@ async function scanTake(files, to) {
   try {
     toast('읽는 중…', '', 60000); const { pages, bad } = await scanPages(files), n0 = scanOf(IDX.person.get(pid)).length;
     if (!pages.length) return toast('읽을 수 있는 파일이 없습니다. JPG · PNG · PDF를 골라 주세요.', 'bad');
-    if (pages.length > 8) return toast(`${pages.length}쪽입니다. 여러 분의 카드라면 ☰ → 설정 → 실물 카드 스캔에서 넣어 주세요.`, 'bad', 8000);
+    if (pages.length > 8) return toast(`${pages.length}쪽입니다. 여러 분의 카드라면 ☰ → 불러오기 → 실물 카드 스캔에서 넣어 주세요.`, 'bad', 8000);
     const ds = []; for (const g of pages) ds.push(await scanRead(g)); const ks = await scanAdd(pid, ds); if (!ks) return;
     if (SCAN.pid) { SCAN.own = pid; SCAN.i = n0; } toast(`실물 카드 ${ks.length}쪽을 넣었습니다.${bad.length ? ` 읽지 못한 파일 ${bad.length}개.` : ''}`); render1();
   } catch (e) { toast('파일을 읽지 못했습니다. ' + (e.message || ''), 'bad'); } finally { SCAN.busy = false; }

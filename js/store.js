@@ -420,7 +420,7 @@ async function waitApproval(note) {
 function showApp() {
   $('#login').hidden = true; $('#app').hidden = false; $('#demo-bar').hidden = !DEMO; $('#logout').hidden = DEMO;
   $('#who').textContent = DEMO ? '' : ME.label; $('#who').title = DEMO ? '' : [ME.name, ME.email].filter(Boolean).join(' · '); $('#who').hidden = DEMO;
-  $('.tab[data-view="set"]').hidden = !ME.all; $('.tab[data-view="reg"]').hidden = !ME.all; $('#more').hidden = !ME.all; closeMore(); Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
+  $$('#more-pop .tab').forEach(t => { t.hidden = !ME.all; }); $('#more').hidden = !ME.all; closeMore(); Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
   PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); ROLL.y = 0; yearRoll().then(socAuto);   // 해가 바뀌었으면 전도회를 다시 정한다
