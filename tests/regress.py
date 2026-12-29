@@ -4938,6 +4938,10 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     f_open(g['h'], g['a']); x1 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); page.click('[data-act="edit"]'); x2 = ev("document.querySelector('.kinblk').getBoundingClientRect().height"); drop_edit()
     ok('가족 관계 칸의 높이는 볼 때와 고칠 때가 같다', x1 == x2, [x1, x2])
 
+    section('장년부 목장별 명단의 전도회 (2026-12-29 교역자)')
+    r = ev("""(() => { closeModal(null); const go = s => { setSide(s, true); S.view = 'roster'; setPreset('mok'); render(); return [...document.querySelectorAll('#main thead th')].map(t => t.textContent.trim()).join(); }; const a = go('a'), i = S.r.cols.indexOf('society'), p = rosterRows().find(p => p.society), all = document.querySelector('#main').textContent.includes(p.society), e = go('e'); setSide('a', true); return [/직분[^,]*,전도회/.test(a), i, all, /전도회/.test(e)]; })()""")
+    ok('장년부의 "목장별"에는 직분 옆에 전도회 칸이 나오고, 교육부에는 나오지 않는다', r == [True, 8, True, False], r)
+
     section('자녀 카드 잇기 (2026-12-26 교역자)')
     g = fam20("const one = (n, y, s, x) => { const h = nh(); return mk(h, Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)); }; const a = one('무지개부', 1950, '남'), w = mk(IDX.house.get(a.hid) || DB.houses.find(h => h.id === a.hid), { name: '무지개모', rel: '배우자', sex: '여', birth: '1953-01-01', dept: '장년부' }, 1), c = one('무지개녀', 1980, '여'), d = one('무지개남', 1983, '남'), y = one('무지개벗', 1960, '남'), z = one('무지개칸', 1950, ''); reindex(); return { a: a.id, w: w.id, c: c.id, d: d.id, y: y.id, z: z.id, h: a.hid };")
     def kid(n):

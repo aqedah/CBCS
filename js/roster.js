@@ -54,7 +54,7 @@ const PRESETS = {
 };
 /* 전체 계정의 명단은 지금 보는 쪽(장년부 / 교육부 전체)에서 시작한다. 두 쪽을 함께 봐야 하는 명단(같은 이름 · 비교인 가족)은 "교회 전체"로. 소속 칸에서 "교회 전체"를 고르면 언제든 함께 볼 수 있다 */
 const deptSide = d => (d === ADULT ? 'a' : d && d !== '@none' ? 'e' : '');   // 소속 추리기가 어느 쪽 것인지('' = 어느 쪽도 아님: 교회 전체 · 빈 칸)
-function setPreset(k) { const ed = !!(S.r && S.r.edit) && k !== 'house', p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: k === 'all' && S.side === 'e' ? p.cols.flatMap(c => (c === 'age' ? ['age', 'grade'] : c === 'cell' ? [] : [c])) : k === 'up' && upYear() <= YEAR() ? p.cols.filter(c => c !== 'mok') : [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false, edit: ed, hold: null }; if (ME.all && !('dept' in f)) S.r.f.dept = S.side === 'e' ? EDU : ADULT; }
+function setPreset(k) { const ed = !!(S.r && S.r.edit) && k !== 'house', p = PRESETS[k], f = typeof p.f === 'function' ? p.f() : p.f; S.r = { preset: k, f: Object.assign(F0(), f), cols: k === 'all' && S.side === 'e' ? p.cols.flatMap(c => (c === 'age' ? ['age', 'grade'] : c === 'cell' ? [] : [c])) : k === 'mok' && S.side === 'a' ? [...p.cols, 'society'] /* 장년부 목장별에는 전도회도(2026-12-29 교역자) */ : k === 'up' && upYear() <= YEAR() ? p.cols.filter(c => c !== 'mok') : [...p.cols], sort: [...p.sort], picked: new Set(), colsOpen: false, edit: ed, hold: null }; if (ME.all && !('dept' in f)) S.r.f.dept = S.side === 'e' ? EDU : ADULT; }
 
 function rosterRows() {
   if (S.r.edit && S.r.hold) return S.r.hold.map(id => IDX.person.get(id)).filter(p => p && !p.shadow);   // 고치는 동안에는 이름 · 소속을 바꿔도 줄이 움직이거나 사라지지 않는다
