@@ -4950,6 +4950,23 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     f_open(g['bh'], g['b']); page.click('[data-act="card-menu"]'); page.locator('#pop-menu button', has_text='곧취소 — 보관').click(); modal('취소'); r += [ST(g['b'])]
     ok('재적인 분을 제적을 거치지 않고 바로 보관한다: 날짜 · 까닭도 그 창에서 적고, 취소하면 그대로 재적이다', r == [True, ['보관', '2024-03-01', '오래 나오지 않음'], ['곧보관 — 복적(다시 재적으로)', '곧보관 — 제적 명단으로 되돌리기'], ['재적', '', '']], r)
 
+    section('전도회 표를 직접 고친다 · 빈 칸만 채우기 (2026-12-29 교역자)')
+    soc0 = ev("JSON.stringify(DB.soc)"); ev("DB.soc = { on: true, y: 2027, n: 0 }")
+    g = fam20("const one = (n, y, s, x) => mk(nh(), Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)).id; const o = { a: one('표가', 1944, '여', { society: '마리아' }), b: one('표나', 1950, '여'), c: one('표다', 1951, '여', { socBy: 'hand' }), d: one('표라', 1930, '여') }; reindex(); return o;")
+    SO = lambda: ev("o => ['a', 'b', 'c', 'd'].map(k => IDX.person.get(o[k]).society)", g); RW = lambda n: f'.soct tr:has(input[value="{n}"])'
+    go_data(); page.select_option('#soc-year', '2027'); page.click('.di[data-k="soc"] details summary') if not ev("document.querySelector('.di[data-k=soc] details').open") else None
+    r = [ev("[...document.querySelectorAll('.soct2 > div:last-child tbody tr')].slice(0, 2).map(t => [t.querySelector('[data-k=n]').value, t.querySelector('.yr span').textContent, t.querySelector('[data-k=y]').value, t.querySelector('.ag').textContent].join('|'))"), page.is_disabled('[data-act="d-soct-save"]')]
+    page.click('[data-act="d-soc-fill"]'); r += [toast('채웠습니다'), SO()]
+    ok('표에는 태어난 해가 보이고(사랑방 ~1944), "빈 칸만 채우기"는 빈 분만 채운다 — 이미 적힌 분 · 직접 비운 분은 그대로', r == [['사랑방|~|1944|83세부터', '마리아|1945 ~|1951|76~82세'], True, True, ['마리아', '마리아', '', '사랑방']], r)
+    page.fill(RW('마리아') + ' [data-k="y"]', '1949'); r = [page.inner_text(RW('요게벳') + ' .yr span'), page.inner_text(RW('마리아') + ' .ag')]; page.click('[data-act="d-soc"]'); r += [toast('표를 먼저 저장')]
+    page.fill(RW('마리아') + ' [data-k="n"]', '새마리아'); page.click('[data-act="d-soct-add"][data-s="여"]'); page.click('[data-act="d-soct-save"]'); r += [toast('이름이 빈 전도회')]; page.fill('.soct tr[data-i="13"] [data-k="n"]', '백합'); page.fill('.soct tr[data-i="13"] [data-k="y"]', '194'); page.click('[data-act="d-soct-save"]'); r += [toast('네 자리로')]; page.fill('.soct tr[data-i="13"] [data-k="y"]', '1944'); page.click('[data-act="d-soct-save"]'); r += [toast('두 번 있습니다')]; page.fill('.soct tr[data-i="13"] [data-k="y"]', '1935'); page.click('[data-act="d-soct-save"]')
+    r += [toast('전도회 표를 저장했습니다'), SO(), ev("[...document.querySelectorAll('#pv-soc li')].map(l => l.textContent).filter(t => /표[가-라] /.test(t)).map(t => t.split('→').pop().trim().split(' ')[0]).sort().join()")]
+    ok('표를 고치면 윗줄 · 아랫줄의 해가 따라 바뀌고, 잘못 적은 표는 저장하지 않으며, 저장해도 카드는 바뀔 분을 보고 나서 바꾼다', r == ['1950 ~', '78~82세', True, True, True, True, True, ['마리아', '마리아', '', '사랑방'], '백합,사랑방,요게벳,요게벳'], r)
+    page.click('[data-act="d-soc-go"]'); r = [toast('명의 전도회를'), SO(), ev("JSON.stringify(socSet(clone(metaDoc().soc)).t) === JSON.stringify(DB.soc.t) && DB.soc.t.length === 14 && JSON.stringify(fixDB(clone(DB)).soc) === JSON.stringify(DB.soc)"), ev("(() => { const p = { sex: '여', birth: '1945-01-01', rel: '', note: '' }; return [socByAge(p, 2027, [p]).name, socByAge(p, 2028, [p]).name, socKnown().has('마리아')]; })()")]
+    page.click('[data-act="d-soct-first"]'); modal('처음 표로'); r += [toast('전도회 표를 저장했습니다'), ev("[!DB.soc.t, DB.soc.old, DB.soc.y]")]
+    ok('고친 표는 서버 · 백업에 남고, 해가 바뀌면 경계가 한 해 옮겨지며, 처음 표로 돌릴 수 있다. 표에서 뺀 이름도 표를 따르던 이름으로 기억한다', r == [True, ['사랑방', '요게벳', '', '백합'], True, ['새마리아', '사랑방', True], True, [True, ['백합', '새마리아'], 2027]], r)
+    ev("([j, ids]) => { DB.soc = JSON.parse(j); const hs = new Set(ids.map(i => IDX.person.get(i).hid)); DB.people = DB.people.filter(p => !hs.has(p.hid)); DB.houses = DB.houses.filter(h => !hs.has(h.id)); reindex(); return commit(); }", [soc0, list(g.values())])
+
     section('자녀 카드 잇기 (2026-12-26 교역자)')
     g = fam20("const one = (n, y, s, x) => { const h = nh(); return mk(h, Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)); }; const a = one('무지개부', 1950, '남'), w = mk(IDX.house.get(a.hid) || DB.houses.find(h => h.id === a.hid), { name: '무지개모', rel: '배우자', sex: '여', birth: '1953-01-01', dept: '장년부' }, 1), c = one('무지개녀', 1980, '여'), d = one('무지개남', 1983, '남'), y = one('무지개벗', 1960, '남'), z = one('무지개칸', 1950, ''); reindex(); return { a: a.id, w: w.id, c: c.id, d: d.id, y: y.id, z: z.id, h: a.hid };")
     def kid(n):

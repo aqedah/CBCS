@@ -21,7 +21,7 @@ function renderData() {
       dItem('xls', '교적 명단 (엑셀)', '예전 교적 명단으로 교적 카드를 만듭니다.', '<label class="btn">파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" class="vh"></label>', 'pv-xls', `첫 줄에 칸 이름(이름 · 성별 · 생년월일 · 직분 · 세대주 · 관계 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p><label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계 · 교적 상태만 가져오기(변동일 · 사유는 넣지 않음)</label><div class="row"><button class="btn ghost sm" data-act="d-template">빈 양식 받기</button></div><textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><p hidden>`, '가져올 칸 · 붙여넣기 · 양식'),
       dItem('hwp', '주일학교 학생 명단 (한글)', '학생 카드를 사진 · 가족과 함께 만듭니다.', `<select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple class="vh"></label>`, 'pv-hwp', '주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.')])}
     ${grp('정리하기', [
-      dItem('soc', '전도회 정하기', `나이에 맞게 전도회를 채웁니다. <span id="soc-st">${socState()}</span>`, `<label class="chk"><input type="checkbox" id="soc-auto" ${!DB.soc || DB.soc.on ? 'checked' : ''}> 해가 바뀌면 자동으로</label><select id="soc-year" aria-label="기준 연도">${[YEAR() - 1, YEAR(), YEAR() + 1, YEAR() + 2].map(y => `<option${y === socYear() ? ' selected' : ''}>${y}</option>`).join('')}</select><button class="btn" data-act="d-soc">바뀔 분 보기</button>`, 'pv-soc', '표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다(연나이 = 기준 연도 − 태어난 해). 남: 바울 71세부터 · 스데반 60~70 · 샬롬 45~59 · 디모데 36~44(기혼자는 35세까지도 — 집사 직분을 함께). 여: 사랑방 83세부터(2027년이면 1944년생부터) · 마리아 76~82 · 요게벳 71~75 · 사라 65~70 · 드보라 59~64 · 한나 53~58 · 에스더 47~52 · 루디아 46세까지 기혼자.', '나이 표'),
+      dItem('soc', '전도회 정하기', `나이에 맞게 전도회를 채웁니다. <span id="soc-st">${socState()}</span>`, `<label class="chk"><input type="checkbox" id="soc-auto" ${!DB.soc || DB.soc.on ? 'checked' : ''}> 해가 바뀌면 자동으로</label><select id="soc-year" aria-label="기준 연도">${[YEAR() - 1, YEAR(), YEAR() + 1, YEAR() + 2].map(y => `<option${y === socYear() ? ' selected' : ''}>${y}</option>`).join('')}</select><button class="btn" data-act="d-soc-fill">빈 칸만 채우기</button><button class="btn" data-act="d-soc">바뀔 분 보기</button>`, 'pv-soc', '</p><div id="soc-tb"></div><p>표대로 <b>장년부 재적</b> 교인의 전도회를 채웁니다. 표의 태어난 해는 해가 바뀌면 한 해씩 저절로 옮겨집니다. 남자의 "기혼만" 전도회에 드는 기혼자는 집사 직분이 없으면 서리집사도 함께 권합니다.', '전도회 표 — 직접 고치기'),
       dItem('cands', '가정 합치기', '둘로 나뉜 가정, 두 번 적힌 분을 찾습니다.', '<button class="btn" data-act="d-cands">찾아보기</button>', 'pv-cands', '한 집이 둘로 나뉘어 들어간 경우(자녀의 "기타"에 적힌 부모 이름, 같은 주소)와 <b>같은 분이 두 번 적힌 경우</b>(한 가정에 같은 이름 두 줄 · 같은 식구가 두 가정에)를 찾습니다.'),
       dItem('tidy', '가져온 자료 다듬기', '예전 명단에서 온 카드의 되풀이된 글 · 소속 · 세례 연도를 손봅니다.', '<button class="btn" data-act="d-tidy">찾아보기</button>', 'pv-tidy', '예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.')])}
     ${grp('지우기', [
@@ -46,6 +46,7 @@ function renderData() {
   const showXls = (aoa, from) => { S.data.xls = aoa; S.data.xlsFrom = from || S.data.xlsFrom || ''; const bd = buildSheet(aoa, xlsLite()); bd.from = `${S.data.xlsFrom}${S.data.xlsFrom ? ' · ' : ''}사람 ${bd.rows}줄 · ${xlsLite() ? '오래된 명단 방식' : '모든 칸 가져오기'}`; bd.done = () => { S.data.xls = null; S.data.xlsFrom = ''; }; previewBundle('#pv-xls', bd); };
   onFile('#d-mok', '#pv-mok', async (fs, fresh) => { MK.res = null; const L = await readTables(fs[0]); if (fresh()) mkLoad(L, fs[0].name); });
   onFile('#d-xls', '#pv-xls', async (fs, fresh) => { S.data.xls = null; S.data.xlsFrom = ''; const aoa = await readSheetFile(fs[0]); if (fresh()) showXls(aoa, fs[0].name); });
+  socDraw(); $('#soc-year').onchange = () => { socDraw(); $('#pv-soc').innerHTML = ''; };
   $('#soc-auto').onchange = async e => { const on = e.target.checked; DB.soc = Object.assign({ on, y: 0, n: 0 }, DB.soc, { on });   /* 처음 넣기 전에 고른 것도 기억한다(25차 발견 767) */ const ok = await commit(); if ($('#soc-st')) $('#soc-st').textContent = socState(); if (ok) toast(on ? '해가 바뀌면 전도회를 자동으로 다시 정합니다.' : '전도회를 자동으로 바꾸지 않습니다.'); };
   $('#d-xls-lite').onchange = e => { try { localStorage.setItem('cbcs-xls', e.target.checked ? 'lite' : 'all'); } catch (er) { /* 기억하지 못해도 이번에는 고른 대로 */ } S.data.lite = e.target.checked; if (S.data.xls && $('#pv-xls').innerHTML) { try { showXls(S.data.xls); } catch (er) { $('#pv-xls').innerHTML = `<div class="pv w">${esc(er.message)}</div>`; } } };
   /* "교육부 명단 옮겨 오기"(예전 CBCS 백업 파일) 칸은 뺐다(2026-12-18 교역자). 읽는 함수(legacyFromFile · buildCBCS)는 남겨 둔다 — 시험이 교육부 명단 방식(같은 부서의 같은 이름 등)을 이것으로 본다 */
@@ -54,6 +55,39 @@ function renderData() {
     const t = e.target.value; if (!t.trim()) { $('#pv-xls').innerHTML = ''; return; }
     try { showXls(t.replace(/\r/g, '').split('\n').map(l => l.split('\t')), '붙여 넣은 표'); /* 빈 줄은 읽을 때 거른다 — 줄 번호를 원본대로 알려 주려고 */ } catch (er) { $('#pv-xls').innerHTML = `<div class="pv w">${esc(er.message)}</div>`; }
   });
+}
+
+/* 전도회 표를 화면에서 고치기: 한 줄에 "몇 년생까지"만 적는다(부터는 윗줄에서 저절로). 저장은 나이로 한다 — 해가 바뀌면 태어난 해가 한 해씩 옮겨진다.
+   고치는 중인 것은 S.data.soct에 두고, "표 저장"을 눌러야 남는다. 표를 저장해도 카드의 전도회는 바뀔 분을 보고 나서 바꾼다 */
+const socDirty = () => !!(S.data && S.data.soct);
+const socDft = () => (S.data.soct = S.data.soct || socSort(socTb()).map(r => ({ ...r })));
+function socSpan(T, r, Y) {   // 그 줄의 "부터"와 나이
+  if (!(r.a >= 0)) return ['', '']; const up = T.filter(x => x.s === r.s && x !== r && x.a > r.a).map(x => x.a).sort((a, b) => a - b)[0]; return [up ? `${Y - up + 1} ~` : '~', up ? (r.a ? (up - 1 === r.a ? `${r.a}세` : `${r.a}~${up - 1}세`) : `${up - 1}세까지`) : r.a ? `${r.a}세부터` : '모두'];
+}
+function socDraw() {
+  const box = $('#soc-tb'); if (!box) return; const Y = +$('#soc-year').value, T = S.data.soct || socSort(socTb()), own = !!(DB.soc && DB.soc.t);
+  const tb = s => `<div><h4>${s}자</h4><table class="soct"><thead><tr><th>전도회</th><th>태어난 해</th><th title="${Y}년의 나이(태어난 해로만 셈)">나이</th><th>기혼만</th><th></th></tr></thead><tbody>${T.map((r, i) => [r, i]).filter(([r]) => r.s === s).map(([r, i]) => { const [fr, ag] = socSpan(T, r, Y); return `<tr data-i="${i}"><td><input data-k="n" value="${esc(r.n)}" maxlength="12" aria-label="전도회 이름"></td><td class="yr"><span>${fr}</span><input data-k="y" value="${r.raw != null ? esc(r.raw) : r.a ? Y - r.a : ''}" inputmode="numeric" maxlength="4" placeholder="끝까지" aria-label="몇 년생까지"></td><td class="ag">${ag}</td><td><input type="checkbox" data-k="w" ${r.w ? 'checked' : ''} aria-label="기혼만"></td><td><button type="button" class="soct-x" data-act="d-soct-del" data-i="${i}" aria-label="${esc(r.n || '이 줄')} 지우기" title="이 줄 지우기">✕</button></td></tr>`; }).join('')}</tbody></table><button type="button" class="btn sm" data-act="d-soct-add" data-s="${s}">+ 전도회</button></div>`;
+  box.innerHTML = `<div class="soct2">${tb('남')}${tb('여')}</div><div class="row soct-b"><button type="button" class="btn primary" data-act="d-soct-save"${socDirty() ? '' : ' disabled'}>표 저장</button><button type="button" class="btn" data-act="d-soct-undo"${socDirty() ? '' : ' disabled'}>고친 것 취소</button>${own ? '<button type="button" class="btn" data-act="d-soct-first">처음 표로</button>' : ''}<span class="hint">가장 젊은 분의 태어난 해를 적으세요. 비우면 그 아래 모두입니다.</span></div>`;
+  box.oninput = e => { const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.k) return; const D = socDft(), r = D[+tr.dataset.i], k = el.dataset.k; if (k === 'n') r.n = el.value; else if (k === 'w') r.w = el.checked ? 1 : 0; else { const v = el.value.trim(); r.raw = v; r.a = !v ? 0 : /^\d{4}$/.test(v) && +v >= 1880 && +v < Y ? Y - +v : NaN; if (r.a >= 0) delete r.raw; }
+    box.querySelectorAll('tr[data-i]').forEach(x => { const [fr, ag] = socSpan(D, D[+x.dataset.i], Y); x.querySelector('.yr span').textContent = fr; x.querySelector('.ag').textContent = ag; }); box.querySelectorAll('.soct-b .btn').forEach(b => { b.disabled = false; }); };
+}
+Object.assign(ACT, {
+  'd-soct-add': el => { socDft().push({ s: el.dataset.s, n: '', a: NaN, raw: '', w: 0 }); socDraw(); const L = $$(`#soc-tb tr[data-i="${S.data.soct.length - 1}"] input`); if (L[0]) L[0].focus(); },
+  'd-soct-del': el => { socDft().splice(+el.dataset.i, 1); socDraw(); },
+  'd-soct-undo': () => { S.data.soct = null; socDraw(); },
+  'd-soct-first': async () => { if (!(await confirmBox('처음 표로 돌릴까요?', '<p>직접 고친 표를 지우고 처음에 넣어 둔 표로 돌립니다. 카드의 전도회는 아직 바뀌지 않습니다.</p>', '처음 표로'))) return; await socTbPut(null); },
+  'd-soct-save': async () => { const D = S.data.soct; if (!D) return; const bad = m => toast(m, 'bad', 6000);
+    for (const r of D) { if (!r.n.trim()) return bad('이름이 빈 전도회가 있습니다. 이름을 적거나 그 줄을 지워 주세요.'); if (!(r.a >= 0) && r.raw) return bad(`${r.n} — "${r.raw}"은(는) 태어난 해가 아닙니다. 1944처럼 네 자리로 적어 주세요.`); }
+    const T = D.map(r => ({ s: r.s, n: r.n.trim(), a: r.a >= 0 ? r.a : 0, w: r.w ? 1 : 0 })); if (!T.length) return bad('표가 비었습니다.');
+    for (const s of ['남', '여']) { const L = T.filter(r => r.s === s), dup = L.find((r, i) => L.some((q, j) => j < i && q.a === r.a)); if (dup) return bad(dup.a ? `${s}자 표에 같은 해(${+$('#soc-year').value - dup.a}년생까지)가 두 번 있습니다.` : `${s}자 표에 태어난 해가 빈 줄이 둘입니다. 한 줄만 비울 수 있습니다.`); }
+    await socTbPut(socSort(T)); },
+  /* 전도회가 빈 분만 표대로(2026-12-29 교역자: "생년월일이 기입됐는데 전도회가 안 나온 교적이 있습니다 … 자동으로 채울 수 있는 버튼이 있나요?") */
+  'd-soc-fill': async () => { if (socDirty()) return toast('고친 표를 먼저 저장해 주세요.', 'bad'); const L = socFill(socPeople(), +$('#soc-year').value); L.forEach(p => { const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); }); const em = socPeople().filter(p => !String(p.society || '').trim() && !p.socBy).length;
+    const ok = L.length ? await commit() : true; if (!$('#soc-st')) return; $('#soc-st').textContent = socState(); if (em) ACT['d-soc'](); else $('#pv-soc').innerHTML = ''; if (ok) toast(L.length ? `전도회가 빈 ${L.length}명을 채웠습니다.${em ? ` ${em}명은 정할 수 없어 아래에 보였습니다.` : ''}` : em ? `저절로 채울 분은 없습니다. 빈 ${em}명은 아래에서 확인해 주세요.` : '전도회가 빈 분이 없습니다.', '', 7000); },
+});
+async function socTbPut(t) {
+  const was = clone(DB.soc), gone = [...new Set([...((was && was.old) || []), ...socNames()])], on = $('#soc-auto') ? $('#soc-auto').checked : true; socPut({ on }); if (t) DB.soc.t = t; else delete DB.soc.t; const now = socNames(), old = gone.filter(n => !now.includes(n) && !SOC0.some(r => r.n === n)); if (old.length) DB.soc.old = old; else delete DB.soc.old;
+  const dft = S.data.soct; S.data.soct = null; const ok = await commit(); if (!ok) { DB.soc = was; S.data.soct = dft; if ($('#soc-tb')) socDraw(); return; } if (!$('#soc-tb')) return; socDraw(); $('#soc-st').textContent = socState(); ACT['d-soc'](); toast('전도회 표를 저장했습니다. 아래에서 바뀔 분을 확인하고 바꾸세요.', '', 7000);
 }
 
 /* ---------- 설정(전체를 보는 분) ---------- 처음 화면의 월간 계획 연결, 고르는 목록, 사용자 승인(js/staff.js). 자료를 넣고 빼는 일은 "자료"에 둔다 */
@@ -942,21 +976,23 @@ const headFirst = people => { const byH = new Map(); people.forEach(p => { if (!
    2026-12-29 교역자: "1944년생부터 여성분들은 사랑방 소속입니다." → 2027년 기준 83세부터 사랑방, 마리아는 76~82세. 경계는 다른 전도회처럼 해마다 한 해씩 옮긴다(2028년이면 1945년생부터).
    디모데(2026-12-18 교역자): "결혼한 자는 자동으로 집사 직분을 부여하고 디모데 소속. 미혼자는 36세부터 디모데" → 36~44세는 모두, 35세까지는 기혼자만(집사 직분이 없으면 서리집사를 함께).
    루디아는 46세까지의 기혼자. 기혼인지는 가족사항 · 기타로 짐작한다(seemsMarried) — 알 수 없으면 꺼 둔 채 묻는다. 그 밖의 나이(미혼 남 35세까지, 미혼 여 46세까지)는 비워 둔다 */
-const SOCIETY = { 남: [[71, 999, '바울'], [60, 70, '스데반'], [45, 59, '샬롬'], [36, 44, '디모데'], [0, 35, '디모데', 'wed']], 여: [[83, 999, '사랑방'], [76, 82, '마리아'], [71, 75, '요게벳'], [65, 70, '사라'], [59, 64, '드보라'], [53, 58, '한나'], [47, 52, '에스더'], [0, 46, '루디아', 'wed']] };
-const SOC_NAMES = new Set(Object.values(SOCIETY).flat().map(r => r[2]));
+const SOC0 = [['남', '바울', 71], ['남', '스데반', 60], ['남', '샬롬', 45], ['남', '디모데', 36], ['남', '디모데', 0, 1], ['여', '사랑방', 83], ['여', '마리아', 76], ['여', '요게벳', 71], ['여', '사라', 65], ['여', '드보라', 59], ['여', '한나', 53], ['여', '에스더', 47], ['여', '루디아', 0, 1]].map(([s, n, a, w]) => ({ s, n, a, w: w || 0 }));
+/* 지금 쓰는 표: 설정에서 고친 것이 있으면 그것(2026-12-29 교역자: "표를 하나 두어서 수기로도 바꿀 수 있도록"). 한 줄은 "이 나이부터 바로 윗줄 아래까지" — 겹치거나 비는 나이가 생기지 않는다 */
+const socTb = () => (DB.soc && DB.soc.t && DB.soc.t.length ? DB.soc.t : SOC0), socSort = t => ['남', '여'].flatMap(s => t.filter(r => r.s === s).sort((a, b) => b.a - a.a));
+const socNames = () => [...new Set(socSort(socTb()).map(r => r.n))], socKnown = () => new Set([...socNames(), ...SOC0.map(r => r.n), ...((DB.soc && DB.soc.old) || [])]);
 const socYear = () => { const d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear(); };   // 11 · 12월이면 다음 해 편성
 const socNow = () => (DB.soc && DB.soc.y ? Math.max(DB.soc.y, YEAR()) : socYear());   // 카드를 저장할 때 쓰는 기준 연도: 마지막으로 정한 해(아직 없으면 전도회 정하기의 기본 해)
 function socByAge(p, Y, fam) {
-  const y = +(/^(\d{4})/.exec(p.birth || '') || [])[1]; if (!y) return { why: '생년월일 없음' }; if (!SOCIETY[p.sex]) return { why: '성별 빈 칸' };
-  const a = Y - y, r = SOCIETY[p.sex].find(([lo, hi]) => a >= lo && a <= hi); if (!r) return { a, why: `연나이 ${a}세 — 표에 없음` };
-  const wed = seemsMarried(p, fam || famOf(p.hid)), deacon = p.sex === '남' && r[2] === '디모데' && (!p.office || officeKind(p.office) === '성도') ? '서리집사' : '';   // 기혼 남(디모데)은 집사 직분을 함께
-  if (r[3] === 'wed' && !wed) return { a, name: r[2], unwed: true, office: deacon };
-  return { a, name: r[2], office: wed ? deacon : '' };
+  const y = +(/^(\d{4})/.exec(p.birth || '') || [])[1]; if (!y) return { why: '생년월일 없음' }; if (p.sex !== '남' && p.sex !== '여') return { why: '성별 빈 칸' };
+  const a = Y - y, T = socSort(socTb()).filter(x => x.s === p.sex), r = T.find(x => a >= x.a); if (!r) return { a, why: `연나이 ${a}세 — 표에 없음` };
+  const wed = seemsMarried(p, fam || famOf(p.hid)), deacon = p.sex === '남' && T.some(x => x.w && x.n === r.n) && (!p.office || officeKind(p.office) === '성도') ? '서리집사' : '';   // 기혼 남(디모데)은 집사 직분을 함께
+  if (r.w && !wed) return { a, name: r.n, unwed: true, office: deacon };
+  return { a, name: r.n, office: wed ? deacon : '' };
 }
 /* 빈 전도회 채우기: 명단을 가져왔을 때 · 명단에서 생년월일 · 성별 · 소속 · 상태를 적었을 때(2026-12-24 교역자: "왜 전도회 자동으로 안 들어가요?"). 직접 비운 분 · 기혼인지 알 수 없는 분은 그대로, 직분은 넣지 않는다 */
-function socFill(ps) {
-  if (!ME.all) return []; const L = ps.filter(p => { if (!p || p.shadow || p.dept !== ADULT || p.status !== '재적' || String(p.society || '').trim() || p.socBy) return false; const r = socByAge(p, socNow()); if (!r.name || r.unwed) return false; p.society = r.name; return true; });
-  if (L.length && !(DB.soc && DB.soc.y)) DB.soc = { on: DB.soc ? DB.soc.on : true, y: socNow(), n: 0 }; return L;
+function socFill(ps, Y = socNow()) {
+  if (!ME.all) return []; const L = ps.filter(p => { if (!p || p.shadow || p.dept !== ADULT || p.status !== '재적' || String(p.society || '').trim() || p.socBy) return false; const r = socByAge(p, Y); if (!r.name || r.unwed) return false; p.society = r.name; return true; });
+  if (L.length && !(DB.soc && DB.soc.y)) socPut({ y: Y }); return L;
 }
 /* 생년월일 · 성별을 바로잡아 표의 자리가 달라졌다: 표를 따르던 분(직접 고치지 않은 분)은 새 자리로 옮기고 알릴 말을 돌려준다(25차 발견 769). 카드 · 명단에서 함께 쓴다 */
 function socMove(p, was, famWas, fam) {
@@ -970,8 +1006,8 @@ const socPeople = () => DB.people.filter(p => !p.shadow && p.status === '재적'
 const socState = () => { const s = DB.soc, h = DB.people.filter(p => p.socBy && !p.shadow).length, em = socPeople().filter(p => !p.society && !p.socBy).length; return (!s || (s.on && !s.y) ? '아직 넣지 않았습니다. 한 번 넣으면 해마다 1월에 처음 들어올 때 다시 정합니다.' : s.on ? `${s.y}년 기준까지 정함 — ${s.y + 1}년에 처음 들어올 때 다시 정합니다.` : `자동 꺼짐(${s.y ? s.y + '년 기준까지 정함' : '아직 정하지 않음'})`) + (h ? ` 카드에서 직접 고친 ${h}명은 그대로 둡니다.` : '') + (s && s.y && em ? ` 전도회가 빈 분 ${em}명은 "바뀔 분 보기"에서 넣을 수 있습니다.` : ''); };
 async function socAuto() {
   const s = DB.soc, Y = YEAR(); if (!ME.all || !s || !s.on || !s.y || s.y >= Y || S.editing) return;
-  const ch = []; socPeople().forEach(p => { if (p.socBy || (p.society && !SOC_NAMES.has(p.society))) return; const r = socByAge(p, Y); if (!r.name || r.unwed || r.name === p.society) return; p.society = r.name; ch.push(p); const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });
-  DB.soc = { on: true, y: Y, n: ch.length }; const ok = await commit(); refreshView(); if (ok && ch.length) toast(`${Y}년이 되어 ${ch.length}명의 전도회를 새로 정했습니다. 명단 → 전도회별에서 볼 수 있습니다.`, '', 9000);
+  const ch = [], KN = socKnown(); socPeople().forEach(p => { if (p.socBy || (p.society && !KN.has(p.society))) return; const r = socByAge(p, Y); if (!r.name || r.unwed || r.name === p.society) return; p.society = r.name; ch.push(p); const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });
+  socPut({ on: true, y: Y, n: ch.length }); const ok = await commit(); refreshView(); if (ok && ch.length) toast(`${Y}년이 되어 ${ch.length}명의 전도회를 새로 정했습니다. 명단 → 전도회별에서 볼 수 있습니다.`, '', 9000);
 }
 /* ---------- 예전 CBCS(교육부 화면)의 학생 명단 ---------- */
 function legacyFromFile(j) {
@@ -1537,7 +1573,7 @@ Object.assign(ACT, {
   /* 전도회: 바뀔 분을 보여 주고(켜 둔 줄만) 누르면 바꾼다. 기혼인지 알 수 없는 루디아 나이의 여성은 꺼 둔 채로 */
   'd-soc': () => {
     const Y = +$('#soc-year').value, box = $('#pv-soc'), ps = socPeople();
-    const rows = [], skip = []; ps.forEach(p => { const r = socByAge(p, Y); if (!r.name) { if (!p.society || SOC_NAMES.has(p.society)) skip.push([p, r.why]); return; } if (r.name !== p.society || (r.office && !r.unwed)) rows.push([p, r]); });
+    if (socDirty()) return toast('고친 표를 먼저 저장해 주세요.', 'bad'); const KN = socKnown(), rows = [], skip = []; ps.forEach(p => { const r = socByAge(p, Y); if (!r.name) { if (!p.society || KN.has(p.society)) skip.push([p, r.why]); return; } if (r.name !== p.society || (r.office && !r.unwed)) rows.push([p, r]); });
     S.data.soc = { Y, rows };
     box.innerHTML = `<div class="pv">${rows.length ? `<b>${Y}년 기준으로 전도회가 바뀌는 분 ${rows.length}명</b> — 지금 칸 → 새로<ul class="pv-scroll">${rows.map(([p, r], i) => `<li><label><input type="checkbox" data-soc="${i}" ${r.unwed || p.socBy ? '' : 'checked'}> <b>${esc(p.name)}</b> ${esc(p.sex)} · ${esc(p.birth.slice(0, 4))}년생 · 연나이 ${r.a}세 — ${r.name === p.society ? esc(r.name) : `${esc(p.society || '(빈 칸)')} → <b>${esc(r.name)}</b>`}${r.office ? ` · 직분 ${esc(p.office || '(빈 칸)')} → <b>${esc(r.office)}</b>` : ''}${r.unwed ? ' <span class="w">기혼인지 알 수 없어 꺼 둠(기혼이면 켜세요)</span>' : ''}${p.socBy ? ' <span class="w">카드에서 직접 고친 분이라 꺼 둠(켜면 표대로)</span>' : ''}</label></li>`).join('')}</ul>
       <div class="row" style="margin-top:8px"><button class="btn primary sm" data-act="d-soc-go">켠 분의 전도회 바꾸기</button></div>` : `${Y}년 기준으로 바꿀 분이 없습니다.${DB.soc && DB.soc.y >= Y ? '' : ` <button class="btn sm" data-act="d-soc-ok">${Y}년 기준으로 정함</button>`}`}${skip.length ? `<div class="hint" style="margin-top:6px">정하지 못한 분 ${skip.length}명(그대로 둠): ${skip.slice(0, 12).map(([p, w]) => `${esc(p.name)}(${esc(w)})`).join(', ')}${skip.length > 12 ? ' …' : ''}</div>` : ''}</div>`;
@@ -1545,10 +1581,10 @@ Object.assign(ACT, {
   'd-soc-go': async () => {
     const st = S.data.soc; if (!st) return; const on = $$('#pv-soc [data-soc]').filter(c => c.checked).map(c => st.rows[+c.dataset.soc]).filter(Boolean); if (!on.length) return toast('바꿀 분을 켜 주세요.', 'bad');
     on.forEach(([p, r]) => { p.society = r.name; p.socBy = ''; if (r.office) p.office = r.office; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); });   // 켠 줄: 기혼으로 본 것(꺼 둔 줄을 켰으면 사람이 기혼이라고 정한 것)
-    DB.soc = { on: $('#soc-auto').checked, y: Math.max(st.Y, (DB.soc && DB.soc.y) || 0), n: on.length };
+    socPut({ on: $('#soc-auto').checked, y: Math.max(st.Y, (DB.soc && DB.soc.y) || 0), n: on.length });
     const done = commit(); $('#soc-st').textContent = socState(); ACT['d-soc'](); if (await done) toast(`${on.length}명의 전도회를 ${st.Y}년 기준으로 바꿨습니다.`);
   },
-  'd-soc-ok': async () => { const st = S.data.soc; if (!st) return; DB.soc = { on: $('#soc-auto').checked, y: Math.max(st.Y, (DB.soc && DB.soc.y) || 0), n: 0 }; const ok = await commit(); $('#soc-st').textContent = socState(); ACT['d-soc'](); if (ok) toast(`${st.Y}년 기준으로 정해 두었습니다.`); },
+  'd-soc-ok': async () => { const st = S.data.soc; if (!st) return; socPut({ on: $('#soc-auto').checked, y: Math.max(st.Y, (DB.soc && DB.soc.y) || 0), n: 0 }); const ok = await commit(); $('#soc-st').textContent = socState(); ACT['d-soc'](); if (ok) toast(`${st.Y}년 기준으로 정해 두었습니다.`); },
   'd-tidy-faith': async () => { let n = 0; DB.people.forEach(p => { const m = faithMove(p); if (m) { p.faith = m.faith; p.career = m.career; p.note = m.note; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`${n}장을 옮겨 적었습니다.`); },
   'd-tidy-note': async () => { let n = 0; DB.people.forEach(p => { const t = tidyNote(p.note); if (p.note && t !== p.note) { p.note = t; n++; const h = IDX.house.get(p.hid); if (h) h.updated = nowISO(); } }); const ok = await commit(); renderData(); if (ok) toast(`기타 칸 ${n}장을 정리했습니다.`); },
   'd-tidy-left': async () => { const on = new Set($$('#pv-tidy [data-fix]').filter(c => c.checked).map(c => c.dataset.fix)), L = tidyFixes().filter(x => on.has(x.p.id)); if (!L.length) return toast('바로잡을 분을 고르세요.', 'bad'); L.forEach(tidyFix); const ok = await commit(); renderData(); if (ok) toast(`${L.length}명의 소속 · 상태를 바로잡았습니다.`); },

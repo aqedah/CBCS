@@ -1298,3 +1298,11 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 .hd-pick label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .hd-pick label:has(:checked) { border-color: var(--accent, currentColor); }
 .hd-pick span { color: var(--muted, inherit); }
+
+/* 설정: 전도회 표 */
+.soct2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px 24px;margin:4px 0 12px}.soct2 h4{margin:0 0 4px;font-size:14px}
+.soct{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px;margin-bottom:8px}.soct th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.soct td{height:38px;padding:0 6px;border-bottom:1px solid var(--line-soft);white-space:nowrap;vertical-align:middle}
+.soct th:nth-child(1){width:27%}.soct th:nth-child(2){width:33%}.soct th:nth-child(3){width:19%}.soct th:nth-child(4){width:12%}.soct td:nth-child(4),.soct th:nth-child(4){text-align:center;padding:0}.soct td:nth-child(5){padding:0;text-align:center}
+.soct input:not([type=checkbox]){height:30px;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:0 7px;font:inherit;background:#fff;width:100%;vertical-align:middle}.soct .yr span{display:inline-block;width:48px;margin-right:6px;text-align:right;color:var(--muted)}.soct .yr input{width:62px}.soct .ag{color:var(--muted)}.soct input[type=checkbox]{margin:0;vertical-align:middle}
+.soct-x{width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;cursor:pointer}.soct-x:hover{background:var(--bad-soft);color:var(--bad)}
+@media (max-width:560px){.soct{font-size:13px}.soct td,.soct th{padding-left:2px;padding-right:2px}.soct .yr span{width:40px;margin-right:3px;font-size:12px}.soct .yr input{width:48px;padding:0 4px}.soct th:nth-child(1){width:24%}.soct th:nth-child(2){width:34%}.soct th:nth-child(3){width:20%}}

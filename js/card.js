@@ -744,7 +744,7 @@ async function saveCard3(d, next) {
   /* 생년월일 · 성별을 바로잡아 표의 자리가 달라졌다: 표를 따르던 분(직접 고치지 않은 분)은 새 자리로 옮기고 알린다(25차 발견 769) */
   const socN = [], socM = []; if (ME.all) real().forEach(p => { const was = IDX.person.get(p.id), t = was ? socMove(p, was, famOf(was.hid), famNow(p)) : ''; if (t) socM.push(t); });
   if (ME.all) real().forEach(p => { const was = IDX.person.get(p.id); if (p.dept !== ADULT || p.status !== '재적' || String(p.society || '').trim() || p.socBy || !(p === owner || !was || was.dept !== ADULT)) return; const r = socByAge(p, socNow(), famNow(p)); if (!r.name || r.unwed) return; p.society = r.name; socN.push(`${p.name} ${r.name}`); });
-  if (socN.length && !(DB.soc && DB.soc.y)) DB.soc = { on: DB.soc ? DB.soc.on : true, y: socNow(), n: 0 };   // 카드로 채우기 시작했으면 해마다 다시 정하기도 함께 켠다
+  if (socN.length && !(DB.soc && DB.soc.y)) socPut({ y: socNow() });   // 카드로 채우기 시작했으면 해마다 다시 정하기도 함께 켠다
   const ripNew = real().filter(p => { const w = IDX.person.get(p.id); return p.status === '소천' && w && w.status !== '소천'; }).map(p => p.id);
   d.visits = d.visits.filter(keepVisit);
   d.visits.forEach(v => { v.hid = d.h.id; v.date = normDate(v.date, true); delete v.auto; });
