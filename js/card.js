@@ -259,12 +259,12 @@ function cardHTML(vm) {
     </div>
     <div class="famfoot">${ed ? `<button class="btn sm add" data-act="add-person">+ 가족 줄</button><span class="hint tip" title="가족사항에서 Enter는 아래 칸, 마지막 줄에서는 새 줄. 날짜는 650312처럼, 성별은 ㄴ/ㅇ만 쳐도 됩니다">${ownRel(vm) ? `관계는 ${esc(p.name || '이 카드의 주인')}님 기준으로 적습니다 · ` : p.rel && p.rel !== '세대주' ? (RAW_DEP.test(relWord(p.rel)) ? `보이는 관계는 ${esc(p.name || '주인')}님 기준 · 고치거나 새로 적는 관계는 세대주 기준(배우자 · 자녀로 적는 줄은 ${esc(p.name || '주인')}님 기준) · ` : `보이는 관계는 ${esc(p.name || '주인')}님 기준 · 고치거나 새로 적는 관계는 세대주 기준${/^(며느리|사위)$/.test(relWord(p.rel)) ? `(아들 · 딸로 적는 줄은 ${esc(p.name || '주인')}님의 자녀)` : ''} · `) : ''}Tab 옆칸 · Enter 다음칸${ME.all ? '' : ' · 가족 줄에는 같은 부서의 형제자매만(부모는 기타 칸에)'}</span>` : `<span class="hint tip">${[others.length ? '가족 줄을 누르면 그 사람의 카드가 열립니다.' + (ME.all ? (others.some(x => sideOf(x) !== S.side) ? ` "${sideName(S.side === 'e' ? 'a' : 'e')}"라고 표시된 가족은 누르면 그쪽으로 넘어갑니다.` : '') : ' 다른 부서 · 장년 가족은 이름 · 관계 · 휴대폰만 보입니다.') : '', noHead ? '세대주(부모)의 카드가 아직 없어, 관계는 부모를 기준으로 적혀 있습니다.' : ''].filter(Boolean).join(' ')}</span>`}</div>
   </section>
-  <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint"><span class="xh">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 소천 · 제적 · 보관 · 타교인) · </span>${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명${!ed && p.upBy ? ` · 마지막 저장 ${esc(p.upBy)}${p.upAt ? ' ' + esc(dayOf(p.upAt)) : ''}` : ''}</span></div>
+  <section class="blk"><div class="blk-head"><h2>소속 · 교적 상태</h2><span class="hint"><span class="xh">종이 카드에 칸이 없는 것 — 어느 부서 소속인지, 지금 교인인지(재적 · 이명 · 전출 · 소천 · 제적 · 보관 · 타교인) · </span>${esc(head && head.name ? head.name : p.name || '새')} 가정 ${vm.fam.filter(x => x === p || !blankPerson(x)).length}명${!ed && p.upBy ? ` · 마지막 저장 ${esc(p.upBy)}${p.upAt ? ' ' + esc(dayOf(p.upAt)) : ''}` : ''}</span></div>
     <div class="kgrid kmng">
       ${L('소속')}${V(1, sel(b('dept'), p.dept, newD ? ME.depts : DB.lists.depts, '소속', newD && ME.depts.length < 2))}
       <div class="kl l2">세대주와의<br>관계</div>${V(1, inp(b('rel'), p.rel, { list: 'dl-rels', label: '세대주와의 관계' }))}
       ${L('교적 상태')}${V(1, `<select class="f" data-b="${b('status')}"${ed ? '' : ' disabled tabindex="-1"'} aria-label="교적 상태">${STATUSES.map(st => `<option${st === p.status ? ' selected' : ''}>${st}</option>`).join('')}</select>`)}
-      ${L('변동일')}${V(3, inp(b('statusDate'), p.statusDate, { n: 'date', label: '변동일', hint: '이명 · 소천 · 제적한 날' }))}
+      ${L('변동일')}${V(3, inp(b('statusDate'), p.statusDate, { n: 'date', label: '변동일', hint: '이명 · 전출 · 소천 · 제적한 날' }))}
       ${L('사유')}${V(1, inp(b('statusNote'), p.statusNote, { label: '사유 · 옮겨 간 교회', hint: '까닭 · 옮긴 교회' }))}
       ${L('종교')}${V(1, inp(b('religion'), p.religion, { list: 'dl-religion', label: '종교(교인이 아닌 가족)', hint: '비교인만' }))}
       ${L('기타')}${V(5, inp(b('note'), p.note, { label: '기타', hint: '그 밖에 적어 둘 것', tip: true }))}
@@ -586,7 +586,7 @@ async function saveCard3(d, next) {
   { const seen = new Set(), tw = real().find(p => (seen.has(p.id) ? true : (seen.add(p.id), false))); if (tw) return fail(`${tw.name}님이 두 줄에 적혀 있습니다. 한 줄을 지워 주세요.`); }
   /* 변동일 · 사유: 재적인 채로 새로 적으면 저장할 때 사라진다 → 상태를 고르게 한다(17차 발견 485). 이명 · 소천 · 제적한 날은 오늘보다 뒤이거나 태어나기 전일 수 없다(487). 전부터 적혀 있던 값은 막지 않는다 */
   for (const p of real()) { const was = IDX.person.get(p.id), ch = k => (p[k] || '') !== ((was && was[k]) || '');
-    if (!GONE.includes(p.status) && !(was && GONE.includes(was.status)) && ((p.statusDate && ch('statusDate')) || (p.statusNote && ch('statusNote') && p.status !== '타교인'))) return fail(p.statusNote && upOf(was) ? '이 칸은 이명 · 소천 · 제적의 사유입니다. 비우고 저장한 뒤, 진급 사유는 명단 → 진급자에서 학생을 고르고 "사유 적기"로 적어 주세요.' : '변동일 · 사유는 교적 상태가 이명 · 소천 · 제적일 때 적습니다. 교적 상태를 고르거나, 가족 이야기이면 기타 칸에 적어 주세요.', p === owner ? `[data-b="p|${p.id}|status"]` : null);
+    if (!GONE.includes(p.status) && !(was && GONE.includes(was.status)) && ((p.statusDate && ch('statusDate')) || (p.statusNote && ch('statusNote') && p.status !== '타교인'))) return fail(p.statusNote && upOf(was) ? '이 칸은 이명 · 전출 · 소천 · 제적의 사유입니다. 비우고 저장한 뒤, 진급 사유는 명단 → 진급자에서 학생을 고르고 "사유 적기"로 적어 주세요.' : '변동일 · 사유는 교적 상태가 이명 · 전출 · 소천 · 제적일 때 적습니다. 교적 상태를 고르거나, 가족 이야기이면 기타 칸에 적어 주세요.', p === owner ? `[data-b="p|${p.id}|status"]` : null);
     if (GONE.includes(p.status) && p.statusDate && (ch('statusDate') || ch('status') || ch('birth'))) { const why = goneDateBad(p.statusDate, p.birth); if (why) return fail(`${p.name}님의 변동일(${p.statusDate})이 ${why}. 고친 뒤 저장해 주세요.`, p === owner ? `[data-b="p|${p.id}|statusDate"]` : null); }
     /* 재적으로 되돌릴 때 기타에 남기는 "떠났던 날": 방금 고쳐 적은 날짜가 없는 날짜 · 태어나기 전 · 오늘 뒤이면 남기지 않고 알린다(18차 발견 553) */
     if (was && GONE.includes(was.status) && was.status !== '소천' && p.status === '재적') { d.gone = d.gone || {}; const typed = String(p.statusDate || '').trim(), g0 = typed || (p.id in d.gone ? d.gone[p.id] : was.statusDate) || '';   // 재적을 먼저 고른 뒤 변동일을 적었으면 그 날이 떠났던 날이다(19차 발견 604)
@@ -1631,7 +1631,7 @@ const ACT = {
   'fam-status': el => { const p = S.draft && S.draft.fam.find(x => x.id === el.dataset.mid); if (!p) return; popMenu(el, [...['재적', '비교인', '타교인', '소천'].filter(s => s !== p.status).map(s => ({ label: `${s}으로`, run: () => { if (!S.draft) return; setBound(`p|${p.id}|status`, s); const b = $(`#pane-card .stb[data-mid="${p.id}"]`); if (b) { b.textContent = s; b.focus({ preventScroll: true }); } } })), { label: '이 줄 지우기', danger: true, run: () => ACT['del-person'](el) }]); },
   'del-person': async el => {
     const id = el.closest('tr').dataset.mid, d = S.draft, p = d.fam.find(x => x.id === id); if (!p) return;
-    if (IDX.person.get(id) && !(d.adopted || []).includes(id) && !(await confirmBox(`${p.name || '이 사람'}의 기록을 지울까요?`, '<p>교적에서 완전히 지웁니다. <b>다른 교회로 옮겼거나 소천하신 분은 지우지 말고</b>, 그분 카드의 "상태"를 이명 · 소천 · 제적으로 바꿔 주세요.</p><p>저장을 눌러야 실제로 지워집니다.</p>', '이 줄 지우기', true))) return;
+    if (IDX.person.get(id) && !(d.adopted || []).includes(id) && !(await confirmBox(`${p.name || '이 사람'}의 기록을 지울까요?`, '<p>교적에서 완전히 지웁니다. <b>다른 교회로 옮겼거나 소천하신 분은 지우지 말고</b>, 그분 카드의 "상태"를 이명 · 전출 · 소천 · 제적으로 바꿔 주세요.</p><p>저장을 눌러야 실제로 지워집니다.</p>', '이 줄 지우기', true))) return;
     d.fam = d.fam.filter(x => x.id !== id); if (d.adopted) d.adopted = d.adopted.filter(x => x !== id); S.dirty = true; keepScroll(renderCard);
   },
   lunar: el => { const p = S.draft.fam.find(x => x.id === el.dataset.id); if (!p) return; p.lunar = !p.lunar; S.dirty = true; (S.draft.lunSet = S.draft.lunSet || {})[p.id] = true; if (p.id === S.mid) drawHint(); el.classList.toggle('on', p.lunar); el.textContent = p.lunar ? '음' : '양'; el.setAttribute('aria-pressed', p.lunar); },
@@ -1687,7 +1687,7 @@ const ACT = {
       : p.status === '제적' ? [{ label: `${p.name} — 복적(다시 재적으로)`, run: () => stand('in', `${p.name}님을 복적했습니다.`, [`${p.name}님을 복적할까요?`, '<p>다시 재적으로 바꿉니다. 제적한 날과 까닭은 기타 칸에 남깁니다.</p>', '복적']) }, { label: `${p.name} — 보관으로`, run: () => stand('keep', `${p.name}님을 보관으로 옮겼습니다. 명단 → 보관에서 볼 수 있습니다.`, [`${p.name}님을 보관으로 옮길까요?`, '<p>제적한 지 오래된 분을 따로 치워 두는 곳입니다. 기록은 그대로 남고, 교적 카드 목록에는 나오지 않습니다. 명단 → 보관에서 보고 언제든 되돌릴 수 있습니다.</p>', '보관']) }]
       : p.status === '보관' ? [{ label: `${p.name} — 복적(다시 재적으로)`, run: () => stand('in', `${p.name}님을 복적했습니다.`, [`${p.name}님을 복적할까요?`, '<p>다시 재적으로 바꿉니다. 제적한 날과 까닭은 기타 칸에 남깁니다.</p>', '복적']) }, { label: `${p.name} — 제적 명단으로 되돌리기`, run: () => stand('back', `${p.name}님을 제적 명단으로 되돌렸습니다.`) }]
       : p.status === '소천' ? [{ label: `${p.name} — 소천 표시 취소(재적으로)`, run: () => stand('unrip', `${p.name}님의 소천 표시를 취소했습니다.`, [`${p.name}님의 소천 표시를 취소할까요?`, '<p>잘못 누른 소천 표시를 지우고 다시 재적으로 바꿉니다. 복적 기록은 남기지 않습니다.</p>', '소천 표시 취소']) }]   /* 잘못 누른 소천을 바로잡는 길(17차 발견 488) */
-      : p.status === '이명' ? [{ label: `${p.name} — 복적(다시 재적으로)`, run: () => stand('in', `${p.name}님을 복적했습니다.`, [`${p.name}님을 복적할까요?`, '<p>다시 재적으로 바꿉니다. 이명한 날과 까닭은 기타 칸에 남깁니다.</p>', '복적']) }] : [];
+      : p.status === '이명' || p.status === '전출' ? [{ label: `${p.name} — 복적(다시 재적으로)`, run: () => stand('in', `${p.name}님을 복적했습니다.`, [`${p.name}님을 복적할까요?`, `<p>다시 재적으로 바꿉니다. ${p.status}한 날과 까닭은 기타 칸에 남깁니다.</p>`, '복적']) }] : [];
     if (!ME.all) return st.length ? popMenu(el, st) : toast('이 카드에서 할 수 있는 정리가 없습니다.');
     popMenu(el, [...st,
       ...(fam.some(q => q.rel === '세대주') && headCan(hid).length ? [{ label: '세대주 바꾸기', run: async () => { const m = await headAsk(hid); if (!m) return; if ($('#list-body')) renderList(); renderCard(); toast(m, '', 7000); } }] : []),
@@ -1741,7 +1741,7 @@ const ACT = {
         deletePerson(p.id); afterStructure(hid, null, '지웠습니다.');
       } }] : []),
       { label: '이 가정 모두 지우기', danger: true, run: async () => {
-        if (!(await confirmBox(`${houseName(hid)} 가정을 지울까요?`, `<p>가족 ${fam.length}명과 심방 기록 ${(IDX.vis.get(hid) || []).length}건을 모두 지웁니다. <b>되돌릴 수 없습니다.</b></p><p>교회를 떠난 가정이라면 지우지 말고 "상태"를 이명 · 제적으로 바꿔 주세요.</p>`, '가정 지우기', true))) return;
+        if (!(await confirmBox(`${houseName(hid)} 가정을 지울까요?`, `<p>가족 ${fam.length}명과 심방 기록 ${(IDX.vis.get(hid) || []).length}건을 모두 지웁니다. <b>되돌릴 수 없습니다.</b></p><p>교회를 떠난 가정이라면 지우지 말고 "상태"를 이명 · 전출 · 제적으로 바꿔 주세요.</p>`, '가정 지우기', true))) return;
         deleteHouse(hid); afterStructure(null, null, '지웠습니다.');
       } },
     ]);

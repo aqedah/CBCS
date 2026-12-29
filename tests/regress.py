@@ -446,7 +446,7 @@ def run(pw):
         return { labels: M.map(e => e.textContent).join(), line: near(g('소속').left, L('이름').left) && near(g('소속').right, L('이름').right) && near(g('세대주와의관계').left, L('성별').left) && near(g('교적 상태').left, L('생년월일').left) && near(g('사유').left, L('이름').left) && near(g('기타').left, L('생년월일').left),
           edge: near(r('.kmng').left, r('.kform').left) && near(r('.kmng').right, r('.kform').right), tint: getComputedStyle(M[0]).backgroundColor !== 'rgb(255, 255, 255)' }; })()""")
     ok('"소속 · 교적 상태"도 이름표 칸 · 값 칸이 있는 표이고, 카드의 세로줄과 맞는다', m == {'labels': '소속,세대주와의관계,교적 상태,변동일,사유,종교,기타', 'line': True, 'edge': True, 'tint': True}, m)
-    ok('빈 칸이 무슨 칸인지 흐린 글로 알려 준다(볼 때도)', ev("[...document.querySelectorAll('.kmng input')].map(i => i.placeholder).join('|')") == '|이명 · 소천 · 제적한 날|까닭 · 옮긴 교회|비교인만|그 밖에 적어 둘 것' and '어느 부서 소속인지, 지금 교인인지' in page.inner_text('.kmng >> xpath=..'))
+    ok('빈 칸이 무슨 칸인지 흐린 글로 알려 준다(볼 때도)', ev("[...document.querySelectorAll('.kmng input')].map(i => i.placeholder).join('|')") == '|이명 · 전출 · 소천 · 제적한 날|까닭 · 옮긴 교회|비교인만|그 밖에 적어 둘 것' and '어느 부서 소속인지, 지금 교인인지' in page.inner_text('.kmng >> xpath=..'))
     g = ev("""(() => { const r = s => document.querySelector(s).getBoundingClientRect(), c = r('.kv.bd'), f = r('.kv.bd .f'), l = r('.kv.bd .lun'), a = r('.kv.bd .age'); return [Math.round(l.left - f.right), a.left - l.right > 20, Math.round(c.right - a.right) <= 2, document.querySelector('.kv.bd .lun').textContent]; })()""")
     ok('양 · 음은 생년월일 바로 뒤에 붙고, 나이는 칸의 오른쪽 끝에 떨어져 있다', g[0] <= 4 and g[1] and g[2] and g[3] in ('양', '음'), g)
     cnt = lambda: int(page.inner_text('#list-count').replace('가정', '').replace('명', '').strip())
@@ -784,7 +784,7 @@ def run(pw):
     ok('"비교인 가족"에 방금 넣은 배우자가 있다', '라마바' in page.inner_text('#r-table'))
     ev("(setPreset('gone'), renderRoster())")   # 교육부 쪽에는 단추가 없다(장년부에만)
     page.select_option('#r-filters [data-f="dept"]', '')   # 교회 전체
-    ok('"이명·소천"', page.locator('#r-table tbody tr').count() == ev("DB.people.filter(p => p.status === '이명' || p.status === '소천').length"))
+    ok('"이명·전출·소천"', page.locator('#r-table tbody tr').count() == ev("DB.people.filter(p => ['이명', '전출', '소천'].includes(p.status)).length"))
 
     section('제적 · 보관 · 복적')
     ev("(async () => { const h = H0(), h2 = H0(); DB.houses.push(h, h2); DB.people.push(Object.assign(P0(), { name: '제적시험', rel: '세대주', hid: h.id, dept: '장년부', status: '재적', phone: '010-0000-9911' }), Object.assign(P0(), { name: '제적둘째', rel: '세대주', hid: h2.id, dept: '장년부', status: '재적' })); reindex(); await commit(); })()")
@@ -3759,7 +3759,7 @@ def run(pw):
     if page.is_visible('.hd-pick'): modal('그대로 두기')
     ok('카드 → 정리 ▾ → "○○○ — 소천": 없는 날짜는 받지 않고, 날짜를 적으면 상태 · 날짜가 바뀌며 이름 앞에 ✝', r == [True, True, ['소천', '2026-12-01'], True, True], r)
     r = ev("(p => { const d = personDoc(p), old = d.status, q = Object.assign(P0(), d, { id: 'zz-test', hid: p.hid }); DB.people.push(q); reindex(); const now = q.status; DB.people = DB.people.filter(x => x !== q); reindex(); return [old !== '소천' && old.length === 2, now, STATUSES.includes('소천'), STATUSES.includes(old), stIn(old), [...document.querySelectorAll('.kmng [data-b$=\"|status\"] option')].map(o => o.textContent).join()]; })(IDX.person.get('%s'))" % p['id'])
-    ok('말은 "소천" — 고르는 목록에도 소천. 서버에 올리는 값은 전처럼 예전 말(열어 둔 옛 화면이 재적으로 되돌리지 않게)이고, 예전 말로 저장된 것(서버 · 옛 백업 · 엑셀)은 읽을 때 소천이 된다', r == [True, '소천', True, False, '소천', '재적,이명,소천,제적,보관,비교인,타교인'], r)
+    ok('말은 "소천" — 고르는 목록에도 소천. 서버에 올리는 값은 전처럼 예전 말(열어 둔 옛 화면이 재적으로 되돌리지 않게)이고, 예전 말로 저장된 것(서버 · 옛 백업 · 엑셀)은 읽을 때 소천이 된다', r == [True, '소천', True, False, '소천', '재적,이명,전출,소천,제적,보관,비교인,타교인'], r)
     q = ev("(async () => { const p = DB.people.find(p => p.status === '재적' && p.rel === '배우자' && p.dept === '장년부' && !p.name.startsWith('가상')); await openHouse(p.hid, p.id); return { id: p.id }; })()")
     page.wait_for_function("id => S.mid === id", arg=q['id'])
     page.click('[data-act="edit"]'); setv(f'[data-b="p|{q["id"]}|statusNote"]', '소천')
@@ -3834,7 +3834,7 @@ def run(pw):
     today = ev('today()')
     ok('사유 칸: 글이 통째로 "소천"일 때만 교적 상태가 소천으로 바뀌고(날짜는 빈 채), 글을 고치면 저절로 바꾼 상태 · 날짜도 되돌아온다 — "소천하신 아버지를 모심" · "소천 예정"은 이분의 상태가 아니다(442)', r == [['재적', ''], ['소천', ''], ['재적', '']], r)
     page.keyboard.press('Control+s')
-    r = [toast('변동일 · 사유는 교적 상태가 이명 · 소천 · 제적일 때 적습니다'), ev('S.editing'), page.input_value(own('statusNote'))]
+    r = [toast('변동일 · 사유는 교적 상태가 이명 · 전출 · 소천 · 제적일 때 적습니다'), ev('S.editing'), page.input_value(own('statusNote'))]
     ok('재적인 채로 사유를 적어 저장하면 저장하지 않고 알린다 — 적은 글은 그대로 남는다(전에는 "저장했습니다" 뒤에 사라졌다 — 485)', r == [True, True, '소천 예정'], r)
     page.click('[data-act="cancel"]'); modal('버리기')
 
@@ -4967,6 +4967,13 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('고친 표는 서버 · 백업에 남고, 해가 바뀌면 경계가 한 해 옮겨지며, 처음 표로 돌릴 수 있다. 표에서 뺀 이름도 표를 따르던 이름으로 기억한다', r == [True, ['사랑방', '요게벳', '', '백합'], True, ['새마리아', '사랑방', True], True, [True, ['백합', '새마리아'], 2027]], r)
     ev("([j, ids]) => { DB.soc = JSON.parse(j); const hs = new Set(ids.map(i => IDX.person.get(i).hid)); DB.people = DB.people.filter(p => !hs.has(p.hid)); DB.houses = DB.houses.filter(h => !hs.has(h.id)); reindex(); return commit(); }", [soc0, list(g.values())])
 
+    section('교적 상태: 전출 (2026-12-29 교역자)')
+    g = fam20("const p = mk(nh(), { name: '전출가', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }); reindex(); return { p: p.id, h: p.hid };")
+    f_open(g['h'], g['p']); page.click('[data-act="edit"]'); r = [ev("[...document.querySelectorAll('.kmng select[data-b$=\"|status\"] option')].map(o => o.value).join()")]; page.select_option(own('status'), '전출'); setv(own('statusDate'), ev("today()")); setv(own('statusNote'), '지방으로 이사'); r += [save(), ev("i => { const p = IDX.person.get(i); return [p.status, p.statusDate === today(), p.statusNote]; }", g['p'])]
+    r += [ev("i => { setSide('a', true); S.view = 'roster'; setPreset('gone'); render(); const a = rosterRows().some(p => p.id === i); setPreset('all'); const b = rosterRows().some(p => p.id === i), n = statsData().gone.find(x => x[0] === '전출')[1]; return [a, b, n]; }", g['p'])]
+    f_open(g['h'], g['p']); page.click('[data-act="card-menu"]'); page.locator('#pop-menu button', has_text='전출가 — 복적').click(); r += ['전출한 날과' in page.inner_text('#modal')]; modal('복적'); r += [toast('복적했습니다'), ev("i => { const p = IDX.person.get(i); return [p.status, /복적 .*전출 .*지방으로 이사/.test(p.note)]; }", g['p'])]
+    ok('전출을 고르고 날 · 사유를 적으면 재적에서 빠져 "이명·전출·소천" 명단과 현황의 떠난 분에 들어가고, 복적하면 전출 기록이 기타에 남는다', r == ['재적,이명,전출,소천,제적,보관,비교인,타교인', True, ['전출', True, '지방으로 이사'], [True, False, 1], True, True, ['재적', True]], r)
+
     section('자녀 카드 잇기 (2026-12-26 교역자)')
     g = fam20("const one = (n, y, s, x) => { const h = nh(); return mk(h, Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)); }; const a = one('무지개부', 1950, '남'), w = mk(IDX.house.get(a.hid) || DB.houses.find(h => h.id === a.hid), { name: '무지개모', rel: '배우자', sex: '여', birth: '1953-01-01', dept: '장년부' }, 1), c = one('무지개녀', 1980, '여'), d = one('무지개남', 1983, '남'), y = one('무지개벗', 1960, '남'), z = one('무지개칸', 1950, ''); reindex(); return { a: a.id, w: w.id, c: c.id, d: d.id, y: y.id, z: z.id, h: a.hid };")
     def kid(n):
@@ -5473,7 +5480,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     r += [ev("o => [o.p0, o.p1, o.p2].map(i => [IDX.person.get(i).status, IDX.person.get(i).statusDate])", g), ev("statsData().gone.reduce((a, x) => a + x[1], 0)") - n0]
     ev("() => { S.view = 'stats'; render(); }"); page.click('[data-act="s-pick"][data-k="gone"][data-v="-"]'); r += ['쑥길가' in page.inner_text('#st-side')]; page.click('[data-act="s-list"][data-ed="1"]')
     CE = lambda i, k: f'#r-table tr[data-id="{g[i]}"] td[data-c="{k}"]'; page.click(CE('p1', 'statusDate')); page.fill('.ce', '2019'); page.keyboard.press('Enter'); page.wait_for_timeout(100); page.keyboard.press('Escape'); page.click(CE('p2', 'statusDate')); page.fill('.ce', ev("(YEAR() + 1) + '-12-31'")); page.keyboard.press('Enter'); r += [toast('오늘보다 뒤')]; page.keyboard.press('Escape'); r += [ev("o => [o.p1, o.p2].map(i => IDX.person.get(i).statusDate)", g)]
-    ev("setSide('e'); S.view = 'roster'; render()"); r += [ev("[...$$('.chips-row .chip')].map(c => c.textContent).filter(t => ['환우', '직분자', '전도회별', '이명·소천'].includes(t)).length")]; ev("setSide('a'); render()"); r += [ev("[...$$('.chips-row .chip')].map(c => c.textContent).filter(t => ['환우', '직분자', '전도회별', '이명·소천'].includes(t)).length")]
+    ev("setSide('e'); S.view = 'roster'; render()"); r += [ev("[...$$('.chips-row .chip')].map(c => c.textContent).filter(t => ['환우', '직분자', '전도회별', '이명·전출·소천'].includes(t)).length")]; ev("setSide('a'); render()"); r += [ev("[...$$('.chips-row .chip')].map(c => c.textContent).filter(t => ['환우', '직분자', '전도회별', '이명·전출·소천'].includes(t)).length")]
     ok('이명 · 제적으로 바꿔도 떠난 날은 비어 있고 올해 떠난 분으로 세지 않는다. 현황에서 날짜 없는 분을 모아 명단에서 바로 적는다. 교육부 명단에는 네 단추가 없다', r == ['', [['이명', ''], ['제적', ''], ['제적', '']], 0, True, True, ['2019', ''], 0, 4], r)
 
     section('지난 기록: 해마다 연말의 모습을 남기고, 카드 · 현황에서 본다(2026-12-24 교역자)')
