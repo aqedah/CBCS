@@ -42,7 +42,7 @@ function upOf(p, y = upYear()) {
 const upWhy = (p, y = upYear()) => (p.upW || {})[y] || {}, upWhySet = (p, y, v) => { const o = Object.assign({}, p.upW); if (v && (v.w || v.m || v.h)) o[y] = v; else delete o[y]; if (Object.keys(o).length) p.upW = o; else delete p.upW; };
 const upText = p => { const u = upOf(p); return !u ? '' : u.k === 'go' ? u.to : u.k === 'hold' ? '진급 안 함' : `확인(${u.to} 나이)`; };
 const upKey = p => { const u = upOf(p), y = bornY(p); return u ? `${{ go: 0, hold: 1, chk: 2 }[u.k]}${upOrd(u.to)}${9999 - y}${p.name}` : null; };
-Object.assign(COLS, { grade: ['학년', p => gradeOf(p)], upTo: ['올라갈 부서', upText], upWhy: ['사유', p => (upOf(p) ? upWhy(p).w || (upWhy(p).m ? '손으로 넣음' : '') : '')], upFr: ['전 부서', p => (upOf(p) || { from: '' }).from], upGr: ['새 학년', p => gradeOf(p, upYear())], upG: ['새 반 · 목장', p => { const u = upOf(p); return u && u.k !== 'chk' ? cuAt(p, upYear()) : ''; }],
+Object.assign(COLS, { grade: ['학년', p => gradeOf(p)], upTo: ['올라갈 부서', upText], upWhy: ['사유', p => (upOf(p) ? upWhy(p).w || '' : '')], upFr: ['전 부서', p => (upOf(p) || { from: '' }).from], upGr: ['새 학년', p => gradeOf(p, upYear())], upG: ['새 반 · 목장', p => { const u = upOf(p); return u && u.k !== 'chk' ? cuAt(p, upYear()) : ''; }],
   next: ['다음 해 편성', p => { const y = YEAR() + 1, pl = (p.plan || {})[y]; return pl || (upAble(p) && yrMove(p, y)) ? [yrMove(p, y), pl && pl.p, pl && pl.g].filter(Boolean).join(' ') : ''; }] });
 Object.assign(COLW, { grade: 56, upTo: 124, upWhy: 104, upFr: 90, upGr: 76, upG: 110, next: 150 });
 PRESETS.up = { label: '진급자', cols: ['upTo', 'upGr', 'name', 'upWhy', 'sex', 'birth', 'school', 'upFr', 'mok', 'upG', 'phone', 'head'], f: { up: '1' }, sort: ['upTo', 1] };

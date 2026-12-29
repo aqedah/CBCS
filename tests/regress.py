@@ -5555,6 +5555,9 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('925 · 926: 2027년 말에는 2028년 명단으로 받을 수 있고, 올해 사람이 없는 부서도 올라올 분만으로 받는다', r == ['2028년 명단으로 받을까요?', [2028, '새해반'], [2028, ['쑥빛가']]], r)
     page.clock.set_fixed_time(datetime.datetime.now()); ev("() => { attBook = window.__ab; DB.att = window.__att; S.r = null; DB.people = DB.people.filter(p => !p.name.startsWith('쑥빛')); reindex(); render(); }")
 
+    r = ev("""(() => { const h = newHouse(), Y = upYear(); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, name: '빈사유', rel: '아들', sex: '남', birth: (Y - 11) + '-03-01', dept: '초등부', status: '재적' }); DB.people.push(p); reindex(); upPut(p, '중고등부', Y, ''); reindex(); const a = [upOf(p).k, COLS.upWhy[1](p)]; upPut(p, '중고등부', Y, '월반'); a.push(COLS.upWhy[1](p)); DB.people = DB.people.filter(x => x !== p); DB.houses = DB.houses.filter(x => x !== h); reindex(); return a; })()""")
+    ok('진급자를 직접 넣고 사유를 적지 않으면 사유 칸은 빈칸이다(2026-12-29 교역자)', r == ['go', '', '월반'], r)
+
     section('목장 편성 · 끌어다 놓기 · 이스터에그 편성기(2026-12-23 교역자)')
     g = fam20("const o = {}; for (let i = 0; i < 16; i++) o['p' + i] = mk(nh(), { name: '갈대' + '가나다라마바사아자차카타파하거너'[i], rel: '세대주', sex: i % 2 ? '여' : '남', birth: (i < 12 ? 1996 + i % 9 : 2008) + '-02-01', dept: '청년부', group: i < 3 ? '1목장' : '' }).id; reindex(); return o;")
     ev("() => { setSide('e'); DB.people.filter(p => isSchool(p) && !p.name.startsWith('갈대')).forEach(p => p.status = '이명'); DB.reports = DB.reports.filter(r => r.dept !== '청년부'); clsPut('청년부', ['1목장', '2목장', '3목장'].map(n => ({ n, t: '' }))); reindex(); const b = bk(); b.dept = '청년부'; b.mode = 'cls'; b.pick.clear(); CLH.back = []; CLH.fwd = []; S.view = 'att'; render(); }"); page.set_viewport_size({'width': 1366, 'height': 900})
