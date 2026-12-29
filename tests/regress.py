@@ -197,7 +197,7 @@ def run(pw):
     geo = ev(LINES)
     ok('창이 좁아져도(1180) 줄이 맞고 가족사항이 넘치지 않는다', all(geo.values()), [k for k, v in geo.items() if not v])
     page.set_viewport_size({'width': 1440, 'height': 900})
-    ok('가족사항 칸이 종이와 같다(종이에 없는 휴대폰은 맨 뒤)', ev("[...document.querySelectorAll('.fam thead th')].map(s => s.textContent).filter(Boolean).join(',')") == '이름,관계,성별,생년월일,음양,신급,직분,직업,종교,기타,휴대폰')
+    ok('가족사항 칸이 종이와 같다(종이에 없는 목장/셀 · 휴대폰은 맨 뒤)', ev("[...document.querySelectorAll('.fam thead th')].map(s => s.textContent).filter(Boolean).join(',')") == '이름,관계,성별,생년월일,음양,신급,직분,직업,종교,기타,목장/셀,휴대폰')
     adr = ev("(() => { const a = document.querySelector('.kv a.addr'), h = IDX.house.get(S.hid); return a ? {href: a.href, want: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.address.split(',')[0]), target: a.target, text: a.textContent === h.address} : null; })()")
     ok('주소를 누르면 구글 지도가 새 창으로 열린다', bool(adr) and adr['href'] == adr['want'] and adr['target'] == '_blank' and adr['text'], adr)
     ok('지도에는 건물까지만 보낸다(동 · 호수는 빼고)', ev("['가상시 가상구 가상로 12, 101동 1502호 (가상동)', '가상시 신사1동 123-4 가상아파트 101동 1502호', '가상시 가상로 5 3층', '가상시 한빛로 3호길 12', '가상시 한빛로 149', '가상시 솔길 41 101-1502', '가상시 솔길 47 101동1502호', '가상시 가상동 123-4', '가상시 솔길 41 가상아파트 101-1502', '가상시 솔길 41 B동 302호', '가상시 솔길 41 1502호'].map(mapAddr)")
@@ -5420,6 +5420,11 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     r = [page.locator('.tabs .tab:visible').count(), page.locator('.tabs [data-view="reg"], .tabs [data-view="set"]').count(), page.is_visible('#more-pop')]; page.click('#more'); r += [page.locator('#more-pop .tab:visible').all_inner_texts()]; page.click('#more-pop [data-view="reg"]'); page.wait_for_timeout(100); r += [ev("S.view"), page.is_visible('#more-pop'), ev("$('#more').classList.contains('on')")]
     ok('명부 · 설정은 오른쪽 위 메뉴(☰)에', r[1:] == [0, False, ['명부', '전도회', '불러오기', '정리', '백업', '설정'], 'reg', False, True], r)
 
+    section('가족사항의 목장/셀(2026-12-29 교역자)')
+    g = fam20("const h = nh(), a = mk(h, { name: '갈가장', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부', parish: '2목장', group: '3셀' }), b = mk(h, { name: '갈아내', rel: '배우자', sex: '여', birth: '1972-01-01', dept: '장년부', parish: '2목장', group: '3셀' }, 1), c = mk(h, { name: '갈아이', rel: '아들', sex: '남', birth: '2015-01-01', dept: '초등부', group: '5학년1반' }, 2); reindex(); return { h: a.hid, a: a.id, b: b.id, c: c.id };")
+    f_open(g['h'], g['a']); FC = "$$('.fam tr[data-mid]').map(t => [t.querySelector('.f').value, t.querySelector('.fcell').value, t.querySelector('.fcell').readOnly])"; r = [ev(FC), page.inner_text(f'.fam tr[data-mid="{g["c"]}"] td.x')]; page.click('[data-act="edit"]'); r += [ev(FC)[:2]]; page.click('[data-act="cancel"]')
+    ok('가족 줄에 장년의 목장/셀이 보이고, 교육부 가족은 비워 두고 오른쪽의 "교육부" 꼬리표로 알린다', r == [[['갈아내', '2목장 3셀', True], ['갈아이', '', True]], '교육부', [['갈아내', '2목장 3셀', True], ['갈아이', '', True]]], r)
+
     section('메뉴의 화면들(2026-12-29 교역자: "실무자에게 편한 방법으로 구성해 보세요")')
     MN = lambda v: (page.click('#more'), page.click(f'#more-pop [data-view="{v}"]'), page.wait_for_timeout(60)); r = []
     for v in ('soc', 'load', 'tidy', 'bak', 'set'): MN(v); r += [ev("[S.view, $('#main h1').textContent, $$('#main .di h3').map(x => x.textContent), $$('#more-pop .tab.on').map(x => x.dataset.view).join(), $('#more').classList.contains('on'), $$('.subtab').length]")]
@@ -5914,7 +5919,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.wait_for_selector('.card.ro')
     rows = ev("[...document.querySelectorAll('.fam tbody tr[data-mid]')].map(tr => [...tr.querySelectorAll('input')].map(i => i.value))")
     ok('카드의 주인은 내 부서 학생', page.inner_text('#card-title') == '부서초등' and units() == '부서,목장')
-    ok('부모 · 다른 부서 형제자매도 모두 보인다 — 이름 · 관계 · 소속 · 휴대폰만(생년월일 같은 카드의 칸은 안 보인다)', [r[0] for r in rows] == ['부서아빠', '부서엄마', '부서중등'] and rows[0] == ['부서아빠', '세대주', '', '', '', '', '', '', '장년부', '010-0000-1100'] and rows[2] == ['부서중등', '딸', '', '', '', '', '', '', '중고등부', '010-0000-4400'], rows)
+    ok('부모 · 다른 부서 형제자매도 모두 보인다 — 이름 · 관계 · 소속 · 휴대폰만(생년월일 같은 카드의 칸은 안 보인다)', [r[0] for r in rows] == ['부서아빠', '부서엄마', '부서중등'] and rows[0] == ['부서아빠', '세대주', '', '', '', '', '', '', '장년부', '', '010-0000-1100'] and rows[2] == ['부서중등', '딸', '', '', '', '', '', '', '중고등부', '', '010-0000-4400'], rows)
     page.click('[data-act="card-menu"]')
     mt = page.inner_text('#pop-menu')
     page.evaluate('closeMenu()')
