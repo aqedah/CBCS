@@ -1628,7 +1628,7 @@ const ACT = {
     focusSel(`[data-b="p|${p.id}|name"]`); return p;
   },
   /* 카드가 없는 가족(비교인 · 타교인)의 교적 상태는 가족 줄에서 바꾼다 */
-  'fam-status': el => { const p = S.draft && S.draft.fam.find(x => x.id === el.dataset.mid); if (!p) return; popMenu(el, [...['재적', '비교인', '타교인', '소천'].filter(s => s !== p.status).map(s => ({ label: `${s}으로`, run: () => { if (!S.draft) return; setBound(`p|${p.id}|status`, s); const b = $(`#pane-card .stb[data-mid="${p.id}"]`); if (b) { b.textContent = s; b.focus({ preventScroll: true }); } } })), { label: '이 줄 지우기', danger: true, run: () => ACT['del-person'](el) }]); },
+  'fam-status': el => { const p = S.draft && S.draft.fam.find(x => x.id === el.dataset.mid); if (!p) return; popMenu(el, [...['재적', '비교인', '타교인', '이명', '전출', '소천'].filter(s => s !== p.status).map(s => ({ label: `${s}${s === '전출' ? '로' : '으로'}`, run: () => { if (!S.draft) return; setBound(`p|${p.id}|status`, s); const b = $(`#pane-card .stb[data-mid="${p.id}"]`); if (b) { b.textContent = s; b.focus({ preventScroll: true }); } } })), { label: '이 줄 지우기', danger: true, run: () => ACT['del-person'](el) }]); },
   'del-person': async el => {
     const id = el.closest('tr').dataset.mid, d = S.draft, p = d.fam.find(x => x.id === id); if (!p) return;
     if (IDX.person.get(id) && !(d.adopted || []).includes(id) && !(await confirmBox(`${p.name || '이 사람'}의 기록을 지울까요?`, '<p>교적에서 완전히 지웁니다. <b>다른 교회로 옮겼거나 소천하신 분은 지우지 말고</b>, 그분 카드의 "상태"를 이명 · 전출 · 소천 · 제적으로 바꿔 주세요.</p><p>저장을 눌러야 실제로 지워집니다.</p>', '이 줄 지우기', true))) return;

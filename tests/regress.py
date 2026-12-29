@@ -4974,6 +4974,13 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     f_open(g['h'], g['p']); page.click('[data-act="card-menu"]'); page.locator('#pop-menu button', has_text='전출가 — 복적').click(); r += ['전출한 날과' in page.inner_text('#modal')]; modal('복적'); r += [toast('복적했습니다'), ev("i => { const p = IDX.person.get(i); return [p.status, /복적 .*전출 .*지방으로 이사/.test(p.note)]; }", g['p'])]
     ok('전출을 고르고 날 · 사유를 적으면 재적에서 빠져 "이명·전출·소천" 명단과 현황의 떠난 분에 들어가고, 복적하면 전출 기록이 기타에 남는다', r == ['재적,이명,전출,소천,제적,보관,비교인,타교인', True, ['전출', True, '지방으로 이사'], [True, False, 1], True, True, ['재적', True]], r)
 
+    g = fam20("const h = nh(), p = mk(h, { name: '줄전출가', rel: '세대주', sex: '남', birth: '1970-01-01', dept: '장년부' }), a = mk(h, { name: '줄전출나', rel: '배우자', sex: '여', birth: '1972-01-01', status: '타교인', statusNote: '가상교회' }, 1), b = mk(h, { name: '줄전출다', rel: '아들', sex: '남', birth: '1999-01-01', status: '비교인' }, 2); reindex(); return { h: h.id, p: p.id, a: a.id, b: b.id };")
+    f_open(g['h'], g['p']); page.click('[data-act="edit"]'); r = []
+    for k2, w in (('a', '전출로'), ('b', '이명으로')):
+        page.click(f'.stb[data-mid="{g[k2]}"]'); r += [ev("[...document.querySelectorAll('#pop-menu button')].map(b => b.textContent).join()")]; page.locator('#pop-menu button', has_text=w).click()
+    r += [ev("[...document.querySelectorAll('.stb')].map(b => b.textContent).join()"), save(), ev("o => ['a', 'b'].map(k => IDX.person.get(o[k])).map(p => p.status + '|' + p.statusNote)", g), ev("[...document.querySelectorAll('.fam .tag')].map(t => t.textContent).join()")]
+    ok('가족사항 줄 끝의 상태 메뉴에도 이명 · 전출이 있고, 골라 저장하면 그대로 남는다(적어 둔 교회는 사유에 남음)', r == ['재적으로,비교인으로,이명으로,전출로,소천으로,이 줄 지우기', '재적으로,타교인으로,이명으로,전출로,소천으로,이 줄 지우기', '전출,이명', True, ['전출|가상교회', '이명|'], '전출,이명'], r)
+
     section('자녀 카드 잇기 (2026-12-26 교역자)')
     g = fam20("const one = (n, y, s, x) => { const h = nh(); return mk(h, Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)); }; const a = one('무지개부', 1950, '남'), w = mk(IDX.house.get(a.hid) || DB.houses.find(h => h.id === a.hid), { name: '무지개모', rel: '배우자', sex: '여', birth: '1953-01-01', dept: '장년부' }, 1), c = one('무지개녀', 1980, '여'), d = one('무지개남', 1983, '남'), y = one('무지개벗', 1960, '남'), z = one('무지개칸', 1950, ''); reindex(); return { a: a.id, w: w.id, c: c.id, d: d.id, y: y.id, z: z.id, h: a.hid };")
     def kid(n):
