@@ -4981,6 +4981,23 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     r += [ev("[...document.querySelectorAll('.stb')].map(b => b.textContent).join()"), save(), ev("o => ['a', 'b'].map(k => IDX.person.get(o[k])).map(p => p.status + '|' + p.statusNote)", g), ev("[...document.querySelectorAll('.fam .tag')].map(t => t.textContent).join()")]
     ok('가족사항 줄 끝의 상태 메뉴에도 이명 · 전출이 있고, 골라 저장하면 그대로 남는다(적어 둔 교회는 사유에 남음)', r == ['재적으로,비교인으로,이명으로,전출로,소천으로,이 줄 지우기', '재적으로,타교인으로,이명으로,전출로,소천으로,이 줄 지우기', '전출,이명', True, ['전출|가상교회', '이명|'], '전출,이명'], r)
 
+    section('예전 엑셀의 그룹직책: 전출 · 소천을 교적 상태로 (2026-12-29 교역자)')
+    ok('그룹직책 읽기: 전출 · 소천 · 별세 · 이명 · 제적과 뒤에 붙은 글만 알아듣고, 전출입 담당 같은 말은 직책으로 둔다', ev("['전출', '소천', '별세(2020.3)', '전출 (부산)', '이명', '전출입담당', '구역장', '', '제적/연락 안 됨'].map(v => { const r = roleSt(v); return r ? r.s + '|' + r.why : ''; }).join(';')") == '전출|;소천|;소천|2020.3;전출|부산;이명|;;;;제적|연락 안 됨')
+    g = fam20("const o = {}, one = (k, n, y, s, x) => { const h = nh(); h.address = '가상시 직책로 ' + y; return o[k] = mk(h, Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-02-20', dept: '장년부' }, x)).id; }; one('a', '직책가', 1956, '남'); const w = mk(IDX.house.get(DB.people.find(p => p.id === o.a).hid) || DB.houses.find(h => h.id === DB.people.find(p => p.id === o.a).hid), { name: '직책짝', rel: '배우자', sex: '여', birth: '1958-01-01', dept: '장년부' }, 1); one('b', '직책나', 1940, '여'); one('c', '직책다', 1960, '남', { parish: '1목장', group: '1셀' }); one('d', '직책라', 1961, '남', { status: '이명', statusDate: '2020-01-01' }); reindex(); return o;")
+    OH = ['그룹', '그룹직책', '이름', '성별', '생년', '월', '일', '양/음', '나이', '교회직분', '신앙세대주', '세대주와의관계', '전화번호', '이메일', '핸드폰', '지번 주소']
+    RL = lambda name, y, sex, role: [{'그룹': '3구역', '그룹직책': role, '이름': name, '성별': sex, '생년': str(y), '월': '2', '일': '20', '신앙세대주': name, '세대주와의관계': '본인', '지번 주소': f'가상시 직책로 {y}'}.get(h, '') for h in OH]
+    ST5 = lambda: ev("o => ['a', 'b', 'c', 'd'].map(k => IDX.person.get(o[k])).map(p => p.status + (p.statusNote ? '|' + p.statusNote : '')).join()", g)
+    def rl(rows):
+        go_data(); page.click('.di[data-k="xls"] details summary') if not ev("document.querySelector('.di[data-k=xls] details').open") else None
+        page.check('#d-xls-lite'); page.fill('#d-paste', ''); page.fill('#d-paste', '\n'.join('\t'.join(r) for r in [OH] + rows)); page.wait_for_selector('#pv-xls [data-go]')
+    RS = [RL('직책가', 1956, '남', '전출(지방)'), RL('직책나', 1940, '여', '소천'), RL('직책다', 1960, '남', '전출'), RL('직책라', 1961, '남', '소천'), RL('직책마', 1970, '남', '전출'), RL('직책바', 1971, '남', '구역장')]
+    rl(RS); n0 = ev('DB.people.length'); r = [ev("[...document.querySelectorAll('.pv-st li')].map(l => l.querySelector('b').textContent + l.querySelector('input').checked).join()"), '지금 목장(반)이 적혀 있음' in page.inner_text('.pv-st')]
+    page.click('.pv-st [data-stgo]'); r += [toast('2명의 교적 상태를 바꿨습니다'), ST5(), ev('DB.people.length') == n0, '직책가' in page.inner_text('#pv-xls') and '세대주 바꾸기' in page.inner_text('#pv-xls'), ev("UNDO[UNDO.length - 1].label")]
+    ok('미리 보기에 바뀔 분이 나오고(지금 목장이 적힌 분은 꺼 둠) "상태만 바꾸기"는 상태만 바꾼다 — 재적이 아닌 분은 그대로, 새 사람은 넣지 않고, 세대주였던 분을 알려 준다', r == ['직책가true,직책나true,직책다false', True, True, '전출|지방,소천,재적,이명', True, True, '상태 바꾸기 2명'], r)
+    rl(RS); r = [page.locator('.pv-st li').count()]; page.check('.pv-st [data-stp]'); page.click('#pv-xls [data-go]'); r += [toast('가져왔습니다'), ST5(), ev("['직책마', '직책바'].map(n => DB.people.filter(p => p.name === n).map(p => p.status).join()).join('/')"), ev("DB.people.some(p => /직책[가-바]/.test(p.name) && /전출|소천/.test(p.service))")]
+    ok('켜고 "가져오기"를 누르면 함께 바뀌고, 새로 넣는 분은 처음부터 그 상태로 들어간다', r == [1, True, '전출|지방,소천,전출,이명', '전출/재적', False], r)
+    ev("() => { const hs = new Set(DB.people.filter(p => /^직책[가-바짝]$/.test(p.name)).map(p => p.hid)); DB.people = DB.people.filter(p => !hs.has(p.hid)); DB.houses = DB.houses.filter(h => !hs.has(h.id)); UNDO.length = 0; reindex(); return commit(); }"); go_data(); page.uncheck('#d-xls-lite')
+
     section('자녀 카드 잇기 (2026-12-26 교역자)')
     g = fam20("const one = (n, y, s, x) => { const h = nh(); return mk(h, Object.assign({ name: n, rel: '세대주', sex: s, birth: y + '-01-01', dept: '장년부' }, x)); }; const a = one('무지개부', 1950, '남'), w = mk(IDX.house.get(a.hid) || DB.houses.find(h => h.id === a.hid), { name: '무지개모', rel: '배우자', sex: '여', birth: '1953-01-01', dept: '장년부' }, 1), c = one('무지개녀', 1980, '여'), d = one('무지개남', 1983, '남'), y = one('무지개벗', 1960, '남'), z = one('무지개칸', 1950, ''); reindex(); return { a: a.id, w: w.id, c: c.id, d: d.id, y: y.id, z: z.id, h: a.hid };")
     def kid(n):

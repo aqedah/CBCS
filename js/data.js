@@ -803,6 +803,21 @@ function dryRun(b) {
   } finally { DB = real; reindex(); }
   return { res, trace };
 }
+/* 예전 엑셀에 전출 · 소천으로 적힌 분 가운데 교적부에는 재적인 분: 바꿀 것을 보여 주고 켜 둔 분만 바꾼다. 가족을 어디에 둘지 정하지 못해 미룬 줄도 이름 · 생년월일이 같은 카드가 하나뿐이면 상태는 바꿀 수 있다.
+   꺼 두는 분: 이 명단에 다른 줄이 또 있는 분 · 목장이 직접 적힌 분(지금 나오시는 분일 수 있다) · 생년월일이 꼭 같지는 않은 분 */
+function stPlan(b, r, trace) {
+  const L = new Map(), lost = []; if (!b.stOld || !b.stOld.size || !ME.all) return { L: [], lost };
+  const find = p => { const e = IDX.person.get(r.ids.get(p.id)); if (e) return e; const c = DB.people.filter(q => !q.shadow && q.name === p.name && (p.birth || '').length >= 10 && q.birth === p.birth && (!p.sex || !q.sex || p.sex === q.sex)); return c.length === 1 ? c[0] : null; };
+  const live = new Set(b.people.filter(p => !b.stOld.has(p.id)).map(p => r.ids.get(p.id)).filter(Boolean));
+  b.people.forEach(p => { const o = b.stOld.get(p.id); if (!o) return; const e = find(p); if (!e) { if ((trace.get(p.id) || {}).how === 'skip') lost.push(p.name); return; } if (e.status !== '재적') return;
+    const had = L.get(e.id), why = had && had.s !== o.s ? `명단에 ${had.s} · ${o.s}(으)로 다르게 적혀 있음` : live.has(e.id) ? '이 명단에 다른 줄도 있음' : (e.parish || e.group) && !e.unitBy ? '지금 목장(반)이 적혀 있음' : e.birth !== p.birth ? '생년월일이 꼭 같지는 않음' : ''; L.set(e.id, { e, s: o.s, note: o.why, why }); });
+  return { L: [...L.values()], lost };
+}
+const stPickOn = (b, x) => (b.stPick && b.stPick.has(x.e.id) ? b.stPick.get(x.e.id) : !x.why);
+function stApply(L) {   // 켠 분의 상태를 바꾼다. 떠난 날은 모르므로 비워 둔다 → { n, heads }
+  const heads = []; let n = 0; L.forEach(x => { const p = IDX.person.get(x.e.id); if (!p || p.status !== '재적') return; p.status = x.s; p.statusDate = ''; p.statusNote = x.note || ''; touchH(p); n++; if (p.rel === '세대주') heads.push(p); }); reindex(); return { n, heads: heads.filter(p => headCan(p.hid).length).map(p => p.name) };
+}
+const stTold = o => (o.n ? `상태를 바꾼 사람 ${o.n}명${o.heads.length ? ` · 세대주였던 분: ${o.heads.slice(0, 12).join(', ')}${o.heads.length > 12 ? ` 등 ${o.heads.length}명` : ''} — 카드의 정리 ▾ → "세대주 바꾸기"에서 다음 세대주를 정해 주세요` : ''}` : '');
 function previewBundle(sel, b) {
   const box = $(sel);
   if (!b.people.length) { box.innerHTML = `<div class="pv w">가져올 사람이 없습니다.${b.notes.length ? '<ul>' + b.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' : ''}</div>`; return; }
@@ -850,9 +865,11 @@ function previewBundle(sel, b) {
     const where = p => { const t = trace.get(p.id) || {}; return t.how === 'skip' ? (t.by === 'head' ? '세대주를 보류해 함께 미룸 — 이번에는 넣지 않음' : t.by === 'fam' ? '가정을 통째로 미룸 — 이번에는 넣지 않음' : '이번에는 보류 — 넣지 않음') : t.how === 'twin' ? `이 명단의 ${t.house} 가정 줄과 같은 사람 — 그 줄 하나로 넣음${kn(t)}` : t.how === 'new' ? (t.split ? `새 가정의 세대주로(${t.split.from} 가정에서 분가)` : t.moved ? `${t.moved.to} 가정(분가)` : t.house ? `있던 ${t.house} 가정에 더함` : '새 가정') + (t.ask ? ' (같은 이름이 이미 있음 — 확인)' : t.twAsk ? ' (이 명단의 다른 가정에 같은 이름 — 확인)' : '') + (t.apart ? ' — 이름 · 생년월일이 같은 분이 이 명단의 다른 가정에도 있음(주소 · 배우자가 달라 따로 둠)' : '') + (t.wed ? ` · ${t.wed} → 장년부(혼인)` : '') : t.how === 'same' ? '이미 있음 — 빈 칸만 채움' + mv(t) : met(t) ? `이미 있는 ${t.to}(으)로 봄 — 확인` + mv(t) : ''; };
     const hAddr0 = q => { const h = b.houses.find(o => o.id === q.hid) || {}; return h.address || h._addr || ''; };
     const hmap = new Map(b.houses.map(h => [h.id, h])), hAddr = q => { const h = hmap.get(q.hid) || {}; return h.address || h._addr || ''; }, aKey = v => String(v || '').replace(/\s/g, ''), mvt = t => (mv(t) ? `<span class="w">${esc(mv(t))}</span>` : '');
+    const ST = stPlan(b, r, trace);
     const who = o => `<b>${esc(o.name)}</b>${esc(o.full.slice(o.name.length))}${o.house ? ` (${esc(o.house)} 가정)` : ''}`;
     box.innerHTML = `<div class="pv">${b.from ? `<div class="pv-from">${esc(b.from)}</div>` : ''}<b>${hs}가정 · ${b.people.length}명</b>${act !== b.people.length ? ` (재적 ${act}명, 그 밖 ${b.people.length - act}명)` : ''}${b.visits.length ? ` · 심방 기록 ${b.visits.length}건` : ''}
       <div class="pv-res"><b>가져오면</b> 새 가정 ${r.houses} · 새로 넣는 사람 ${r.people}명${r.filled ? ` · 이미 있어 빈 칸만 채우는 사람 ${r.filled}명` : ''}${r.joined ? ` · 있던 가정에 더하는 사람 ${r.joined}명` : ''}${r.merged ? ` · 다른 가정에 합쳐져 없어지는 가정 ${r.merged}` : ''}${r.split ? ` · 분가해 따로 서는 가정 ${r.split}` : ''}${r.wed ? ` · 혼인으로 장년부로 옮기는 사람 ${r.wed}명` : ''}${r.kept ? ` · 제적에서 보관으로 옮기는 사람 ${r.kept}명` : ''}${r.up ? ` · 주소가 같아 한 가정으로 묶는 가정 ${r.up}` : ''}${r.joinC ? ` · 두 장이던 카드를 한 장으로 ${r.joinC}` : ''}${r.cut ? ` · 끊는 부모 카드 연결 ${r.cut}` : ''}${r.keptPar ? ` · 그대로 두는 부모 카드 연결 ${r.keptPar}(이 명단으로 이은 것이 아님)` : ''}${r.joinNo ? ` · 합치지 않고 두 장으로 두는 카드 ${r.joinNo}` : ''}${r.kin ? ` · 부모 카드를 잇는 사람 ${r.kin}명 · 잇는 부모 카드 ${r.kinN}장${r.split || r.up || r.merged ? '' : '(가정은 그대로)'}` : ''}${r.skip ? ` · 보류 ${r.skip}줄(이번에는 넣지 않음)` : ''}${r.bdiff ? ` · 생년월일이 교적부와 다르게 적힌 사람 ${r.bdiff}명(교적부의 것을 두고, 다른 쪽은 기타에 적음)` : ''}${r.visits ? ` · 심방 기록 ${r.visits}건${r.vjoin ? `(명단의 ${r.visits + r.vjoin}줄을 ${r.visits}건으로 정리)` : ''}` : ''}${r.vfill ? ` · 이미 있는 심방 기록 보완 ${r.vfill}건` : ''}${r.vkeep ? ` · 분가 전 집에 그대로 두는 심방 ${r.vkeep}건` : ''}${b.photos && b.photos.size ? ` · 사진: 파일에 ${b.photos.size}장 · 새로 넣음 ${r.photos}장${r.photos < b.photos.size ? ` · 넣지 않음 ${b.photos.size - r.photos}장(이미 사진이 있는 카드 · 같은 사람의 둘째 사진)` : ''}` : ''}${r.addr ? ` · 주소가 교적부와 다른 가정 ${r.addr}(교적부의 주소를 그대로 둠)` : ''}</div>
+      ${ST.L.length || ST.lost.length ? `<div class="pv-near pv-st"><b>명단에 전출 · 소천으로 적힌 분 — 교적부에는 재적 (${ST.L.length}명)</b><div class="hint">켠 분만 바꿉니다. 떠난 날은 비워 둡니다. 아래 "가져오기"를 눌러도 함께 바뀌고, 다른 것은 넣지 않으려면 <b>상태만 바꾸기</b>를 누르세요.</div>${ST.L.length ? `<ul class="pv-scroll">${ST.L.map(x => `<li><label><input type="checkbox" data-stp="${x.e.id}" ${stPickOn(b, x) ? 'checked' : ''}> <b>${esc(x.e.name)}</b> ${esc([x.e.birth || '(생년월일 없음)', x.e.rel, x.e.dept].filter(Boolean).join(' · '))} — 재적 → <b>${esc(x.s)}</b>${x.note ? ` (${esc(x.note)})` : ''}${x.why ? ` <span class="w">${esc(x.why)} — 꺼 둠</span>` : ''}</label></li>`).join('')}</ul><div class="row"><button type="button" class="btn primary sm" data-stgo>상태만 바꾸기</button></div>` : ''}${ST.lost.length ? `<div class="hint">어느 카드인지 정하지 못한 분: ${esc(ST.lost.slice(0, 20).join(', '))}${ST.lost.length > 20 ? ` 등 ${ST.lost.length}명` : ''}</div>` : ''}</div>` : ''}
       ${b.notes.length ? `<ul>${b.notes.map(n => { const fx = memFixed.find(p => n.startsWith(p.name + ': 두 표에 교회') && /골라 주세요\.$/.test(n)); return `<li class="w">${esc(fx ? n.replace(/ 아래 "우리 교회 교인인지"에서 골라 주세요\.$/, ` 교적부에 ${memE(fx).status}(으)로 있어 바꾸지 않습니다.`) : n)}</li>`; }).join('')}</ul>` : ''}
       ${r.vback && r.vback.length ? `<ul><li class="w">분가할 때 옛집에 그대로 두었던 심방이 교적부에서 지워졌거나 고쳐져, 이번에는 새 가정에 넣습니다: ${esc([...new Set(r.vback)].slice(0, 8).join(', '))} — 옛집의 기록과 같은 심방이면 하나를 지우세요.</li></ul>` : ''}
       ${r.vfills && r.vfills.length ? `<ul class="pv-vf">${r.vfills.slice(0, 20).map(n => `<li>${esc(n)}</li>`).join('')}${r.vfills.length > 20 ? `<li>… 그 밖에 ${r.vfills.length - 20}건</li>` : ''}</ul>` : ''}
@@ -903,15 +920,19 @@ function previewBundle(sel, b) {
       else { b.live.set(id, el.value); if (f) { f.skip = false; delete f.auto; if (f.eid) delete f.liveHold; } } reauto(); draw(); }; });
     { const ha = box.querySelector('[data-holdall]'); if (ha) ha.onclick = () => { b.fix.forEach(f => { if (!f.on && !f.liveHold && !f.amb && !f.hint) { f.skip = true; delete f.auto; } }); draw(); }; }   // 한꺼번에 보류한 줄도 사람이 고른 것이다 — 배정을 바꿔도 다시 "새 카드"로 돌아가지 않게(11차 발견 233)
     box.querySelector('[data-x]').onclick = () => { box.innerHTML = ''; };
+    box.querySelectorAll('[data-stp]').forEach(el => { el.onchange = () => { (b.stPick = b.stPick || new Map()).set(el.dataset.stp, el.checked); }; });
+    { const sg = box.querySelector('[data-stgo]'); if (sg) sg.onclick = async () => { if (b.ok && !b.ok()) { box.innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 파일을 다시 고르세요.', 'bad'); }
+      const on = ST.L.filter(x => stPickOn(b, x)); if (!on.length) return toast('바꿀 분을 켜 주세요.', 'bad'); sg.disabled = true; const bs = on.map(x => IDX.person.get(x.e.id)).filter(Boolean).map(p => clone(p)), o = stApply(on), u = undoPush(`상태 바꾸기 ${o.n}명`, bs), ok = await commit();
+      if (!ok) { const i = UNDO.indexOf(u); if (i >= 0) UNDO.splice(i, 1); if (box.isConnected) draw(); return; } if (b.done) b.done(); topInfo(); if (box.isConnected) box.innerHTML = `<div class="pv"><b>바꿨습니다.</b> ${esc(stTold(o))}. 다른 것은 넣지 않았습니다.</div>`; toast(`${o.n}명의 교적 상태를 바꿨습니다.`); }; }
     box.querySelector('[data-go]').onclick = async e => {
       if (b.ok && !b.ok()) { box.innerHTML = ''; return toast('그 뒤에 다른 파일을 골랐습니다. 파일을 다시 고르세요.', 'bad'); }   // 마지막으로 고른 파일의 미리 보기가 아니면 넣지 않는다(10차 발견 229)
-      e.target.disabled = true; const r2 = applyBundle(b); let np = 0; if (b.done) b.done();
+      e.target.disabled = true; const stGo = ST.L.filter(x => stPickOn(b, x)), r2 = applyBundle(b); let np = 0; if (b.done) b.done();
       if (b.photos && b.photos.size) {   // 한글 파일의 사진: 사진이 없는 카드에만 넣는다
         reindex(); e.target.textContent = '사진을 넣는 중…';
         for (const [pid, im] of b.photos) { const p = IDX.person.get(r2.ids.get(pid)); if (!p || p.photo) continue; const data = await hwpPhotoData(im); if (!data) continue; p.photo = Date.now().toString(36) + (np++).toString(36); PHOTO.put(p.id, p.photo, data); Store.photoQueue(p.id, data); }
       }
-      reindex(); const soN = socFill([...new Set(r2.ids.values())].map(id => IDX.person.get(id))).length, done = commit(); Object.assign(S, { hid: null, mid: null, r: null, q: '' }); render();
-      $(sel).innerHTML = `<div class="pv"><b>가져왔습니다.</b> 새 가정 ${r2.houses} · 새로 넣은 사람 ${r2.people}명${soN ? ` · 전도회를 채운 사람 ${soN}명(${socNow()}년 기준)` : ''}${r2.filled ? ` · 이미 있어 빈 칸만 채운 사람 ${r2.filled}명` : ''}${r2.joined ? ` · 가족에게 합친 사람 ${r2.joined}명` : ''}${r2.merged ? ` · 합쳐져 없어진 가정 ${r2.merged}` : ''}${r2.split ? ` · 분가해 따로 선 가정 ${r2.split}` : ''}${r2.up ? ` · 주소가 같아 한 가정으로 묶은 가정 ${r2.up}` : ''}${r2.kin ? ` · 부모 카드를 이은 사람 ${r2.kin}명 · 이은 부모 카드 ${r2.kinN}장` : ''}${r2.joinC ? ` · 두 장이던 카드를 한 장으로 ${r2.joinC}` : ''}${r2.cut ? ` · 끊은 부모 카드 연결 ${r2.cut}` : ''}${r2.keptPar ? ` · 그대로 둔 부모 카드 연결 ${r2.keptPar}` : ''}${r2.joinNo ? ` · 합치지 않고 두 장으로 둔 카드 ${r2.joinNo}` : ''}${np ? ` · 사진 ${np}장` : ''}${r2.visits ? ` · 심방 기록 ${r2.visits}건` : ''}${r2.vfill ? ` · 이미 있던 심방 기록 보완 ${r2.vfill}건` : ''}${r2.vkeep ? ` · 분가 전 집에 그대로 둔 심방 ${r2.vkeep}건${r2.vkeptL && r2.vkeptL.length ? `(${esc([...new Set(r2.vkeptL)].slice(0, 6).join(', '))})` : ''}` : ''}${r2.skip ? ` · 보류 ${r2.skip}줄(넣지 않음)` : ''}</div>`;
+      reindex(); const stO = stApply(stGo), soN = socFill([...new Set(r2.ids.values())].map(id => IDX.person.get(id))).length, done = commit(); Object.assign(S, { hid: null, mid: null, r: null, q: '' }); render();
+      $(sel).innerHTML = `<div class="pv"><b>가져왔습니다.</b> 새 가정 ${r2.houses} · 새로 넣은 사람 ${r2.people}명${stO.n ? ` · ${esc(stTold(stO))}` : ''}${soN ? ` · 전도회를 채운 사람 ${soN}명(${socNow()}년 기준)` : ''}${r2.filled ? ` · 이미 있어 빈 칸만 채운 사람 ${r2.filled}명` : ''}${r2.joined ? ` · 가족에게 합친 사람 ${r2.joined}명` : ''}${r2.merged ? ` · 합쳐져 없어진 가정 ${r2.merged}` : ''}${r2.split ? ` · 분가해 따로 선 가정 ${r2.split}` : ''}${r2.up ? ` · 주소가 같아 한 가정으로 묶은 가정 ${r2.up}` : ''}${r2.kin ? ` · 부모 카드를 이은 사람 ${r2.kin}명 · 이은 부모 카드 ${r2.kinN}장` : ''}${r2.joinC ? ` · 두 장이던 카드를 한 장으로 ${r2.joinC}` : ''}${r2.cut ? ` · 끊은 부모 카드 연결 ${r2.cut}` : ''}${r2.keptPar ? ` · 그대로 둔 부모 카드 연결 ${r2.keptPar}` : ''}${r2.joinNo ? ` · 합치지 않고 두 장으로 둔 카드 ${r2.joinNo}` : ''}${np ? ` · 사진 ${np}장` : ''}${r2.visits ? ` · 심방 기록 ${r2.visits}건` : ''}${r2.vfill ? ` · 이미 있던 심방 기록 보완 ${r2.vfill}건` : ''}${r2.vkeep ? ` · 분가 전 집에 그대로 둔 심방 ${r2.vkeep}건${r2.vkeptL && r2.vkeptL.length ? `(${esc([...new Set(r2.vkeptL)].slice(0, 6).join(', '))})` : ''}` : ''}${r2.skip ? ` · 보류 ${r2.skip}줄(넣지 않음)` : ''}</div>`;
       if (await done) toast('가져왔습니다.');
     };
   };
@@ -1180,6 +1201,8 @@ const monthDay = v => {
   if (/^\d{3}$/.test(t)) { const c = [[+t[0], +t.slice(1)], [+t.slice(0, 2), +t[2]]].filter(([a, b]) => ok(a, b)); if (c.length === 1) return [...c[0], '']; }   // "307" = 3월 7일, "112"처럼 둘로 읽히면 모른다
   return null;
 };
+/* 예전 엑셀의 "그룹직책" 칸에 적힌 전출 · 소천 …(2026-12-29 교역자: "옛날 엑셀 자료에는 그룹직책에 '전출', '소천'이 있습니다"). 뒤에 붙은 글(전출(부산))은 사유로 */
+const roleSt = v => { const m = /^(전출|이명|소천|별세|사망|제적)\s*(?:[([/·,:-]\s*(.*?)\s*[)\]]?|(\d.*))?$/.exec(String(v || '').trim()); return m ? { s: /별세|사망/.test(m[1]) ? '소천' : m[1], why: m[2] || m[3] || '' } : null; };
 function buildSheet(aoa, lite) {
   const cell = v => (v instanceof Date ? iso(new Date(v.getTime() + 12 * 3600 * 1000)) : String(v == null ? '' : v).trim());
   const all = aoa.map((r, n) => { const c = r.map(cell); c._n = n + 1; return c; }).filter(r => r.some(Boolean));   // _n: 빈 줄을 거르기 전의 줄 번호
@@ -1209,7 +1232,7 @@ function buildSheet(aoa, lite) {
   const nameTel = v => { const t = String(v || '').trim(), nm = (t.match(/^[가-힣]{2,5}/) || [''])[0], ph = (t.replace(/^[가-힣\s]*/, '').match(/[\d][\d\s-]{6,}/) || [''])[0]; return { name: nm, tel: tel0(ph), raw: t }; };
   const addrKey = a => String(a || '').replace(/\s/g, '').replace(/(\d+)동(\d+)호?/g, '$1-$2').replace(/(\d)호$/, '$1');   // 같은 집을 다르게 적은 것도 같게 본다(101동 1502호 = 101-1502)
   const riteCol = !!col.x_bap && col.x_bap.some(i => head[i] === nz('집례일'));   // "집례일"은 신급에 따라 세례 · 입교 · 유아세례 · 학습의 날짜다
-  const notes = [], visits = [], extraTel = [];
+  const notes = [], visits = [], extraTel = [], stOld = new Map(), roleCol = (col.service || []).filter(i => head[i] === nz('그룹직책'));   // stOld: 그룹직책에 전출 · 소천이 적힌 줄(줄의 id → { s, why })
 
   /* 이름 뒤의 호칭 · 직분("홍길동자매"): 뗀 이름이 이 명단이나 교적부에 있으면 뗀 이름으로 읽는다 — 같은 사람을 알아보게. 없으면 그대로 두고 알린다 */
   const known = new Set([...rows.slice(1).map(r => cleanName(get(r, 'name')).replace(/\s/g, '')), ...DB.people.map(q => String(q.name || '').replace(/\s/g, ''))]), titled = [];
@@ -1234,7 +1257,8 @@ function buildSheet(aoa, lite) {
     /* 생년월일: 13월 · 오늘보다 뒤 · 음력 31일이면 믿을 수 있는 데까지(해 · 월)만 넣고 적힌 글은 기타에 — 그 가족의 카드 저장이 막히지 않게(19차 발견 611) */
     { const f = isDate(p.birth) ? birthFix(p.birth, p.lunar) : null; if (f && f.bad) { p._bdOdd = bRaw || p.birth; p.birth = f.birth; } }
     /* 교적 상태: "상태" · "교적 상태" 칸이 함께 있어도 칸마다 읽는다(두 칸을 이어 붙인 "소천 소천"은 알아보지 못해 재적이 됐다 — 18차 발견 551). 예전 엑셀의 "별세"는 소천으로. 두 칸이 서로 다르면 재적이 아닌 쪽으로 넣고 미리 보기에 알린다 */
-    { const vs = [...new Set((col.status || []).map(i => stIn(String(r[i] == null ? '' : r[i]).trim())).filter(v => STATUSES.includes(v)))], out = vs.filter(v => v !== '재적'); p.status = out.length === 1 ? out[0] : vs.length === 1 ? vs[0] : out.length > 1 ? '보관' : '재적'; if (out.length > 1) p.statusNote = join([p.statusNote, `교적 상태 ${out.join(' · ')}(확인 필요)`]);   /* 소천 · 이명처럼 둘 다 재적이 아니면서 서로 다르다: 재적으로 되살리지도, 한쪽으로 정하지도 않고 보관에 둔다(19차 발견 610) */ if (vs.length > 1) p._stOdd = vs.join(' · '); }
+    const role = roleCol.map(i => roleSt(r[i])).find(Boolean); if (role) { stOld.set(p.id, role); p.service = p.service.split(' / ').filter(t => !roleSt(t)).join(' / '); if (role.why) p.statusNote = join([p.statusNote, role.why]); }
+    { const vs = [...new Set([...(col.status || []).map(i => stIn(String(r[i] == null ? '' : r[i]).trim())), role ? role.s : ''].filter(v => STATUSES.includes(v)))], out = vs.filter(v => v !== '재적'); p.status = out.length === 1 ? out[0] : vs.length === 1 ? vs[0] : out.length > 1 ? '보관' : '재적'; if (out.length > 1) p.statusNote = join([p.statusNote, `교적 상태 ${out.join(' · ')}(확인 필요)`]);   /* 소천 · 이명처럼 둘 다 재적이 아니면서 서로 다르다: 재적으로 되살리지도, 한쪽으로 정하지도 않고 보관에 둔다(19차 발견 610) */ if (vs.length > 1) p._stOdd = vs.join(' · '); }
     /* 변동일: 달력에 없는 날짜 · 태어나기 전 · 오늘보다 뒤이면 날짜 칸에 넣지 않고 적힌 글 그대로 사유 칸으로 옮긴다 — 카드에서 고칠 수 있게, 그리고 다른 가족의 카드 저장을 막지 않게(18차 발견 554 · 555) */
     { const raw = get(r, 'statusDate'), sd = p.statusDate; if (raw && (!dateOK(sd, true) || goneDateBad(sd, p.birth))) { p.statusDate = ''; p.statusNote = join([p.statusNote, `변동일 ${raw}(확인 필요)`]); p._sdOdd = raw; } }
     /* 세대주 칸이 둘이면(신앙세대주 · 세대주) 신앙세대주를 먼저 본다 — 두 칸을 이어 붙이지 않는다(2026-12-18). 세대주 칸에 이름 대신 표시(○ · Y · 본인)만 있으면 그 줄이 세대주다 */
@@ -1432,7 +1456,7 @@ function buildSheet(aoa, lite) {
   if (famMiss.length) notes.push(`가족관계 칸에는 적혀 있는데 그 가정에 없는 가족: ${famMiss.slice(0, 8).join(', ')}${famMiss.length > 8 ? ` 등 ${famMiss.length}가정` : ''} — 다른 가정으로 들어갔거나 명단에 줄이 없습니다. 가져온 뒤 카드에서 확인해 주세요(합치지는 않습니다).`);
   if (titled.length) notes.push(`이름에 호칭이 붙은 것 같은 줄: ${titled.slice(0, 10).join(', ')}${titled.length > 10 ? ` 등 ${titled.length}명` : ''} — 이름 칸을 확인해 주세요(같은 이름의 분이 없어 그대로 둡니다)`);
   people.forEach(p => { if (p._amb) p._ambNote = p._warn || ''; delete p._warn; delete p._bNote; });
-  return lite ? { houses, people, visits, notes, lite: true, rows: recs.length } : { houses, people, visits, notes, rows: recs.length };   // lite: 오래된 명단(이미 있는 카드의 상태를 바꾸지 않는다)
+  return lite ? { houses, people, visits, notes, stOld, lite: true, rows: recs.length } : { houses, people, visits, notes, stOld, rows: recs.length };   // lite: 오래된 명단(이미 있는 카드의 상태를 바꾸지 않는다)
 }
 const csvOf = aoa => aoa.map(r => r.map(c => { let s = String(c == null ? '' : c); if (/^[=+@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
 async function saveSheet(name, aoa) {
