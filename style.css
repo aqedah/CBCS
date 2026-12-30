@@ -1324,6 +1324,9 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 
 .fam .cx{display:flex;align-items:center;padding-right:5px}.fam .cx .f{flex:1 1 0;min-width:0;width:0}.fam .cx>:not(.f){flex:none;margin:0;position:static}.fam .cx .f{padding-right:2px}
 
-#lg-t td.no:empty{padding:0}#lg-pg[hidden]{display:none}
+#lg-pg[hidden]{display:none}
 
 #of-l .pv-scroll{max-height:46vh;list-style:none;padding-left:0}#of-y{padding:4px 6px}
+
+/* 임직 명부의 번호 칸: 숫자를 누르면 적고, 왼쪽 표시를 누르면 교적 메뉴 */
+#lg-t td.no.e,#lg-t td.no.e.lk{cursor:text}#lg-t td.no.e.lk:hover{text-decoration:none}#lg-t td.no.e.on{padding:0}#lg-t td.no.e .mk{cursor:pointer;left:0;width:28px;height:100%;display:flex;align-items:center;justify-content:center}#lg-t td.no.e.mg{color:var(--muted);font-weight:500}

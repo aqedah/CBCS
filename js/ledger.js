@@ -8,9 +8,9 @@ const LG = {
   b: { name: '세례교인 명부', tab: '세례교인', n: 1471, on: 'bdate', cols: [['name', '이름', 96], ['sex', '성별', 52], ['age', '나이(세례 때)', 92], ['birth', '생년월일', 116], ['ldate', '학습일', 112], ['bdate', '세례일', 112, '입교하신 분은 유아세례일'], ['cdate', '입교일', 112], ['by', '주례자', 96], ['note', '비고', 130, '입교 · 세례']] },
   i: { name: '유아세례교인 명부', tab: '유아세례교인', n: 314, on: 'bdate', cols: [['name', '이름', 96], ['sex', '성별', 52], ['age', '나이(세례 때)', 92], ['birth', '생년월일', 116], ['fa', '아버지 이름', 96], ['mo', '어머니 이름', 96], ['fch', '아버지 교적', 104], ['mch', '어머니 교적', 104], ['bdate', '유아세례일', 116], ['by', '주례자', 96], ['note', '비고', 130]] },
   l: { name: '학습 명부', tab: '학습', n: 1207, on: 'ldate', cols: [['name', '이름', 96], ['sex', '성별', 52], ['age', '나이(학습 때)', 92], ['birth', '생일', 116], ['ldate', '학습받은 날', 116], ['by', '주례자', 96], ['note', '비고', 220]] },
-  o: { name: '임직 명부', tab: '임직', n: 0, w0: 44, on: 'odate', cols: [['name', '이름', 110], ['sex', '성별', 60], ['birth', '생년월일', 130], ['odate', '임직일', 130], ['note', '비고', 300, '받은 직분을 적으세요: 장로 · 권사 · 안수집사 …']] },   // 2026-12-29 교역자: "번호는 넣지 말고, 이름, 성별, 생년월일, 임직일, 비고"
+  o: { name: '임직 명부', tab: '임직', n: 0, w0: 0, on: 'odate', cols: [['num', '번호', 80, '몇 차 임직식인지. 같은 번호는 임직일을 한 번만 적으면 됩니다'], ['name', '이름', 110], ['sex', '성별', 60], ['birth', '생년월일', 130], ['odate', '임직일', 130], ['note', '비고', 300, '받은 직분을 적으세요: 장로 · 권사 · 안수집사 …']] },   // 2026-12-29 교역자: "번호는 넣지 말고, 이름, 성별, 생년월일, 임직일, 비고" → 12-30: "교회 요람에 보니까 임직식 날짜와 몇 차인지 나와있네요. 이름 왼쪽에 비어있는 칸을 번호로 바꾸세요" — 번호(num)는 그 줄의 차례가 아니라 임직식의 차수
 };
-const lgW0 = k => LG[k].w0 || 80, lgNm = no => (LGS.k === 'o' ? `${no}째 줄` : `${no}번`), lgCnt = n => (LGS.k === 'o' ? `${n}줄` : `${n}개 번호`);   // 임직 명부에는 번호가 없다 — 줄의 차례로만 부른다
+const lgW0 = k => LG[k].w0 ?? 80, lgNm = no => (LGS.k === 'o' ? `${no}째 줄` : `${no}번`), lgCnt = n => (LGS.k === 'o' ? `${n}줄` : `${n}개 번호`);   // 임직 명부의 번호는 임직식의 차수라 여럿이 같다 — 줄은 차례로 부른다
 const LGS = { k: 'b', q: '', more: { b: 0, i: 0, l: 0, o: 0 }, pg: { b: 0, i: 0, l: 0, o: 0 }, undo: [], ix: null, snap: null, mute: false };
 /* 세례교인 명부의 날짜 세 칸(2026-12-24 교역자: "학습일, 세례일, 입교일. 비고란에 입교로 되어있는 사람들은 세례받은 날을 입교일에 넣으세요"):
    전에는 입교도 "세례받은 날" 칸에 적었다. 비고가 입교이고 입교일이 비어 있으면 그 날짜를 입교일로 읽는다(저장된 것은 그 줄을 고칠 때 함께 옮긴다). n3 = 그 뒤에 세례일을 따로 적은 줄이라 옮기지 않는다 */
@@ -31,9 +31,14 @@ function lgAge(k, r) {
 /* 같은 날 여럿이 세례받은 것은 첫 줄에만 적는다(2026-12-22 교역자: "수세일자를 보고 다음 년도를 기입하면 그 안에는 모두 같은 수세일로 두세요. 엑셀로 따지면 병합하는 거죠"):
    날짜가 적힌 두 줄 사이의 빈 날짜는 위의 날짜로 본다. 적어 넣는 것이 아니라 보는 것이라, 위의 날짜를 고치면 함께 바뀐다.
    아래에 다음 날짜가 없으면 채우지 않는다(어디까지인지 모른다). 빈 번호가 다섯 줄 넘게 이어지거나, 날짜가 아닌 글("모름")이 있거나, 아래 날짜가 더 이르면 거기서 끊는다 */
+/* 임직식 번호 ↔ 날짜: 둘 다 적힌 줄에서 안다. 한 번호에 날짜가 둘이면(직분마다 차수를 따로 세는 때) 짝짓지 않는다 */
+function lgNums() {
+  const by = new Map(), at = new Map(), put = (M, a, b) => M.set(a, M.has(a) && M.get(a) !== b ? '' : b); Object.values(lgRows('o')).forEach(r => { if (r.num && dateOK(r.odate, true)) { put(by, r.num, r.odate); put(at, r.odate, r.num); } }); return { by, at };
+}
 function lgSpan(k, inf) {
+  const nb = k === 'o' ? lgNums().by : null;
   const rows = lgRows(k), d = new Map(), N = Math.max(0, ...Object.keys(rows).map(Number)); let up = '', wait = [], gap = 0;
-  for (let no = 1; no <= N; no++) { const r = lgFix(k, rows[no] || {}), v = r[inf && inf.has(no) ? 'cdate' : lgOn(k, r)]; if (v) { const ok = dateOK(v, true); if (ok && up && v >= up) wait.forEach(x => d.set(x, up)); up = ok ? v : ''; wait = []; gap = 0; } else if (r.name) { if (up) wait.push(no); gap = 0; } else if (++gap >= 5) { up = ''; wait = []; } }
+  for (let no = 1; no <= N; no++) { const r = lgFix(k, rows[no] || {}), v0 = r[inf && inf.has(no) ? 'cdate' : lgOn(k, r)], v = v0 || (nb && r.num && nb.get(r.num)) || ''; if (v && !v0) d.set(no, v); if (nb && r.num && !v) { up = ''; wait = []; gap = 0; } else if (v) { const ok = dateOK(v, true); if (ok && up && v >= up) wait.forEach(x => d.set(x, up)); up = ok ? v : ''; wait = []; gap = 0; } else if (r.name) { if (up) wait.push(no); gap = 0; } else if (++gap >= 5) { up = ''; wait = []; } }
   return d;
 }
 /* 학습 명부에도 있는 분(이름과 생년월일이 같거나 같은 교적 카드에 이은 분): 세례교인 명부의 빈 "학습받은 날"은 학습 명부의 날짜로 보인다
@@ -42,23 +47,24 @@ function lgLearn(k = 'l', to = 'ldate') {   // 유아세례교인 명부(k = 'i'
   const by = new Map(), out = new Map(), L = lgRows(k), on = LG[k].on, sp = lgSpan(k), put = (key, v) => { if (!by.has(key) || v < by.get(key)) by.set(key, v); }; Object.keys(L).forEach(no => { const r = L[no], v = r[on] || sp.get(+no); if (!r.name || !v) return; if (fullD(r.birth)) put(lgKeyN(r) + '|' + r.birth, v); if (r.pid) put('p|' + r.pid, v); });
   if (by.size) Object.entries(lgRows('b')).forEach(([no, r0]) => { const r = lgFix('b', r0); if (r.name && !r[to] && (k === 'l' || /입교/.test(r.note || '') || r.cdate || !/세례/.test(r.note || ''))) { const v = (fullD(r.birth) && by.get(lgKeyN(r) + '|' + r.birth)) || (r.pid && by.get('p|' + r.pid)); if (v) out.set(+no, v); } }); return out;
 }
-/* 한 줄을 보는 대로(이어받은 날짜까지) */
-const lgR = (k, no, ix = LGS.ix) => { const r = lgRow(k, no), at = ix && ix.k === k, v = at && ix.d.get(+no), l = at && ix.ld && ix.ld.get(+no), i = at && ix.bd && ix.bd.get(+no), q = i ? Object.assign({}, r, { bdate: i, inf: 1 }) : r; return v || l ? Object.assign({}, q, v ? { [lgOn(k, q)]: v } : null, l ? { ldate: l } : null) : q; };
+/* 한 줄을 보는 대로(이어받은 날짜까지). 임직 명부는 날짜로 번호도 */
+const lgR = (k, no, ix = LGS.ix) => { const r = lgR0(k, no, ix), n = k === 'o' && r.odate && !r.num && ix && ix.k === k && ix.na.get(r.odate); return n ? Object.assign({}, r, { num: n }) : r; };
+const lgR0 = (k, no, ix) => { const r = lgRow(k, no), at = ix && ix.k === k, v = at && ix.d.get(+no), l = at && ix.ld && ix.ld.get(+no), i = at && ix.bd && ix.bd.get(+no), q = i ? Object.assign({}, r, { bdate: i, inf: 1 }) : r; return v || l ? Object.assign({}, q, v ? { [lgOn(k, q)]: v } : null, l ? { ldate: l } : null) : q; };
 const lgVal = (k, r, c) => (c === 'age' ? lgAge(k, r) || r.age || '' : r[c] || '');
 /* 보이는 번호: 백 개씩. 찾을 때와 인쇄 · 엑셀(all)은 모든 번호에서 */
 function lgShown(all) {
-  const k = LGS.k, q = LGS.q.replace(/\s/g, ''), out = [], n1 = lgN(k), pg = LGS.pg[k] = Math.min(LGS.pg[k], Math.floor((n1 - 1) / 100)), part = !q && !all; for (let no = part ? pg * 100 + 1 : 1, n = part ? Math.min(n1, pg * 100 + 100) : n1; no <= n; no++) { if (q) { const r = lgR(k, no); if (k !== 'o' && /^\d{1,4}$/.test(q) ? no !== +q : !['name', 'fa', 'mo', 'by', 'note', 'birth', 'bdate', 'cdate', 'ldate', 'odate'].some(c => String(r[c] || '').replace(/\s/g, '').includes(q))) continue; } out.push(no); }
+  const k = LGS.k, q = LGS.q.replace(/\s/g, ''), out = [], n1 = lgN(k), pg = LGS.pg[k] = Math.min(LGS.pg[k], Math.floor((n1 - 1) / 100)), part = !q && !all; for (let no = part ? pg * 100 + 1 : 1, n = part ? Math.min(n1, pg * 100 + 100) : n1; no <= n; no++) { if (q) { const r = lgR(k, no); const qn = /^제?(\d{1,3})[차회]?$/.exec(q); if (k === 'o' && qn ? r.num !== String(+qn[1]) : k !== 'o' && /^\d{1,4}$/.test(q) ? no !== +q : !['name', 'fa', 'mo', 'by', 'note', 'birth', 'bdate', 'cdate', 'ldate', 'odate'].some(c => String(r[c] || '').replace(/\s/g, '').includes(q))) continue; } out.push(no); }
   return out;
 }
-const lgCells = no => { const k = LGS.k, r = lgR(k, no), r0 = lgRow(k, no); return lgNo(k, no, r) + LG[k].cols.map(([c]) => { const v = String(lgVal(k, r, c)), auto = c === 'age' && !!lgAge(k, r); return `<td data-c="${c}" class="e${auto ? ' auto' : ''}${lgDate(c) && r[c] && !r0[c] ? (c === lgOn(k, r) ? ' mg' : ' auto2') : ''}"${v.length > 8 ? ` title="${esc(v)}"` : ''}>${esc(v)}</td>`; }).join(''); };
+const lgCells = no => { const k = LGS.k, r = lgR(k, no), r0 = lgRow(k, no); return (k === 'o' ? '' : lgNo(k, no, r)) + LG[k].cols.map(([c]) => { if (c === 'num') return lgNo(k, no, r, !r0.num); const v = String(lgVal(k, r, c)), auto = c === 'age' && !!lgAge(k, r); return `<td data-c="${c}" class="e${auto ? ' auto' : ''}${lgDate(c) && r[c] && !r0[c] ? (c === lgOn(k, r) ? ' mg' : ' auto2') : ''}"${v.length > 8 ? ` title="${esc(v)}"` : ''}>${esc(v)}</td>`; }).join(''); };
 function renderReg() {
   const L = LG[LGS.k];
   $('#main').innerHTML = `<div class="page fixed lg">
     <header class="page-head"><h1>명부</h1><span class="sp"></span><button class="btn r-undo" data-act="lg-undo" id="lg-undo">되돌리기</button>${LGS.k === 'o' ? '<button class="btn" data-act="lg-off" id="lg-off">원로 · 은퇴 정하기</button>' : ''}<button class="btn lg-syn" data-act="lg-sync" id="lg-sync">교적과 맞추기</button><button class="btn" data-act="lg-print">명부 인쇄</button><button class="btn" data-act="lg-xlsx">엑셀로 받기</button><button class="btn primary" data-act="lg-next">이어 적기</button></header>
     <div class="filters"><div class="seg" id="lg-seg" role="group" aria-label="명부 고르기">${Object.entries(LG).map(([k, x]) => `<button type="button" class="${k === LGS.k ? 'on' : ''}" data-act="lg-tab" data-k="${k}">${x.tab}</button>`).join('')}</div>
-      <input type="search" id="lg-q" placeholder="${LGS.k === 'o' ? '이름 · 임직일 · 비고' : '이름 · 번호 · 주례자'}" value="${esc(LGS.q)}" aria-label="명부에서 찾기"><span class="hint lg-hint">${LGS.k === 'o' ? '비고에 직분(장로 · 권사 · 안수집사 …)을 적어 주세요' : '칸을 누르면 적습니다'} · Tab 옆 칸 · Enter 아래 줄 · 엑셀에서 복사해 붙여 넣을 수 있습니다</span></div>
+      <input type="search" id="lg-q" placeholder="${LGS.k === 'o' ? '번호 · 이름 · 임직일' : '이름 · 번호 · 주례자'}" value="${esc(LGS.q)}" aria-label="명부에서 찾기"><span class="hint lg-hint">${LGS.k === 'o' ? '비고에 직분(장로 · 권사 · 안수집사 …)을 적어 주세요' : '칸을 누르면 적습니다'} · Tab 옆 칸 · Enter 아래 줄 · 엑셀에서 복사해 붙여 넣을 수 있습니다</span></div>
     <div class="lg-pg" id="lg-pg" role="group" aria-label="번호 범위"></div>
-    <div class="sheet-wrap"><div class="sheet"><table class="roster ed" id="lg-t"><colgroup>${(s => [lgW0(LGS.k), ...L.cols.map(c => c[2])].map(w => `<col style="width:${(w / s * 100).toFixed(3)}%">`).join(''))(lgW0(LGS.k) + L.cols.reduce((a, c) => a + c[2], 0))}</colgroup><thead><tr><th>${LGS.k === 'o' ? '' : '번호'}</th>${L.cols.map(([, t, , tip]) => `<th${tip ? ` title="${tip}"` : ''}>${t}</th>`).join('')}</tr></thead><tbody></tbody></table></div></div>
+    <div class="sheet-wrap"><div class="sheet"><table class="roster ed" id="lg-t"><colgroup>${(s => [lgW0(LGS.k), ...L.cols.map(c => c[2])].filter(Boolean).map(w => `<col style="width:${(w / s * 100).toFixed(3)}%">`).join(''))(lgW0(LGS.k) + L.cols.reduce((a, c) => a + c[2], 0))}</colgroup><thead><tr>${LGS.k === 'o' ? '' : '<th>번호</th>'}${L.cols.map(([, t, , tip]) => `<th${tip ? ` title="${tip}"` : ''}>${t}</th>`).join('')}</tr></thead><tbody></tbody></table></div></div>
     <div class="r-foot"><span id="lg-foot"></span><span class="sp"></span><button class="btn sm" data-act="lg-add">${LGS.k === 'o' ? '줄 더하기' : '번호 더하기'}</button></div></div>`;
   $('#lg-t').style.minWidth = lgW0(LGS.k) + L.cols.reduce((a, c) => a + c[2], 0) + 'px';
   $('#lg-q').oninput = e => { LGS.q = e.target.value.trim(); drawLg(); };
@@ -82,7 +88,7 @@ async function lgPut(k, ch, label, noUndo, cards) {
   if (!noUndo) { LGS.undo.push({ k, label, back, cards: cards || [] }); if (LGS.undo.length > 30) LGS.undo.shift(); }
   patchLg(); try { await Store.regPut(k, ch); return true; } catch (e) { back.forEach(([no, b]) => Object.assign(DB.reg[k][no], b)); if (!noUndo) LGS.undo.pop(); patchLg(); toast(Store.why(e), 'bad'); return false; }
 }
-const lgClean = (c, v) => { const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); return c === 'sex' ? normSex(t) : c === 'name' ? cleanName(t) : lgDate(c) ? normDate(t, c !== 'birth') : t; };
+const lgClean = (c, v) => { const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); return c === 'num' ? (m => (m ? String(+m[1]) : t))(/^제?\s*(\d{1,4})\s*[차회]?$/.exec(t)) : c === 'sex' ? normSex(t) : c === 'name' ? cleanName(t) : lgDate(c) ? normDate(t, c !== 'birth') : t; };
 function lgOpen(no, c) {
   if (no < 1 || no > lgN(LGS.k)) return; if (!LGS.q && Math.floor((no - 1) / 100) !== LGS.pg[LGS.k]) { LGS.pg[LGS.k] = Math.floor((no - 1) / 100); drawLg(); }
   const td = $(`#lg-t tr[data-no="${no}"] td[data-c="${c}"]`); if (!td || td.classList.contains('on')) return;
@@ -105,7 +111,7 @@ function lgClose(td, save) {
 /* 아래 · 위 번호: 백 개의 끝에서는 다음 백 개로 넘어간다(찾는 중에는 보이는 줄 안에서만) */
 const lgStep = (tr, d) => { if (!LGS.q) return +tr.dataset.no + d; const n = d > 0 ? tr.nextElementSibling : tr.previousElementSibling; return n ? +n.dataset.no : 0; };
 function bindLg(t) {
-  t.addEventListener('click', e => { const td = e.target.closest('tbody td[data-c]'); { const n = e.target.closest('tbody td.no.lk'); if (n) return lgNoMenu(+n.parentElement.dataset.no, n); } if (td && !e.target.closest('.ce')) lgOpen(+td.parentElement.dataset.no, td.dataset.c); });
+  t.addEventListener('click', e => { const td = e.target.closest('tbody td[data-c]'); { const n = e.target.closest(LGS.k === 'o' ? 'tbody td.no.lk .mk' : 'tbody td.no.lk'); if (n && LGS.k === 'o') return lgNoMenu(+n.closest('tr').dataset.no, n.parentElement); if (n) return lgNoMenu(+n.parentElement.dataset.no, n); } if (td && !e.target.closest('.ce')) lgOpen(+td.parentElement.dataset.no, td.dataset.c); });
   t.addEventListener('focusout', e => { const td = e.target.closest('td.on'); if (td && e.target.classList.contains('ce')) lgClose(td, true); });
   t.addEventListener('keydown', e => {
     const td = e.target.closest('td.on'); if (!td || e.isComposing || e.keyCode === 229) return; const tr = td.parentElement, c = td.dataset.c;
@@ -121,11 +127,12 @@ function bindLg(t) {
     const td = e.target.closest('td.on'), x = (e.clipboardData && e.clipboardData.getData('text/plain')) || ''; if (!td || !/[\t\n]/.test(x.trim())) return; e.preventDefault();
     const k = LGS.k, no0 = +td.parentElement.dataset.no, cs = LG[k].cols.map(q => q[0]), rows = x.replace(/\r/g, '').split('\n').filter(l => l.trim()).map(l => l.split('\t')); let i0 = cs.indexOf(td.dataset.c); lgClose(td, false);
     /* 제목 줄이 함께 왔으면 칸의 자리가 아니라 제목으로 찾는다(지금 없는 칸 — 직분 등 — 은 버린다) */
-    { const T = { '번호': 'no', '생일': 'birth', '생년월일': 'birth', '수세일': LG[k].on, '세례일': 'bdate', '세례받은날': 'bdate', '입교일': 'cdate', '입교받은날': 'cdate', '학습일': 'ldate', '학습받은날': 'ldate' }, nz = v => String(v || '').replace(/[(（].*$/, '').replace(/\s/g, ''); LG[k].cols.forEach(q => { T[nz(q[1])] = q[0]; }); if (k === 'o') { ['임직년월일', '임직연월일', '임직', '장립일', '취임일'].forEach(v => { T[v] = 'odate'; }); const i = rows[0].findIndex(v => nz(v) === '직분'), j = rows[0].findIndex(v => nz(v) === '비고'); if (i >= 0 && j < 0) T['직분'] = 'note'; else if (i >= 0) rows.slice(1).forEach(r => { r[j] = [r[i], r[j]].map(v => String(v || '').trim()).filter(Boolean).join(' · '); }); }   // 직분 칸이 따로 있는 표: 비고에 함께
+    { const T = { '번호': 'no', '생일': 'birth', '생년월일': 'birth', '수세일': LG[k].on, '세례일': 'bdate', '세례받은날': 'bdate', '입교일': 'cdate', '입교받은날': 'cdate', '학습일': 'ldate', '학습받은날': 'ldate' }, nz = v => String(v || '').replace(/[(（].*$/, '').replace(/\s/g, ''); LG[k].cols.forEach(q => { T[nz(q[1])] = q[0]; }); if (k === 'o') { ['차', '차수', '회차', '회', '임직차수'].forEach(v => { T[v] = 'num'; }); ['임직년월일', '임직연월일', '임직', '장립일', '취임일'].forEach(v => { T[v] = 'odate'; }); const i = rows[0].findIndex(v => nz(v) === '직분'), j = rows[0].findIndex(v => nz(v) === '비고'); if (i >= 0 && j < 0) T['직분'] = 'note'; else if (i >= 0) rows.slice(1).forEach(r => { r[j] = [r[i], r[j]].map(v => String(v || '').trim()).filter(Boolean).join(' · '); }); }   // 직분 칸이 따로 있는 표: 비고에 함께
       const H = rows[0].map(v => T[nz(v)] || ''); if (H.filter(Boolean).length > 1 && H.includes('name')) { const at = H.indexOf('no'), cut = rows.slice(1).map(r => [at >= 0 ? r[at] : '', ...cs.map(c => (H.includes(c) ? r[H.indexOf(c)] || '' : ''))]).filter(r => at < 0 || /^\s*\d{1,4}\s*$/.test(r[0])); rows.length = 0; rows.push(...cut.map(r => (at < 0 ? r.slice(1) : r))); i0 = 0; if (!rows.length) return toast('붙여 넣을 것이 없습니다.'); } }
-    const num = i0 === 0 && rows.filter(r => /^\s*\d{1,4}\s*$/.test(r[0])).length >= Math.max(1, rows.length - 1), src = num ? rows.filter(r => /^\s*\d{1,4}\s*$/.test(r[0])) : rows, ch = []; let over = 0;
+    if (k === 'o' && i0 === 1 && rows.every(r => r.length > 1 && /^\s*제?\d{1,3}[차회]?\s*$/.test(r[0]))) i0 = 0;   // 이름 칸에서 번호부터 있는 표를 붙였을 때
+    const num = k !== 'o' && i0 === 0 && rows.filter(r => /^\s*\d{1,4}\s*$/.test(r[0])).length >= Math.max(1, rows.length - 1), src = num ? rows.filter(r => /^\s*\d{1,4}\s*$/.test(r[0])) : rows, ch = []; let over = 0;
     { const j = cs.indexOf('cdate'), q = j - i0 + (num ? 1 : 0), V = j < i0 ? [] : src.map(r => String(r[q] || '').trim()).filter(Boolean); if (j > i0 && V.length && !V.some(v => /\d/.test(v))) cs.splice(j, 1); }   // 입교일 칸이 없던 때의 표(제목 줄 없이): 그 자리에 주례자가 온다
-    src.forEach((r, j) => { const no = num && k !== 'o' ? +r[0] : no0 + j, o = {}; if (no < 1 || no > 9999) return; (num ? r.slice(1) : r).forEach((v, q) => { const c = cs[i0 + q]; if (!c) return; const nv = lgClean(c, v), ov = lgRow(k, no)[c] || (c === 'bdate' && lgRaw(k, no).bdate) || ''; if (!nv || nv === ov) return; if (ov) over++; o[c] = nv; }); if (Object.keys(o).length) ch.push([no, 'cdate' in o ? lgWith(k, no, o) : o]); });   // 붙인 표의 빈 칸은 있던 것을 지우지 않는다
+    src.forEach((r, j) => { const no = num ? +r[0] : no0 + j, o = {}; if (no < 1 || no > 9999) return; (num ? r.slice(1) : r).forEach((v, q) => { const c = cs[i0 + q]; if (!c) return; const nv = lgClean(c, v), ov = lgRow(k, no)[c] || (c === 'bdate' && lgRaw(k, no).bdate) || ''; if (!nv || nv === ov) return; if (ov) over++; o[c] = nv; }); if (Object.keys(o).length) ch.push([no, 'cdate' in o ? lgWith(k, no, o) : o]); });   // 붙인 표의 빈 칸은 있던 것을 지우지 않는다
     if (!ch.length) return toast('붙여 넣을 것이 없습니다.');
     if (over && !(await confirmBox('이미 적힌 칸이 있습니다', `<p>${lgNm(ch[0][0])}부터 ${lgCnt(ch.length)}에 붙여 넣습니다. 이미 적힌 칸 <b>${over}개</b>가 새 값으로 바뀝니다.</p>`, '바꾸며 붙여 넣기'))) return;
     const m = LGS.old = LGS.old || new Map(), ix0 = lgIdx(k), keep = n => { const id = `${k}~${n}`; if (!m.has(id)) m.set(id, Object.assign({}, lgR(k, n, ix0))); }; ch.forEach(([n]) => keep(n));   // 붙여 넣은 줄도 손으로 적은 줄처럼 교적과 맞춘다(2026-12-24 교역자: "신급이 연동 안 된 이유는?")
@@ -142,7 +149,7 @@ const near2 = (a, b) => a !== b && (a.startsWith(b) || b.startsWith(a));   // "1
 /* 이름으로 찾는 표 — 다시 그릴 때마다 한 번 만든다. took = 이 명부에서 이미 제 줄이 있는 카드(다른 줄의 동명이인 후보로 내밀지 않는다) */
 function lgIdx(k = LGS.k) {
   const nm = new Map(); DB.people.forEach(p => { if (p.shadow || !p.name) return; const n = nameKey(p); if (!nm.has(n)) nm.set(n, []); nm.get(n).push(p); });
-  const bd = k === 'b' ? lgLearn('i', 'bdate') : null, ix = { k, nm, took: new Set(), d: lgSpan(k, bd), ld: k === 'b' ? lgLearn() : null, bd }; Object.values(lgRows(k)).forEach(r => { const x = lgLink(r, ix); if (x && x.p && k !== 'o') ix.took.add(x.p.id); }); return k === LGS.k ? (LGS.ix = ix) : ix;
+  const bd = k === 'b' ? lgLearn('i', 'bdate') : null, ix = { k, nm, took: new Set(), d: lgSpan(k, bd), ld: k === 'b' ? lgLearn() : null, bd, na: k === 'o' ? lgNums().at : null }; Object.values(lgRows(k)).forEach(r => { const x = lgLink(r, ix); if (x && x.p && k !== 'o') ix.took.add(x.p.id); }); return k === LGS.k ? (LGS.ix = ix) : ix;
 }
 /* 이 줄의 카드: { p } 이은 카드 · { c } 이름이 같은 분들(고를 것) · null */
 function lgLink(r, ix) {
@@ -165,9 +172,9 @@ function lgWork(k, only) {
   Object.keys(lgRows(k)).map(Number).sort((a, b) => a - b).forEach(no => { if (only && no !== only) return; const r = lgR(k, no, ix), x = lgLink(r, ix); if (!x) return; if (x.c) return w.dup.push({ no, r, c: x.c }); const P = lgPlan(k, r, x.p), o = { no, r, p: x.p }; if (r.pid !== x.p.id) w.link.push(o); if (Object.keys(P.row).length || Object.keys(P.card).length) w.fill.push(Object.assign({}, o, { row: P.row, card: P.card })); if (P.diff.length) w.diff.push(Object.assign({}, o, { diff: P.diff })); });
   return w;
 }
-function lgNo(k, no, r) {
+function lgNo(k, no, r, dim) {
   const ix = LGS.ix || lgIdx(), x = lgLink(r, ix), P = x && x.p && lgPlan(k, r, x.p), d = P && P.diff.length, w = P && (Object.keys(P.row).length || Object.keys(P.card).length), m = !x ? (r.nid && r.name ? 'n' : '') : x.c ? 'q' : d ? 'd' : w ? 'w' : 'ok';
-  return `<td class="no${m ? ' lk' : ''}" title="${m === 'w' ? '이어져 있지만 아직 채우지 않은 칸이 있습니다. 눌러서 채우세요' : m === 'ok' ? '교적 카드와 이어져 있습니다' : m === 'q' ? `교적에 이름이 같은 분이 ${x.c.length}명 있습니다. 눌러서 고르세요` : m === 'd' ? '교적과 다르게 적힌 칸이 있습니다' : m === 'n' ? '교적의 같은 이름과 다른 분(동명이인)으로 정했습니다' : ''}">${m ? `<i class="mk ${m}">${{ q: '?', d: '≠', n: '=' }[m] || ''}</i>` : ''}${k === 'o' ? '' : no}</td>`;
+  return `<td${k === 'o' ? ' data-c="num"' : ''} class="no${k === 'o' ? ` e${dim ? ' mg' : ''}` : ''}${m ? ' lk' : ''}" title="${m === 'w' ? '이어져 있지만 아직 채우지 않은 칸이 있습니다. 눌러서 채우세요' : m === 'ok' ? '교적 카드와 이어져 있습니다' : m === 'q' ? `교적에 이름이 같은 분이 ${x.c.length}명 있습니다. 눌러서 고르세요` : m === 'd' ? '교적과 다르게 적힌 칸이 있습니다' : m === 'n' ? '교적의 같은 이름과 다른 분(동명이인)으로 정했습니다' : ''}">${m ? `<i class="mk ${m}">${{ q: '?', d: '≠', n: '=' }[m] || ''}</i>` : ''}${k === 'o' ? esc(r.num || '') : no}</td>`;
 }
 /* 카드를 고치고 저장한다(이 저장은 다시 명부로 옮기지 않는다) */
 async function lgCommit(ids) { (ids || []).forEach(id => { const p = IDX.person.get(id), h = p && IDX.house.get(p.hid); if (h) h.updated = nowISO(); }); LGS.mute = true; try { return await commit(); } finally { LGS.mute = false; } }
@@ -237,8 +244,8 @@ Object.assign(ACT, {
   'lg-pg': el => { LGS.pg[LGS.k] = +el.dataset.i; LGS.q = ''; $('#lg-q').value = ''; drawLg(); $('#lg-t').closest('.sheet').scrollTop = 0; },
   'lg-sync': () => lgSync(),
   'lg-off': () => offAsk(),
-  'lg-add': () => { LGS.more[LGS.k]++; LGS.q = ''; $('#lg-q').value = ''; drawLg(); const n = lgN(LGS.k); lgOpen(n, 'name'); },
-  'lg-next': () => { if (LGS.q) { LGS.q = ''; $('#lg-q').value = ''; drawLg(); } const k = LGS.k, last = Math.max(0, ...Object.keys(lgRows(k)).filter(no => lgHas(lgRow(k, no))).map(Number)), n = lgN(k); if (last >= n) return toast('마지막 번호까지 적었습니다. 더 있으면 아래의 "번호 더하기"를 누르세요.'); lgOpen(last + 1, 'name'); },
+  'lg-add': () => { LGS.more[LGS.k]++; LGS.q = ''; $('#lg-q').value = ''; drawLg(); const n = lgN(LGS.k); lgOpen(n, LG[LGS.k].cols[0][0]); },
+  'lg-next': () => { if (LGS.q) { LGS.q = ''; $('#lg-q').value = ''; drawLg(); } const k = LGS.k, last = Math.max(0, ...Object.keys(lgRows(k)).filter(no => lgHas(lgRow(k, no))).map(Number)), n = lgN(k); if (last >= n) return toast('마지막 번호까지 적었습니다. 더 있으면 아래의 "번호 더하기"를 누르세요.'); lgOpen(last + 1, LG[k].cols[0][0]); },
   'lg-undo': async () => { const u = LGS.undo.pop(); if (!u) return; const ch = []; let skip = 0; u.back.forEach(([no, b, a]) => { const r = lgRaw(u.k, no); if (Object.keys(a).some(c => (r[c] || '') !== a[c])) { skip++; return; } ch.push([no, b]); }); if (ch.length && !(await lgPut(u.k, ch, '', true))) return; if (u.cards && u.cards.length) { let n = 0; u.cards.forEach(([id, b, a]) => { const p = IDX.person.get(id); if (!p) return; if (Object.keys(a).some(c => (p[c] || '') !== a[c])) { skip++; return; } Object.assign(p, b); n++; }); if (n && !(await lgCommit())) return; } patchLg(); if (u.tie && LGS.undo.length) return ACT['lg-undo'](); toast(`되돌렸습니다: ${LG[u.k].tab} ${u.label}${skip ? ` — 그 뒤에 다시 고친 ${skip}개는 그대로 두었습니다` : ''}.`); },
   'lg-print': () => { if (!lgFilled().length) return toast('적은 것이 없습니다.', 'bad'); printDoc(lgPrintHTML(), true); },
   'lg-xlsx': () => { const L = LG[LGS.k], ns = lgFilled(); if (!ns.length) return toast('적은 것이 없습니다.', 'bad'); saveSheet(`${L.name} ${today()}`, [[...(LGS.k === 'o' ? [] : ['번호']), ...L.cols.map(c => c[1])], ...ns.map(no => [...(LGS.k === 'o' ? [] : [no]), ...L.cols.map(([c]) => lgVal(LGS.k, lgR(LGS.k, no), c))])]); },
