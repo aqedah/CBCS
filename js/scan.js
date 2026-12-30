@@ -38,9 +38,11 @@ async function scanPages(files) {
   }
   return { pages: out, bad };
 }
+/* rot = 'auto': 세로로 찍힌 그림은 시계 반대 방향으로 90° 돌려 넣는다(2026-12-30 교역자: "카메라로 사진을 찍으면 세로로 나와서 … 시계반대방향으로 90도 돌려야 제대로 나와요. 업로드할 때부터 돌아가게"). 교인기록카드는 가로 */
+const scanAuto = (rot, w, h) => (rot === 'auto' ? (h > w * 1.05 ? 3 : 0) : rot || 0);
 async function scanRead(pg, rot) {   // 한 쪽 → 줄인 그림
-  if (pg.doc) { const p = await pg.doc.getPage(pg.no), v1 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: SCAN_L / Math.max(v1.width, v1.height) }), c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height); await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; p.cleanup(); return scanShrink(c, c.width, c.height, rot || 0); }
-  const url = URL.createObjectURL(pg.file); try { const im = await scanImg(url); return scanShrink(im, im.naturalWidth, im.naturalHeight, rot || 0); } finally { URL.revokeObjectURL(url); }
+  if (pg.doc) { const p = await pg.doc.getPage(pg.no), v1 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: SCAN_L / Math.max(v1.width, v1.height) }), c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height); await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; p.cleanup(); return scanShrink(c, c.width, c.height, scanAuto(rot, c.width, c.height)); }
+  const url = URL.createObjectURL(pg.file); try { const im = await scanImg(url); const r = scanAuto(rot, im.naturalWidth, im.naturalHeight); if (r && pg.turned) pg.turned.n++; return scanShrink(im, im.naturalWidth, im.naturalHeight, r); } finally { URL.revokeObjectURL(url); }
 }
 
 /* ── 넣기 · 빼기 ── */
@@ -132,8 +134,8 @@ async function scanTake(files, to) {
     toast('읽는 중…', '', 60000); const { pages, bad } = await scanPages(files), n0 = scanOf(IDX.person.get(pid)).length;
     if (!pages.length) return toast('읽을 수 있는 파일이 없습니다. JPG · PNG · PDF를 골라 주세요.', 'bad');
     if (pages.length > 8) return toast(`${pages.length}쪽입니다. 여러 분의 카드라면 ☰ → 불러오기 → 실물 카드 스캔에서 넣어 주세요.`, 'bad', 8000);
-    const ds = []; for (const g of pages) ds.push(await scanRead(g)); const ks = await scanAdd(pid, ds); if (!ks) return;
-    if (SCAN.pid) { SCAN.own = pid; SCAN.i = n0; SCAN.fit = true; } toast(`${n0 + ks.length === 1 ? '앞면을 넣었습니다. 뒷면도 넣을 수 있습니다.' : n0 === 1 && ks.length === 1 ? '뒷면을 넣었습니다.' : `실물 카드 ${ks.length}쪽을 넣었습니다.`}${bad.length ? ` 읽지 못한 파일 ${bad.length}개.` : ''}`); render1();
+    const ds = [], turned = { n: 0 }; for (const g of pages) { g.turned = turned; ds.push(await scanRead(g, 'auto')); } const ks = await scanAdd(pid, ds); if (!ks) return;
+    if (SCAN.pid) { SCAN.own = pid; SCAN.i = n0; SCAN.fit = true; } toast(`${n0 + ks.length === 1 ? '앞면을 넣었습니다. 뒷면도 넣을 수 있습니다.' : n0 === 1 && ks.length === 1 ? '뒷면을 넣었습니다.' : `실물 카드 ${ks.length}쪽을 넣었습니다.`}${turned.n ? ' 세로 사진은 가로로 돌렸습니다. 거꾸로면 "돌리기"를 누르세요.' : ''}${bad.length ? ` 읽지 못한 파일 ${bad.length}개.` : ''}`); render1();
   } catch (e) { toast('파일을 읽지 못했습니다. ' + (e.message || ''), 'bad'); } finally { SCAN.busy = false; }
 }
 
