@@ -12,7 +12,7 @@ function renderCardView() {
           <div class="seg" id="seg-mode"><button data-mode="house" class="${S.mode === 'house' ? 'on' : ''}">가정</button><button data-mode="person" class="${S.mode === 'person' ? 'on' : ''}">사람</button></div>
         </div>
         ${(ME.all ? S.side === 'e' : ME.depts.length > 1) && school.length ? `<div class="seg dtabs row2" id="f-sub" role="group" aria-label="교육부서"><button type="button" data-d="">전체</button>${school.map(d => `<button type="button" data-d="${esc(d)}">${esc(d)}</button>`).join('')}</div>` : ''}
-        <div class="list-meta"><span id="list-count"></span><label><input type="checkbox" id="f-gone" ${S.gone ? 'checked' : ''}> 재적 아닌 분 포함</label></div>
+        <div class="list-meta"><span id="list-count"></span><span class="lm-f">${ME.all ? `<label title="스캔해 둔 종이 교인기록카드가 있는 가정만 봅니다"><input type="checkbox" id="f-scan" ${S.fScan ? 'checked' : ''}> 실물 카드 있음</label>` : ''}<label><input type="checkbox" id="f-gone" ${S.gone ? 'checked' : ''}> 재적 아닌 분 포함</label></span></div>
       </div>
       <div class="list-foot"><button class="btn primary wide" data-act="new-card">+ 새 카드</button></div>
       <div class="list-body" id="list-body"></div>
@@ -25,6 +25,7 @@ function renderCardView() {
   $$('#f-sub button').forEach(b => { b.onclick = () => { S.fDept = b.dataset.d; markDept(); renderList(); }; });
   markDept();
   $('#f-gone').onchange = e => { S.gone = e.target.checked; renderList(); };
+  if ($('#f-scan')) $('#f-scan').onchange = e => { S.fScan = e.target.checked; renderList(); };
   $$('#seg-mode button').forEach(b => { b.onclick = () => { S.mode = b.dataset.mode; $$('#seg-mode button').forEach(x => x.classList.toggle('on', x === b)); renderList(); }; });
   renderList(); renderCard();
 }
@@ -42,6 +43,8 @@ function matcher(q) {
 function nameSought() { const q = String(S.q || '').trim(), mt = matcher(q); if (!mt || DB.people.some(p => mt.p(p)) || DB.houses.some(h => mt.h(h))) return ''; const n = q.replace(/\s/g, ''), t = titleSplit(n), v = t ? t[0] : n; return /^[가-힣]{2,5}[A-Za-z0-9]?$/.test(v) && !DB.people.some(p => nameKey(p) === v) ? v : ''; }
 function renderList() {
   const body = $('#list-body'); if (!body) return;
+  /* 실물 카드 있는 가정만(2026-12-30 교역자: "실물카드 있는 가정들 따로 검색할 수 있는 기능"). 찾기 · 부서 단추와 함께 쓴다 */
+  const sOK = ME.all && S.fScan ? hid => famOf(hid).some(q => scanOf(q).length) : () => true;
   const mt = matcher(S.q), act = p => (S.gone ? p.status !== '보관' && !noCard(p) : p.status === '재적'), CAP = 300, scope = scopeNow();   // 보관해 둔 분은 "재적 아닌 분 포함"을 켜도 목록에 나오지 않는다(명단 → 보관)
   /* 찾을 때는 지금 보는 범위 밖에서도 찾아 아래에 따로 보여 준다("없는 사람"으로 알고 새 카드를 또 만들지 않게):
      교육부에서 부서를 골라 보는 중이면 교육부의 다른 부서, 그리고 반대쪽 */
@@ -54,13 +57,13 @@ function renderList() {
       $('#list-count').textContent = `${n}명`; return; } }
   const drawP = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}${isRip(p) ? ' rip' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${ripMark(p)}${esc(p.name)}</b><i>${esc([p.sex, agePText(p), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
   /* 찾을 때는 목록에 나오지 않는 분(제적 · 이명 · 소천 · 보관)도 이름으로 찾아 맨 아래에 따로 보여 준다 — 이미 카드가 있는 분의 카드를 또 만들지 않게 */
-  const hidden = shown => { if (!mt) return ''; const xr = DB.people.filter(p => !p.shadow && !act(p) && !isNon(p) && mt.p(p) && !shown(p)).sort((a, b) => ko(a.name, b.name)); return xr.length ? `<div class="xside">${S.gone ? '보관해 둔 분' : '재적이 아닌 분'}에서 찾음 · ${xr.length}명</div>` + drawP(xr) : ''; };
+  const hidden = shown => { if (!mt) return ''; const xr = DB.people.filter(p => !p.shadow && !act(p) && !isNon(p) && sOK(p.hid) && mt.p(p) && !shown(p)).sort((a, b) => ko(a.name, b.name)); return xr.length ? `<div class="xside">${S.gone ? '보관해 둔 분' : '재적이 아닌 분'}에서 찾음 · ${xr.length}명</div>` + drawP(xr) : ''; };
   if (S.mode === 'house') {
     /* sc: 보는 범위. only: 그 범위의 사람 이름이 찾는 말에 맞는 가정만(반대쪽용). skip: 이미 나온 가정 */
     const build = (sc, only, skip) => {
       const rows = [];
       for (const h of DB.houses) {
-        if (skip && skip.has(h.id)) continue;
+        if ((skip && skip.has(h.id)) || !sOK(h.id)) continue;
         const fam = famOf(h.id);
         if (!S.gone && fam.length && !fam.some(p => p.status === '재적')) continue;
         if ((ME.all || S.fDept) && !fam.some(p => !p.shadow && inDept(p, sc) && act(p))) continue;   /* 부서를 둘 이상 맡은 분이 한 부서를 골랐으면 그 부서 사람이 있는 집만 */
@@ -90,12 +93,12 @@ function renderList() {
     label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   } else {
     const draw = drawP;
-    const rows = DB.people.filter(p => act(p) && ((!ME.all && !S.fDept) || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
-    html = draw(rows); outs.forEach(o => { const xr = DB.people.filter(p => act(p) && inDept(p, o.sc) && mt.p(p)).sort((a, b) => ko(a.name, b.name)); if (xr.length) xhtml += xhead(o, xr.length, '명') + draw(xr); });
+    const rows = DB.people.filter(p => act(p) && sOK(p.hid) && ((!ME.all && !S.fDept) || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
+    html = draw(rows); outs.forEach(o => { const xr = DB.people.filter(p => act(p) && sOK(p.hid) && inDept(p, o.sc) && mt.p(p)).sort((a, b) => ko(a.name, b.name)); if (xr.length) xhtml += xhead(o, xr.length, '명') + draw(xr); });
     xhtml += hidden(() => false);
     label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   }
-  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length || (ME.all && !S.q && !S.fDept && !xhtml && !DB.people.some(p => sideOf(p) === S.side)) ? (ME.all ? `아직 ${DB.houses.length ? sideName(S.side) + ' ' : ''}카드가 없습니다.` : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`) : xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : '찾는 사람이 없습니다.'}</div>`) + xhtml;
+  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length || (ME.all && !S.q && !S.fDept && !xhtml && !DB.people.some(p => sideOf(p) === S.side)) ? (ME.all ? `아직 ${DB.houses.length ? sideName(S.side) + ' ' : ''}카드가 없습니다.` : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`) : xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : ME.all && S.fScan ? (S.q ? '실물 카드가 있는 가정에서는 찾지 못했습니다.' : '실물 카드를 넣어 둔 가정이 아직 없습니다.') : '찾는 사람이 없습니다.'}</div>`) + xhtml;
   $('#list-count').textContent = ME.all && xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)} ${label}` : label;   // 아래에 반대쪽에서 찾은 것이 있으면 위의 숫자가 어느 쪽 것인지 적는다(15차 발견 382)
 }
 function markList() { $$('#list-body .li').forEach(b => b.classList.toggle('on', b.dataset.hid === S.hid && (S.mode === 'house' || b.dataset.mid === S.mid))); }

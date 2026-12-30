@@ -1330,3 +1330,5 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 
 /* 임직 명부의 번호 칸: 숫자를 누르면 적고, 왼쪽 표시를 누르면 교적 메뉴 */
 #lg-t td.no.e,#lg-t td.no.e.lk{cursor:text}#lg-t td.no.e.lk:hover{text-decoration:none}#lg-t td.no.e.on{padding:0}#lg-t td.no.e .mk{cursor:pointer;left:0;width:28px;height:100%;display:flex;align-items:center;justify-content:center}#lg-t td.no.e.mg{color:var(--muted);font-weight:500}
+
+.list-meta .lm-f{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
