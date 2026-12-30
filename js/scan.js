@@ -89,7 +89,7 @@ function drawScan() {
 async function scanShow() {
   const v = $('#sc-view'); if (!v) return; const ow = SCAN.own && IDX.person.get(SCAN.own), pg = scanOf(ow)[SCAN.i], turn = ++SCAN.turn;
   if (!pg) {   // 고르는 칸은 아래 줄에 늘 있는 것을 쓴다 — 사진을 찍는 사이 화면이 다시 그려져도 찍은 것이 사라지지 않게
-    const nm = scanName(scanOf(ow).length, 2), key = 'none/' + nm; if (v.dataset.k === key) return; v.dataset.k = key; v.scrollTop = v.scrollLeft = 0;
+    const nm = scanName(scanOf(ow).length, 2), key = 'none/' + nm; if (v.dataset.k === key) return; v.dataset.k = key; v.style.removeProperty('--pic'); v.scrollTop = v.scrollLeft = 0;
     v.innerHTML = `<div class="sc-empty"><b>${nm}이 아직 없습니다</b><div class="row"><label class="btn primary sc-cam" for="sc-cam">사진 찍기</label><label class="btn primary" for="sc-file">파일 고르기</label></div><span>사진(JPG · PNG)과 PDF. <i class="sc-drag">이 자리에 끌어다 놓아도 됩니다. </i>${scanOf(ow).length ? '' : '앞면 · 뒷면을 한꺼번에 골라도 됩니다.'}</span></div>`; return; }
   const key = pg.k + '/' + (pg.r || 0); if (v.dataset.k === key) return SCAN.fit ? scanFit() : scanZoom(SCAN.z);
   v.dataset.k = ''; v.innerHTML = '<p class="sc-msg">여는 중…</p>'; let d = null, err = null;
@@ -99,10 +99,10 @@ async function scanShow() {
   v.innerHTML = '<img id="sc-img" alt="스캔한 종이 카드" draggable="false">'; { const im = $('#sc-img'); im.style.visibility = 'hidden'; im.src = d; try { await im.decode(); } catch (e) { /* 그림이 깨졌으면 그대로 둔다 */ } if (turn !== SCAN.turn || !im.isConnected) return; im.style.visibility = ''; } v.dataset.k = key; v.scrollTop = v.scrollLeft = 0; if (SCAN.fit) scanFit(); else scanZoom(SCAN.z);
 }
 /* 창에 맞춤: 한 쪽이 통째로 보이는 크기(2026-12-29 교역자: "처음부터 브라우저 창 크기에 맞춤으로 나오게 하세요") */
-function scanWhole() { const v = $('#sc-view'), im = $('#sc-img'); return v && im && im.naturalWidth && v.offsetWidth ? Math.min(1, (v.offsetHeight - 1) / (v.offsetWidth * im.naturalHeight / im.naturalWidth)) : 1; }
+function scanWhole() { const v = $('#sc-view'), im = $('#sc-img'); if (v) v.style.removeProperty('--pic'); return v && im && im.naturalWidth && v.offsetWidth ? Math.min(1, (v.offsetHeight - 1) / (v.offsetWidth * im.naturalHeight / im.naturalWidth)) : 1; }
 function scanFit() { SCAN.fit = true; scanZoom(scanWhole()); }
 /* 크기 바꾸기: 보고 있던 자리(cx · cy = 창 안의 자리)를 붙잡는다. 1 = 창 너비에 맞춤 */
-function scanZoom(z, cx, cy) { const v = $('#sc-view'), im = $('#sc-img'); if (!v || !im) return; z = Math.min(6, Math.max(0.1, z)); const x = cx == null ? v.clientWidth / 2 : cx, y = cy == null ? v.clientHeight / 2 : cy, f = z / (+im.dataset.z || 1), sx = (v.scrollLeft + x) * f - x, sy = (v.scrollTop + y) * f - y; SCAN.z = z; im.dataset.z = z; im.style.width = z * 100 + '%'; v.classList.toggle('big', z > 1); if (f !== 1) { v.scrollLeft = sx; v.scrollTop = sy; } }
+function scanZoom(z, cx, cy) { const v = $('#sc-view'), im = $('#sc-img'); if (!v || !im) return; z = Math.min(6, Math.max(0.1, z)); const x = cx == null ? v.clientWidth / 2 : cx, y = cy == null ? v.clientHeight / 2 : cy, f = z / (+im.dataset.z || 1), sx = (v.scrollLeft + x) * f - x, sy = (v.scrollTop + y) * f - y; SCAN.z = z; im.dataset.z = z; im.style.width = z * 100 + '%'; if (im.naturalWidth && v.offsetWidth) v.style.setProperty('--pic', `${v.offsetWidth * z * im.naturalHeight / im.naturalWidth}px`);   /* 휴대폰: 보는 자리의 높이를 사진에 맞춘다(2026-12-30 교역자: "사진 위아래 회색 없애서 화면 맞추세요"). 크게 하면 화면이 닿는 데까지 커진다 */ v.classList.toggle('big', z > 1); if (f !== 1) { v.scrollLeft = sx; v.scrollTop = sy; } }
 function scanHand(v) {   // 끌어서 옮기기(마우스) · Ctrl+휠 · 두 손가락 · 두 번 누르기
   let d = null, pin = null; const at = (x, y) => { const b = v.getBoundingClientRect(); return [x - b.left, y - b.top]; };
   v.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button || !$('#sc-img')) return; d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); v.classList.add('grab'); });
