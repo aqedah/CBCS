@@ -193,7 +193,7 @@ const socRows = t => (Array.isArray(t) ? t.filter(r => r && ['남', '여'].inclu
 const socSet = v => { if (!v || typeof v !== 'object') return null; const o = { on: !!v.on, y: +v.y || 0, n: +v.n || 0 }, t = socRows(v.t), old = Array.isArray(v.old) ? v.old.map(String).filter(Boolean) : []; if (t.length) o.t = t; if (old.length) o.old = old; if (v.of && typeof v.of === 'object') o.of = { on: !!v.of.on, y: +v.of.y || 0 }; return o; };   // of: 원로 · 은퇴를 어느 해까지 정했는지(js/ledger.js)
 const socPut = o => { DB.soc = Object.assign({}, socSet(DB.soc) || { on: true, y: 0, n: 0 }, o); };
 /* 명부(js/ledger.js): { b: 세례교인, i: 유아세례교인, l: 학습, o: 임직 } — 번호 → 칸 */
-const LG_KEYS = ['num', 'office', 'name', 'sex', 'age', 'birth', 'office', 'ldate', 'bdate', 'cdate', 'odate', 'by', 'note', 'fa', 'mo', 'fch', 'mch', 'pid', 'nid', 'kd', 'n3'], LG_LINK = ['pid', 'nid', 'kd', 'n3'];   // cdate 입교일 · n3 = 입교인의 세례일을 따로 적었다 · pid · nid · kd: 교적 카드와 이은 표시(js/ledger.js)
+const LG_KEYS = ['num', 'office', 'name', 'sex', 'age', 'birth', 'office', 'ldate', 'bdate', 'cdate', 'odate', 'rdate', 'by', 'note', 'fa', 'mo', 'fch', 'mch', 'pid', 'nid', 'kd', 'n3'], LG_LINK = ['pid', 'nid', 'kd', 'n3'];   // cdate 입교일 · n3 = 입교인의 세례일을 따로 적었다 · pid · nid · kd: 교적 카드와 이은 표시(js/ledger.js)
 const regSet = v => { const o = { b: {}, i: {}, l: {}, o: {} }; Object.keys(o).forEach(k => Object.entries((v && v[k]) || {}).forEach(([no, r]) => { if (!/^[1-9]\d{0,3}$/.test(no) || !r || typeof r !== 'object') return; const x = {}; LG_KEYS.forEach(c => { if (r[c]) x[c] = String(r[c]).slice(0, LG_LINK.includes(c) ? 3000 : 300); }); if (Object.keys(x).length) o[k][no] = x; })); return o; };
 const regCount = v => ['b', 'i', 'l', 'o'].reduce((n, k) => n + Object.keys((v && v[k]) || {}).length, 0);
 function fixDB(d) {
@@ -357,7 +357,7 @@ function normOffice(v) { const t = String(v || '').replace(/\s+/g, ' ').trim(), 
    남: 담임목사, 원로장로, 은퇴장로, 시무장로, 안수집사, 서리집사, 성도 / 여: 은퇴권사, 시무권사, 명예권사, 서리집사, 성도.
    둘을 한 줄로 세우면 담임목사 → (그 밖의 교역자) → 원로 · 은퇴 · 시무장로 → 은퇴 · 시무 · 명예권사 → 안수집사 → 서리집사 → (그 밖의 직분) → 성도.
    "장로"만 적으면 시무장로, "권사"는 시무권사, "집사"는 서리집사로 본다. 직분이 비어 있으면 성도 */
-const OFFICE_NAMES = ['담임목사', '원로장로', '은퇴장로', '시무장로', '안수집사', '서리집사', '은퇴권사', '시무권사', '명예권사'];
+const OFFICE_NAMES = ['담임목사', '원로장로', '은퇴장로', '시무장로', '안수집사', '서리집사', '은퇴권사', '시무권사', '임명권사', '명예권사'];
 function officeRank(v) {
   const k = officeKind(v).replace(/\s/g, ''); if (!k || k === '성도') return 110;
   if (/목사/.test(k)) return /담임/.test(k) ? 0 : 10; if (/강도사/.test(k)) return 13; if (/전도사/.test(k)) return 16; if (/선교사/.test(k)) return 18;
