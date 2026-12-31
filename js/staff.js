@@ -8,7 +8,7 @@ const scopeText = d => (d.all ? '전체' + (d.admin ? ' · 관리자' : '') : (d
 const whenText = at => { const t = new Date(at || ''); if (isNaN(t)) return ''; const z = n => String(n).padStart(2, '0'); return `${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())} ${z(t.getHours())}:${z(t.getMinutes())}`; };
 const staffName = (em, d) => String((d && d.name) || '').trim() || String(em).split('@')[0];
 const gAdmins = () => [...ADM.staff.values()].filter(d => d.all && d.admin).length;
-const oldIds = () => Object.keys(window.CBCS_LOGINS || {}).join(' · ');
+const oldIds = () => Object.entries(window.CBCS_LOGINS || {}).filter(([, r]) => r.all).map(([id]) => id).join(' · ');   // 전체를 보는 공용 계정(교육부 공용 계정 edu는 따로 닫는다)
 
 /* 범위 고르기: 전체를 켜면 부서는 끄고, 관리자는 전체일 때만 */
 function scopeHTML(key, d, lock) {
@@ -48,6 +48,7 @@ function staffHTML() {
     <h3>공용 계정</h3>${ADM.off ? `<p>닫혔습니다${ADM.off.at ? ` (${esc(whenText(ADM.off.at))}${ADM.off.by ? ' · ' + esc(ADM.off.by) : ''})` : ''}. ${esc(oldIds())} 계정으로는 들어올 수 없습니다.</p>`
       : `<p>공용 계정(${esc(oldIds())})이 열려 있습니다. 전체를 볼 수 있으니 비밀번호는 관리자만 아는 것이 좋습니다. ${ADM.lock ? '구글 계정 관리자가 두 분 이상이라 <b>공용 계정으로는 사용자 승인을 할 수 없습니다</b>(구글 관리자만 승인합니다).' : '구글 계정 관리자가 두 분이 되면 공용 계정으로는 사용자 승인을 할 수 없게 됩니다 — 비밀번호를 아는 사람이 자기 구글 계정을 승인해 두면 비밀번호를 바꿔도 남기 때문입니다.'}</p>${ME.old ? '<p class="hint">지금 공용 계정으로 들어와 있어서 여기서는 닫지 않습니다. 닫으려면 구글 계정 관리자로 들어와 주세요.</p>'
         : `<div class="row"><button class="btn danger" data-act="u-close"${na ? '' : ' disabled'}>공용 계정 닫기</button></div>`}`}
+    <h3>교육부 공용 계정</h3><p>edu — 교육부 네 부서만 봅니다. ${ADM.offE ? `<b>닫혀 있습니다</b>${ADM.offE.at ? ` (${esc(whenText(ADM.offE.at))})` : ''}.` : '열려 있습니다. 쓰지 않을 때는 닫아 두세요.'}</p><div class="row"><button class="btn${ADM.offE ? '' : ' danger'}" data-act="u-edu">${ADM.offE ? '다시 열기' : '교육부 계정 닫기'}</button></div>
     <h3>기록</h3><p class="hint">누가 언제 <b>백업 파일</b>을 받았는지만 남습니다. 관리자만 봅니다.</p>
     ${ADM.logs ? logHTML(ADM.logs) : ''}<div class="row"><button class="btn sm" data-act="u-log">${ADM.logs ? '다시 읽기' : '이번 달 · 지난달 기록 보기'}</button><button class="btn sm danger" data-act="u-log-clear">기록 초기화</button></div>`;
 }
@@ -106,6 +107,7 @@ Object.assign(ACT, {
       <p class="hint">닫은 뒤 Firebase 콘솔에서 이 계정을 지우고, Authentication → 로그인 방법에서 "이메일/비밀번호"를 끄세요.</p>`, '공용 계정 닫기', true))) return;
     await staffWrite(() => Store.closeOld(ME.name || ''), '공용 계정을 닫았습니다.');
   },
+  'u-edu': async () => { const on = !!ADM.offE; await staffWrite(() => Store.eduOpen(on, ME.name || ''), on ? '교육부 공용 계정을 다시 열었습니다.' : '교육부 공용 계정을 닫았습니다. 열어 둔 화면도 곧 로그아웃됩니다.'); },
   /* 기록 초기화(2026-12-18 교역자): 지금까지 남은 기록을 모두 지운다(예전에 남긴 로그인 · 엑셀 · 인쇄 기록도) */
   'u-log-clear': async () => {
     if (!(await confirmBox('기록을 모두 지울까요?', '<p>지금까지 남은 기록을 모두 지웁니다. <b>되돌릴 수 없습니다.</b></p>', '기록 초기화', true))) return;

@@ -45,6 +45,31 @@ await t('없앤 kid 주소: 영유치부 집', houses(kid, '영유치부'), fals
 await t('없앤 kid 주소: 고르는 목록', getDoc(doc(kid, 'member/main')), false);
 await t('없앤 teen 주소: 승인 명단', getDocs(collection(teen, R + 'staff')), false);
 await t('bible 주소인데 구글 계정(같은 주소의 구글)', getDocs(collection(g('bible@centralbible.net'), R + 'people')), false);
+// 공용 계정 edu(교육부 네 부서만 — 2026-12-31)
+const edu = pw('edu@centralbible.net');
+for (const d of ['영유치부', '초등부', '중고등부', '청년부']) { await t('edu ' + d + ' 사람', people(edu, d), true); await t('edu ' + d + ' 집', houses(edu, d), true); }
+await t('edu 장년부 사람', people(edu, '장년부'), false);
+await t('edu 사람 전체', getDocs(collection(edu, R + 'people')), false);
+await t('edu 장년만 있는 집', getDoc(doc(edu, R + 'houses/h2')), false);
+await t('edu 심방', getDoc(doc(edu, R + 'visits/h1')), false);
+await t('edu 자기 부서 사진', getDoc(doc(edu, R + 'photos/p1')), true);
+await t('edu 실물 카드', getDoc(doc(edu, R + 'photos/scan~pg1')), false);
+await t('edu 고르는 목록 읽기', getDoc(doc(edu, 'member/main')), true);
+await t('edu 고르는 목록 고치기', setDoc(doc(edu, 'member/main'), { lists: {} }), false);
+await t('edu 초등부 고치기', updateDoc(doc(edu, R + 'people/p1'), { school: '가상초' }), true);
+await t('edu 장년 고치기', updateDoc(doc(edu, R + 'people/p3'), { school: 'x' }), false);
+await t('edu 장년으로 새로 만들기', setDoc(doc(edu, R + 'people/px'), { name: 'x', dept: '장년부' }), false);
+await t('edu 지우기', deleteDoc(doc(edu, R + 'people/p1')), false);
+await t('edu 승인 명단', getDocs(collection(edu, R + 'staff')), false);
+await t('edu 스스로 승인', setDoc(doc(edu, R + 'staff/me@example.com'), { all: true }), false);
+await t('edu 닫힘 표시 읽기', getDoc(doc(edu, R + 'staff/_offedu')), true);
+await t('edu 닫힘 표시 쓰기', setDoc(doc(edu, R + 'staff/_offedu'), { by: 'x' }), false);
+await t('edu 주소인데 구글 계정', people(g('edu@centralbible.net'), '초등부'), false);
+await t('관리자가 edu 닫기', setDoc(doc(g('boss@example.com'), R + 'staff/_offedu'), { by: '관리', at: 'x' }), true);
+await t('닫은 뒤 edu 초등부', people(edu, '초등부'), false);
+await t('닫아도 bible은 그대로', getDocs(collection(bible, R + 'people')), true);
+await t('관리자가 edu 다시 열기', deleteDoc(doc(g('boss@example.com'), R + 'staff/_offedu')), true);
+await t('다시 연 뒤 edu 초등부', people(edu, '초등부'), true);
 await t('비밀번호로 만든 다른 주소', getDoc(doc(pw('stranger@centralbible.net'), R + 'people/p1')), false);
 // 구글: 승인 안 됨
 const nobody = g('nobody@example.com');

@@ -20,7 +20,7 @@ const ROOT = 'member';   // 서버에서 교적부가 놓인 자리(member/main/
 /* 지금 들어온 사람: all = 전체(장년 포함), depts = 맡은 부서들(부서만 보는 사람), admin = 사용자를 승인하는 사람, old = 공용 계정(bible) */
 let ME = { id: 'demo', all: true, dept: '', depts: [], admin: true, label: '체험', name: '체험', email: '', old: false };
 /* 공용 계정: config.js의 CBCS_LOGINS 주소로 가린다 */
-const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) { const all = !!r.all, d = all ? '' : r.dept || ''; return { id, all, dept: d, depts: d ? [d] : [], admin: all, label: all ? '전체' : d || id, name: '공용 계정 ' + id, email: e, old: true }; } } return null; };
+const roleOf = email => { const e = String(email || '').toLowerCase(); for (const id in LOGINS) { const r = LOGINS[id]; if (String(r.email).toLowerCase() === e) { const all = !!r.all, ds = all ? [] : r.depts || []; return { id, all, dept: ds[0] || '', depts: [...ds], admin: all, label: all ? '전체' : r.label || ds.join(' · ') || id, off: r.off || '_off', name: '공용 계정 ' + id, email: e, old: true }; } } return null; };
 /* 구글 계정: 승인 명단의 한 줄 → 볼 수 있는 범위.  전체도 부서도 없으면 null(승인은 되었지만 범위가 비었다) */
 const staffRole = (email, d) => {
   const all = !!d && d.all === true, depts = all || !d || !Array.isArray(d.depts) ? [] : [...new Set(d.depts.filter(x => typeof x === 'string' && x))];
@@ -29,7 +29,7 @@ const staffRole = (email, d) => {
 };
 const isStaffId = id => String(id).includes('@');   // staff/_off 같은 표시는 사람이 아니다
 /* 승인 명단을 다루는 관리자 화면이 보는 것(관리자만 채워진다) */
-const ADM = { on: false, staff: new Map(), ask: new Map(), off: null, lock: null, logs: null };   // lock: 구글 관리자가 두 분이 되어 공용 계정이 승인하지 못하게 된 표시(staff/_lock) · logs: 불러 본 기록
+const ADM = { on: false, staff: new Map(), ask: new Map(), off: null, offE: null, lock: null, logs: null };   // lock: 구글 관리자가 두 분이 되어 공용 계정이 승인하지 못하게 된 표시(staff/_lock) · logs: 불러 본 기록
 
 const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'gAdjP', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh', 'upW', ...(ME.all ? [] : ['scan'])].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
@@ -84,7 +84,7 @@ const LocalStore = {
   adm() { if (!this.am) { let d = null; try { d = JSON.parse(localStorage.getItem(this.SKEY) || 'null'); } catch (e) { d = null; } this.am = d && d.staff && d.ask ? d : demoStaff(); } return this.am; },
   admSave() {
     try { localStorage.setItem(this.SKEY, JSON.stringify(this.am)); } catch (e) { /* 체험판은 저장이 안 되어도 계속 쓴다 */ }
-    ADM.on = true; ADM.staff = new Map(Object.entries(clone(this.am.staff))); ADM.ask = new Map(Object.entries(clone(this.am.ask))); ADM.off = this.am.off || null; ADM.lock = this.am.lock || null; if (this.acb) this.acb();
+    ADM.on = true; ADM.staff = new Map(Object.entries(clone(this.am.staff))); ADM.ask = new Map(Object.entries(clone(this.am.ask))); ADM.off = this.am.off || null; ADM.offE = this.am.offE || null; ADM.lock = this.am.lock || null; if (this.acb) this.acb();
   },
   admReset() { this.am = demoStaff(); this.admSave(); },
   watchAdmin(cb) { this.acb = cb; this.adm(); this.admSave(); },
@@ -94,6 +94,7 @@ const LocalStore = {
   staffDel(email) { delete this.adm().staff[email]; this.admSave(); return Promise.resolve(); },
   askDel(email) { delete this.adm().ask[email]; this.admSave(); return Promise.resolve(); },
   closeOld(by) { this.adm().off = { by, at: nowISO() }; this.admSave(); return Promise.resolve(); },
+  eduOpen(on, by) { this.adm().offE = on ? null : { by, at: nowISO() }; this.admSave(); return Promise.resolve(); },
   lockOld(by) { this.adm().lock = { by, at: nowISO() }; this.admSave(); return Promise.resolve(); },
   /* 기록(체험판): 이 브라우저에만, 최근 200건 */
   logPut(act, n) { const a = this.adm(), at = nowISO(); a.log = (a.log || []).concat({ who: ME.email || 'demo@example.com', name: ME.name || '', act: String(act).slice(0, 40), n: Math.max(0, Math.round(+n || 0)), at, ym: today().slice(0, 7) }).slice(-200); try { localStorage.setItem(this.SKEY, JSON.stringify(a)); } catch (e) { /* 무시 */ } },
@@ -139,24 +140,25 @@ const FireStore = {
   /* 내 승인 줄을 지켜본다: 승인되면 · 범위가 바뀌면 · 지워지면 알린다 */
   watchMe(cb) { const u = this.user(); if (!u) return; this.unsubMe.push(this.f.onSnapshot(this.ref('staff', u.email), s => cb(s.exists() ? s.data() : null), () => cb(undefined))); },
   /* 공용 계정: "공용 계정 닫기" 표시(staff/_off)를 지켜본다 — 닫히면 이미 열어 둔 창도 곧바로 비우고 로그아웃한다(14차 발견 342) */
-  watchOff(cb) { this.unsubMe.push(this.f.onSnapshot(this.ref('staff', '_off'), s => { if (s.exists()) cb(); }, () => { /* 못 읽음: 예전 규칙 — 다음 요청부터 서버가 거절한다 */ })); },
+  watchOff(cb) { this.unsubMe.push(this.f.onSnapshot(this.ref('staff', ME.off || '_off'), s => { if (s.exists()) cb(); }, () => { /* 못 읽음: 예전 규칙 — 다음 요청부터 서버가 거절한다 */ })); },
   stopMe() { this.unsubMe.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsubMe = []; },
   /* 관리자: 승인 명단과 요청을 듣는다 */
   watchAdmin(cb) {
     const f = this.f, seen = { s: false, a: false }, raw = new Map(); this.stopAdmin(); ADM.on = true;
     const on = (k, col, map) => this.unsubA.push(f.onSnapshot(this.col(col), snap => {
       snap.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, ch.doc.data()); });
-      if (k === 's') { ADM.off = raw.get('_off') || null; ADM.lock = raw.get('_lock') || null; ADM.staff = new Map([...raw].filter(([id]) => isStaffId(id))); }
+      if (k === 's') { ADM.off = raw.get('_off') || null; ADM.offE = raw.get('_offedu') || null; ADM.lock = raw.get('_lock') || null; ADM.staff = new Map([...raw].filter(([id]) => isStaffId(id))); }
       seen[k] = true; if (seen.s && seen.a) cb();
     }, () => { ADM.on = false; cb(); }));
     on('s', 'staff', raw); on('a', 'ask', ADM.ask);
   },
-  stopAdmin() { this.unsubA.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsubA = []; ADM.on = false; ADM.staff = new Map(); ADM.ask = new Map(); ADM.off = null; ADM.lock = null; ADM.logs = null; },
+  stopAdmin() { this.unsubA.forEach(u => { try { u(); } catch (e) { /* 무시 */ } }); this.unsubA = []; ADM.on = false; ADM.staff = new Map(); ADM.ask = new Map(); ADM.off = null; ADM.offE = null; ADM.lock = null; ADM.logs = null; },
   async approve(email, d) { const b = this.f.writeBatch(this.db); b.set(this.ref('staff', email), d); b.delete(this.ref('ask', email)); await b.commit(); },
   staffPut(email, d) { return this.f.setDoc(this.ref('staff', email), d); },
   staffDel(email) { return this.f.deleteDoc(this.ref('staff', email)); },
   askDel(email) { return this.f.deleteDoc(this.ref('ask', email)); },
   closeOld(by) { return this.f.setDoc(this.ref('staff', '_off'), { by, at: nowISO() }); },
+  eduOpen(on, by) { const r = this.ref('staff', '_offedu'); return on ? this.f.deleteDoc(r) : this.f.setDoc(r, { by, at: nowISO() }); },
   lockOld(by) { return this.f.setDoc(this.ref('staff', '_lock'), { by, at: nowISO() }); },
   /* 본인 다시 확인(잠금 풀기 · 자료를 내보내기 전): 지금 들어와 있는 계정으로만 — 다른 계정을 고르면 실패한다(auth/user-mismatch) */
   async reauthGoogle() { const f = this.f, pv = new f.GoogleAuthProvider(); pv.setCustomParameters({ prompt: 'select_account' }); await f.reauthenticateWithPopup(this.user(), pv); },

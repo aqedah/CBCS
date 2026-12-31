@@ -4,15 +4,14 @@ const KEY = 'fake-fs', clone = o => JSON.parse(JSON.stringify(o));
 const F = window.__fake || (window.__fake = { docs: new Map(Object.entries(JSON.parse(localStorage.getItem(KEY) || '{}'))), ls: new Set(), deny: false, writes: 0, batches: 0, served: new Set() });
 const save = () => localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(F.docs)));
 const user = () => (window.__fakeAuthState || {}).user;
-const ROLES = { 'bible@centralbible.net': { all: true } };   // 공용 계정은 bible 하나(부서 공용 계정은 없앴다)
+const ROLES = { 'bible@centralbible.net': { all: true }, 'edu@centralbible.net': { depts: ['영유치부', '초등부', '중고등부', '청년부'], off: '_offedu' } };   // 공용 계정: bible(전체) · edu(교육부만)
 const STAFF = 'member/main/staff/', ASK = 'member/main/ask/', LOG = 'member/main/log/';
 const google = () => { const u = user(); return !!u && (u.providerData || []).some(p => p.providerId === 'google.com') && u.emailVerified === true; };
 /* 들어온 사람의 범위 { all, depts, admin } — 구글: 승인 명단(staff/{이메일}), 비밀번호: 예전 공용 계정(staff/_off 가 없을 때만) */
 const role = () => {
   const u = user(); if (!u) return null;
   if (google()) { const d = F.docs.get(STAFF + u.email); if (!d) return null; const all = d.all === true, depts = all ? [] : d.depts || []; return all || depts.length ? { all, depts, admin: all && d.admin === true } : null; }
-  if (F.docs.has(STAFF + '_off')) return null;
-  const r = ROLES[u.email]; return r ? { all: !!r.all, depts: r.dept ? [r.dept] : [], admin: !!r.all && !F.docs.has(STAFF + '_lock') } : null;   // 구글 관리자가 두 분이 되면(staff/_lock) 공용 계정은 승인하지 못한다
+  const r = ROLES[u.email]; if (r && F.docs.has(STAFF + (r.off || '_off'))) return null; return r ? { all: !!r.all, depts: r.depts || [], admin: !!r.all && !F.docs.has(STAFF + '_lock') } : null;   // 구글 관리자가 두 분이 되면(staff/_lock) 공용 계정은 승인하지 못한다
 };
 const denied = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; };
 const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/').pop();
@@ -20,7 +19,7 @@ const parent = p => p.split('/').slice(0, -1).join('/'), idOf = p => p.split('/'
 function allow(path, op, old, neu) {
   if (F.deny) return false;
   const u = user(), r = role(), own = !!u && google() && idOf(path) === u.email;
-  if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own || (idOf(path) === '_lock' && !!(r && r.all)) || (idOf(path) === '_off' && !!u && !google() && u.email === 'bible@centralbible.net') : !!(r && r.admin);   // _off: 공용 계정이 닫혔는지 지켜본다
+  if (path.startsWith(STAFF)) return op === 'get' ? !!(r && r.admin) || own || (idOf(path) === '_lock' && !!(r && r.all)) || (idOf(path) === '_off' && !!u && !google() && u.email === 'bible@centralbible.net') || (idOf(path) === '_offedu' && !!u && !google() && u.email === 'edu@centralbible.net') : !!(r && r.admin);   // _off: 공용 계정이 닫혔는지 지켜본다
   if (path.startsWith(LOG)) {
     if (op === 'get' || op === 'delete') return !!(r && r.admin);   // 관리자만 읽고 지운다(기록 초기화)
     if (op !== 'create' || !r || !(r.all || r.depts.length)) return false;

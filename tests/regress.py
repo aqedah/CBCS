@@ -6246,6 +6246,15 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ev("() => __fake.remoteSet('member/main/staff/_off', {by: '가상 관리자', at: '2026-12-18T02:00:00.000Z'})")   # 다른 창에서 관리자가 공용 계정을 닫는다(14차 발견 342)
     page.wait_for_selector('#login:not([hidden])')
     ok('발견 342: 공용 계정을 닫으면 이미 열어 둔 공용 계정 창도 곧바로 자료 · 인쇄 원고를 비우고 로그아웃한다', '공용 계정이 닫혀' in page.inner_text('#login-msg') and ev("DB.people.length === 0 && document.querySelector('#print').innerHTML === '' && document.querySelector('#main').innerHTML === ''"))
+    ev("() => __fake.remoteDel('member/main/staff/_off')"); ev('__fake.served.clear()')
+    login('edu'); page.wait_for_selector('#app:not([hidden])')
+    r = [page.inner_text('#who'), ev("[ME.all, ME.admin, ME.depts.join()]"), ev("[...new Set(DB.people.map(p => p.dept))].sort().join()"), ev("[...__fake.served].filter(x => x.includes('/visits/')).length"), page.is_visible('.tab[data-view="set"]'), page.locator('#seg-mode').count(), page.is_hidden('#side')]
+    ok('교육부 공용 계정 edu: 교육부 네 부서만 보고, 장년 · 심방 · 설정은 없다', r[0] == '교육부' and r[1] == [False, False, '영유치부,초등부,중고등부,청년부'] and '장년부' not in r[2] and '초등부' in r[2] and r[3:] == [0, False, 0, True], r)
+    ev("() => __fake.remoteSet('member/main/staff/_offedu', {by: '가상 관리자', at: '2026-12-31T02:00:00.000Z'})"); page.wait_for_selector('#login:not([hidden])'); r = [page.inner_text('#login-msg')]
+    login('edu'); page.wait_for_function("() => document.querySelector('#login-msg').textContent.includes('공용 계정이 닫혔으면')"); r += [page.is_hidden('#app')]
+    login('bible'); page.wait_for_selector('#app:not([hidden])'); ev("go('set')"); page.wait_for_selector('[data-act="u-edu"]'); r += [page.inner_text('[data-act="u-edu"]')]; page.click('[data-act="u-edu"]'); page.wait_for_function("() => !__fake.get('member/main/staff/_offedu')"); r += [page.inner_text('[data-act="u-edu"]')]
+    ok('관리자가 교육부 계정만 따로 닫고(열어 둔 화면도 나간다) 다시 연다. bible은 그대로', '닫혀' in r[0] and r[1:] == [True, '다시 열기', '교육부 계정 닫기'], r)
+    ev("() => { document.querySelector('#logout').click(); }"); page.wait_for_selector('#login:not([hidden])')
     ev("() => __fake.remoteDel('member/main/staff/_off')")
     login('bible', keep=True)
     page.wait_for_selector('#app:not([hidden])')

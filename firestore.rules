@@ -16,12 +16,14 @@ service cloud.firestore {
     function staff() { return google() && exists(staffAt(email())); }
     function me() { return get(staffAt(email())).data; }
     function bible() { return via() == 'password' && email() == 'bible@centralbible.net' && !exists(staffAt('_off')); }
+    // 3) 공용 계정 edu(ID + 비밀번호): 교육부 네 부서만. 관리자가 닫으면(member/main/staff/_offedu) 들어오지 못하고, 다시 열 수 있다(2026-12-31)
+    function edu() { return via() == 'password' && email() == 'edu@centralbible.net' && !exists(staffAt('_offedu')); }
     function gAll() { return (staff() && me().get('all', false) == true) || bible(); }
     function oldLocked() { return exists(staffAt('_lock')); }
     // 승인하는 사람: 전체를 보는 사람 가운데 admin인 사람, 그리고 공용 계정 bible(staff/_lock이 생기기 전까지)
     function gAdmin() { return (staff() && me().get('all', false) == true && me().get('admin', false) == true) || (bible() && !oldLocked()); }
     // 부서만 보는 사람의 부서들(전체를 보는 사람과 들어올 수 없는 사람은 빈 목록)
-    function gDepts() { return staff() && me().get('all', false) != true ? me().get('depts', []) : []; }
+    function gDepts() { return staff() && me().get('all', false) != true ? me().get('depts', []) : edu() ? ['영유치부', '초등부', '중고등부', '청년부'] : []; }
     function inD(d) { return gDepts().size() > 0 && d in gDepts(); }
     // 가정의 소속 목록(depts)에 내 부서가 하나라도 있는가 — 부서마다 따로 묻는 목록 요청(array-contains)도 서버가 확인할 수 있게 하나씩 적는다
     function hasD(ds) {
@@ -32,6 +34,7 @@ service cloud.firestore {
     // 승인 명단: 관리자만 읽고 고친다. 본인은 자기 줄만 읽는다(승인되었는지 · 무엇을 볼 수 있는지)
     match /member/main/staff/{id} {
       allow read: if gAdmin() || (google() && id == email()) || (id == '_lock' && gAll())   // _lock은 공용 계정이 자기가 승인할 수 있는지 알려고 읽는다
+                  || (id == '_offedu' && via() == 'password' && email() == 'edu@centralbible.net')
                   || (id == '_off' && via() == 'password' && email() == 'bible@centralbible.net');   // _off는 공용 계정이 닫혔는지 알려고 읽는다(닫히면 이미 열어 둔 창도 곧바로 비운다)
       allow write: if gAdmin();
     }

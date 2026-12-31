@@ -28,7 +28,7 @@ function dirSoon() { clearTimeout(DIR_T); if (DEMO || !ME.all || !Store.dirPut) 
 async function dirStop(d, ps) {
   const H = Object.assign({}, ...ME.depts.map(D => ((DB.dir || {})[D] || {}).h || {})), nm = p => String(p.name || '').replace(/\s/g, ''); d.dirOK = d.dirOK || {};
   for (const p of ps) { const sg = nm(p) + '|' + (p.birth || ''); if (!p.name || d.dirOK[p.id] === sg) continue;
-    const sib = d.fam.find(q => q.shadow && nm(q) === nm(p)), x = (p.birth || '').length === 10 ? H[dirKey(p)] : null; if (!sib && !x) continue;
+    const sib = d.fam.find(q => q.shadow && nm(q) === nm(p)), x0 = (p.birth || '').length === 10 ? H[dirKey(p)] : null, x = x0 && !ME.depts.includes(x0[0]) ? x0 : null; if (!sib && !x) continue;
     const at = x ? x[0] : sib.dept, up = !!x && !!x[1], whr = at ? `<b>${esc(at)}</b>에` : '교적부에';
     const a = await ask('이미 카드가 있는 분입니다', `<p><b>${esc(p.name)}</b>${p.birth ? `(${esc(p.birth)})` : ''}님은 이미 ${whr} 있습니다.${up ? ` 새해가 되면 <b>${esc(p.dept || ME.depts[0])}</b>로 저절로 올라옵니다.` : ''}</p><p>${up ? '새로 만들지 마시고, 올라온 뒤에 고쳐 주세요.' : '새로 만들면 카드가 두 장이 됩니다. 요청을 보내면 전체 계정에서 확인하고 옮겨 드립니다.'}</p>`,
       [...(up ? [{ label: '확인', cls: 'primary', val: null }] : [{ label: `${p.dept || ME.depts[0]}로 옮겨 달라고 요청`, cls: 'primary', val: 'req' }]), { label: '다른 사람입니다 — 새로 저장', val: 'new' }, ...(up ? [] : [{ label: '취소', cls: 'ghost', val: null }])]);
