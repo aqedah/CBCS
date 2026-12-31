@@ -401,7 +401,7 @@ async function commit() {
   const reg = lgFromCards();   // 고친 카드와 이은 명부의 줄
   topInfo();
   const slow = setTimeout(() => toast('아직 서버에 저장하는 중입니다. 인터넷을 확인하고, 이 창을 닫지 마세요.', 'bad'), 7000);
-  try { await Store.push(); for (const [k, ch] of reg) await Store.regPut(k, ch); return true; } catch (e) { toast(Store.why(e), 'bad'); if (e && e.part) commit.part = true; return false; } finally { clearTimeout(slow); }
+  try { await Store.push(); for (const [k, ch] of reg) await Store.regPut(k, ch); dirSoon(); return true; } catch (e) { toast(Store.why(e), 'bad'); if (e && e.part) commit.part = true; return false; } finally { clearTimeout(slow); }
 }
 
 /* ---------- 화면 상태 · 틀 ---------- */
@@ -427,6 +427,7 @@ async function goHome() { if (!(await guard())) return; Object.assign(S, { view:
 /* 서버에서 다른 사람이 고친 것이 들어왔을 때: 고치는 중이 아니면 지금 화면만 조용히 다시 그린다 */
 function refreshView() {
   topInfo(); if (S.editing || $('#app').hidden) return;
+  markSetTab(); if (S.view === 'tidy' || S.view === 'data') eduDraw();
   if (S.view === 'card') { if ($('#list-body')) renderList(); keepScroll(renderCard); markList(); }
   else if (S.view === 'roster' && $('#r-table')) { if (S.r.edit) patchRoster(); else drawRoster(); }   // 명단에서 고치는 중에는 줄의 자리를 바꾸지 않는다
   else if (S.view === 'att' || S.view === 'rep') bookRefresh();
@@ -514,11 +515,12 @@ const noteParent = (note, w) => { const m = new RegExp('(?:^|/)\\s*' + w + '\\s*
 const tooYoung = p => { const b = String(p.birth || ''), m = /^((?:19|20)\d{2})(?:-(\d{2}))?$/.exec(b); if (b.length === 10) return +ageOf(b) < 18; if (m) return `${+m[1] + 18}-${m[2] || '12'}-31` > today();   /* 해 · 달만 알면 만 18세가 지난 것이 확실할 때만 어른으로 본다(22차 발견 720) */ return !!p.dept && p.dept !== ADULT && p.dept !== '청년부'; };
 const saidSingle = p => !!p._single || /(^|[\s/,;(])(미혼|비혼|독신)/.test(String(p.note || ''));
 function kinGraph() {
-  const key = DB.changed + '|' + DB.people.length; if (KINC.g && KINC.key === key) return KINC.g;
-  const P = new Map(DB.people.map(p => [p.id, p])), par = new Map(), mate = new Map(), byH = new Map();
+  const SH = ME.all ? [] : (DB.shadows || []), PP = SH.length ? DB.people.concat(SH) : DB.people;   // 부서 계정: 요약으로만 보이는 가족(부모 · 다른 부서 형제)도 사이를 셈할 때는 쓴다 — 부모를 모른다고 같은 집 형제를 "2촌쯤?"으로 두지 않게(2026-12-31 실무자)
+  const key = DB.changed + '|' + DB.people.length + '|' + SH.length; if (KINC.g && KINC.key === key) return KINC.g;
+  const P = new Map(PP.map(p => [p.id, p])), par = new Map(), mate = new Map(), byH = new Map();
   const add = (c, a) => { if (!a || a === c) return; if (!par.has(c)) par.set(c, new Set()); par.get(c).add(a); }, wed = (a, b) => { if (a && b && a !== b && !mate.has(a) && !mate.has(b)) { mate.set(a, b); mate.set(b, a); } };
   const yr = p => (/^(19|20)\d{2}/.test(p.birth || '') ? +p.birth.slice(0, 4) : 0), is = (p, re) => re.test(p.rel || '');
-  DB.people.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
+  PP.forEach(p => { if (!byH.has(p.hid)) byH.set(p.hid, []); byH.get(p.hid).push(p); });
   DB.people.forEach(p => { [p.pa, p.ma].forEach(a => { if (a && P.has(a)) add(p.id, a); }); });   // 카드에 이어 둔 부모(먼저 읽는다 — 손주의 부모를 아는지 따질 때 쓴다)
   /* 카드 주인이 직접 "오빠 · 누나 · 동생"이라고 적은 사이(links 'sb~')로 묶이는 분들 */
     const sbComps = f => { if (!f.some(k => (k.links || []).some(v => v.startsWith('sb~')))) return []; const ids = new Map(f.map(k => [k.id, k])), nb = new Map(f.map(k => [k.id, new Set()])), seen = new Set(), out = []; f.forEach(k => (k.links || []).forEach(v => { const o = v.startsWith('sb~') ? v.slice(3) : ''; if (o && o !== k.id && ids.has(o)) { nb.get(k.id).add(o); nb.get(o).add(k.id); } }));
@@ -616,10 +618,10 @@ const candSays = (k, slot) => !!k && !k[slot] && ((k.links || []).some(v => v.st
 /* 부모 · 자녀 한 칸의 나이 차가 열다섯 살이 안 된다(음력은 양력으로 바꿔 견준다) — c 자녀, a 부모 */
 const gapAsk = (c, a) => !!c && !!a && gapOver15(a.birth, c.birth, a.lunar, c.lunar) === false;
 /* 한 사람의 친척 목록: [{ p, term, chon, gen(나보다 윗대 +, 아랫대 −), kind: 'blood' | 'mate' | 'inlaw' | 'side', far(다른 가정) }] — 가까운 순서 */
-function kinOf(pid) {
+function kinOf(pid, sh) {   // sh = 요약으로만 보이는 가족도(가족사항의 관계 칸). 가족 관계 창 · 찾기에는 넣지 않는다
   const G = kinGraph(), me = G.P.get(pid); if (!me) return []; const W = kinWalk(pid, G), out = [], seen = new Set([pid]);
   /* sure: 'ok' 명단 · 카드에 적힌 그대로(배우자 · 부모 · 자녀 · 같은 집의 형제자매) / 'calc' 그 선들을 따라가 셈한 호칭 / 'ask' 확인 필요(부모 미상 자리를 거침 · 부모의 배우자) */
-  const push = (id, term, chon, gen, kind, sure, w, by) => { const p = G.P.get(id); if (!p || seen.has(id)) return; seen.add(id); out.push({ p, term, chon, gen, kind, far: p.hid !== me.hid, sure, w: w || null, by: by || null }); };
+  const push = (id, term, chon, gen, kind, sure, w, by) => { const p = G.P.get(id); if (!p || seen.has(id)) return; seen.add(id); if (p.shadow && !sh) return; out.push({ p, term, chon, gen, kind, far: p.hid !== me.hid, sure, w: w || null, by: by || null }); };
   const myMate = G.mate.get(pid); if (myMate) push(myMate, '배우자', 0, 0, 'mate', 'ok');
   const vp = id => typeof id === 'string' && id.startsWith('?p:'), vc = id => typeof id === 'string' && id.startsWith('?c:');
   /* 확인이 필요한 부모 · 자녀 선(나이 차가 열다섯 살이 안 됨 · 합칠 때 후보가 여럿)을 거쳐 셈한 윗대 · 아랫대 호칭도 "확인 필요"(13차 발견 328) */

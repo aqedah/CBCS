@@ -105,7 +105,7 @@ const LocalStore = {
 const attFlat = d => { const o = {}; Object.entries((d && d.m) || {}).forEach(([k, v]) => { if (v === 0 || v === 1) o[k] = v; }); Object.entries((d && d.w) || {}).forEach(([k, v]) => { if (typeof v === 'string' && v) o['w~' + k] = v; }); return o; };
 const FireStore = {
   kind: 'fire', f: null, auth: null, db: null, unsub: [], unsubMe: [], unsubA: [], timer: 0, rawM: null, rawP: new Map(), rawH: new Map(), rawV: new Map(), rawB: new Map(), qP: [], qH: [], qB: [],
-  syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), meta: '', pq: new Map(), photoDept: new Map(), syncS: new Map(), junk: new Set(),
+  syncP: new Map(), syncH: new Map(), syncV: new Map(), syncB: new Map(), syncD: new Map(), meta: '', pq: new Map(), photoDept: new Map(), syncS: new Map(), junk: new Set(),
   async load() {
     if (this.f) return;
     const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
@@ -235,13 +235,16 @@ const FireStore = {
   },
   /* 출석부 · 보고서: 서버 → DB.att · DB.reports. names = 그때 적은 이름 · 성별(부서만 보는 분에게는 진급해 간 학생의 카드가 오지 않는다 — 지난 출석의 이름과 합계가 사라지지 않게) */
   booksIn() {
-    DB.att = []; DB.reports = []; DB.gone = new Map(); this.syncB.clear();
+    DB.att = []; DB.reports = []; DB.gone = new Map(); DB.dir = {}; this.syncB.clear(); this.syncD.clear();
     this.rawB.forEach((d, id) => {
       if (d.k === 'att' && d.dept && d.date) { const fl = attFlat(d), m = {}, w = {}; Object.entries(fl).forEach(([k, v]) => { if (k.startsWith('w~')) w[k.slice(2)] = v; else m[k] = v; }); this.syncB.set(id, fl); if (Object.keys(m).length) DB.att.push(Object.assign({ id: `${d.dept}|${d.date}`, dept: d.dept, date: d.date, m }, Object.keys(w).length ? { w } : {}));
         if (!ME.all) Object.keys(m).forEach(pid => { const n = (d.n || {})[pid]; if (Array.isArray(n) && !this.rawP.has(pid)) DB.gone.set(pid, Object.assign(P0(), { id: pid, name: n[0] || '', sex: n[1] || '', moved: true })); }); }
+      else if (d.k === 'dir') { this.syncD.set(d.dept, d.json); if (!ME.all) try { DB.dir[d.dept] = JSON.parse(d.json); } catch (e) { /* 읽을 수 없는 길잡이는 없는 것으로 */ } }   // 부서마다의 길잡이(js/edu.js)
       else if (d.k === 'rep') { try { const r = JSON.parse(d.json); if (r && r.id && r.kind) { DB.reports.push(r); this.syncB.set(id, d.json); } } catch (e) { /* 읽을 수 없는 문서는 건너뛴다 */ } }
     });
   },
+  /* 부서마다의 길잡이(js/edu.js): 달라진 것만. 실패해도 저장에는 상관없다 — 다음에 다시 한다 */
+  async dirPut() { for (const D of DB.lists.depts.filter(d => d !== ADULT)) { const js = JSON.stringify(dirMake(D)); if (this.syncD.get(D) === js) continue; await this.f.setDoc(this.ref('photos', 'dir~' + D.replace(/\//g, '／')), { bk: 1, k: 'dir', dept: D, json: js, at: nowISO() }); this.syncD.set(D, js); } },
   booksOut(ops) {
     const seen = new Set(), key = s => String(s).replace(/\//g, '／'), by = { upBy: ME.name || ME.label || '', upAt: nowISO() };
     const mark = (id, dept, date, d) => { const m = attFlat(d), was = this.syncB.get(id) || {}, ch = {}, cw = {}, n = {}, has = o => Object.keys(o).length > 0, set = (k, v) => { if (k.startsWith('w~')) cw[k.slice(2)] = v; else ch[k] = v; }; Object.keys(m).forEach(k => { if (was[k] !== m[k]) { set(k, m[k]); const p = !k.startsWith('w~') && IDX.person.get(k); if (p) n[k] = [p.name || '', p.sex || '']; } }); Object.keys(was).forEach(k => { if (m[k] == null) set(k, null); });
@@ -423,7 +426,7 @@ function showApp() {
   $$('#more-pop .tab').forEach(t => { t.hidden = !ME.all; }); $('#more').hidden = !ME.all; closeMore(); Object.assign(LGS, { k: 'b', q: '', undo: [], old: null, pg: { b: 0, i: 0, l: 0, o: 0 } }); lgSnap(); bookTabs(); S.bk = null; document.body.classList.toggle('books', BOOKS);   // 자료(백업 · 가져오기 · 모두 지우기) · 설정은 전체를 보는 분만
   Object.assign(S, { view: 'card', q: '', fDept: '', hid: null, mid: null, editing: false, draft: null, dirty: false, r: null });
   $('#side').hidden = !ME.all; setSide(ME.all ? savedSide() : sideOf({ dept: ME.depts[0] || ME.dept }));   // 부서만 보는 분은 자기 쪽으로 고정(단추 없음)
-  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); ROLL.y = 0; yearRoll().then(socAuto).then(offAuto);   // 해가 바뀌었으면 전도회를 다시 정한다
+  PHOTO.clear(); topInfo(); render(); adminWatch(); drawMe(); ROLL.y = 0; yearRoll().then(socAuto).then(offAuto).then(dirSoon);   // 해가 바뀌었으면 전도회를 다시 정한다
 }
 /* 관리자: 승인 명단 · 요청을 듣는다. 기다리는 분이 있으면 설정 탭에 점을 찍는다 */
 function adminWatch() {
@@ -447,7 +450,7 @@ function drawMe() {
 function closeMe() { if ($('#me-pop').hidden) return; $('#me-pop').hidden = true; $('#me').setAttribute('aria-expanded', 'false'); }
 /* 오른쪽 위 메뉴(☰): 명부 · 설정(2026-12-23 교역자: "명부는 상단탭에서 빼내서 … 로그아웃 옆에 메뉴 하나 만들어서 … 설정도 그곳으로") */
 function closeMore() { const p = $('#more-pop'); if (!p || p.hidden) return; p.hidden = true; $('#more').setAttribute('aria-expanded', 'false'); }
-function markSetTab() { const t = $('.tab[data-view="set"]'); if (!t) return; const n = ME.admin && ADM.on ? ADM.ask.size : 0; t.classList.toggle('dot', n > 0); $('#more').classList.toggle('dot', n > 0); $('#more').setAttribute('aria-label', n ? `메뉴, 승인 대기 ${n}명` : '메뉴'); if (n) t.setAttribute('aria-label', `설정, 승인 대기 ${n}명`); else t.removeAttribute('aria-label'); }   // 읽는 이름에도(15차 발견 418)
+function markSetTab() { const t = $('.tab[data-view="set"]'); if (!t) return; const rq = ME.all ? reqNew().length : 0, td = $('.tab[data-view="tidy"]'); td.classList.toggle('dot', rq > 0); if (rq) td.setAttribute('aria-label', `정리, 교육부 수정 요청 ${rq}건`); else td.removeAttribute('aria-label'); const n = ME.admin && ADM.on ? ADM.ask.size : 0; t.classList.toggle('dot', n > 0); $('#more').classList.toggle('dot', n + rq > 0); $('#more').setAttribute('aria-label', n || rq ? ['메뉴', n && `승인 대기 ${n}명`, rq && `교육부 수정 요청 ${rq}건`].filter(Boolean).join(', ') : '메뉴'); if (n) t.setAttribute('aria-label', `설정, 승인 대기 ${n}명`); else t.removeAttribute('aria-label'); }   // 읽는 이름에도(15차 발견 418)
 /* 구글로 들어온 분: 내 승인 줄을 지켜본다. 지워지면 로그아웃, 범위가 바뀌면 다시 불러온다 */
 function watchRole() {
   const key = r => JSON.stringify([r.all, [...r.depts].sort(), r.admin]);

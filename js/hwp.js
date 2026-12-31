@@ -223,8 +223,9 @@ function buildHwp(docs, pick) {
       return Object.assign({ name: f.name, birth: f.birth, office, status: here && !f.clash ? '재적' : '비교인', dept: here && !f.clash ? ADULT : '', note: [rest && (office ? rest : `교회: ${rest}`), f.etc].filter(Boolean).join(' / '), _fam: 1 }, f.clash ? { _mem: f.clash } : null);   // _fam: 학생 표의 가족 줄 — 교적부에 이미 있는 분의 상태를 이 줄로 바꾸지 않는다(11차 발견 260)   // _mem: 표마다 다르게 적혀 있어 사람이 고를 것(9차 발견 142)
     };
     const F = [...kin.values()].find(f => f.role === 'F'), M = [...kin.values()].find(f => f.role === 'M');
-    if (F) { add(Object.assign(kinP(F), { rel: '세대주', sex: '남' })); nPar++; }
-    if (M) { add(Object.assign(kinP(M), { rel: F ? '배우자' : '세대주', sex: '여' })); nPar++; }
+    /* 부모 가운데 어머니만 우리 교인이면 어머니가 세대주(2026-12-31 교역자) — 전에는 늘 아버지가 세대주라 비교인이 세대주인 가정이 생겼다 */
+    const pF = F && kinP(F), pM = M && kinP(M), mFirst = !!pF && !!pM && pF.status !== '재적' && pM.status === '재적', addF = () => { if (pF) { add(Object.assign(pF, { rel: mFirst ? '배우자' : '세대주', sex: '남' })); nPar++; } }, addM = () => { if (pM) { add(Object.assign(pM, { rel: pF && !mFirst ? '배우자' : '세대주', sex: '여' })); nPar++; } };
+    if (mFirst) { addM(); addF(); } else { addF(); addM(); }
     /* 부모 없이 조부 · 조모만 적힌 집(조손 가정): 조부(없으면 조모)가 세대주, 학생과 형제자매는 손자 · 손녀 — 세대주 없이 "딸"로만 적으면 누구의 딸인지 알 수 없다(8차 발견 140) */
     /* 조부모는 친가 · 외가로 먼저 나눈다 — 표에 적힌 줄의 순서와 상관없이 같은 쪽 두 분만 부부로 본다(13차 발견 330). 한 집(학생과 사는 쪽)은 조부가 있는 쪽(둘 다 있으면 친가),
        없으면 조모가 있는 쪽(둘 다 있으면 친가). 다른 쪽 조부모는 따로 한 가정으로 두고 기타에 적는다(친가의 조부와 외가의 조모는 부부가 아니다 — 12차 발견 292) */

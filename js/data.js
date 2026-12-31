@@ -2,7 +2,7 @@
 /* ---------- 자료: 백업 · 가져오기(예전 CBCS 교육부 명단 / 엑셀 / 한글 학생 표) · 가정 합치기 도우미 · 목록 ---------- */
 /* 오른쪽 위 메뉴(☰)의 화면들(2026-12-29 교역자: "삼지창에는 명부, 정리, 설정 … 불러오기도 삼지창으로 빼고 … 실무자에게 편한 방법으로"). 설정 안의 "일반 | 자료"를 없애고 하는 일마다 화면 하나로.
    { 화면: [제목, [[묶음 이름, [항목 …]] …]] } — S.view가 'data'이면 모두 한 화면에(시험에서만 쓴다) */
-const DPAGES = { soc: ['전도회', [['', ['soc']]]], load: ['불러오기', [['자주 쓰는 것', ['mok', 'sick', 'scan']], ['교적 카드를 만드는 것', ['xls', 'hwp']]]], tidy: ['정리', [['', ['cands', 'tidy']]]], bak: ['백업', [['백업', ['bk', 'rs']], ['지우기', ['wipe']]]] };
+const DPAGES = { soc: ['전도회', [['', ['soc']]]], load: ['불러오기', [['자주 쓰는 것', ['mok', 'sick', 'scan']], ['교적 카드를 만드는 것', ['xls', 'hwp']]]], tidy: ['정리', [['교육부에서 보낸 것', ['req']], ['확인할 것', ['age', 'two', 'nonh']], ['다듬기', ['cands', 'tidy']]]], bak: ['백업', [['백업', ['bk', 'rs']], ['지우기', ['wipe']]]] };
 /* 자료 화면(2026-12-22 교역자: "이것저것 난잡하게 들어있는데 정리좀 해보세요"): 하는 일로 묶고(백업 · 명단 불러오기 · 정리하기 · 지우기), 한 줄에 이름 · 한마디 · 단추만 둔다. 긴 설명은 "자세히"에. 펴 둔 것은 창을 닫을 때까지 기억한다 */
 const DMORE = new Set();
 const dItem = (k, name, line, ctl, pv, more, label, body) => `<div class="di" data-k="${k}"><div class="di-h"><div class="di-t"><h3>${name}</h3><p>${line}</p></div><div class="row">${ctl}</div></div>${more ? `<details class="di-more" data-k="${k}"${DMORE.has(k) ? ' open' : ''}><summary>${label || '자세히'}</summary><div><p>${more}</p></div></details>` : ''}${body || ''}${pv ? `<div id="${pv}"></div>` : ''}</div>`;
@@ -14,6 +14,10 @@ const DITEMS = {
   scan: () => dItem('scan', '실물 카드 스캔', `종이 교적 카드를 스캔해 교인기록카드 자리에서 봅니다. ${(([h, n]) => (n ? `지금 <b>${h}가정 · ${n}쪽</b>` : '아직 없음'))(scanCount())}`, '<label class="btn">파일 고르기<input type="file" id="d-scan" accept="image/*,.pdf" multiple class="vh"></label>', '', '사진(JPG · PNG)이나 PDF를 여러 개 고르면, 스캔을 보며 누구의 카드인지 이름을 찾아 넣습니다. 여러 장을 한 PDF로 스캔한 것도 됩니다. 파일 이름에 교인 이름이 있으면(예: 홍길동_앞.jpg) 저절로 찾아 둡니다. 전체를 보는 분만 볼 수 있습니다. <b>교적부 백업 파일에는 들어가지 않으니</b> 스캔한 원본 파일은 교회 컴퓨터에 따로 보관하세요.'),
   xls: () => dItem('xls', '교적 명단 (엑셀)', '예전 교적 명단으로 교적 카드를 만듭니다.', '<label class="btn">파일 고르기<input type="file" id="d-xls" accept=".xlsx,.xls,.csv" class="vh"></label>', 'pv-xls', `첫 줄에 칸 이름(이름 · 성별 · 생년월일 · 직분 · 세대주 · 관계 …)이 있는 엑셀 파일을 고르거나, 엑셀에서 표를 복사해 아래 칸에 붙여넣으세요. 세대주가 같은 줄은 한 가정으로 묶입니다.</p><label class="chk"><input type="checkbox" id="d-xls-lite" ${xlsLite() ? 'checked' : ''}> <b>오래된 명단</b> — 이름 · 성별 · 생년월일(음양) · 직분 · 세대주 · 가족관계 · 교적 상태만 가져오기(변동일 · 사유는 넣지 않음)</label><div class="row"><button class="btn ghost sm" data-act="d-template">빈 양식 받기</button></div><textarea class="paste" id="d-paste" placeholder="엑셀에서 복사한 표를 여기에 붙여넣기 (첫 줄은 칸 이름)" aria-label="엑셀 표 붙여넣기"></textarea><p hidden>`, '가져올 칸 · 붙여넣기 · 양식'),
   hwp: () => dItem('hwp', '주일학교 학생 명단 (한글)', '학생 카드를 사진 · 가족과 함께 만듭니다.', `<select id="hwp-dept" aria-label="넣을 부서"><option value="">부서: 파일 제목대로(없으면 나이로)</option>${DB.lists.depts.filter(d => d !== ADULT).map(d => `<option>${esc(d)}</option>`).join('')}</select><label class="btn">파일 고르기<input type="file" id="d-hwp" accept=".hwp,.hwpx" multiple class="vh"></label>`, 'pv-hwp', '주일학교에서 쓰는 한글 양식(이름 · 성별 · 생년월일 · 핸드폰 · 취미 · 학교 · 신급 · 주소 · 상담내용 · <b>사진</b> · 가족사항)을 그대로 읽습니다. <b>.hwp</b>와 <b>.hwpx</b> 모두 되고, 여러 파일을 한꺼번에 고를 수 있습니다.'),
+  req: () => dItem('req', '수정 요청', '교육부 계정에서 적어 보낸 것입니다. 확인하고 누르면 반영됩니다.', '', '', '', '', '<div id="pv-req"></div>'),
+  age: () => dItem('age', '나이와 부서가 맞지 않는 분', '예전 부서에 그대로 남아 있는 아이를 찾습니다. 고른 분만 옮깁니다.', '', '', '', '', '<div id="pv-age"></div>'),
+  two: () => dItem('two', '카드가 두 장으로 보이는 분', '이름과 생년월일이 같거나, 한 가정에 같은 이름이 둘인 분입니다.', '', '', '', '', '<div id="pv-two"></div>'),
+  nonh: () => dItem('nonh', '교인이 아닌 분이 세대주인 가정', '비교인 · 타교인이 세대주이고, 그 집에 교인이 있습니다.', '', '', '', '', '<div id="pv-nonh"></div>'),
   cands: () => dItem('cands', '가정 합치기', '둘로 나뉜 가정, 두 번 적힌 분을 찾습니다.', '<button class="btn" data-act="d-cands">찾아보기</button>', 'pv-cands', '한 집이 둘로 나뉘어 들어간 경우(자녀의 "기타"에 적힌 부모 이름, 같은 주소)와 <b>같은 분이 두 번 적힌 경우</b>(한 가정에 같은 이름 두 줄 · 같은 식구가 두 가정에)를 찾습니다.'),
   tidy: () => dItem('tidy', '가져온 자료 다듬기', '예전 명단에서 온 카드의 되풀이된 글 · 소속 · 세례 연도를 손봅니다.', '<button class="btn" data-act="d-tidy">찾아보기</button>', 'pv-tidy', '예전 명단에서 가져온 카드를 한꺼번에 손봅니다: <b>기타 칸에 되풀이된 내용</b> 지우기, <b>소속 · 상태</b>를 지금 가져올 때와 같은 기준으로 바로잡기(결혼 · 직분 · 진급으로 부서를 떠난 분, 다른 교회로 간 분, 청년부의 기혼 · 집사), <b>세례 연도</b>를 신급 칸에 "세례(2019)"로 옮겨 적기, <b>카드에서 뺀 칸</b>(주거환경 · E-mail · 봉사기관 …)에 남은 내용 지우기. 먼저 무엇이 바뀌는지 보여 드리고, 누르기 전에는 아무것도 바꾸지 않습니다.'),
   bk: () => dItem('bk', '백업 받기', `교적 · 증명사진 · 심방 · 명부를 파일 하나로 받습니다(실물 카드 스캔은 빠짐). 마지막 백업: <b>${DB.backupAt ? esc(dayOf(DB.backupAt)) : '없음'}</b>`, '<button class="btn primary" data-act="d-backup">백업 파일 받기</button>', '', '사진도 함께 들어갑니다. 한 달에 한 번은 받아서 시놀로지의 보호 폴더에 두세요(메신저 · 메일로 보내지 않습니다).'),
@@ -25,6 +29,7 @@ function renderData() {
   $('#main').innerHTML = `<div class="page">
   <header class="page-head"><h1>${all ? '모두' : pg[0]}</h1>${Store.kind === 'fire' ? '' : '<span class="note">체험판입니다. 자료는 이 브라우저에만 저장됩니다.</span>'}</header>
   <div class="panels one">${(all ? Object.values(DPAGES).flatMap(p => p[1].map(([n, L]) => [n || p[0], L])) : pg[1]).map(([n, L]) => grp(n, L.map(k => DITEMS[k]()))).join('')}</div></div>`;
+  eduDraw();
   $$('#main details.di-more').forEach(d => { d.ontoggle = () => { DMORE[d.open ? 'add' : 'delete'](d.dataset.k); }; });
   /* 파일을 읽는 동안 다른 파일을 또 고르면, 먼저 고른 파일이 늦게 읽혀도 나중에 고른 파일의 미리 보기를 덮지 않는다(fresh() — 후속 검증 미해결 4) */
   /* 새 파일을 고르면 **그 순간** 앞 파일의 미리 보기와 실행 단추를 치운다. 새 파일을 읽지 못해도 앞 파일의 "이 백업으로 바꾸기 · 가져오기"가 남아 있지 않게(10차 발견 229).
