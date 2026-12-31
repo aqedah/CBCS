@@ -1343,3 +1343,4 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 .rq{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.rq label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}.rq label.off{visibility:hidden}.rq .w{grid-column:1/-1}.rq input,.rq select,.rq textarea{font:inherit;font-size:14.5px;color:var(--ink);padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%;box-sizing:border-box}.rq-old{margin-top:12px;font-size:13px}.rq-old ul{margin:4px 0 0;padding-left:18px}
 @media(max-width:860px){.ed-l>li{flex-direction:column;align-items:stretch;gap:7px}.ed-l .row{justify-content:flex-end}.ed-l.sc{max-height:none}}
 .relno{color:var(--bad);font-size:13px;font-weight:600}
+.rqn{color:var(--accent)}

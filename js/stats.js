@@ -16,7 +16,7 @@ function stTodo() {
   const e = S.side === 'e', mm = pad(new Date().getMonth() + 1), docs = new Map(), ls = lastSunday(), str = p => { if (!docs.has(p.dept)) docs.set(p.dept, attDocs(p.dept)); return attStreak(docs.get(p.dept), p.id, ls).n; };
   return [['bday', '이달 생일', p => (p.birth || '').slice(5, 7) === mm, 'bday'], ['sick', '환우', p => !!String(p.sick || '').trim(), 'sick'], ...(e && bookOn() ? [['abs', '3주 이상 결석', p => str(p) >= 3, 'phone']] : []),
     ['nomok', e ? '반(목장) 없음' : '목장 없음', p => !mokOf(p), 'mok'], ['nobirth', '생년월일 없음', p => (p.birth || '').length < 10, 'birth'], ['nosex', '성별 없음', p => !p.sex, 'sex'],
-    ['nophone', e ? '연락처 없음(가족도)' : '휴대폰 없음', p => !p.phone && (!e || !famOf(p.hid).some(q => q.phone)), 'phone'], ['nofaith', '신급 없음', p => !p.faith, 'faith'], ...(e ? [] : [['nodept', '소속 없음', p => !p.dept, 'dept']])];
+    ['nophone', e ? '연락처 없음(가족도)' : '휴대폰 없음', p => !p.phone && (!e || (!famOf(p.hid).some(q => q.phone) && !/\d{3}[-.\s]?\d{4}/.test(p.note || ''))), 'phone'], ['nofaith', '신급 없음', p => !p.faith, 'faith'], ...(e ? [] : [['nodept', '소속 없음', p => !p.dept, 'dept']])];
 }
 /* 고른 것 { k, v, s } → { t: 제목, ps: 사람들, col: 고칠 칸, grp: 묶는 법, act: 덧붙일 단추 } */
 function statPick(q) {

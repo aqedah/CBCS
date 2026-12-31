@@ -468,10 +468,11 @@ function popMenu(anchor, items) {
   m.innerHTML = items.map((it, i) => `<button data-i="${i}" class="${it.danger ? 'd' : ''}">${esc(it.label)}</button>`).join('');
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
-  m.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeMenu(); items[+b.dataset.i].run(); };
+  m.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; e.stopPropagation(); closeMenu();   // 이 누름이 문서까지 가면, 항목이 새로 연 메뉴를 곧바로 닫는다(32차 977)
+    items[+b.dataset.i].run(); };
   setTimeout(() => document.addEventListener('click', closeMenu, { once: true }), 0);
 }
-function closeMenu() { const m = $('#pop-menu'); if (m) m.remove(); }
+function closeMenu() { document.removeEventListener('click', closeMenu); const m = $('#pop-menu'); if (m) m.remove(); }
 
 /* ---------- 내려받기 · 인쇄 ---------- */
 function download(name, data, type) {

@@ -5,7 +5,7 @@ const COLS = {
   no: ['번호'], made: ['작성일'], name: ['이름'], hanja: ['한문'], sex: ['성별'], birth: ['생년월일', p => p.birth + (p.lunar ? ' (음)' : '')], age: ['만 나이', p => (isRip(p) ? ageAtText(p.birth, p.statusDate) : ageOf(p.birth))],
   bday: ['생일', p => (p.birth.length >= 10 ? p.birth.slice(5) : '') + (p.lunar ? ' (음)' : '')], phone: ['휴대폰'], dept: ['소속'], mok: ['목장', p => mokOf(p)], cell: ['셀', p => cellOf(p)], faith: ['신급'], office: ['직분'], society: ['전도회'],
   training: ['교육내용'], job: ['직장'], school: ['학교'], hobby: ['취미'], guide: ['인도자'], head: ['세대주', p => houseName(p.hid)], rel: ['관계'], address: ['주소', p => hOf(p).address || ''], tel: ['전화(집)', p => hOf(p).tel || ''],
-  famn: ['가족 수', p => famOf(p.hid).length], fam: ['가족', p => famOf(p.hid).filter(q => q !== p).map(q => q.name + (q.rel ? `(${q.rel})` : '')).join(' · ')],
+  famn: ['가족 수', p => famOf(p.hid).length], fam: ['가족', p => { const tm = ME.all ? null : ownTerms(p); return famOf(p.hid).filter(q => q !== p).map(q => { const r = tm ? (tm.has(q.id) ? tm.get(q.id) : '') : q.rel; return q.name + (r ? `(${r})` : ''); }).join(' · '); }],
   religion: ['종교'], prayY: ['새해 기도제목', p => (String(p.prayY || '').trim() ? `${p.prayYr ? `(${p.prayYr}) ` : ''}${p.prayY}` : '')], prayH: ['지난 새해 기도제목', p => Object.keys(p.prayH || {}).sort().reverse().map(y => `(${y}) ${p.prayH[y]}`).join(' / ')], pray: ['상시 기도제목'], prayT: ['때마다 기도제목'], sick: ['환우 내용'], sickAt: ['장소'], status: ['상태'], statusDate: ['변동일'], statusNote: ['사유'], note: ['기타'],
   /* 같은 이름 가운데 같은 사람으로 보이는 카드: 휴대폰이 같거나 같은 가정에 있다(한 집에 같은 이름이 둘일 수 없다) — 생년월일이 다르게 적혀 두 장이 된 것을 찾기 쉽게 */
   kin: ['다른 가정의 친척', p => kinOf(p.id).filter(x => x.far && x.p.status === '재적').map(x => `${x.term.replace(/\(.*\)/, '')} ${x.p.name}`).join(' · ')], gens: ['함께하는 세대', p => (n => (n >= 2 ? n + '대' : ''))(kinGens(p.id))],
@@ -76,7 +76,7 @@ function rosterRows() {
     if (f.madeYear && regYear(p) !== f.madeYear) return false;   // 작성일이 비었으면 번호의 연도(26-1 → 2026)
     if (f.noNo && p.no) return false;   // 번호가 빈 사람(종이 카드에도 빠진 것이 많다)
     if (f.age1 !== '' || f.age2 !== '') { const a = ageOf(p.birth); if (a === '' || (f.age1 !== '' && a < +f.age1) || (f.age2 !== '' && a > +f.age2)) return false; }
-    if (mt && !(mt.p(p) || mt.h(hOf(p)))) return false;
+    if (mt && !(mt.p(p) || mt.h(hOf(p)) || famHit(p, f.q))) return false;
     return true;
   };
   const rows = f.house ? DB.houses.map(h => (famOf(h.id).some(ok) ? ownerOf(h.id) : null)).filter(Boolean) : DB.people.filter(ok);   // 가정별: 조건에 맞는 사람이 한 명이라도 있는 가정 — 줄은 그 가정의 세대주
@@ -309,6 +309,7 @@ Object.assign(ACT, {
     const u = UNDO.pop(); if (!u) return; let n = 0, skip = 0;
     u.items.forEach(x => { const p = IDX.person.get(x.id); if (!p || x.ks.some(k => !same(p[k], x.a[k]))) { skip++; return; } x.ks.forEach(k => { if (x.b[k] === undefined) delete p[k]; else p[k] = clone(x.b[k]); }); touchH(p); n++; });
     { const gone = new Set((u.made || []).filter(m => { const p = IDX.person.get(m.id); if (!p) return false; if (Object.keys(m).some(k => !/^(ord|updated|upBy|upAt)$/.test(k) && !same(p[k], m[k])) || famOf(p.hid).length > 1) { skip++; return false; } return true; }).map(m => m.id)); if (gone.size) { DB.people = DB.people.filter(p => !gone.has(p.id)); if (S.r) S.r.hold = null; } }
+    if (u.req && n) DB.reports = DB.reports.map(x => { if (x.id !== u.req) return x; const y = Object.assign({}, x, { st: '' }); delete y.fd; return y; });   // 수정 요청을 반영한 것이면 요청도 다시 기다리는 것으로(958)
     reindex(); const done = commit(); drawRoster(); topInfo(); if (await done) toast(`되돌렸습니다: ${u.label}${skip ? ` — 그 뒤에 다시 고친 ${skip}명은 그대로 두었습니다` : ''}.`, '', skip ? 7000 : 0);
   },
   'r-fx': el => { S.r.fx = !S.r.fx; $('#r-filters').classList.toggle('fopen', S.r.fx); el.textContent = fxText(); el.setAttribute('aria-expanded', String(S.r.fx)); },
@@ -344,10 +345,10 @@ Object.assign(ACT, {
   },
   'r-print': () => { const d = rosterPrint(); printDoc(d.html, d.land); },
   'r-cards': async () => {   // 나가는 것이 많으니 늘 무엇이 몇 장 나오는지 보여 주고, 뒷면(심방카드)을 넣을지 고르게 한다
-    const rows = outRows(), pick = S.r.picked.size > 0; if (!rows.length) return toast('인쇄할 카드가 없습니다.', 'bad');
+    const rows = outRows(), pick = S.r.picked.size > 0 || !ME.all; if (!rows.length) return toast('인쇄할 카드가 없습니다.', 'bad');
     const hs = [...new Set(rows.map(p => p.hid))], cards = pick ? rows.map(p => [p.hid, p]) : hs.map(hid => [hid, ownerOf(hid)]);   // 고른 사람이 있으면 그 사람의 카드, 없으면 가정마다 세대주 카드
     const vis = ME.all ? hs.filter(hid => (IDX.vis.get(hid) || []).length).length : 0;
-    const how = await ask(`교적 카드 ${cards.length}장을 인쇄할까요?`, `<p>${pick ? `고른 <b>${rows.length}명</b>의 카드가 한 사람에 한 장씩` : `지금 명단의 <b>${rows.length}명</b>이 속한 <b>${hs.length}가정</b>이 가정마다 한 장씩(세대주 기준)`} 나옵니다. 교인기록카드에는 그 사람의 <b>가족사항</b>이 함께 들어 있습니다.</p>
+    const how = await ask(`교적 카드 ${cards.length}장을 인쇄할까요?`, `<p>${pick ? `${S.r.picked.size ? '고른' : '지금 명단의'} <b>${rows.length}명</b>의 카드가 한 사람에 한 장씩` : `지금 명단의 <b>${rows.length}명</b>이 속한 <b>${hs.length}가정</b>이 가정마다 한 장씩(세대주 기준)`} 나옵니다. 교인기록카드에는 그 사람의 <b>가족사항</b>이 함께 들어 있습니다.</p>
       <p><b>뒷면까지 인쇄</b>하면 소속 · 교적 상태 칸과 심방표가 나옵니다. ${vis ? `심방 기록이 있는 <b>${vis}가정</b>은 <b>심방소견 · 기도제목</b>도 나옵니다.` : '적혀 있는 심방 기록은 없습니다.'}</p>`,
     [{ label: '앞면만 인쇄', cls: 'primary', val: 'front' }, { label: '뒷면까지 인쇄', val: 'both' }, { label: '취소', cls: 'ghost', val: null }]);
     if (!how) return;

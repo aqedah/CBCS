@@ -6,7 +6,7 @@
      h: { 이름 + 생년월일을 섞은 값: [지금 부서, 새해에 이 부서로 오면 1] } — 이름 · 생년월일을 그대로 적지 않는다
    사진과 같은 자리라 "부서 계정은 자기 부서 것만 읽는다"는 규칙이 이미 걸려 있다(규칙을 새로 올리지 않아도 된다) */
 const dirKey = p => { const s = String(p.name || '').replace(/\s/g, '') + '|' + (p.birth || '') + '|' + (p.lunar ? 1 : 0); let a = 0xdeadbeef, b = 0x41c6ce57; for (let r = 0; r < 64; r++) for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
-const dirSig = (p, q) => (p.rel || '') + '|' + (q.rel || '');
+const dirSig = (p, q) => [p.rel || '', q.rel || '', dirKey({ name: p.sex, birth: p.birth, lunar: p.lunar }).slice(0, 5)].join('|');   // 아이의 생년월일 · 성별을 고치면 형 · 동생이 바뀔 수 있다 → 새 길잡이가 올 때까지 옛 호칭을 쓰지 않는다(955)
 function dirMake(D) {
   const t = {}, h = {}, y = YEAR();
   DB.people.filter(p => p.dept === D && !p.shadow).sort((a, b) => (a.id < b.id ? -1 : 1)).forEach(p => { const m = ownTerms(p), o = {}; famOf(p.hid).forEach(q => { const w = q !== p && q.dept !== D && m.get(q.id); if (w) o[q.id] = [w, dirSig(p, q)]; }); if (Object.keys(o).length) t[p.id] = o; });
@@ -57,32 +57,36 @@ async function reqSend(o, quiet) {
   const same = x => JSON.stringify([x.dept, x.card || '', x.pid, x.nm, x.bd, x.f, x.rel, x.memo, x.add || {}]); if (reqNew().some(x => same(x) === same(r))) { if (!quiet) toast('이미 보낸 요청입니다. 전체 계정의 확인을 기다리고 있습니다.'); return true; }   // 같은 것을 두 번 보내지 않는다(959)
   DB.reports = [...DB.reports, r]; const ok = await commit(); if (!ok) DB.reports = DB.reports.filter(x => x.id !== r.id); else if (!quiet) toast('요청을 보냈습니다. 전체 계정에서 확인하면 반영됩니다.', '', 6000); return ok;
 }
+let RQ_KEEP = null;
 const reqWhat = r => [...REQ_F.filter(([k]) => r.f && r.f[k]).map(([k, l]) => `${l} ${r.f[k]}`), r.rel && `관계 ${r.rel}`, r.memo].filter(Boolean).join(' · ');
 Object.assign(ACT, {
   'req-new': async () => {
-    const me = IDX.person.get(S.mid); if (!me) return; const tm = ownTerms(me), F = famOf(me.hid).filter(q => q !== me), old = reqAll().filter(r => r.card === me.id).slice(0, 5);
-    const ST = r => (r.st === 'done' ? '반영됨' : r.st === 'no' ? '반영하지 않음' : '기다리는 중');
+    const me = IDX.person.get(S.mid); if (!me) return; const tm = ownTerms(me), F = famOf(me.hid).filter(q => q !== me), all = reqAll(), old = [...all.filter(r => !r.st), ...all.filter(r => r.st).slice(0, 5)], kp = RQ_KEEP && RQ_KEEP.card === me.id ? RQ_KEEP : null;   // 보낸 것은 어느 아이의 카드에서나: 기다리는 것 모두 + 끝난 것 다섯(960)
+    const ST = r => (r.st === 'done' ? (r.fd ? '반영됨' : '확인하고 끝냄') : r.st === 'no' ? '반영하지 않음' : r.fd ? '칸은 반영됨 · 나머지 확인 중' : '기다리는 중');
     const go = ask('수정 요청', `<p class="hint">바꿀 칸만 적어 주세요. 전체 계정에서 확인하고 반영합니다.</p><div class="rq">
       <label>누구<select id="rq-who"><option value="${me.id}">${esc(me.name)} (이 카드)</option>${F.map(q => `<option value="${q.id}">${esc(q.name)}${tm.get(q.id) ? ` (${esc(tm.get(q.id))})` : ''}</option>`).join('')}<option value="+">가족사항에 없는 가족</option></select></label>
       <label id="rq-relw" class="off">${esc(me.name)}의<input id="rq-rel" placeholder="아버지 · 어머니 · 동생" autocomplete="off"></label>
       ${REQ_F.map(([k, l]) => `<label data-rq="${k}">${l}${k === 'sex' ? '<select id="rq-sex"><option></option><option>남</option><option>여</option></select>' : k === 'dept' ? `<select id="rq-dept"><option></option>${DB.lists.depts.map(d => `<option>${esc(d)}</option>`).join('')}</select>` : `<input id="rq-${k}" autocomplete="off">`}</label>`).join('')}
       <label class="w">그 밖에<textarea id="rq-memo" rows="2" placeholder="예: 이 아이 카드가 두 장입니다"></textarea></label></div>
-      ${old.length ? `<div class="rq-old"><b>보낸 요청</b><ul>${old.map(r => `<li>${esc(r.nm)} — ${esc(reqWhat(r))} <span class="tag${r.st ? '' : ' warn'}">${ST(r)}</span></li>`).join('')}</ul></div>` : ''}`,
+      ${old.length ? `<div class="rq-old"><b>보낸 요청</b><ul>${old.map(r => `<li>${esc(r.nm)}${r.from && r.from !== r.nm ? `(${esc(r.from)}의 가족)` : ''} — ${esc(reqWhat(r))} <span class="tag${r.st ? '' : ' warn'}">${ST(r)}</span></li>`).join('')}</ul></div>` : ''}`,
       [{ label: '보내기', cls: 'primary', val: () => { const v = k => String($('#rq-' + k).value || '').trim(), w = v('who'), f = {}; REQ_F.forEach(([k]) => { if (v(k)) f[k] = v(k); });
         if (w === '+' && (!f.name || !v('rel'))) { toast('이름과 관계를 적어 주세요.', 'bad'); return STAY; } if (!Object.keys(f).length && !v('memo')) { toast('바꿀 것을 적어 주세요.', 'bad'); return STAY; }
         if (f.birth) { const b = normDate(f.birth.replace(/[(（]?\s*(음력|양력|음|양)\s*[)）]?/g, '').trim()); if (!/^(18|19|20)\d{2}(-\d{2}(-\d{2})?)?$/.test(b) || badDate(b)) { toast('생년월일을 2015-03-12처럼 적어 주세요.', 'bad'); return STAY; } }
         return { w, f, rel: w === '+' ? v('rel') : '', memo: v('memo') }; } }, { label: '닫기', cls: 'ghost', val: null }], 'fit');
-    const who = () => { const n = $('#rq-who').value === '+'; $('#rq-relw').classList.toggle('off', !n); }; $('#rq-who').onchange = who; who();
-    const a = await go; if (!a) return; const q = a.w === '+' ? null : F.find(x => x.id === a.w) || me; await reqSend({ card: me.id, from: me.name, pid: q ? q.id : '', nm: q ? q.name : a.f.name, bd: q ? q.birth || '' : a.f.birth || '', f: a.f, rel: a.rel, memo: a.memo });
+    const who = () => { const n = $('#rq-who').value === '+'; $('#rq-relw').classList.toggle('off', !n); }; if (kp) { $('#rq-who').value = kp.w; Object.entries(kp.f).forEach(([k, v]) => { $('#rq-' + k).value = v; }); $('#rq-rel').value = kp.rel; $('#rq-memo').value = kp.memo; } $('#rq-who').onchange = who; who();   // 보내지 못했던 것을 다시 채워 둔다(966)
+    const a = await go; if (!a) return; const q = a.w === '+' ? null : F.find(x => x.id === a.w) || me; RQ_KEEP = Object.assign({ card: me.id }, a); if (await reqSend({ card: me.id, from: me.name, pid: q ? q.id : '', nm: q ? q.name : a.f.name, bd: q ? q.birth || '' : a.f.birth || '', f: a.f, rel: a.rel, memo: a.memo })) RQ_KEEP = null; else toast('보내지 못했습니다. 적은 것은 그대로 있으니 "수정 요청"을 다시 눌러 주세요.', 'bad', 7000);
+    if (!S.editing) keepScroll(renderCard);
   },
   /* 전체 계정: 반영 · 카드 열기 · 끝냄 */
   'req-ok': async el => {
     const r = DB.reports.find(x => x.id === el.dataset.id), p = r && reqWho(r); if (!r || r.st || !p) return; const b = clone(p), notes = [];
     for (const [k, l] of REQ_F) { const v = r.f && r.f[k]; if (!v) continue; const res = setCell(p, k, v); if (res.bad) { Object.keys(p).forEach(x => { delete p[x]; }); Object.assign(p, b); return toast(`${l}: ${res.bad} 반영하지 않았습니다.`, 'bad', 7000); } if (res.note) notes.push(res.note); }
     Object.entries(r.add || {}).forEach(([k, v]) => { if (!String(p[k] || '').trim()) setCell(p, k, v); });   // 새 카드에 적던 것: 빈 칸에만
-    touchH(p); reindex(); undoPush(`${b.name} 수정 요청`, [b]); await reqEnd(r, 'done', `${p.name}님에게 반영했습니다.${r.rel || r.memo ? ' "' + [r.rel, r.memo].filter(Boolean).join(' · ') + '"은(는) 카드에서 직접 고쳐 주세요.' : ''} ${notes.join(' ')}`.trim());
-  },
-  'req-open': el => { const r = DB.reports.find(x => x.id === el.dataset.id), p = r && (IDX.person.get(r.card) || reqWho(r)); if (p) openHouse(p.hid, p.id); else toast('카드를 찾지 못했습니다. 이름으로 찾아 주세요.', 'bad'); },
+    /* 칸은 반영했고 글로 적은 부탁이 남았으면 목록에 그대로 둔다 — 전도사에게 "반영됨"으로만 보이지 않게(957) */
+    const left = !!(r.rel || r.memo), chg = Object.keys(p).some(k => !same(p[k], b[k])), msg = chg ? `${p.name}님에게 반영했습니다.` : '이미 같은 값입니다.', R0 = DB.reports, n0 = UNDO.length; let u = null; if (chg) { touchH(p); reindex(); u = undoPush(`${b.name} 수정 요청`, [b]); if (u) u.req = r.id; }
+    const ok = await reqEnd(r, left ? '' : 'done', `${msg}${left ? ` 남은 부탁("${[r.rel, r.memo].filter(Boolean).join(' · ')}")을 보고 "끝냄"을 눌러 주세요.` : ''} ${notes.join(' ')}`.trim(), { fd: 1 });
+    if (!ok) { Object.keys(p).forEach(x => { delete p[x]; }); Object.assign(p, b); DB.reports = R0; if (u) UNDO.splice(n0, 1); undoBtn(); reindex(); eduDraw(); markSetTab(); } },   // 저장하지 못했으면 화면도 되돌린다(965)
+  'req-open': el => { const r = DB.reports.find(x => x.id === el.dataset.id), w = r && !r.rel ? reqWho(r) : null, p = w || (r && (IDX.person.get(r.card) || reqWho(r))); if (p) openHouse(p.hid, p.id); else toast('카드를 찾지 못했습니다. 이름으로 찾아 주세요.', 'bad'); },   // 고칠 분의 카드를 연다. 새로 적을 가족이면 아이의 카드(961)
   'req-done': el => { const r = DB.reports.find(x => x.id === el.dataset.id); if (r) reqEnd(r, 'done', '끝낸 것으로 적었습니다.'); },
   'req-no': el => { const r = DB.reports.find(x => x.id === el.dataset.id); if (r) reqEnd(r, 'no', '반영하지 않은 것으로 적었습니다.'); },
   'age-go': async () => {
@@ -102,7 +106,7 @@ Object.assign(ACT, {
 });
 /* 누구에 대한 요청인지: 번호로, 없으면 이름 + 생년월일이 같은 분이 한 분일 때만 */
 const reqWho = r => { if (r.pid) return IDX.person.get(r.pid) || null; if (r.rel) return null; const L = DB.people.filter(p => !p.shadow && String(p.name).replace(/\s/g, '') === String(r.nm).replace(/\s/g, '') && (!r.bd || p.birth === r.bd)); return L.length === 1 ? L[0] : null; };
-async function reqEnd(r, st, msg) { DB.reports = DB.reports.map(x => (x.id === r.id ? Object.assign({}, x, { st, dby: ME.name || ME.label || '', dat: nowISO() }) : x)).filter(x => !(x.kind === 'req' && x.st && x.dat && x.dat.slice(0, 10) < addDays(today(), -90))); const ok = await commit(); eduDraw(); markSetTab(); if (ok) toast(msg, '', 7000); }
+async function reqEnd(r, st, msg, more) { const R0 = DB.reports; DB.reports = DB.reports.map(x => (x.id === r.id ? Object.assign({}, x, { st, dby: ME.name || ME.label || '', dat: nowISO() }, more) : x)).filter(x => !(x.kind === 'req' && x.st && x.dat && x.dat.slice(0, 10) < addDays(today(), -90))); const ok = await commit(); if (!ok) DB.reports = R0; eduDraw(); markSetTab(); if (ok) toast(msg, '', 7000); return ok; }
 
 /* ---------- 정리 화면의 "확인할 것" ---------- 저절로 바꾸지 않는다: 보고 고른 것만 */
 const AGE_D = ['영유치부', '초등부', '중고등부'];
@@ -117,8 +121,8 @@ const nonHeads = () => DB.houses.map(h => [h, famOf(h.id).find(p => p.rel === '�
 function eduDraw() {
   if (!ME.all) return; const put = (id, html) => { const el = $(id); if (el && el._h !== html) { el._h = html; el.innerHTML = html; } }, none = t => `<p class="ed-none">${t}</p>`, dt = s => String(s || '').slice(5, 10).replace('-', '/');
   if ($('#pv-req')) { const L = reqNew();
-    put('#pv-req', L.length ? `<ul class="ed-l">${L.map(r => { const p = reqWho(r), F = REQ_F.filter(([k]) => r.f && r.f[k]), can = p && F.length; return `<li><div class="ed-t"><b>${esc(p ? p.name : r.nm)}</b>${r.from && r.from !== r.nm ? ` <i>${esc(r.from)}의 카드에서</i>` : ''} <i>${esc([r.dept, r.by, dt(r.at)].filter(Boolean).join(' · '))}</i>
-      ${F.map(([k, l]) => (p ? `<span class="ed-c">${l} <s>${esc(p[k] || '빈 칸')}</s> → <b>${esc(r.f[k])}</b></span>` : k === 'name' ? '' : `<span class="ed-c">${l} <b>${esc(r.f[k])}</b></span>`)).join('')}${Object.keys(r.add || {}).length ? `<span class="ed-c">빈 칸에만 넣을 것: ${DIR_ADD.filter(([k]) => r.add[k]).map(([k, l]) => `${l} <b>${esc(r.add[k])}</b>${p && String(p[k] || '').trim() && String(p[k]).trim() !== r.add[k] ? ` <s>(이미 ${esc(p[k])})</s>` : ''}`).join(' · ')}</span>` : ''}${r.rel ? `<span class="ed-c">${r.link ? '가족 잇기' : '가족사항에 없는 분'} · ${esc(r.from)}의 ${esc(r.rel)}</span>` : ''}${r.memo ? `<span class="ed-c">${esc(r.memo)}</span>` : ''}${!p && !r.rel ? '<span class="ed-c w">같은 이름이 없거나 여럿입니다. 카드를 찾아 직접 고쳐 주세요.</span>' : ''}</div>
+    put('#pv-req', L.length ? `<ul class="ed-l">${L.map(r => { const p = reqWho(r), F = REQ_F.filter(([k]) => r.f && r.f[k]), can = p && F.length && !r.fd; return `<li><div class="ed-t"><b>${esc(p ? p.name : r.nm)}</b>${r.from && r.from !== r.nm ? ` <i>${esc(r.from)}의 카드에서</i>` : ''} <i>${esc([r.dept, r.by, dt(r.at)].filter(Boolean).join(' · '))}</i>
+      ${r.fd ? '<span class="ed-c">칸은 반영했습니다. 아래 부탁이 남아 있습니다.</span>' : ''}${(r.fd ? [] : F).map(([k, l]) => (p ? `<span class="ed-c">${l} <s>${esc(p[k] || '빈 칸')}</s> → <b>${esc(r.f[k])}</b></span>` : k === 'name' ? '' : `<span class="ed-c">${l} <b>${esc(r.f[k])}</b></span>`)).join('')}${Object.keys(r.add || {}).length ? `<span class="ed-c">빈 칸에만 넣을 것: ${DIR_ADD.filter(([k]) => r.add[k]).map(([k, l]) => `${l} <b>${esc(r.add[k])}</b>${p && String(p[k] || '').trim() && String(p[k]).trim() !== r.add[k] ? ` <s>(이미 ${esc(p[k])})</s>` : ''}`).join(' · ')}</span>` : ''}${r.rel ? `<span class="ed-c">${r.link ? '가족 잇기' : '가족사항에 없는 분'} · ${esc(r.from)}의 ${esc(r.rel)}</span>` : ''}${r.memo ? `<span class="ed-c">${esc(r.memo)}</span>` : ''}${!p && !r.rel ? '<span class="ed-c w">같은 이름이 없거나 여럿입니다. 카드를 찾아 직접 고쳐 주세요.</span>' : ''}</div>
       <div class="row">${can ? `<button class="btn sm primary" data-act="req-ok" data-id="${esc(r.id)}">반영</button>` : `<button class="btn sm" data-act="req-done" data-id="${esc(r.id)}">끝냄</button>`}<button class="btn sm" data-act="req-open" data-id="${esc(r.id)}">카드 열기</button><button class="btn sm ghost" data-act="req-no" data-id="${esc(r.id)}">반영 안 함</button></div></li>`; }).join('')}</ul>` : none('기다리는 요청이 없습니다.')); }
   if ($('#pv-rel')) { const L = relOdd(), W = ['배우자', '아들', '딸', '손자', '손녀', '며느리', '사위', '부', '모', '형제', '자매', '조카'];
     put('#pv-rel', L.length ? `<ul class="ed-l sc">${L.map(([p, H, w]) => `<li><div class="ed-t"><label><input type="checkbox" data-relp="${p.id}"> <b>${esc(p.name)}</b></label> <i>${esc([p.birth || '생년월일 없음', p.sex, p.dept].filter(Boolean).join(' · '))}</i><span class="ed-c"><button type="button" class="lk" data-act="two-open" data-id="${H.id}">${esc(H.name)}(세대주${H.birth ? ' · ' + H.birth.slice(0, 4) + '년생' : ''})의 가정</button></span></div><div class="row"><span>${esc(p.rel || '빈 칸')} →</span><select data-relv="${p.id}" aria-label="${esc(p.name)} 세대주와의 관계"><option value="">고르세요</option>${W.map(x => `<option${x === w ? ' selected' : ''}>${x}</option>`).join('')}</select></div></li>`).join('')}</ul><div class="row ed-b"><button class="btn sm" data-act="rel-all">권하는 말이 있는 분 고르기</button><button class="btn sm primary" data-act="rel-go">고른 분 바꾸기</button><span class="hint">${L.length}명</span></div>` : none('없습니다.')); }

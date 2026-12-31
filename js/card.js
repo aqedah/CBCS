@@ -41,8 +41,11 @@ function matcher(q) {
   const l = q.toLowerCase(), ls = l.replace(/\s/g, '');   // 이름은 띄어쓰기를 빼고 견준다 — "신해서A"와 "신해서 A"가 같은 결과(15차 발견 381, 명단의 "같은 이름"과 같은 기준)
   return { p: p => (p.name || '').toLowerCase().replace(/\s/g, '').includes(ls) || (p.group || '').toLowerCase().includes(l) || (p.parish || '').toLowerCase().includes(l) || isNo(p), h: h => (h.address || '').toLowerCase().includes(l) };
 }
+/* 부서 계정: 부모 이름 · 전화로도 아이를 찾는다(32차 941). 요약으로 보이는 가족만 본다 — 같은 부서 형제는 저마다 한 줄이라 이름이 딸려 나오지 않게. 돌려주는 것: 맞은 가족 */
+const famHit = (p, q) => { if (ME.all) return null; const t = String(q || '').trim(), l = t.toLowerCase().replace(/\s/g, ''), dg = t.replace(/[\s-]/g, ''), num = /^\d{3,}$/.test(dg); if (l.length < 2 || (/^\d+$/.test(dg) && !num)) return null; return famOf(p.hid).find(x => x !== p && x.shadow && (num ? (x.phone || '').replace(/\D/g, '').includes(dg) : (x.name || '').toLowerCase().replace(/\s/g, '').includes(l))) || null; };
+const famHitText = (p, x) => { const w = ownTerms(p).get(x.id); return `${w || '가족'} ${x.name}`; };
 /* 찾기 칸에 적은 것이 사람 이름이고 맞는 카드가 하나도 없으면 그 이름("+ 새 카드"에 미리 적는다). "홍길동 집사"의 호칭은 뗀다 */
-function nameSought() { const q = String(S.q || '').trim(), mt = matcher(q); if (!mt || DB.people.some(p => mt.p(p)) || DB.houses.some(h => mt.h(h))) return ''; const n = q.replace(/\s/g, ''), t = titleSplit(n), v = t ? t[0] : n; return /^[가-힣]{2,5}[A-Za-z0-9]?$/.test(v) && !DB.people.some(p => nameKey(p) === v) ? v : ''; }
+function nameSought() { const q = String(S.q || '').trim(), mt = matcher(q); if (!mt || DB.people.some(p => mt.p(p) || famHit(p, q)) || DB.houses.some(h => mt.h(h))) return ''; const n = q.replace(/\s/g, ''), t = titleSplit(n), v = t ? t[0] : n; return /^[가-힣]{2,5}[A-Za-z0-9]?$/.test(v) && !DB.people.some(p => nameKey(p) === v) ? v : ''; }
 function renderList() {
   const body = $('#list-body'); if (!body) return;
   /* 실물 카드 있는 가정만(2026-12-30 교역자: "실물카드 있는 가정들 따로 검색할 수 있는 기능"). 찾기 · 부서 단추와 함께 쓴다 */
@@ -57,9 +60,9 @@ function renderList() {
   { const kq = kinQuery(S.q); if (kq) { let n = 0;
       body.innerHTML = kq.groups.map(g => { n += g.list.length; return `<div class="xside kq">${esc(g.p.name)}${g.p.office ? ' ' + esc(officeKind(g.p.office)) : ''}(${esc(houseName(g.p.hid))} 가정)의 ${esc(/^(시부모|처부모)$/.test(kq.rel) ? (g.p.sex === '여' ? '시부모' : g.p.sex === '남' ? '처부모' : '배우자의 부모') : kq.rel)} · ${g.list.length}명</div>` + (g.list.map(x => `<button class="li ${x.p.id === S.mid ? 'on' : ''}${isRip(x.p) ? ' rip' : ''}" data-hid="${x.p.hid}" data-mid="${x.p.id}"><span><b>${ripMark(x.p)}${esc(x.p.name)}</b><i>${esc([x.term + (x.sure === 'ask' ? '(확인 필요)' : ''), ageText(x.p.birth), x.p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([x.p.dept, houseName(x.p.hid) + ' 가정' + (x.far ? '(다른 가정)' : '')].filter(Boolean).join(' · '))}&nbsp;</span>${x.p.status !== '재적' ? `<span class="cnt">${esc(x.p.status)}</span>` : ''}</button>`).join('') || '<div class="empty-s">이어진 분이 없습니다.</div>'); }).join('') + (ME.all ? '' : '<div class="empty-s">맡은 부서의 카드 안에서만 찾습니다. 다른 부서 · 장년부의 가족은 카드의 가족사항에 보입니다.</div>');
       $('#list-count').textContent = `${n}명`; return; } }
-  const drawP = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}${isRip(p) ? ' rip' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${ripMark(p)}${esc(p.name)}</b><i>${esc([p.sex, agePText(p), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
+  const drawP = rows => rows.slice(0, CAP).map(p => `<button class="li ${p.hid === S.hid && p.id === S.mid ? 'on' : ''}${isRip(p) ? ' rip' : ''}" data-hid="${p.hid}" data-mid="${p.id}"><span><b>${ripMark(p)}${esc(p.name)}</b><i>${esc([p.sex, agePText(p), p.office].filter(Boolean).join(' · '))}</i></span><span class="sub">${esc([(x => x && famHitText(p, x))(mt && !mt.p(p) && famHit(p, S.q)), p.dept, unitText(p), p.phone].filter(Boolean).join(' · '))}&nbsp;</span>${p.status !== '재적' ? `<span class="cnt">${esc(p.status)}</span>` : ''}</button>`).join('');
   /* 찾을 때는 목록에 나오지 않는 분(제적 · 이명 · 소천 · 보관)도 이름으로 찾아 맨 아래에 따로 보여 준다 — 이미 카드가 있는 분의 카드를 또 만들지 않게 */
-  const hidden = shown => { if (!mt) return ''; const xr = DB.people.filter(p => !p.shadow && !act(p) && (!ME.all || !isNon(p)) && sOK(p.hid) && mt.p(p) && !shown(p)).sort((a, b) => ko(a.name, b.name)); return xr.length ? `<div class="xside">${S.gone ? '보관해 둔 분' : '재적이 아닌 분'}에서 찾음 · ${xr.length}명</div>` + drawP(xr) : ''; };
+  const hidden = shown => { if (!mt) return ''; const xr = DB.people.filter(p => !p.shadow && !act(p) && (!ME.all || !isNon(p)) && sOK(p.hid) && (mt.p(p) || famHit(p, S.q)) && !shown(p)).sort((a, b) => ko(a.name, b.name)); return xr.length ? `<div class="xside">${S.gone ? '보관해 둔 분' : '재적이 아닌 분'}에서 찾음 · ${xr.length}명</div>` + drawP(xr) : ''; };
   if (byHouse()) {
     /* sc: 보는 범위. only: 그 범위의 사람 이름이 찾는 말에 맞는 가정만(반대쪽용). skip: 이미 나온 가정 */
     const build = (sc, only, skip) => {
@@ -95,12 +98,13 @@ function renderList() {
     label = `${rows.length}가정`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}가정까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   } else {
     const draw = drawP;
-    const rows = DB.people.filter(p => act(p) && sOK(p.hid) && ((!ME.all && !S.fDept) || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}))).sort((a, b) => ko(a.name, b.name));
+    const rows = DB.people.filter(p => act(p) && sOK(p.hid) && ((!ME.all && !S.fDept) || inDept(p, scope)) && (!mt || mt.p(p) || mt.h(IDX.house.get(p.hid) || {}) || famHit(p, S.q))).sort((a, b) => ko(a.name, b.name));
     html = draw(rows); outs.forEach(o => { const xr = DB.people.filter(p => act(p) && sOK(p.hid) && inDept(p, o.sc) && mt.p(p)).sort((a, b) => ko(a.name, b.name)); if (xr.length) xhtml += xhead(o, xr.length, '명') + draw(xr); });
     xhtml += hidden(() => false);
-    label = `${rows.length}명`; if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
+    label = `${rows.length}명`; if (!ME.all && mt) { const n = DB.people.filter(p => !p.shadow && !act(p) && (mt.p(p) || famHit(p, S.q))).length; if (n) label = `재적 ${rows.length}명 · 그 밖 ${n}명`; }
+    if (rows.length > CAP) html += `<div class="empty-s">${CAP}명까지만 보입니다. 이름을 찾아 좁히세요.</div>`;
   }
-  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length || (ME.all && !S.q && !S.fDept && !xhtml && !DB.people.some(p => sideOf(p) === S.side)) ? (ME.all ? `아직 ${DB.houses.length ? sideName(S.side) + ' ' : ''}카드가 없습니다.` : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`) : xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : ME.all && S.fScan ? (S.q ? '실물 카드가 있는 가정에서는 찾지 못했습니다.' : '실물 카드를 넣어 둔 가정이 아직 없습니다.') : '찾는 사람이 없습니다.'}</div>`) + xhtml;
+  body.innerHTML = (html || `<div class="empty-s">${!DB.houses.length || (ME.all && !S.q && !S.fDept && !xhtml && !DB.people.some(p => sideOf(p) === S.side)) ? (ME.all ? `아직 ${DB.houses.length ? sideName(S.side) + ' ' : ''}카드가 없습니다.` : `${esc(ME.depts.join(' · '))}에 남은 카드가 없습니다.`) : xhtml ? (ME.all ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)}에는 없습니다.` : '재적 중에는 없습니다. 아래에서 찾았습니다.') : ME.all && S.fScan ? (S.q ? '실물 카드가 있는 가정에서는 찾지 못했습니다.' : '실물 카드를 넣어 둔 가정이 아직 없습니다.') : '찾는 사람이 없습니다.'}</div>`) + xhtml;
   $('#list-count').textContent = ME.all && xhtml ? `${S.side === 'e' && S.fDept ? S.fDept : sideName(S.side)} ${label}` : label;   // 아래에 반대쪽에서 찾은 것이 있으면 위의 숫자가 어느 쪽 것인지 적는다(15차 발견 382)
 }
 function markList() { $$('#list-body .li').forEach(b => b.classList.toggle('on', b.dataset.hid === S.hid && (byHouse() || b.dataset.mid === S.mid))); }
@@ -311,7 +315,7 @@ function kinSumHTML(p) {
   const none = L.length ? '같은 가정의 가족만 있습니다.' : ME.all ? '이어진 가족이 없습니다.' : '가족은 아래 가족사항에 보입니다.';
   const body = near || far ? `${near}${far ? `<span class="ks-far">다른 가정</span>${far}` : ''}` : `<span class="ks-none">${none}</span>`;
   const brief = L.length ? `가족 ${L.length}명${farN ? ` · 다른 가정 ${farN}명` : ''}${askN ? ` · 확인 필요 ${askN}` : ''}` : none;   // 좁은 화면: 이름을 "배… / 자…"로 줄이지 않고 수만 보인다
-  return `<div class="kinsum" id="kinsum"><span class="ks-full">${body}</span><span class="ks-brief">${brief}</span><span class="sp"></span>${L.length ? '<button type="button" class="btn sm" data-act="kin-pane">가족 관계 보기</button>' : ''}${ME.all ? '' : '<button type="button" class="btn sm" data-act="req-new">수정 요청</button>'}${scanBtn(p)}</div>`;
+  return `<div class="kinsum" id="kinsum"><span class="ks-full">${body}</span><span class="ks-brief">${brief}</span><span class="sp"></span>${L.length ? '<button type="button" class="btn sm" data-act="kin-pane">가족 관계 보기</button>' : ''}${ME.all ? '' : `<button type="button" class="btn sm" data-act="req-new">수정 요청${reqNew().length ? ` <b class="rqn">${reqNew().length}</b>` : ''}</button>`}${scanBtn(p)}</div>`;
 }
 /* 가족 관계 보기: 카드 옆에 여는 창(좁은 화면에서는 한 화면 가득). 가정별로 묶어 보여 주고, 이름을 누르면 그분을 기준으로 다시 보여 준다.
    보는 동안 열어 둔 카드(고르던 사람 · 고치던 내용 · 적던 심방 기록)는 건드리지 않는다 — 카드를 바꾸는 것은 "교적 카드 열기"를 누를 때뿐이다.
