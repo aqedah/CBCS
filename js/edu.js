@@ -11,7 +11,9 @@ function dirMake(D) {
   const t = {}, h = {}, y = YEAR();
   DB.people.filter(p => p.dept === D && !p.shadow).sort((a, b) => (a.id < b.id ? -1 : 1)).forEach(p => { const m = ownTerms(p), o = {}; famOf(p.hid).forEach(q => { const w = q !== p && q.dept !== D && m.get(q.id); if (w) o[q.id] = [w, dirSig(p, q)]; }); if (Object.keys(o).length) t[p.id] = o; });
   DB.people.filter(q => q.dept !== D && q.name && (q.birth || '').length === 10 && (isSchool(q) || y - +q.birth.slice(0, 4) <= 40)).sort((a, b) => (a.id < b.id ? -1 : 1)).forEach(q => { h[dirKey(q)] = [q.dept || '', yrMove(q, y + 1) === D ? 1 : 0]; });
-  return { t, h };
+  /* 이름만으로: 생년월일을 모르고 적을 때(또는 저쪽 카드에 생년월일이 없을 때) 같은 이름의 아이가 있다는 것을 알린다. [부서, 생년월일이 다 적히지 않은 카드가 있으면 1] */
+  const n = {}; DB.people.filter(q => q.dept !== D && q.name && isSchool(q)).sort((a, b) => (a.id < b.id ? -1 : 1)).forEach(q => { const k = dirKey({ name: q.name }), w = (q.birth || '').length === 10 ? 0 : 1; if (!n[k] || (w && !n[k][1])) n[k] = [q.dept, w]; });
+  return { t, h, n };
 }
 /* 부서 계정: 가족사항의 관계 칸. 길잡이가 있으면 전체 계정이 보는 호칭 그대로, 없으면 "부모" · "형제자매"까지만 — 세대주 기준의 말(세대주 · 배우자 · 아들)을 아이의 카드에 그대로 보이지 않는다 */
 function dirTerms(p, m) {
@@ -24,19 +26,27 @@ function dirTerms(p, m) {
 let DIR_T = 0;
 function dirSoon() { clearTimeout(DIR_T); if (DEMO || !ME.all || !Store.dirPut) return; DIR_T = setTimeout(() => { if (ME.all && !$('#app').hidden) Store.dirPut().catch(() => { /* 다음 저장 때 다시 */ }); }, 4000); }
 
-/* 새로 적는 아이가 이미 있다(다른 부서 · 이 집 가족사항의 요약): 저장을 멈추고 어느 부서인지만 알린다. 돌려주는 것: 멈췄으면 true */
-async function dirStop(d, ps) {
-  const H = Object.assign({}, ...ME.depts.map(D => ((DB.dir || {})[D] || {}).h || {})), nm = p => String(p.name || '').replace(/\s/g, ''); d.dirOK = d.dirOK || {};
-  for (const p of ps) { const sg = nm(p) + '|' + (p.birth || ''); if (!p.name || d.dirOK[p.id] === sg) continue;
-    const sib = d.fam.find(q => q.shadow && nm(q) === nm(p)), x0 = (p.birth || '').length === 10 ? H[dirKey(p)] : null, x = x0 && !ME.depts.includes(x0[0]) ? x0 : null; if (!sib && !x) continue;
-    const at = x ? x[0] : sib.dept, up = !!x && !!x[1], whr = at ? `<b>${esc(at)}</b>에` : '교적부에';
-    const a = await ask('이미 카드가 있는 분입니다', `<p><b>${esc(p.name)}</b>${p.birth ? `(${esc(p.birth)})` : ''}님은 이미 ${whr} 있습니다.${up ? ` 새해가 되면 <b>${esc(p.dept || ME.depts[0])}</b>로 저절로 올라옵니다.` : ''}</p><p>${up ? '새로 만들지 마시고, 올라온 뒤에 고쳐 주세요.' : '새로 만들면 카드가 두 장이 됩니다. 요청을 보내면 전체 계정에서 확인하고 옮겨 드립니다.'}</p>`,
-      [...(up ? [{ label: '확인', cls: 'primary', val: null }] : [{ label: `${p.dept || ME.depts[0]}로 옮겨 달라고 요청`, cls: 'primary', val: 'req' }]), { label: '다른 사람입니다 — 새로 저장', val: 'new' }, ...(up ? [] : [{ label: '취소', cls: 'ghost', val: null }])]);
-    if (a === 'new') { d.dirOK[p.id] = sg; continue; }
-    if (a === 'req' && await reqSend({ nm: p.name, bd: p.birth || '', pid: sib && !x ? sib.id : '', f: { dept: p.dept || ME.depts[0] }, memo: '' }, true)) { if (d === S.draft && d.isNew && d.fam.filter(q => !q.shadow && !blankPerson(q)).length < 2) { S.editing = false; S.dirty = false; S.draft = null; render(); } toast('요청을 보냈습니다. 전체 계정에서 확인하면 이 부서로 옮겨집니다.', '', 7000); }
+/* 새로 적는 아이가 이미 있다(다른 부서 · 이 집 가족사항의 요약): 저장을 멈추고 어느 부서인지만 알린다. 돌려주는 것: 멈췄으면 true
+   카드의 주인 = 부서를 옮겨 달라고 요청(적은 것도 함께 보낸다 — 32차 939). 가족 줄 = 그 줄은 빼고 저장한 뒤 "한 가족으로 이어 달라"고 요청 — 형의 부서를 옮기지 않는다(938).
+   생년월일이 없으면 이름만으로도 묻는다 */
+const DIR_ADD = [['phone', '휴대폰'], ['school', '학교'], ['faith', '신급'], ['office', '직분'], ['hobby', '취미'], ['guide', '인도자'], ['training', '교육내용'], ['note', '기타']];
+async function dirStop(d, ps, owner) {
+  const all = ME.depts.map(D => (DB.dir || {})[D] || {}), H = Object.assign({}, ...all.map(x => x.h || {})), N = Object.assign({}, ...all.map(x => x.n || {})), nm = p => String(p.name || '').replace(/\s/g, ''); d.dirOK = d.dirOK || {};
+  for (const p of ps) { const sg = nm(p) + '|' + (p.birth || '') + '|' + (p.lunar ? 1 : 0), row = p !== owner; if (!p.name) continue; const was = d.dirOK[p.id] && d.dirOK[p.id].sg === sg ? d.dirOK[p.id].a : ''; if (was === 'new') continue;
+    const mine = x => (x && !ME.depts.includes(x[0]) ? x : null), full = (p.birth || '').length === 10, sib = d.fam.find(q => q.shadow && nm(q) === nm(p)), x = full ? mine(H[dirKey(p)]) : null, n = x ? null : mine(N[dirKey({ name: p.name })]), wk = n && (!full || n[1]) ? n : null; if (!sib && !x && !wk) continue;
+    const at = x ? x[0] : sib ? sib.dept : wk[0], up = !row && !!x && !!x[1], whr = at ? `<b>${esc(at)}</b>에` : '교적부에', dp = p.dept || ME.depts[0], who = `<b>${esc(p.name)}</b>${p.birth ? `(${esc(p.birth)})` : ''}`;
+    const p1 = sib && row ? `${who}님은 이미 이 가족사항에 있습니다${at ? `(${esc(at)})` : ''}.` : x || sib ? `${who}님은 이미 ${whr} 있습니다.` : `${who}님과 <b>이름이 같은 아이</b>가 ${whr} 있습니다. 같은 아이인지 확인해 주세요.`;
+    const p2 = up ? `새해가 되면 <b>${esc(dp)}</b>로 올라옵니다. 새로 만들지 마시고, 올라온 뒤에 고쳐 주세요. 새해가 지났는데 아직 없으면 요청해 주세요.` : sib && row ? '이 줄은 빼고 저장하면 됩니다.' : row ? `이 줄은 빼고 저장한 뒤, <b>${esc(owner.name)}</b>님과 한 가족으로 이어 달라고 전체 계정에 요청합니다. ${esc(p.name)}님의 부서는 바뀌지 않습니다.` : '새로 만들면 카드가 두 장이 됩니다. 요청을 보내면 전체 계정에서 확인하고 옮깁니다. 지금 적은 내용도 함께 보냅니다.';
+    const ask1 = { label: `${dp}로 옮겨 달라고 요청`, cls: up ? '' : 'primary', val: 'req' }, neu = { label: '다른 사람입니다 — 새로 저장', val: 'new' }, no = { label: '취소', cls: 'ghost', val: null };
+    const a = was || await ask('이미 카드가 있는 분입니다', `<p>${p1}</p><p>${p2}</p>`, row ? [{ label: sib ? '이 줄은 빼고 저장' : '저장하고 가족 잇기 요청', cls: 'primary', val: sib ? 'drop' : 'link' }, neu, no] : up ? [{ label: '확인', cls: 'primary', val: null }, ask1, neu] : [ask1, neu, no]);
+    if (a === 'new' || a === 'link' || a === 'drop') d.dirOK[p.id] = { sg, a }; if (a === 'new') continue;
+    if (a === 'link' || a === 'drop') { const f0 = d.fam.slice(), l0 = (d.dirLink || []).slice(); ownOf(d).undo.push(() => { d.fam = f0; d.dirLink = l0; }); d.fam = d.fam.filter(q => q !== p); if (a === 'link') d.dirLink = [...l0, { nm: p.name, bd: p.birth || '', at, rel: (d.own && d.own.typed[p.id]) || relWord(p.rel) || '가족' }]; continue; }
+    if (a === 'req') { const add = {}; DIR_ADD.forEach(([k]) => { const v = String(owner[k] || '').trim(); if (v) add[k] = v; }); const ad = [d.h.address, d.h.tel].map(v => String(v || '').trim()).filter(Boolean).join(' · ');
+      if (await reqSend({ nm: p.name, bd: p.birth || '', pid: sib && !x ? sib.id : '', f: { dept: dp }, add, memo: ad && d.isNew ? `적은 주소: ${ad}` : '' }, true)) { if (d === S.draft && d.isNew && d.fam.filter(q => !q.shadow && !blankPerson(q)).length < 2) { S.editing = false; S.dirty = false; S.draft = null; render(); } toast(`요청을 보냈습니다. ${Object.keys(add).length ? '적은 내용도 함께 보냈습니다. ' : ''}전체 계정에서 확인하면 이 부서로 옮겨집니다.`, '', 7000); } }
     return true; }
   return false;
 }
+async function dirLinkSend(me, L) { let n = 0; for (const x of L) if (await reqSend({ card: me.id, dept: (IDX.person.get(me.id) || me).dept || ME.depts[0], from: me.name, nm: x.nm, bd: x.bd, rel: x.rel, link: 1, f: {}, memo: `${x.at || '교적부'}에 있는 분입니다. 한 가족으로 이어 주세요.` }, true)) n++; if (n) toast(`저장했습니다. ${L.map(x => x.nm).join(' · ')}님은 한 가족으로 이어 달라고 요청했습니다.`, '', 7000); }
 
 /* ---------- 수정 요청 ----------
    DB.reports의 { id: 'req|…', kind: 'req', dept, pid 누구(카드 번호, 모르면 ''), nm, bd, from 적은 카드의 이름, f: { 칸: 값 }, rel, memo, by, at, st: '' | 'done' | 'no', dby, dat } — 서버에서는 보고서와 같은 자리라 부서 계정은 자기 부서 것만 읽고 쓴다 */
@@ -44,6 +54,7 @@ const REQ_F = [['name', '이름'], ['sex', '성별'], ['birth', '생년월일'],
 const reqAll = () => (DB.reports || []).filter(r => r.kind === 'req').sort((a, b) => (a.at < b.at ? 1 : -1)), reqNew = () => reqAll().filter(r => !r.st);
 async function reqSend(o, quiet) {
   const r = Object.assign({ id: 'req|' + uid(), kind: 'req', dept: (o.f && ME.depts.includes(o.f.dept) && o.f.dept) || (IDX.person.get(S.mid) || {}).dept || ME.depts[0], pid: '', nm: '', bd: '', from: '', f: {}, rel: '', memo: '', by: ME.name || ME.label || '', at: nowISO(), st: '' }, o);
+  const same = x => JSON.stringify([x.dept, x.card || '', x.pid, x.nm, x.bd, x.f, x.rel, x.memo, x.add || {}]); if (reqNew().some(x => same(x) === same(r))) { if (!quiet) toast('이미 보낸 요청입니다. 전체 계정의 확인을 기다리고 있습니다.'); return true; }   // 같은 것을 두 번 보내지 않는다(959)
   DB.reports = [...DB.reports, r]; const ok = await commit(); if (!ok) DB.reports = DB.reports.filter(x => x.id !== r.id); else if (!quiet) toast('요청을 보냈습니다. 전체 계정에서 확인하면 반영됩니다.', '', 6000); return ok;
 }
 const reqWhat = r => [...REQ_F.filter(([k]) => r.f && r.f[k]).map(([k, l]) => `${l} ${r.f[k]}`), r.rel && `관계 ${r.rel}`, r.memo].filter(Boolean).join(' · ');
@@ -68,6 +79,7 @@ Object.assign(ACT, {
   'req-ok': async el => {
     const r = DB.reports.find(x => x.id === el.dataset.id), p = r && reqWho(r); if (!r || r.st || !p) return; const b = clone(p), notes = [];
     for (const [k, l] of REQ_F) { const v = r.f && r.f[k]; if (!v) continue; const res = setCell(p, k, v); if (res.bad) { Object.keys(p).forEach(x => { delete p[x]; }); Object.assign(p, b); return toast(`${l}: ${res.bad} 반영하지 않았습니다.`, 'bad', 7000); } if (res.note) notes.push(res.note); }
+    Object.entries(r.add || {}).forEach(([k, v]) => { if (!String(p[k] || '').trim()) setCell(p, k, v); });   // 새 카드에 적던 것: 빈 칸에만
     touchH(p); reindex(); undoPush(`${b.name} 수정 요청`, [b]); await reqEnd(r, 'done', `${p.name}님에게 반영했습니다.${r.rel || r.memo ? ' "' + [r.rel, r.memo].filter(Boolean).join(' · ') + '"은(는) 카드에서 직접 고쳐 주세요.' : ''} ${notes.join(' ')}`.trim());
   },
   'req-open': el => { const r = DB.reports.find(x => x.id === el.dataset.id), p = r && (IDX.person.get(r.card) || reqWho(r)); if (p) openHouse(p.hid, p.id); else toast('카드를 찾지 못했습니다. 이름으로 찾아 주세요.', 'bad'); },
@@ -77,6 +89,12 @@ Object.assign(ACT, {
     const L = $$('#pv-age [data-age]').filter(c => c.checked).map(c => [IDX.person.get(c.dataset.age), $(`#pv-age [data-agd="${c.dataset.age}"]`).value]).filter(([p, v]) => p && v && v !== p.dept); if (!L.length) return toast('옮길 분을 고르세요.', 'bad');
     const bs = [], no = []; L.forEach(([p, v]) => { const b = clone(p), r = setCell(p, 'dept', v); if (r.bad) return no.push(p.name); bs.push(b); touchH(p); }); if (!bs.length) return toast(`옮기지 못했습니다: ${no.join(', ')}`, 'bad'); reindex(); undoPush(`부서 옮기기 ${bs.length}명`, bs); const ok = await commit(); eduDraw(); if (ok) toast(`${bs.length}명을 옮겼습니다.${no.length ? ` ${no.join(', ')}님은 카드에서 확인해 주세요.` : ''} 잘못 옮겼으면 명단의 "되돌리기"를 누르세요.`, '', 7000);
   },
+  'rel-go': async () => {
+    const L = $$('#pv-rel [data-relp]').filter(c => c.checked).map(c => [IDX.person.get(c.dataset.relp), $(`#pv-rel [data-relv="${c.dataset.relp}"]`).value]).filter(([p, v]) => p && v && v !== p.rel); if (!L.length) return toast('바꿀 분과 관계를 고르세요.', 'bad');
+    const bs = [], no = []; L.forEach(([p, v]) => { const s = relSex(v); if ((s && sexOf(p) && s !== sexOf(p)) || (v === '배우자' && famOf(p.hid).some(q => q !== p && REL_SPOUSE.includes(q.rel)))) return no.push(p.name); bs.push(clone(p)); p.rel = v; touchH(p); }); if (!bs.length) return toast(`바꾸지 못했습니다(성별이나 이미 있는 배우자를 확인해 주세요): ${no.join(', ')}`, 'bad', 7000);
+    KINC.key = ''; reindex(); undoPush(`관계 바꾸기 ${bs.length}명`, bs); const ok = await commit(); eduDraw(); if (ok) toast(`${bs.length}명의 관계를 바꿨습니다.${no.length ? ` ${no.join(', ')}님은 카드에서 확인해 주세요.` : ''} 잘못 바꿨으면 명단의 "되돌리기"를 누르세요.`, '', 7000);
+  },
+  'rel-all': () => { const c = $$('#pv-rel [data-relp]').filter(x => $(`#pv-rel [data-relv="${x.dataset.relp}"]`).value), on = c.some(x => !x.checked); c.forEach(x => { x.checked = on; }); },
   'age-all': () => { const c = $$('#pv-age [data-age]'), on = c.some(x => !x.checked); c.forEach(x => { x.checked = on; }); },
   'two-go': async el => { const ids = el.dataset.ids.split(' ').filter(i => IDX.person.has(i)); if (ids.length < 2) return eduDraw(); go('roster'); setPreset('same'); renderRoster(); S.r.picked = new Set(ids); drawRoster(); await ACT['r-merge'](); if (S.view === 'roster') go('tidy'); },
   'two-open': el => { const p = IDX.person.get(el.dataset.id); if (p) openHouse(p.hid, p.id); },
@@ -90,14 +108,20 @@ async function reqEnd(r, st, msg) { DB.reports = DB.reports.map(x => (x.id === r
 const AGE_D = ['영유치부', '초등부', '중고등부'];
 /* 올해의 나이로 본 부서와 지금 소속이 다른 분. 새해에 저절로 올라갈 분은 아직 맞는 부서에 있으므로 나오지 않는다. 학년을 손으로 맞춘 분(진급하지 않음 …)은 맞춘 학년으로 */
 const ageOdd = () => DB.people.filter(p => !p.shadow && p.status === '재적' && bornY(p)).map(p => [p, stageOf(p, YEAR())]).filter(([p, s]) => s && s !== p.dept && (AGE_D.includes(p.dept) || AGE_D.includes(s))).sort((a, b) => ko(a[0].dept || '', b[0].dept || '') || ko(a[0].name, b[0].name));
+/* 관계가 비었거나(세대주가 있는 집), 세대주의 부모라고 적혔는데 나이가 맞지 않는 분. w = 권하는 말('' = 사람이 고른다) */
+const relOdd = () => { const out = []; DB.houses.forEach(h => { const f = famOf(h.id), H = f.find(p => p.rel === '세대주'); if (!H || f.length < 2) return; const g = (a, b) => gapOver15(a.birth, b.birth, a.lunar, b.lunar), sp = f.some(p => REL_SPOUSE.includes(p.rel)), sx = (p, m, w) => (sexOf(p) === '남' ? m : sexOf(p) === '여' ? w : '');
+  f.forEach(p => { if (p === H || p.shadow || !p.name || p.status === '보관') return; const r = relWord(p.rel), up = OWN_RE.pa.test(r) || OWN_RE.ma.test(r); if (r && !(up && g(p, H) === false)) return;
+    const pair = g(p, H) === false && g(H, p) === false && sexOf(p) && sexOf(H) && sexOf(p) !== sexOf(H) && !tooYoung(p) && !sp, w = pair && (up || p.dept !== '청년부') ? '배우자' : g(H, p) === true && (tooYoung(p) || isSchool(p)) && +p.birth.slice(0, 4) - +H.birth.slice(0, 4) < 48 ? sx(p, '아들', '딸') : ''; out.push([p, H, w]); }); }); return out.sort((a, b) => ko(a[1].name, b[1].name)); };
 const twoOdd = () => { const G = new Map(); DB.people.forEach(p => { if (p.shadow || !p.name || p.status === '보관') return; const k = nameKey(p); if (!G.has(k)) G.set(k, []); G.get(k).push(p); }); const out = []; G.forEach(L => { const left = L.slice(); while (left.length) { const a = left.shift(), g = [a]; for (let i = left.length - 1; i >= 0; i--) { const b = left[i], okS = !a.sex || !b.sex || a.sex === b.sex, okB = (a.birth || '').length === 10 && a.birth === b.birth, par = REL_ELDER.includes(a.rel) !== REL_ELDER.includes(b.rel); if (okS && (okB || (a.hid === b.hid && !par && (!a.birth || !b.birth || a.birth.slice(0, 4) === b.birth.slice(0, 4))))) g.push(...left.splice(i, 1)); } if (g.length > 1) out.push(g); } }); return out.sort((x, y) => ko(x[0].name, y[0].name)); };
 const nonHeads = () => DB.houses.map(h => [h, famOf(h.id).find(p => p.rel === '세대주')]).filter(([h, o]) => o && isNon(o) && headCan(h.id).length).sort((a, b) => ko(a[1].name, b[1].name));
 function eduDraw() {
   if (!ME.all) return; const put = (id, html) => { const el = $(id); if (el && el._h !== html) { el._h = html; el.innerHTML = html; } }, none = t => `<p class="ed-none">${t}</p>`, dt = s => String(s || '').slice(5, 10).replace('-', '/');
   if ($('#pv-req')) { const L = reqNew();
     put('#pv-req', L.length ? `<ul class="ed-l">${L.map(r => { const p = reqWho(r), F = REQ_F.filter(([k]) => r.f && r.f[k]), can = p && F.length; return `<li><div class="ed-t"><b>${esc(p ? p.name : r.nm)}</b>${r.from && r.from !== r.nm ? ` <i>${esc(r.from)}의 카드에서</i>` : ''} <i>${esc([r.dept, r.by, dt(r.at)].filter(Boolean).join(' · '))}</i>
-      ${F.map(([k, l]) => (p ? `<span class="ed-c">${l} <s>${esc(p[k] || '빈 칸')}</s> → <b>${esc(r.f[k])}</b></span>` : k === 'name' ? '' : `<span class="ed-c">${l} <b>${esc(r.f[k])}</b></span>`)).join('')}${r.rel ? `<span class="ed-c">가족사항에 없는 분 · ${esc(r.from)}의 ${esc(r.rel)}</span>` : ''}${r.memo ? `<span class="ed-c">${esc(r.memo)}</span>` : ''}${!p && !r.rel ? '<span class="ed-c w">같은 이름이 없거나 여럿입니다. 카드를 찾아 직접 고쳐 주세요.</span>' : ''}</div>
+      ${F.map(([k, l]) => (p ? `<span class="ed-c">${l} <s>${esc(p[k] || '빈 칸')}</s> → <b>${esc(r.f[k])}</b></span>` : k === 'name' ? '' : `<span class="ed-c">${l} <b>${esc(r.f[k])}</b></span>`)).join('')}${Object.keys(r.add || {}).length ? `<span class="ed-c">빈 칸에만 넣을 것: ${DIR_ADD.filter(([k]) => r.add[k]).map(([k, l]) => `${l} <b>${esc(r.add[k])}</b>${p && String(p[k] || '').trim() && String(p[k]).trim() !== r.add[k] ? ` <s>(이미 ${esc(p[k])})</s>` : ''}`).join(' · ')}</span>` : ''}${r.rel ? `<span class="ed-c">${r.link ? '가족 잇기' : '가족사항에 없는 분'} · ${esc(r.from)}의 ${esc(r.rel)}</span>` : ''}${r.memo ? `<span class="ed-c">${esc(r.memo)}</span>` : ''}${!p && !r.rel ? '<span class="ed-c w">같은 이름이 없거나 여럿입니다. 카드를 찾아 직접 고쳐 주세요.</span>' : ''}</div>
       <div class="row">${can ? `<button class="btn sm primary" data-act="req-ok" data-id="${esc(r.id)}">반영</button>` : `<button class="btn sm" data-act="req-done" data-id="${esc(r.id)}">끝냄</button>`}<button class="btn sm" data-act="req-open" data-id="${esc(r.id)}">카드 열기</button><button class="btn sm ghost" data-act="req-no" data-id="${esc(r.id)}">반영 안 함</button></div></li>`; }).join('')}</ul>` : none('기다리는 요청이 없습니다.')); }
+  if ($('#pv-rel')) { const L = relOdd(), W = ['배우자', '아들', '딸', '손자', '손녀', '며느리', '사위', '부', '모', '형제', '자매', '조카'];
+    put('#pv-rel', L.length ? `<ul class="ed-l sc">${L.map(([p, H, w]) => `<li><div class="ed-t"><label><input type="checkbox" data-relp="${p.id}"> <b>${esc(p.name)}</b></label> <i>${esc([p.birth || '생년월일 없음', p.sex, p.dept].filter(Boolean).join(' · '))}</i><span class="ed-c"><button type="button" class="lk" data-act="two-open" data-id="${H.id}">${esc(H.name)}(세대주${H.birth ? ' · ' + H.birth.slice(0, 4) + '년생' : ''})의 가정</button></span></div><div class="row"><span>${esc(p.rel || '빈 칸')} →</span><select data-relv="${p.id}" aria-label="${esc(p.name)} 세대주와의 관계"><option value="">고르세요</option>${W.map(x => `<option${x === w ? ' selected' : ''}>${x}</option>`).join('')}</select></div></li>`).join('')}</ul><div class="row ed-b"><button class="btn sm" data-act="rel-all">권하는 말이 있는 분 고르기</button><button class="btn sm primary" data-act="rel-go">고른 분 바꾸기</button><span class="hint">${L.length}명</span></div>` : none('없습니다.')); }
   if ($('#pv-age')) { const L = ageOdd(), ds = DB.lists.depts;
     put('#pv-age', L.length ? `<ul class="ed-l sc">${L.map(([p, s]) => `<li><label class="ed-t"><input type="checkbox" data-age="${p.id}"> <b>${esc(p.name)}</b> <i>${esc([p.birth, agePText(p), gradeOf(p), `${houseName(p.hid)} 가정`].filter(Boolean).join(' · '))}</i></label><div class="row"><span>${esc(p.dept || '소속 없음')} →</span><select data-agd="${p.id}" aria-label="${esc(p.name)} 옮길 부서">${ds.map(d => `<option${d === s ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></div></li>`).join('')}</ul><div class="row ed-b"><button class="btn sm" data-act="age-all">모두 고르기</button><button class="btn sm primary" data-act="age-go">고른 분 옮기기</button><span class="hint">${L.length}명</span></div>` : none('없습니다.')); }
   if ($('#pv-two')) { const L = twoOdd();

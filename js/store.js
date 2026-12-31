@@ -33,10 +33,12 @@ const ADM = { on: false, staff: new Map(), ask: new Map(), off: null, offE: null
 
 const personDoc = p => { const z = P0(), o = {}; for (const k in z) if (k !== 'id') o[k] = p[k] == null ? z[k] : p[k]; o.status = stOut(o.status); if (Array.isArray(p.links) && p.links.length) o.links = capLinks(p.links); ['uy', 'upY', 'upF', 'gAdj', 'gAdjY', 'gAdjP', 'unitBy'].forEach(k => { if (p[k]) o[k] = String(p[k]); }); ['plan', 'uh', 'upW', ...(ME.all ? [] : ['scan'])].forEach(k => { if (p[k] && Object.keys(p[k]).length) o[k] = p[k]; }); return o; };   // links: 가져올 때 사람이 "같은 사람"으로 정한 줄의 표시(있을 때만 올린다)
 const normV = v => Object.assign({ id: v.id, date: v.date || '', by: v.by || '', bible: v.bible || '', hymn: v.hymn || '', text: v.text || '', pray: v.pray || '' }, v.src ? { src: String(v.src).slice(0, 300) } : null);   // src: 명단의 최근 심방일로 만든 기록이면 그 줄의 사람(이름/생년월일) — 분가할 때 어느 집의 기록인지 가린다(12차 발견 245 · 286)
+/* 가정 문서의 가족 요약은 부서 계정도 받는다: 교적 상태는 소천만 남기고 제적 · 전출 · 비교인 …은 싣지 않는다(32차 936). 소천은 알아야 한다 — 돌아가신 부모의 안부를 묻지 않게 */
+const stFam = s => { const o = stOut(s || '재적'); return o === stOut('소천') ? o : '재적'; };
 const houseDoc = hid => {
   const h = IDX.house.get(hid), f = famOf(hid);
   return { address: h.address || '', tel: h.tel || '', housing: h.housing || '', updated: h.updated || '', depts: [...new Set(f.map(p => p.dept).filter(Boolean))].sort(),
-    fam: f.map(p => ({ id: p.id, ord: p.ord || 0, name: p.name || '', rel: p.rel || '', phone: p.phone || '', dept: p.dept || '', status: stOut(p.status || '재적') })) };
+    fam: f.map(p => ({ id: p.id, ord: p.ord || 0, name: p.name || '', rel: p.rel || '', phone: p.phone || '', dept: p.dept || '', status: stFam(p.status) })) };
 };
 const metaDoc = () => ({ church: DB.church, lists: DB.lists, backupAt: DB.backupAt || '', cal: DB.cal || '', ...(DB.soc ? { soc: DB.soc } : {}) });   // soc: 전도회를 해마다 다시 정하기 · cal: 월간 계획을 읽어 오는 주소(js/cal.js)
 const scanIds = () => new Set(DB.people.flatMap(p => scanOf(p).map(x => x.k)));   // 실물 카드의 쪽(js/scan.js)
@@ -47,7 +49,7 @@ const scanMerge = (base, mine, theirs) => { const has = (L, k) => L.some(x => x.
 const famMerge = (base, mine, theirs) => {
   const by = L => new Map(L.filter(x => x && x.id).map(x => [x.id, x])), B = by(base), M = by(mine), T = by(theirs), J = v => JSON.stringify(v == null ? '' : v), out = [];
   mine.forEach(m => { const b = B.get(m.id), t = T.get(m.id); if (b && !t && Object.keys(m).every(k => J(m[k]) === J(b[k]))) return; if (!b || !t) return out.push(m); const o = Object.assign({}, m); Object.keys(m).forEach(k => { if (J(m[k]) === J(b[k]) && t[k] != null) o[k] = t[k]; }); out.push(o); });
-  theirs.forEach(t => { if (t && t.id && !B.has(t.id) && !M.has(t.id)) out.push(t); }); const S = out.map((x, i) => [x, i]).sort((a, b) => (a[0].ord || 0) - (b[0].ord || 0) || a[1] - b[1]).map(x => x[0]); return { fam: S, depts: [...new Set(S.map(x => x.dept).filter(Boolean))].sort() };
+  theirs.forEach(t => { if (t && t.id && !B.has(t.id) && !M.has(t.id)) out.push(t); }); const S = out.map((x, i) => [x, i]).sort((a, b) => (a[0].ord || 0) - (b[0].ord || 0) || a[1] - b[1]).map(x => ('status' in x[0] ? Object.assign({}, x[0], { status: stFam(x[0].status) }) : x[0])); return { fam: S, depts: [...new Set(S.map(x => x.dept).filter(Boolean))].sort() };
 };
 const visMerge = (base, mine, theirs) => { const by = L => new Map(L.map(x => [x.id, x])), J = JSON.stringify, B = by(base), M = by(mine), T = by(theirs), N = v => J(normV(v)); return mine.filter(m => T.has(m.id) || !B.has(m.id) || N(m) !== N(B.get(m.id))).map(m => (B.has(m.id) && T.has(m.id) && N(m) === N(B.get(m.id)) ? T.get(m.id) : m)).concat(theirs.filter(t => !B.has(t.id) && !M.has(t.id))); };
 const photoIds = () => new Map(DB.people.filter(p => p.photo).map(p => [p.id, p.dept || '']));
@@ -218,7 +220,7 @@ const FireStore = {
         (d.people || []).forEach((q, i) => { const pid = q.id || id + '-' + i; if (!this.rawP.has(pid)) people.push(Object.assign(P0(), q, { id: pid, hid: id, ord: i })); });
         if (!this.rawV.has(id)) (d.visits || []).forEach((v, i) => visits.push(Object.assign(V0(id), v, { id: v.id || id + '-v' + i, hid: id })));
       }
-      if (!ME.all) (d.fam || []).forEach((b, i) => { if (b && b.id && !this.rawP.has(b.id)) shadows.push(Object.assign(P0(), { id: b.id, hid: id, ord: b.ord == null ? i : b.ord, name: b.name || '', rel: b.rel || '', phone: b.phone || '', dept: b.dept || '', status: b.status || '재적', shadow: true })); });
+      if (!ME.all) (d.fam || []).forEach((b, i) => { if (b && b.id && !this.rawP.has(b.id)) shadows.push(Object.assign(P0(), { id: b.id, hid: id, ord: b.ord == null ? i : b.ord, name: b.name || '', rel: b.rel || '', phone: b.phone || '', dept: b.dept || '', status: stFam(b.status), shadow: true })); });
     });
     /* 가정 문서가 아직 오지 않은 사람(알림이 잠깐 어긋난 때)도 화면이 깨지지 않게 빈 가정을 둔다. 이런 가정은 서버에 올리지 않는다 */
     people.forEach(p => { if (!hs.has(p.hid)) { hs.add(p.hid); houses.push({ id: p.hid, address: '', tel: '', housing: '', updated: '', ghost: true }); } });
@@ -336,15 +338,18 @@ const FireStore = {
       await f.runTransaction(this.db, async t => { const s = await t.get(ref); if (s.exists() && s.data().json) return; t.set(ref, Object.assign(base, { json: JSON.stringify(r), upBy: ME.name || ME.label || '', upAt: nowISO() })); }); }
   },
   async yearPut(Y, ids, hs, reps) {   // 돌려주는 것: 이번에 정말 윗부서로 옮긴 사람 수(921)
-    const f = this.f, stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() }, by = new Map(), parts = []; let up = 0;
+    const f = this.f, stamp = { upBy: ME.name || ME.label || '', upAt: nowISO() }, by = new Map(), parts = [], pics = new Map(); let up = 0;
     ids.forEach(id => { const h = (this.rawP.get(id) || {}).hid || id; if (!by.has(h)) by.set(h, []); by.get(h).push(id); });   // 한 집 식구는 한 묶음에(916)
     by.forEach(L => { const c = parts[parts.length - 1]; if (c && c.length + L.length <= 100) c.push(...L); else parts.push([...L]); });
     for (const part of parts) up += await f.runTransaction(this.db, async t => {
       const ps = []; let n = 0; await Promise.all(part.map(async id => { const s = await t.get(this.ref('people', id)); if (!s.exists() || +(s.data().uy || 0) >= Y) return; const p = Object.assign(P0(), clone(s.data()), { id }), r = rollP(p, Y); if (r.n) { n += r.up; ps.push([p, s.data(), r]); } }));
       const homes = new Map(); await Promise.all([...new Set(ps.filter(x => x[2].ch).map(x => x[0].hid))].map(async h => { const s = await t.get(this.ref('houses', h)); if (s.exists()) homes.set(h, s.data()); }));
+      ps.forEach(([p, , r]) => { if (r.up && p.photo) pics.set(p.id, p.dept || ''); });
       ps.forEach(([p, was]) => { const d = personDoc(p); if (ME.all && was.scan) d.scan = was.scan; t.set(this.ref('people', p.id), Object.assign(d, stamp)); });
       homes.forEach((h, id) => { const fam = Array.isArray(h.fam) ? h.fam.map(x => { const q = ps.find(y => y[0].id === x.id); return q ? Object.assign({}, x, { dept: q[0].dept || '' }) : x; }) : (hs.get(id) || {}).fam; if (fam) t.set(this.ref('houses', id), { depts: [...new Set(fam.map(x => x.dept).filter(Boolean))].sort(), fam, ...stamp }, { merge: true }); });   // 요약은 지금 서버의 것에서 이번에 넘긴 분의 소속만
       return n; });
+    /* 올라간 아이의 사진도 새 부서의 것으로(32차 968) — 사진 문서는 부서로 읽는다. 하나가 안 되어도 나머지는 한다 */
+    for (const [id, dept] of pics) try { await f.runTransaction(this.db, async t => { t.update(this.ref('photos', id), { dept }); }); } catch (e) { /* 사진 문서가 없다 */ }
     const key = id => `rep~${String(id).replace(/\//g, '／')}`;
     for (const dept of [...new Set(reps.map(r => r.dept))]) await f.runTransaction(this.db, async t => {   // 반 편성도 지금 서버에 있는 올해 · 다음 해의 것에서(917)
       const L = []; for (const r of DB.reports.filter(x => x.dept === dept && (x.kind === 'cls' || (x.kind === 'clsY' && !x.past)) && this.rawB.has(key(x.id)))) { const s = await t.get(this.ref('photos', key(r.id))); if (s.exists()) { try { L.push(JSON.parse(s.data().json)); } catch (e) { /* 읽을 수 없는 기록 */ } } }

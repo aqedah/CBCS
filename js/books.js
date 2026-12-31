@@ -45,6 +45,8 @@ const clsFix = (x, dept, y) => { if (!x.l && !x.s) return x; const at = id => { 
 const clsOf = (dept, y) => { const r = clsRec(dept, y) || (y ? clsRec(dept) : null); return r && Array.isArray(r.gs) ? r.gs.map(x => clsFix(x, dept, y)) : []; };   // 다음 해 것을 아직 손대지 않았으면 지금 편성에서 시작한다
 const bkDept = () => (S.side === 'a' ? ADULT : bk().dept);
 const bkPeople = dept => DB.people.filter(p => !p.shadow && p.status === '재적' && (dept === ADULT ? !isSchool(p) : p.dept === dept));
+/* 그해에 올라온 아이는 그 전 해의 주일에는 이 부서 사람이 아니었다 — 새해에 지난 주일을 마감해도 두 부서가 함께 세지 않게(32차 940) */
+const notYet = (p, dept, date) => !!date && !!p.upY && !!p.upF && p.upF !== dept && date.slice(0, 4) < String(p.upY);
 const bkGroups = (ps, dept) => { const od = dept ? clsOf(dept).map(x => x.n) : [], at = g => { const i = od.indexOf(g); return i < 0 ? 999 : i; }, g = [...new Set(ps.map(mokOf))].sort((a, b) => at(a) - at(b) || ko(a, b)); return g.includes(NOGRP) ? [...g.filter(Boolean), NOGRP] : g; };   // 목장(반) 이름 차례, 비어 있는 묶음은 맨 끝
 const grpName = (g, dept) => (g === BK_GONE ? '지금은 이 명단에 없는 분' : g || `${dept === ADULT || S.side === 'a' ? '목장' : TERMS(dept || bkDept()).cls} 없음`);
 const ATT_MODES = ['week', 'month', 'cls'], attMode0 = () => { try { const m = localStorage.getItem('cbcs-att-mode'); return ATT_MODES.includes(m) && m !== 'cls' ? m : 'week'; } catch (e) { return 'week'; } };   // 출석부를 어떻게 볼지는 이 브라우저가 기억한다
@@ -76,7 +78,7 @@ function attStreak(docs, pid, upto) { let n = 0, last = ''; for (let i = docs.le
 /* 옮긴 분의 표시를 잘못 눌러 지워도 그 줄은 남는다(다시 누를 수 있게 — 28차 발견 821). stay = ['부서|주일|사람'] */
 const stayOf = (dept, suns) => (bk().stay || []).map(x => x.split('|')).filter(x => x[0] === dept && suns.includes(x[1])).map(x => x[2]), stayAdd = (p, date) => { const b = bk(), dept = bkDept(); if (p.status !== '재적' || p.moved || (dept === ADULT ? isSchool(p) : p.dept !== dept)) b.stay = [...new Set([...(b.stay || []), `${dept}|${date}|${p.id}`])]; };
 function attModel(whole) {   // whole = 한 달 전체의 기준(인쇄 · 엑셀은 어느 주를 보고 있었든 같다 — 27차 발견 807)
-  const b = bk(), dept = bkDept(), [y, m] = b.ym.split('-').map(Number), suns = sundaysIn(y, m), td = today(), all = bkPeople(dept), groups = bkGroups(all, dept);
+  const b = bk(), dept = bkDept(), [y, m] = b.ym.split('-').map(Number), suns = sundaysIn(y, m), td = today(), in0 = new Set(DB.att.filter(d => d.dept === dept && suns.includes(d.date)).flatMap(d => Object.keys(d.m))), all = bkPeople(dept).filter(p => !notYet(p, dept, suns[0]) || in0.has(p.id)), groups = bkGroups(all, dept);
   if (b.grp !== '*' && b.grp && !groups.includes(b.grp)) b.grp = '';
   const pick = b.grp === '*' ? NOGRP : b.grp, shown = b.grp ? groups.filter(g => g === pick) : groups, docs = attDocs(dept), yd = docs.filter(d => d.date.slice(0, 4) === String(y) && d.date <= td), byDate = new Map(docs.map(d => [d.date, d]));
   const asof = !whole && attModeOf() === 'week' && suns.includes(b.wk) ? b.wk : suns.filter(s => s <= td).pop() || (suns[0] > td ? td : suns[suns.length - 1]);   // 주별 적기에서는 고른 주일까지만(26차 발견 780)
@@ -389,7 +391,7 @@ function sunWho(r) {
 /* who = 그때의 명단: 주면 출석 표시만 새로 읽고 재적 · 반은 그때 그대로(지난 출석 한 칸을 고쳤다고 나중에 온 학생이 그 주 재적에 들어가지 않게 — 27차 발견 791) */
 function sunAuto(dept, date, W) {
   const who = W && W.who, pn = (W && W.pn) || {}, whoOf = id => bkWho(id) || (who && id in who && pn[id] ? { id, name: pn[id][0], sex: pn[id][1], birth: '', gone: true } : null);   // 카드를 더는 볼 수 없는 분(진급 · 삭제)도 그때 재적에 그대로(28차 발견 812)
-  const doc = attDoc(dept, date), m = doc ? doc.m : {}, docs = attDocs(dept), now = bkPeople(dept), cur = new Set(now.map(p => p.id)), T = TERMS(dept);
+  const doc = attDoc(dept, date), m = doc ? doc.m : {}, docs = attDocs(dept), now = bkPeople(dept).filter(p => !notYet(p, dept, date) || m[p.id] != null), cur = new Set(now.map(p => p.id)), T = TERMS(dept);
   const marked = Object.keys(m).map(bkWho).filter(Boolean), recent = date >= addDays(today(), -RECENT);
   const other = new Set(DB.att.filter(d => d.date === date && d.dept !== dept).flatMap(d => Object.keys(d.m)));   // 그 주일에 다른 부서 출석부에 적힌 분 — 그때는 그 부서 사람이었다(뒤에 진급해 온 학생이 지난 주일 재적에 더해지지 않게 — 16차 발견 426)
   const here = now.filter(p => m[p.id] != null || !other.has(p.id));   // 뒤에 온 분인지 모르면 빼지 않고 "안 적음"으로 보인다(28차 발견 815)
