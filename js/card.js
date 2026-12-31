@@ -1590,11 +1590,12 @@ async function twinMerge(hid, mid) {
 /* ---------- 누름 동작 ---------- */
 const ACT = {
   'go-data': () => go('load'),
-  'new-card': async () => {
+  'new-card': async (el, ev, fill) => {   // fill: 다른 화면에서 채워 여는 새 카드(둘째 자리에는 누름 자체가 온다)
     if (!(await guard())) return;
     const h = H0(), p = P0(); p.hid = h.id; if (ME.all) { p.rel = '세대주'; if (S.side === 'e' && S.fDept) p.dept = S.fDept; } else p.dept = [S.fDept].concat(ME.depts).find(d => d && ME.depts.includes(d)) || ME.dept;   // 부서만 보는 분이 적는 카드는 맡은 부서 사람(둘 이상이면 고른 부서, 안 골랐으면 첫 부서). 전체 계정이 교육부 쪽에서 부서를 골라 두었으면 그 부서
-    p.name = nameSought();   // 찾던 이름이 없어서 새로 적는 카드(2026-12-22 교역자)
-    S.prev = S.editing ? S.prev : { hid: S.hid, mid: S.mid }; /* 보던 가정과 보던 사람을 함께 기억한다 — 취소하면 그 사람의 카드로(세대주 카드나 반대쪽으로 넘어가지 않게) */ S.draft = { h, fam: [p], visits: [], isNew: true }; spareRows(S.draft); S.hid = h.id; S.mid = p.id; S.editing = true; S.dirty = false;
+    if (fill) Object.assign(p, fill); else p.name = nameSought();   // fill = 주일 보고서의 새친구 줄(js/books.js newcFill)
+    // 찾던 이름이 없어서 새로 적는 카드(2026-12-22 교역자)
+    S.prev = S.editing ? S.prev : { hid: S.hid, mid: S.mid }; /* 보던 가정과 보던 사람을 함께 기억한다 — 취소하면 그 사람의 카드로(세대주 카드나 반대쪽으로 넘어가지 않게) */ S.draft = { h, fam: [p], visits: [], isNew: true }; spareRows(S.draft); S.hid = h.id; S.mid = p.id; S.editing = true; S.dirty = !!fill;
     if (S.view !== 'card') { S.view = 'card'; render(); } else { renderCard(); markList(); }
     $('#pane-card').scrollTop = 0; focusSel(`[data-b="p|${p.id}|no"]`); if (p.name) { const el = $(`[data-b="p|${p.id}|name"]`); if (el) afterField(el); }
   },

@@ -1344,3 +1344,6 @@ body.side-e .filters input.r-find[type=search]{background-image:url("data:image/
 @media(max-width:860px){.ed-l>li{flex-direction:column;align-items:stretch;gap:7px}.ed-l .row{justify-content:flex-end}.ed-l.sc{max-height:none}}
 .relno{color:var(--bad);font-size:13px;font-weight:600}
 .rqn{color:var(--accent)}
+/* 주일 보고서의 새친구 → 새 교적카드 */
+.nc-go{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;min-height:30px;font-size:13px}.nc-go .btn{padding:2px 9px;font-size:12px}.nc-i{display:inline-flex;align-items:center;gap:8px}.nc-i small{color:var(--muted)}
+@media print{.nc-go{display:none}}
