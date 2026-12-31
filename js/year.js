@@ -63,7 +63,7 @@ Object.assign(ACT, {
     const nb = op === 'hold' ? bs.filter(p => upWhy(p, y).m).length : 0; undoPush(mine ? `진급자에서 빼기 ${ps.length}명` : op === 'hold' ? `진급하지 않음 ${ps.length}명` : `진급 ${ps.length}명`, bs); S.r.picked.clear(); reindex(); const done = commit(); drawRoster(); if (await done) toast(mine ? `${ps.length}명을 ${y}년 진급자에서 뺐습니다.` : nb ? `손으로 넣은 ${nb}명은 진급자에서 뺐고, ${ps.length - nb}명은 ${y}년에 올라가지 않습니다(학년도 한 해 늦춥니다).` : op === 'hold' ? `${ps.length}명은 ${y}년에 올라가지 않습니다. 학년도 한 해 늦춥니다.` : `${ps.length}명을 ${y}년 진급자에 넣었습니다.`);
   },
   'r-up-add': () => upAdd(), 'r-up-why': () => upAdd([...S.r.picked].filter(id => upOf(IDX.person.get(id)))),
-  'r-up-cls': async () => { if (!(await guard())) return; if (S.r.f.upto === ADULT) { setSide('a', true); S.view = 'roster'; setPreset('mok'); render(); if (upYear() > YEAR()) toast(`${upYear()}년에 장년부로 오는 분은 새해부터 이 명단에 나옵니다.`, '', 6000); return; } const b = bk(), t = S.r.f.upto, ds = bkDepts(), y = upYear(), n = d => cuPs(d, y).filter(p => (upOf(p, y) || {}).k === 'go').length; if (S.side !== 'e') setSide('e', true); b.dept = t && ds.includes(t) ? t : ds.find(d => d !== ds[0] && n(d)) || ds[0]; b.mode = 'cls'; b.clsY = y; b.pick.clear(); S.view = 'att'; render(); },
+  'r-up-cls': async () => { if (!(await guard())) return; if (ME.all && S.r.f.upto === ADULT) { setSide('a', true); S.view = 'roster'; setPreset('mok'); render(); if (upYear() > YEAR()) toast(`${upYear()}년에 장년부로 오는 분은 새해부터 이 명단에 나옵니다.`, '', 6000); return; } const b = bk(), t = S.r.f.upto, ds = bkDepts(), y = upYear(), n = d => cuPs(d, y).filter(p => (upOf(p, y) || {}).k === 'go').length; if (S.side !== 'e') setSide('e', true); b.dept = t && ds.includes(t) ? t : ds.find(d => d !== ds[0] && n(d)) || ds[0]; b.mode = 'cls'; b.clsY = y; b.pick.clear(); S.view = 'att'; render(); },
   'b-cl-year': el => { const b = bk(); b.clsY = +el.dataset.y; b.pick.clear(); attUndoOff(); drawCls(); },
 });
 /* 진급자에 손으로 더하기 · 사유 적기. ids를 주면 고른 분들의 사유만 적는다 */
@@ -163,7 +163,7 @@ async function yearRoll() {
       const P0s = DB.people, R0s = DB.reports, H0s = DB.houses, ids = [], old = new Map(R0s.map(x => [x.id, JSON.stringify(x)])); DB.people = clone(P0s); DB.reports = clone(R0s); DB.houses = clone(H0s); let reps, hs;
       try { reindex(); r = rollAll(ids); reindex(); reps = DB.reports.filter(x => old.get(x.id) !== JSON.stringify(x)); hs = new Map(ids.map(id => IDX.person.get(id).hid).map(h => [h, houseDoc(h)])); } finally { DB.people = P0s; DB.reports = R0s; DB.houses = H0s; reindex(); }
       if (r.n) { try { r.up = await Store.yearPut(Y, ids, hs, reps); } catch (e) { toast('새해로 넘기지 못했습니다. 잠시 뒤 저절로 다시 합니다. ' + Store.why(e), 'bad'); return; } }
-    } ROLL.y = Y; if (r.n) { if (S.r) S.r.hold = null; if (S.view === 'card' || S.view === 'att') render(); else refreshView(); } if (r.up) toast(`${Y}년이 되어 ${r.up}명을 윗부서로 옮겼습니다. 명단 → 진급자에서 볼 수 있습니다.`, '', 9000); } finally { ROLL.busy = false; }
+    } ROLL.y = Y; if (r.n) { if (S.r) S.r.hold = null; if (S.view === 'card' || S.view === 'att') render(); else refreshView(); } if (r.up) toast(`${Y}년이 되어 ${r.up}명을 윗부서로 ${ME.all ? '옮겼습니다. 명단 → 진급자에서 볼 수 있습니다.' : '보냈습니다. 그 아이들은 이제 받는 부서에서 봅니다.'}`, '', 9000); } finally { ROLL.busy = false; }
 }
 /* 새해 뒤에 만든 교육부 카드에는 그해를 적어 둔다(이미 그해의 소속으로 적은 것이다) */
 const yearStamp = () => { if (ROLL.y === YEAR()) DB.people.forEach(p => { if (!p.uy && !p.shadow && isSchool(p)) p.uy = String(YEAR()); }); };

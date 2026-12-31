@@ -5765,6 +5765,17 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('둘째만 찾아 인쇄하면 둘째의 카드가 나온다(980)', r == [1, '실무둘'], r)
     ev("() => { S.r.f.q = ''; return go('card').then(() => openHouse(DB.people.find(p => p.name === '실무아').hid, DB.people.find(p => p.name === '실무아').id)); }"); page.wait_for_timeout(200); ev("() => { window.__pu = LocalStore.push; LocalStore.push = () => Promise.reject(new Error('x')); }"); page.click('[data-act="req-new"]'); page.select_option('#rq-who', label='실무부 (아버지)'); page.fill('#rq-phone', '010-0000-9191'); page.fill('#rq-memo', '주소도 바뀜'); modal('보내기'); t1 = toast('적은 것은 그대로 있으니'); ev("() => { LocalStore.push = window.__pu; }"); page.click('[data-act="req-new"]'); r = [t1, page.input_value('#rq-phone'), page.input_value('#rq-memo')]; modal('보내기'); r += [toast('요청을 보냈습니다')]
     ok('보내지 못하면 적은 것을 다시 채워 둔다(966)', r == [True, '010-0000-9191', '주소도 바뀜', True], r)
+    ev("() => { DB.reports = DB.reports.filter(r => r.kind !== 'req' || r.nm === '실무큰' || r.memo === '주소도 바뀜'); }")
+    nk2('막둥이', f'{EY - 8}-10-10', [('실무아', '형', f'{EY - 10}-03-02')]); page.wait_for_selector('#modal:not([hidden])'); a = page.inner_text('#modal'); page.click('#sm-go'); r = [toast('가족으로 이어 달라고 요청했습니다'), ev("(x => [x.from, x.nm, x.rel])(reqNew().find(q => q.from === '막둥이') || {})"), ev("DB.people.filter(p => p.name === '실무아').length")]
+    ok('새 카드에 같은 부서 형을 적으면 줄은 빼고 저장한 뒤 가족 잇기를 요청한다(942)', '가족 잇기 요청' in a and r == [True, ['막둥이', '실무아', '형'], 1], [a[:200], r])
+    nk2('어린이', f'{EY - 8}-10-11', [('보호자님', '', '')]); r = [toast('관계를 적어 주세요')]; nk2('겹친이', f'{EY - 8}-10-12', [('겹동생', '동생', f'{EY - 7}-01-05'), ('겹동생', '동생', f'{EY - 7}-01-05')]); r += [toast('두 줄에 적혀 있습니다'), ev("DB.people.filter(p => ['보호자님', '겹동생', '어린이', '겹친이'].includes(p.name)).length")]
+    ok('가족 줄의 관계를 비우거나(943) 같은 아이를 두 줄에 적으면(951) 저장하지 않고 알린다', r == [True, True, 0], r)
+    ev("() => { S.editing = false; S.dirty = false; S.draft = null; const p = DB.people.find(q => q.name === '막둥이'); return openHouse(p.hid, p.id); }"); page.wait_for_timeout(150); page.click('[data-act="edit"]'); setv(own('name'), '실무큰'); setv(own('birth'), f'{EY - 14}-03-02'); page.keyboard.press('Control+s'); page.wait_for_selector('#modal:not([hidden])'); a = page.inner_text('#modal'); page.click('#modal .btn.ghost'); ev("() => { S.editing = false; S.dirty = false; S.draft = null; renderCard(); }")
+    ok('이미 있던 카드의 이름 · 생년월일을 고쳐 다른 부서의 아이와 같아지면 알린다(950)', '카드가 또 있습니다' in a and '중고등부' in a, a)
+    ev("() => { const p = DB.people.find(q => q.name === '실무아'); return openHouse(p.hid, p.id); }"); page.wait_for_timeout(150); page.click('[data-act="edit"]'); setv('#pane-card [data-b="h|address"]', '가상시 새길 1'); page.keyboard.press('Control+s')
+    ok('주소를 고치면 가족에게 함께 바뀌었다고 알린다(945)', toast('함께 바뀌었습니다'))
+    r = ev("p => { const x = parTel(IDX.person.get(p)); return x && [x[0], x[2]]; }", ev("DB.people.find(p => p.name === '실무아').id")); ok('결석자에게 휴대폰이 없으면 부모의 번호로 건다(974)', r in (['어머니 실무모', '모'], ['아버지 실무부', '부']), r)
+    ev("() => { go('roster'); }"); r = ev("(q => [...q.options].map(o => o.textContent))(document.querySelector('[data-f=\"dept\"]'))"); ok('한 부서만 보는 분의 명단에는 다른 부서를 고르는 칸이 없다(971 · 979)', r == ['초등부'], r)
     ev(FULL); ev("o => { IDX.person.get(o.big).school = '있던학교'; reindex(); return go('tidy'); }", ev("({ big: DB.people.find(p => p.name === '실무큰').id })")); page.wait_for_selector('#pv-req li'); page.click('#pv-req li:has-text("빈 칸에만") [data-act="req-ok"]'); page.wait_for_timeout(300)
     r = ev("(p => [p.dept, p.phone, p.school])(DB.people.find(p => p.name === '실무큰'))"); ok('반영하면 빈 칸에만 들어가고 이미 있던 칸은 그대로', r == ['초등부', '010-0000-5151', '있던학교'], r)
     L9 = '#pv-req li:has-text("주소도 바뀜")'; page.click(L9 + ' [data-act="req-ok"]'); r = [toast('남은 부탁'), page.locator(L9).count(), page.locator(L9 + ' [data-act="req-ok"]').count(), ev("DB.people.find(p => p.name === '실무부').phone")]
@@ -5773,6 +5784,11 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     ok('글로 적은 부탁이 남으면 목록에 남고(957), 되돌리면 요청도 다시 기다리는 것으로(958), 끝냄을 눌러야 끝난다', r == [True, 1, 0, '010-0000-9191', '', ['', False], 0, ['done', True]], r)
     r = ev("""y => { const mk = (n, o) => { const h = newHouse(); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, name: n, rel: '세대주', sex: '남', dept: '초등부', status: '재적' }, o); DB.people.push(p); return p; }, a = mk('올라온', { upY: String(y), upF: '영유치부', birth: (y - 7) + '-01-01' }), b = mk('다니던', { birth: (y - 9) + '-01-01' }); reindex(); const d0 = `${y - 1}-12-27`, d1 = `${y}-06-06`; const s = d => sunAuto('초등부', d).cls.flatMap(c => c.here.concat(c.gone.map(g => g.n))).length, n = d => sunAuto('초등부', d).r[2]; const x = [notYet(a, '초등부', d0), notYet(a, '초등부', d1), notYet(b, '초등부', d0), n(d1) - n(d0)]; DB.people = DB.people.filter(p => p !== a && p !== b); reindex(); return x; }""", EY)
     ok('새해에 올라온 아이는 지난해 주일의 재적 · 출석에 들어가지 않는다(940)', r[:3] == [True, False, False], r)
+    r = ev("""async () => { const mk = b => { const h = newHouse(); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, name: '합칠이', rel: '세대주', sex: '남', birth: '2015-01-01', dept: '초등부', status: '재적' }, b); DB.people.push(p); return p; }, a = mk(), b = mk({ status: '전출' }); DB.reports.push({ id: 'req|m', kind: 'req', dept: '초등부', pid: b.id, card: b.id, nm: '합칠이', bd: '', f: { phone: '010-0000-1' }, was: { phone: '010-0000-9' }, at: nowISO(), st: '' }, { id: 'req|o', kind: 'req', dept: '초등부', pid: '', nm: '옛', f: {}, memo: 'x', at: '2020-01-01', st: 'done', dat: '2020-01-01' });
+      reindex(); await go('tidy'); eduDraw(); const t = document.querySelector('#pv-req').textContent, o = reqAll().some(x => x.id === 'req|o'); await mergePeople(a.id, [b.id]); const x = DB.reports.find(q => q.id === 'req|m'); const out = [t.includes('지금 전출입니다'), t.includes('요청한 뒤에 바뀌었습니다'), o, x.pid === a.id && x.card === a.id]; DB.reports = DB.reports.filter(q => !['req|m', 'req|o'].includes(q.id)); DB.people = DB.people.filter(q => q.name !== '합칠이'); reindex(); await commit(); return out; }""")
+    ok('정리: 떠난 상태(952) · 요청한 뒤 바뀐 칸(963)을 알리고, 90일 지난 요청은 보이지 않으며(967), 카드를 합치면 요청도 따라간다(962)', r == [True, True, False, True], r)
+    r = ev("""() => { const id = 'zz', r = { kind: 'sun', dept: '초등부', date: lastSunday(), why: { zz: '감기' }, wa: { zz: '감기' }, lng: {}, care: [{}], auto: { cls: [{ gone: [{ pid: 'zz', n: '가' }] }], lng: [] } }, q = Object.assign({}, r, { why: { zz: '감기, 어머니와 통화' } }), n = [sunWhyNew(r).length, sunWhyNew(q).length]; sunWhyPull(r); return [...n, r.why.zz]; }""")
+    ok('출석부에서 지운 결석 사유는 보고서에서도 지운다. 보고서에서 덧붙인 글은 그대로(972)', r == [1, 0, ''], r)
     page.set_viewport_size({'width': 390, 'height': 800}); ev("() => { go('roster'); }"); page.click('[data-act="r-more"]:visible'); page.click('#pop-menu button:has-text("꼴 고르기")'); page.wait_for_timeout(150)
     ok('휴대폰: "엑셀로 받는 꼴 고르기"를 누르면 고르는 메뉴가 남는다(977)', page.locator('#pop-menu button').all_inner_texts() == ['출석부 틀로 받기', '지금 보이는 칸 그대로 받기'], page.locator('#pop-menu button').all_inner_texts()); page.keyboard.press('Escape'); ev('closeMenu()')
     page.set_viewport_size(VP)
@@ -6126,6 +6142,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     setv(own('name'), '초등새친구')
     setv(own('birth'), '19900101')
     page.fill(row % (1, 'name'), '초등동생')
+    setv(row % (1, 'rel'), '동생')
     setv(row % (1, 'religion'), '불교')
     page.keyboard.press('Control+s')
     ok('부서 계정이 새 카드를 저장', toast('저장했습니다.'))
