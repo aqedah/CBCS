@@ -39,7 +39,9 @@ const cuPs = (dept, y = cy()) => (y > YEAR() ? DB.people.filter(p => !p.shadow &
 function upOf(p, y = upYear()) {
   if (!p || p.shadow || p.status !== '재적') return null; const t = y > YEAR() ? yrMove(p, y) : p.upY === String(y) && upOrd(p.dept) > upOrd(p.upF) ? p.dept : '';   // 올라왔다가 생년 · 부서를 바로잡아 전 부서로 되돌린 분은 진급자가 아니다(2027-01-02 교역자)
   if (t) return { k: 'go', from: y > YEAR() ? p.dept : p.upF, to: t };
-  if (!upAble(p)) return null; if (p.gAdjY === String(y) && p.gAdj && +p.gAdj < +(p.gAdjP || 0)) return { k: 'hold', from: p.dept, to: p.dept === MH && gradeOf(p, y) === '중3' ? HIGH : p.dept }; const s = stageOf(p, y); return s && upOrd(s) > upOrd(p.dept) ? { k: 'chk', from: p.dept, to: s } : p.dept === MH && gradeOf(p, y) === '고1' && gradeOf(p, y - 1) === '중3' ? { k: 'gr', from: p.dept, to: HIGH } : null;
+  if (!upAble(p)) return null; if (p.gAdjY === String(y) && p.gAdj && +p.gAdj < +(p.gAdjP || 0)) return { k: 'hold', from: p.dept, to: p.dept === MH && gradeOf(p, y) === '중3' ? HIGH : p.dept }; const s = stageOf(p, y), s0 = stageOf(p, y - 1);
+  if (s && s === p.dept && s0 && upOrd(s0) < upOrd(s)) return { k: 'go', from: s0, to: s };   // 그해에 올라갈 나이인데 카드에서 손으로 먼저 윗부서로 바꾼 분(2027-01-02 교역자: "20년생 중에 … 초등부로 수기로 교체했는데 진급자 명단에 안 뜨네요")
+  return s && upOrd(s) > upOrd(p.dept) ? { k: 'chk', from: p.dept, to: s } : p.dept === MH && gradeOf(p, y) === '고1' && gradeOf(p, y - 1) === '중3' ? { k: 'gr', from: p.dept, to: HIGH } : null;
 }
 /* 해마다의 까닭: p.upW = { '2027': { w 사유, m 손으로 넣은 진급(1), o 그전의 [gAdj, gAdjY] } } — 태어난 해만으로는 알 수 없는 조기졸업 · 검정고시 · 월반 · 조기입학 · 유학 …(2026-12-23 교역자) */
 const upWhy = (p, y = upYear()) => (p.upW || {})[y] || {}, upWhySet = (p, y, v) => { const o = Object.assign({}, p.upW); if (v && (v.w || v.m || v.h)) o[y] = v; else delete o[y]; if (Object.keys(o).length) p.upW = o; else delete p.upW; };
