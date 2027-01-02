@@ -9,14 +9,44 @@
      (실제 서버에는 닿지 않는다. 이름 · 주소 · 전화는 모두 지어낸 것이다.)
 
 환경 변수(없어도 됨)
+    CBCS_TODAY   시험의 오늘(기본 2026-12-30, real = 진짜 오늘)
     CBCS_CHROME  쓸 크롬 실행 파일.  없으면 playwright가 깐 chromium
 """
 import base64, datetime, json, os, pathlib, struct, sys, tempfile, zlib
 import re as RX
 from playwright.sync_api import sync_playwright
 
-YY = str(datetime.date.today().year)[2:]   # 카드 번호는 "등록연도-등록번호"(26-1)
-NY = str(datetime.date.today().year + 1)[2:]   # 내년(12월에 미리 적는 날짜 · 번호)
+# 시험의 오늘: 2026-12-30으로 세운다(시각은 흐른다). "2026년 12월에 2027년을 준비하는" 시험이 많아, 진짜 날짜로 하면 해가 바뀔 때 어긋난다(2027-01-02). CBCS_TODAY=real 이면 진짜 오늘, 날짜를 주면 그날
+def day_off():
+    v = os.environ.get('CBCS_TODAY', '2026-12-30')
+    return 0 if v == 'real' else (datetime.date.fromisoformat(v) - datetime.date.today()).days
+
+
+OFF = day_off()
+
+
+def NOW():
+    return datetime.datetime.now() + datetime.timedelta(days=OFF)
+
+
+def TODAY():
+    return NOW().date()
+
+
+def fix_today(browser):   # 여는 창마다 시계를 그만큼 옮긴다. 시계를 따로 세우는 시험(clock.set_fixed_time)은 그것이 이긴다
+    new = browser.new_context
+    js = "if (!window.__pwClock) { const D = Date, o = %d * 864e5; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + o); } static now() { return D.now() + o; } }; }" % OFF
+
+    def ctx(**k):
+        c = new(**k)
+        if OFF:
+            c.add_init_script(js)
+        return c
+    browser.new_context = ctx
+
+
+YY = str(TODAY().year)[2:]   # 카드 번호는 "등록연도-등록번호"(26-1)
+NY = str(TODAY().year + 1)[2:]   # 내년(12월에 미리 적는 날짜 · 번호)
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765').rstrip('/')
 HERE = pathlib.Path(__file__).resolve().parent
@@ -76,6 +106,7 @@ def run(pw):
         kw['executable_path'] = os.environ['CBCS_CHROME']
     kw['ignore_default_args'] = ['--hide-scrollbars']   # 스크롤 막대를 실제 창처럼 보이게(막대가 생길 때 너비가 달라지는지 본다)
     browser = pw.chromium.launch(**kw)
+    fix_today(browser)
 
     def new_ctx():
         ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
@@ -500,7 +531,7 @@ def run(pw):
     to_side('a')
     new_card()
     setv(own('name'), '쪽따라감')
-    setv(own('birth'), '%d0505' % (datetime.date.today().year - 10))
+    setv(own('birth'), '%d0505' % (TODAY().year - 10))
     page.keyboard.press('Control+s')
     page.wait_for_function("() => !S.editing")
     ok('장년부 쪽에서 적은 열 살 아이의 카드는 저장하면 초등부 → 교육부 쪽(주황)으로 따라간다', ev("DB.people.find(p => p.name === '쪽따라감').dept") == '초등부' and ev(SIDE)[:2] == ['e', True], ev(SIDE))
@@ -574,7 +605,7 @@ def run(pw):
         return [guessDept(P(19, '세대주'), []), guessDept(P(39, '세대주'), []), guessDept(P(40, '세대주'), []), guessDept(P(18, '아들'), []), guessDept(P(30, '세대주'), F('배우자')), guessDept(P(30, '세대주'), F('딸')),
           guessDept(P(30, '배우자'), []), guessDept(P(28, '아들'), F('세대주', '배우자')), guessDept(P(33, '아들'), F('세대주', '며느리')), guessDept(P(25, '세대주'), F('모')), guessDept(P(25, '세대주'), [], true), guessDept({ name: '가', rel: '세대주', birth: '' }, [])]; })()""")
        == ['청년부', '청년부', '장년부', '중고등부', '장년부', '장년부', '장년부', '청년부', '장년부', '청년부', '장년부', ''])
-    yb = lambda age: f'{datetime.date.today().year - age}0101'
+    yb = lambda age: f'{TODAY().year - age}0101'
     new_card()
     for k, v in [('parish', '시험 목장'), ('group', '시험 셀'), ('name', '미혼청년'), ('birth', yb(25))]:
         setv(own(k), v)
@@ -1046,7 +1077,7 @@ def run(pw):
     page.click('#pv-xls [data-go]')
     toast('가져왔습니다')
     ok('같은 명단을 또 가져와도 생년월일까지 같은 사람은 늘지 않는다', ev("['엑셀하나', '엑셀두리', '엑셀세나', '엑셀다섯'].every(n => DB.people.filter(p => p.name === n).length === 1)"))
-    Y0 = datetime.date.today().year
+    Y0 = TODAY().year
     rule = [['그룹', '이름', '성별', '생년', '월', '일', '신앙세대주', '세대주와의관계', '지번 주소', '배우자', '배우자 교인구분'],
             ['7구역', '청룰하나', '남', str(Y0 - 25), '3', '3', '청룰하나', '본인', '가상시 규칙구 규칙로 1', '', ''],
             ['7구역', '청룰두리', '남', str(Y0 - 30), '3', '3', '청룰두리', '본인', '가상시 규칙구 규칙로 2', '청룰배우', '비교인'],
@@ -1075,7 +1106,7 @@ def run(pw):
         d = {'그룹': '3구역', '이름': name, '성별': '남', '생년': '1980', '월': '1', '일': '2', '양/음': '양', '신앙세대주': name, '세대주와의관계': '본인', '지번 주소': A(n)}
         d.update(k)
         return R(**d)
-    Yn = datetime.date.today().year
+    Yn = TODAY().year
     hard = [
         G('깨같음', 5, 생년='1962'), G('깨같음', 5, 생년='1973', 세대주와의관계=''),                                              # 이름 같은 세대주, 같은 주소, 생일 다름 → 두 가정
         G('깨첫째', 9, 신앙세대주='깨없는', 세대주와의관계='아들'), G('깨둘째', 9, 신앙세대주='깨없는', 세대주와의관계='딸'),              # 세대주가 명단에 없음
@@ -1589,7 +1620,7 @@ def run(pw):
     ok('합치기', toast('합쳤습니다') and ev("famOf(DB.people.find(p => p.name === '옮김엄마').hid).map(p => p.name).join()") == '옮김엄마,옮김첫째,옮김막내')
 
     section('예전 교육부 명단 — 부서를 떠난 분(결혼 · 직분 · 졸업은 제적이 아니다) · 기타 칸 다듬기')
-    Y = datetime.date.today().year
+    Y = TODAY().year
     legacy2 = {'depts': {
         'youth': {'students': [{'name': '떠남졸업', 'sex': '남', 'birth': f'{Y - 20}-03-03', 'classId': '고3', 'status': 'left', 'leftKind': '졸업', 'leftDate': f'{Y - 1}-12-28'}]},
         'young': {'students': [
@@ -5435,9 +5466,15 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     g = fam20("const o = {}; [['갈가',2014,'초등부','6학년'],['갈나',2014,'초등부','사랑반'],['갈라',2008,'중고등부','고3'],['갈마',2020,'영유치부','기쁨반'],['갈바',1987,'청년부','1목장'],['갈사',2013,'초등부',''],['갈아',2016,'초등부','5학년'],['갈자',2011,'중고등부','고1반']].forEach(([n, y, d, c], i) => { o[n] = mk(nh(), { name: n, rel: '세대주', sex: i % 2 ? '여' : '남', birth: y + '-03-02', dept: d, group: c, school: n === '갈아' ? '가상초 4학년' : '' }).id; }); reindex(); return o;")
     ev("() => { DB.people.filter(p => isSchool(p) && !p.name.startsWith('갈')).forEach(p => p.status = '이명'); DB.reports = DB.reports.filter(r => !/^cls/.test(r.id)); const b = bk(); b.dept = '중고등부'; b.mode = 'cls'; b.clsY = 0; clsPut('중고등부', [{ n: '중1반', t: '가교사' }, { n: '고1반', t: '' }]); setSide('e'); S.r = null; S.view = 'roster'; render(); }")
     page.click('[data-act="r-preset"][data-k="up"]'); UR = lambda: ev("() => [...document.querySelectorAll('#r-table tbody tr')].map(t => [t.children[3].textContent, t.children[1].textContent, t.children[2].textContent].join('/'))"); r = [UR()]; page.select_option('.r-upto', '중고등부'); r += [len(UR()), ev("[rosterTitle(), PRESET_ORD.e.slice(0, 3).join()]")]
-    ok('진급자: 2027년에 부서가 바뀌는 분만 새 학년과 함께 나오고, 올라갈 부서로 추린다. 전부터 나이와 다른 부서에 있던 분은 "확인"으로만', r == [['갈마/초등부/초1', '갈가/중고등부/중1', '갈나/중고등부/중1', '갈라/청년부/', '갈바/장년부/', '갈사/확인(중고등부 나이)/중2'], 3, ['2027년 진급자 — 중고등부로', 'all,mok,up']], r)
+    ok('진급자: 2027년에 부서가 바뀌는 분만 새 학년과 함께 나오고, 올라갈 부서로 추린다. 전부터 나이와 다른 부서에 있던 분은 "확인"으로만', r == [['갈마/초등부/초1', '갈가/중고등부/중1', '갈나/중고등부/중1', '갈자/고등부/고1', '갈라/청년부/', '갈바/장년부/', '갈사/확인(중고등부 나이)/중2'], 3, ['2027년 진급자 — 중고등부로', 'all,mok,up']], r)
     page.click(f'[data-pick="{g["갈나"]}"]'); page.click('[data-act="r-up"][data-op="hold"]'); r = [toast('올라가지 않습니다'), ev("o => [gradeOf(IDX.person.get(o['갈나']), 2027), yrMove(IDX.person.get(o['갈나']), 2027)]", g)]; page.select_option('.r-upto', ''); r += [ev("(rosterPrint().html.match(/pt n\">[^<]*/g) || []).length"), '갈나/진급 안 함/초6' in UR()]
-    ok('"진급하지 않음"을 고르면 학년도 한 해 늦춰지고, 인쇄는 올라갈 부서마다 한 장씩', r == [True, ['초6', ''], 6, True], r)
+    ok('"진급하지 않음"을 고르면 학년도 한 해 늦춰지고, 인쇄는 올라갈 부서마다 한 장씩', r == [True, ['초6', ''], 7, True], r)
+    PG = lambda: page.select_option('.r-upto', '고등부') and [UR(), ev("() => [rosterTitle(), (rosterPrint().html.match(/pt n.>[^<]*/) || [''])[0].slice(6)]")]
+    r = PG(); page.click(f'[data-pick="{g["갈자"]}"]'); page.click('[data-act="r-up"][data-op="hold"]'); page.wait_for_timeout(150); HG = lambda: ev("o => { const p = IDX.person.get(o['갈자']); return [gradeOf(p, 2027), p.dept, p.group, upText(p), p.gAdj || '', !!p.upW]; }", g); r += [UR(), HG()]
+    page.select_option('.r-upto', ''); page.click(f'[data-pick="{g["갈자"]}"]'); page.click('[data-act="r-up"][data-op="go"]'); page.wait_for_timeout(150); r += [HG()]
+    ok('중3에서 고1로 올라가는 학생도 "고등부로" 나온다(부서 · 반은 그대로). 진급하지 않음과 되돌리기도 된다(2027-01-02 교역자)', r == [['갈자/고등부/고1'], ['2027년 진급자 — 고등부로', '2027년 진급자 — 고등부로'], ['갈자/진급 안 함/중3'], ['중3', '중고등부', '고1반', '진급 안 함', '-1', True], ['고1', '중고등부', '고1반', '고등부', '', False]], r)
+    r = ev("""() => { const y = YEAR(), p = Object.assign(P0(), { id: 'zz', name: '갈되돌', status: '재적', dept: '중고등부', birth: (y - 19) + '-03-02' }), f = () => (upOf(p, y) || {}).k || ''; upMove(p, '청년부', y); const a = f(); p.birth = (y - 17) + '-03-02'; p.dept = '중고등부'; return [a, f(), gradeOf(p, y)]; }""")
+    ok('생년을 잘못 적어 올라간 학생: 생년과 부서를 바로잡으면 진급자에서 빠진다(2027-01-02 교역자)', r == ['go', '', '고2'], r)
     r = []; page.click('[data-act="r-up-add"]'); page.fill('#ua-q', '갈자'); page.keyboard.press('Enter'); page.select_option('#ua-to', '청년부'); page.click('.ua [data-w="검정고시"]'); page.click('#ua-ok'); r += [toast('갈자 학생을 2027년 청년부 진급자에')]; WH = lambda n: ev("([o, n]) => { const p = IDX.person.get(o[n]); return [yrMove(p, 2027), gradeOf(p, 2026), gradeOf(p, 2027), COLS.upWhy[1](p), p.dept]; }", [g, n]); r += [WH('갈자'), '검정고시' in ev("rosterPrint().html")]
     page.click('[data-act="r-up-add"]'); page.fill('#ua-q', '갈아'); page.locator('#ua-list [data-p]').first.click(); page.select_option('#ua-to', '중고등부'); page.fill('#ua-w', '월반'); page.keyboard.press('Enter'); page.wait_for_timeout(150); r += [WH('갈아'), ev("o => [2028, 2029, 2030].map(y => gradeOf(IDX.person.get(o['갈아']), y))", g), ev("o => 'upW' in personDoc(IDX.person.get(o['갈아']))", g)]
     page.click(f'[data-pick="{g["갈아"]}"]'); r += [page.inner_text('[data-act="r-up"]')]; page.click('[data-act="r-up"][data-op="hold"]'); page.wait_for_timeout(150); r += [WH('갈아'), ev("o => { const p = IDX.person.get(o['갈아']); return [p.plan, p.upW, p.gAdj]; }", g)]
@@ -5476,7 +5513,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.wait_for_timeout(150); r = [ev("S.view"), '없음' not in page.inner_text('.di[data-k="bk"]')]; MN('load'); page.locator('.di[data-k="xls"] summary').click(); page.fill('#d-paste', '이름\t생년월일\n갈붙임\t1970-01-01'); page.wait_for_timeout(400); r += [ev("$('#pv-xls').textContent.length > 0")]; ev("renderData.call(null, S.view = 'card', render())"); r += [ev("!!$('#pane-card')")]
     ok('백업을 받으면 그 화면에 날짜가 바뀌고, 다른 화면에 가 있으면 늦게 끝난 일이 그 화면을 덮지 않는다', r == ['bak', True, True, True], r)
 
-    page.clock.set_fixed_time(datetime.datetime.now()); page.reload(); page.wait_for_selector('#app:not([hidden])')
+    page.clock.set_fixed_time(NOW()); page.reload(); page.wait_for_selector('#app:not([hidden])')
 
     section('함께 편성 · 실패 · 불러오기(29차 발견 833~861)')
     def YB(js=''):
@@ -5567,7 +5604,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.click('.tab[data-view="stats"]'); r += [page.locator('.st-todo').count(), ev("statsData().n")]; page.select_option('#st-y', '2027'); page.wait_for_timeout(100); r[2] = r[2] == ev("statsData().n"); r += [page.locator('.st-todo').count(), '2027년 말 기준' in page.inner_text('.page-head'), '2027년 떠난 분' in page.inner_text('.tiles')]
     page.click('.st-k[data-v="44목장"]'); r += [page.inner_text('#st-side').split('쑥해가')[1].strip().split()[0], page.locator('[data-act="s-list"]').count(), '2027년 말 기준' in ev("statsPrintHTML()")]; ev("S.st = { side: 'a', k: 'mok', v: '77목장', s: '', d: '' }"); r += [ev("statPick(S.st).ps.length")]; page.select_option('#st-y', ''); r += [ev("statPick({ k: 'mok', v: '77목장' }).ps.map(p => p.name)"), page.locator('.st-todo').count()]
     ok('카드에는 "지난 소속", 현황에서는 해를 골라 그해 연말의 숫자와 이름(그때 나이)을 본다. 지난해를 볼 때는 챙길 것 · 고치기가 없다', r == ['지난 소속\n2027년 장년부 44목장 2셀', 1, True, 0, True, True, '67세', 0, True, 0, ['쑥해가'], 1], r)
-    page.clock.set_fixed_time(datetime.datetime.now()); ev("async () => { DB = fixDB(JSON.parse(window.__keep)); S.r = null; S.sy = 0; ROLL.y = 0; reindex(); await commit(); setSide('a'); render(); }")
+    page.clock.set_fixed_time(NOW()); ev("async () => { DB = fixDB(JSON.parse(window.__keep)); S.r = null; S.sy = 0; ROLL.y = 0; reindex(); await commit(); setSide('a'); render(); }")
 
     section('명단을 출석부 틀의 엑셀로(2026-12-23 교역자)')
     g = fam20("const o = {}; [['달래가',2002,'남','청년부','1목장'],['달래나',2001,'여','청년부',''],['달래다',2008,'여','중고등부','고3']].forEach(([n, y, x, d, c]) => { o[n] = mk(nh(), { name: n, rel: '세대주', sex: x, birth: y + '-03-02', dept: d, group: c, phone: '010-0000-0001', note: n === '달래가' ? '5월 입대\\n<확인>' : '' }).id; }); reindex(); return o;")
@@ -5654,9 +5691,9 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.clock.set_fixed_time('2028-01-09T10:00:00+09:00')
     r = ev("""i => { const p = IDX.person.get(i), Y = upYear(), o = JSON.stringify([p.dept, p.group, p.parish, adjGet(p), p.upY || '']); p.plan = undefined; delete p.plan; upPut(p, '중고등부', Y, '월반'); upPut(p, '청년부', Y, '검정고시'); const m = [Y, p.dept, p.upF]; upBack(p, Y); return [m, JSON.stringify([p.dept, p.group, p.parish, adjGet(p), p.upY || '']) === o, p.upW ? Object.keys(p.upW) : null]; }""", q[0])
     ok('914: 새해에 바로 올렸다가 목적지를 고친 뒤 빼도 처음의 부서 · 반으로', r == [[2028, '청년부', '초등부'], True, None], r)
-    page.clock.set_fixed_time(datetime.datetime.now()); ev("async ids => { DB.people = DB.people.filter(p => !ids.includes(p.id)); S.r = null; await commit(); render(); }", q)
+    page.clock.set_fixed_time(NOW()); ev("async ids => { DB.people = DB.people.filter(p => !ids.includes(p.id)); S.r = null; await commit(); render(); }", q)
     ev("() => { const h = { id: uid(), address: '', tel: '', housing: '', updated: '' }; ['쑥갓가', '쑥갓나'].forEach((n, i) => DB.people.push(Object.assign(P0(), { id: 'sg' + i, hid: h.id, rel: i ? '자녀' : '세대주', name: n, dept: '초등부', status: '재적', birth: '2017-01-01', upW: i ? undefined : { [upYear()]: { w: '월반' } } }))); DB.houses.push(h); reindex(); upAdd(); }"); page.fill('#ua-q', '쑥갓'); page.click('#ua-list [data-p="sg0"]'); r = [page.input_value('#ua-w')]; page.click('#ua-list [data-p="sg1"]'); r += [page.input_value('#ua-w')]; page.click('#ua-no'); ok('915: 다른 학생을 고르면 앞 학생의 사유가 따라오지 않는다', r == ['월반', ''], r)
-    page.clock.set_fixed_time('2027-11-10T10:00:00+09:00'); r = ev("""() => { const p = IDX.person.get('sg0'), q = IDX.person.get('sg1'); p.dept = q.dept = '장년부'; q.rel = '배우자'; p.sex = '남'; reindex(); MK.y = 2028; return [mkY(), mkMates([[p, ['3목장', '1셀']]]).map(x => x.name)]; }"""); ev('MK.y = 0'); page.clock.set_fixed_time(datetime.datetime.now()); ok('919: 빈 목장의 배우자도 함께 바뀔 분으로 센다', r == [2028, ['쑥갓나']], r)
+    page.clock.set_fixed_time('2027-11-10T10:00:00+09:00'); r = ev("""() => { const p = IDX.person.get('sg0'), q = IDX.person.get('sg1'); p.dept = q.dept = '장년부'; q.rel = '배우자'; p.sex = '남'; reindex(); MK.y = 2028; return [mkY(), mkMates([[p, ['3목장', '1셀']]]).map(x => x.name)]; }"""); ev('MK.y = 0'); page.clock.set_fixed_time(NOW()); ok('919: 빈 목장의 배우자도 함께 바뀔 분으로 센다', r == [2028, ['쑥갓나']], r)
     ev("async () => { DB.people = DB.people.filter(p => !/^sg/.test(p.id)); await commit(); }")
     r = ev("""() => { const m = (b, x, t) => recMerge(b, x, t).gs.map(g => g.n + ':' + (g.t || '')); return m(null, { gs: [{ n: '1반', t: '' }, { n: '2반', t: '을' }] }, { gs: [{ n: '1반', t: '갑' }, { n: '2반', t: '' }] }); }"""); ok('908: 편성표를 처음 쓰는 두 분의 담임이 모두 남는다', r == ['1반:갑', '2반:을'], r)
     r = ev("""() => { const D = '초등부', mk = (n, b, g) => { const h = { id: uid(), address: '', tel: '', housing: '', updated: '' }, p = Object.assign(P0(), { id: uid(), hid: h.id, rel: '세대주', status: '재적', dept: D, sex: '남', name: n, birth: b, group: g }); DB.houses.push(h); DB.people.push(p); return p; }; const a = mk('쑥대가', '2016-01-01', '쑥1반'), b = mk('쑥대가', '2016-01-02', '쑥2반'); reindex(); const w = lastSunday(), A0 = DB.att; DB.att = [{ id: D + '|' + w, dept: D, date: w, m: { [a.id]: 0, [b.id]: 1 } }]; const x = sunAuto(D, w), lab = x.pn[b.id][2]; b.birth = '2017-05-05'; DB.people = DB.people.filter(p => p !== b); reindex(); const y = sunAuto(D, w, { who: x.who, pn: x.pn }), r = Object.assign(SUN0(), { dept: D, date: w, auto: x, care: [{ n: lab, c: '', a: '문자' }] }); const gone = y.cls.find(c => c.g === '쑥1반').gone[0].n, out = [lab !== '쑥대가', gone === x.pn[a.id][2], careHand(r, lab, '쑥1반').length, careHand(r, x.pn[a.id][2], '쑥1반').length];
@@ -5680,7 +5717,7 @@ return [[...P,...Q],[...Q,...P]].map(R=>{const b=buildSheet([H,...R],false);retu
     page.clock.set_fixed_time('2027-11-10T10:00:00+09:00'); ev("o => { const p = IDX.person.get(o.k); p.plan = { 2028: { g: '새해반' } }; S.r.f.dept = '초등부'; S.r.f.house = ''; S.r.f.q = ''; S.r.cols = S.r.cols.filter(c => c !== 'note'); reindex(); window.__w = rosterAtt(); }", g); page.wait_for_selector('#modal:not([hidden])'); r = [page.inner_text('#modal h2')]; page.locator('#modal .primary').click(); r += [ev("async () => { await __w; return [__got[1], __got[0][0][4]]; }")]
     ev("o => { const p = IDX.person.get(o.k); p.dept = '영유치부'; p.birth = '2021-01-01'; p.plan = undefined; delete p.plan; reindex(); window.__w = rosterAtt(); }", g); page.wait_for_selector('#modal:not([hidden])'); page.locator('#modal .primary').click(); r += [ev("async () => { await __w; return [__got[1], __got[0].map(x => x[0])]; }")]
     ok('925 · 926: 2027년 말에는 2028년 명단으로 받을 수 있고, 올해 사람이 없는 부서도 올라올 분만으로 받는다', r == ['2028년 명단으로 받을까요?', [2028, '새해반'], [2028, ['쑥빛가']]], r)
-    page.clock.set_fixed_time(datetime.datetime.now()); ev("() => { attBook = window.__ab; DB.att = window.__att; S.r = null; DB.people = DB.people.filter(p => !p.name.startsWith('쑥빛')); reindex(); render(); }")
+    page.clock.set_fixed_time(NOW()); ev("() => { attBook = window.__ab; DB.att = window.__att; S.r = null; DB.people = DB.people.filter(p => !p.name.startsWith('쑥빛')); reindex(); render(); }")
 
     r = ev("""(() => { const h = newHouse(), Y = upYear(); DB.houses.push(h); const p = Object.assign(P0(), { id: uid(), hid: h.id, name: '빈사유', rel: '아들', sex: '남', birth: (Y - 11) + '-03-01', dept: '초등부', status: '재적' }); DB.people.push(p); reindex(); upPut(p, '중고등부', Y, ''); reindex(); const a = [upOf(p).k, COLS.upWhy[1](p)]; upPut(p, '중고등부', Y, '월반'); a.push(COLS.upWhy[1](p)); DB.people = DB.people.filter(x => x !== p); DB.houses = DB.houses.filter(x => x !== h); reindex(); return a; })()""")
     ok('진급자를 직접 넣고 사유를 적지 않으면 사유 칸은 빈칸이다(2026-12-29 교역자)', r == ['go', '', '월반'], r)
